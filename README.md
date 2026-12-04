@@ -1,5 +1,15 @@
 # macW1Y — macW1Y Experience on GNOME
 
+thank you for supporting my project by starring on my repo.
+this project has been canceled. Google canceled jio plans on all my accounts, i lost macW1Y 0.9 in day before release by installing windows and forgiving to backup version. 
+i was dumb, I’m dumbass, i was depressed.
+I don’t want to try again to develop macW1Y modpack. I need some time probably. 
+if there’s nice people reading this text, please, fork this project and complete. there’s a lot of problems with animations. 
+I’m tired, I’m exhausted, I’m stupid.
+I added everything in 0.9, update notifications, and optimization that I was creating by weeks. every Gemini chat. I lost it
+I’m sorry, forgive me, Im gone.
+thank you for using, I need some time.
+
 [![Ubuntu](https://img.shields.io/badge/Ubuntu-E95420?style=flat&logo=ubuntu&logoColor=white)](https://ubuntu.com/) [![Debian](https://img.shields.io/badge/Debian-A81D33?style=flat&logo=debian&logoColor=white)](https://debian.org/) [![Fedora](https://img.shields.io/badge/Fedora-51A2DA?style=flat&logo=fedora&logoColor=white)](https://fedoraproject.org/) [![Arch Linux](https://img.shields.io/badge/Arch%20Linux-1793D1?style=flat&logo=archlinux&logoColor=white)](https://archlinux.org/) [![CachyOS](https://img.shields.io/badge/CachyOS-008080?style=flat)](https://cachyos.org/) [![GNOME](https://img.shields.io/badge/GNOME-4a86cf?style=flat&logo=gnome&logoColor=white)](https://www.gnome.org/) [![w1nyear](https://img.shields.io/badge/w1nyear-blue?style=flat)](https://github.com/w1nyear)
 
 ---
