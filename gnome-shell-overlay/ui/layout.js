@@ -790,7 +790,8 @@ export const LayoutManager = GObject.registerClass({
                             actor.opacity = 0;
                     }
                     for (const actor of [...(global.window_group?.get_children() ?? []), ...(this._backgroundGroup?.get_children() ?? [])]) {
-                        if (actor.has_style_class_name?.('widget-layer') || actor.meta_window?.get_title?.()?.startsWith('Desktop Icons'))
+                        const title = actor.meta_window?.get_title?.() ?? '';
+                        if (actor.has_style_class_name?.('widget-layer') || title.startsWith('Desktop Icons') || title.startsWith('@!'))
                             actor.opacity = 0;
                     }
                 };
@@ -1262,7 +1263,10 @@ export const LayoutManager = GObject.registerClass({
             const ready = this.panelBox &&
                 (!enabled('dash2dock-motion@unmade.space') || children.some(c => c.name === 'dashtodockContainer' && c.height > 0)) &&
                 (!enabled('desktop-widgets@r3nhick') || [...windows, ...(this._backgroundGroup?.get_children() ?? [])].some(c => c.has_style_class_name?.('widget-layer') && c.get_children().length > 0)) &&
-                (!enabled('ding@rastersoft.com') || windows.some(c => c.meta_window?.get_title?.()?.startsWith('Desktop Icons')));
+                (!enabled('ding@rastersoft.com') || windows.some(c => {
+                    const title = c.meta_window?.get_title?.() ?? '';
+                    return title.startsWith('Desktop Icons') || title.startsWith('@!');
+                }));
             if (!ready) stableSince = 0;
             else if (!stableSince) stableSince = now;
             else if (now - stableSince >= 250000) break;
@@ -1310,8 +1314,8 @@ export const LayoutManager = GObject.registerClass({
         }
 
 
-        const DURATION = 620;
-        const MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
+        const DURATION = 850;
+        const MODE = Clutter.AnimationMode.EASE_IN_OUT_CUBIC;
         if (this._macRevealHoldId) {
             global.stage.disconnect(this._macRevealHoldId);
             this._macRevealHoldId = 0;
@@ -1320,8 +1324,13 @@ export const LayoutManager = GObject.registerClass({
 
         // DING draws file icons in a separate desktop window on Wayland.
         // Reveal that actor explicitly, keeping its position unchanged.
-        const desktopIcons = global.window_group?.get_children().filter(actor =>
-            actor.meta_window?.get_title?.()?.startsWith('Desktop Icons')) ?? [];
+        const desktopIcons = global.window_group?.get_children().filter(actor => {
+            const win = actor.meta_window;
+            const title = win?.get_title?.() ?? '';
+            return title.startsWith('Desktop Icons') || title.startsWith('@!') ||
+                (win?.get_window_type?.() === Meta.WindowType.DESKTOP &&
+                    (win?.get_gtk_application_id?.() ?? '').includes('ding'));
+        }) ?? [];
         for (const actor of desktopIcons) {
             actor.remove_all_transitions();
             actor.opacity = 0;
@@ -1468,10 +1477,6 @@ export const LayoutManager = GObject.registerClass({
                     translation_y: 0,
                     duration: DURATION,
                     mode: MODE,
-                    onComplete: () => {
-                        Main.layoutManager._macDockRevealActive = false;
-                        try { global._liquidGlassDockSync?.(); } catch (_) {}
-                    },
                 });
             }
         }
@@ -1486,10 +1491,6 @@ export const LayoutManager = GObject.registerClass({
                 opacity: 255,
                 duration: DURATION,
                 mode: MODE,
-                onComplete: () => {
-                    Main.layoutManager._macDockRevealActive = false;
-                    try { global._liquidGlassDockSync?.(); } catch (_) {}
-                },
             });
         }
 
@@ -1518,7 +1519,6 @@ export const LayoutManager = GObject.registerClass({
         } catch (_) {}
 
 
-        this._macDockRevealActive = false;
 
 
         try {
@@ -1544,6 +1544,8 @@ export const LayoutManager = GObject.registerClass({
             return GLib.SOURCE_REMOVE;
         }));
 
+        this._macDockRevealActive = false;
+        try { global._liquidGlassDockSync?.(); } catch (_) {}
         this._startingUp = false;
         this._macRevealStarted = false;
         if (!this._hasEmittedStartupComplete) {
