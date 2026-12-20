@@ -4852,6 +4852,18 @@ void main() {
                             resolve();
                             return GLib.SOURCE_REMOVE;
                         }));
+                        const finalActors = [lm.panelBox, ...desktopIcons, ...glassActors,
+                            ...dockContainers.map(dc => (dc._dock || dc).dash),
+                            ...lm.uiGroup.get_children().filter(c => c.name === 'iconsContainer'),
+                            ...(global.window_group?.get_children() ?? []).filter(c => c.has_style_class_name?.('widget-layer')),
+                            ...(lm._backgroundGroup?.get_children() ?? []).filter(c => c.has_style_class_name?.('widget-layer'))];
+                        for (const actor of finalActors) {
+                            try {
+                                actor?.remove_all_transitions();
+                                if (actor) actor.opacity = 255;
+                            } catch (_) {}
+                        }
+                        if (lm.panelBox) lm.panelBox.translation_y = 0;
                         lm._macStartupRevealActive = false;
                         lm._macDockRevealActive = false;
                         try { global._liquidGlassDockSync?.(); } catch (_) {}

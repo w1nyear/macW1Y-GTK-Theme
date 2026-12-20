@@ -1544,6 +1544,20 @@ export const LayoutManager = GObject.registerClass({
             return GLib.SOURCE_REMOVE;
         }));
 
+        // A transition can be interrupted by an extension reparenting an actor.
+        // Always settle the actual actors, including a newly moved widget layer.
+        const finalActors = [this.panelBox, ...desktopIcons, ...glassActors,
+            ...dockContainers.map(dc => (dc._dock || dc).dash),
+            ...this.uiGroup.get_children().filter(c => c.name === 'iconsContainer'),
+            ...(global.window_group?.get_children() ?? []).filter(c => c.has_style_class_name?.('widget-layer')),
+            ...(this._backgroundGroup?.get_children() ?? []).filter(c => c.has_style_class_name?.('widget-layer'))];
+        for (const actor of finalActors) {
+            try {
+                actor?.remove_all_transitions();
+                if (actor) actor.opacity = 255;
+            } catch (_) {}
+        }
+        if (this.panelBox) this.panelBox.translation_y = 0;
         this._macDockRevealActive = false;
         try { global._liquidGlassDockSync?.(); } catch (_) {}
         this._startingUp = false;
