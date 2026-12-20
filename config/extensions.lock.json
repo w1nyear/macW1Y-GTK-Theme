@@ -248,7 +248,7 @@
         "50",
         "51"
       ],
-      "sha256": "3a23e19dfb80d5e607ad5484f84aa94d9e4448c5080811e91fbdb6456cc8b87b",
+      "sha256": "87c18c1cfa7e6d7701cc9edae7797072b1755f28540a650f6b99f507c2ee7313",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -259,7 +259,7 @@
       "has_custom_patches": true,
       "patch_description": "Local D-Bus EvalHelper service and macW1Y Alt+Tab switcher enhancements",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "3a23e19dfb80d5e607ad5484f84aa94d9e4448c5080811e91fbdb6456cc8b87b",
+      "pinned_sha256": "87c18c1cfa7e6d7701cc9edae7797072b1755f28540a650f6b99f507c2ee7313",
       "integrity": "f5219cbdadcf16d4e5f75d8d3754abe7d184d9ea3fef62fcf5fb2ec510cd91b7"
     },
     "kiwi@kemma": {
@@ -552,7 +552,7 @@
         "50",
         "51"
       ],
-      "sha256": "1f4ab0c41476d3ca3a4141ac884117d86bb0344c6e0af00ed7e9a53b381de42b",
+      "sha256": "76a09b2b71d4d61327b4963fbd9de5e5f7d4c923abf3325606fb73bdbbfcab59",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -561,7 +561,7 @@
       "has_custom_patches": true,
       "patch_description": "Curtain slide & fullscreen dimming elimination (Task 575); GDM lockscreen date and prompt positioning (Task 669); static-first GDM wallpaper and deferred video startup (Phase 7); corrected GDM module paths, isolated optional UI failures, restored native actors/state on teardown, and hardened video/player lifecycle (Phase 8)",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "1f4ab0c41476d3ca3a4141ac884117d86bb0344c6e0af00ed7e9a53b381de42b"
+      "pinned_sha256": "76a09b2b71d4d61327b4963fbd9de5e5f7d4c923abf3325606fb73bdbbfcab59"
     },
     "wifi-hotspot-quick-settings@aryan10.github.io": {
       "uuid": "wifi-hotspot-quick-settings@aryan10.github.io",

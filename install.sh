@@ -1704,6 +1704,12 @@ install_extensions() {
         sudo cp -r "$SCRIPT_DIR/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com" /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com
         sudo glib-compile-schemas /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/schemas 2>/dev/null || true
     fi
+    if [ -d "$SCRIPT_DIR/extensions/Rounded_Corners@lennart-k" ]; then
+        sudo rm -rf /usr/share/gnome-shell/extensions/Rounded_Corners@lennart-k
+        sudo cp -r "$SCRIPT_DIR/extensions/Rounded_Corners@lennart-k" /usr/share/gnome-shell/extensions/Rounded_Corners@lennart-k
+        sudo glib-compile-schemas /usr/share/gnome-shell/extensions/Rounded_Corners@lennart-k/schemas 2>/dev/null || true
+        sudo chmod -R a+rX /usr/share/gnome-shell/extensions/Rounded_Corners@lennart-k 2>/dev/null || true
+    fi
     
     # Sync system-mode DING on Ubuntu/Debian sessions where /usr/share/gnome-shell/extensions/ding@rastersoft.com overrides user extensions
     if [ -d "$SCRIPT_DIR/extensions/ding@rastersoft.com" ] && { [ -d /usr/share/gnome-shell/extensions/ding@rastersoft.com ] || [ -f /usr/share/gnome-shell/modes/ubuntu.json ]; }; then

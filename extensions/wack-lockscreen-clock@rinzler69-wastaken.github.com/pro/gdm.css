@@ -509,22 +509,24 @@
 /* ── macW1Y Top Menu Bar in GDM ── */
 #panel {
     height: 34px !important;
+    margin: 8px 12px 0 !important;
     font-size: 14px !important;
     font-weight: 500 !important;
     color: rgba(255, 255, 255, 0.95) !important;
-    background-color: transparent !important;
+    background-color: rgba(18, 18, 22, 0.52) !important;
     background-gradient-direction: vertical !important;
     background-gradient-start: rgba(0, 0, 0, 0.65) !important;
     background-gradient-end: rgba(0, 0, 0, 0.0) !important;
-    box-shadow: none !important;
-    border: none !important;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-radius: 18px !important;
 }
 
 #panel .panel-button {
     font-family: 'Default', default, system-ui, sans-serif, sans-serif !important;
     font-weight: 500 !important;
     color: rgba(255, 255, 255, 0.92) !important;
-    padding: 0 10px !important;
+    padding: 0 12px !important;
     height: 34px !important;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
 }

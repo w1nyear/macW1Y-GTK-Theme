@@ -19,7 +19,8 @@ if [ "$STARTUP_SOUND" = "false" ] || [ "$STARTUP_SOUND" = "0" ]; then
 fi
 
 # 2. Prevent duplicate chime only when Ubuntu GNOME Shell owns the native sound.
-if gsettings list-schemas 2>/dev/null | grep -qx 'org.gnome.shell.ubuntu' && \
+if [ "${MACW1Y_FORCE_STARTUP_SOUND:-0}" != "1" ] && \
+   gsettings list-schemas 2>/dev/null | grep -qx 'org.gnome.shell.ubuntu' && \
    pgrep -u "$(id -u)" -x gnome-shell >/dev/null 2>&1; then
     exit 0
 fi

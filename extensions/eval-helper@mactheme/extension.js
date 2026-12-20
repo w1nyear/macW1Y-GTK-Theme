@@ -4637,7 +4637,7 @@ void main() {
                             lm._macBgChildAddedId = null;
                         }
 
-                        const DURATION = 0;
+                        const DURATION = 620;
                         const MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
 
                         if (lm.panelBox) {
@@ -4726,14 +4726,10 @@ void main() {
 
                         for (const ga of glassActors) {
                             ga.remove_all_transitions();
-                            ga.translation_x = dockSlideOffset.translation_x;
-                            ga.translation_y = dockSlideOffset.translation_y;
                             ga.opacity = 0;
                             ga.show();
                             ga.ease({
                                 opacity: 255,
-                                translation_x: 0,
-                                translation_y: 0,
                                 duration: DURATION,
                                 mode: MODE,
                                 onComplete: () => {
@@ -4796,13 +4792,17 @@ void main() {
                             cover.remove_all_transitions();
                             cover.ease({
                                 opacity: 0,
-                                duration: 0,
+                                duration: DURATION,
                                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                                 onComplete: () => {
                                     try { cover.destroy(); } catch (_) {}
                                 },
                             });
                         }
+
+                        try {
+                            GLib.spawn_command_line_async('env MACW1Y_FORCE_STARTUP_SOUND=1 /usr/local/bin/mac-login-sound');
+                        } catch (_) {}
 
                         if (lm._systemBackground) {
                             try { lm._systemBackground.destroy(); } catch (_) {}
