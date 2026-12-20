@@ -777,16 +777,29 @@ export const LayoutManager = GObject.registerClass({
             mark('prepared');
             this._systemBackground.show();
             global.stage.show();
+            if (!Main.sessionMode.isGreeter) {
+                // Finish GNOME startup first so the compositor can present the
+                // user session. Run the reveal after that handoff.
+                this._macStartupRevealActive = true;
+                this._startupAnimationComplete();
+                mark('shell-ready');
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, () => {
+                    this._startupAnimationSession().then(() => mark('reveal-complete')).catch(logError).finally(() => {
+                        this._macStartupRevealActive = false;
+                    });
+                    return GLib.SOURCE_REMOVE;
+                });
+                return;
+            }
             await this._startupAnimation();
             mark('revealed');
         } catch (e) {
             logError(e);
             this._systemBackground.show();
             global.stage.show();
-        } finally {
-            this._startupAnimationComplete();
-            mark('complete');
         }
+        this._startupAnimationComplete();
+        mark('complete');
     }
 
     async _loadBackground() {

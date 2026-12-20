@@ -4590,7 +4590,7 @@ void main() {
                 );
 
                 // If shell startup already began before eval-helper enabled, hide components immediately too
-                if ((Main.layoutManager._startingUp || alreadyRunningStartup) && !Main.sessionMode.isGreeter) {
+                if (!Main.layoutManager._isMacLayoutOverlay && (Main.layoutManager._startingUp || alreadyRunningStartup) && !Main.sessionMode.isGreeter) {
                     prepareMacDesktopHidden(false).catch(() => {});
                 }
 
@@ -4858,12 +4858,13 @@ void main() {
                     return this._macSessionRevealPromise;
                 };
 
-                Main.layoutManager._startupAnimationSession = runMacStartupSession;
+                if (!Main.layoutManager._isMacLayoutOverlay)
+                    Main.layoutManager._startupAnimationSession = runMacStartupSession;
 
                 // If GNOME Shell's own _doStartupAnimation() already started/passed _startupAnimationSession
                 // before eval-helper.enable() ran (common on Fedora/Arch/CachyOS/Mint without layout.js overlay),
                 // launch the coordinated barrier + synchronized reveal directly.
-                if ((Main.layoutManager._startingUp || alreadyRunningStartup) && !Main.sessionMode.isGreeter) {
+                if (!Main.layoutManager._isMacLayoutOverlay && (Main.layoutManager._startingUp || alreadyRunningStartup) && !Main.sessionMode.isGreeter) {
                     this._macDeferredStartupId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
                         this._macDeferredStartupId = 0;
                         if (Main.layoutManager && (alreadyRunningStartup || Main.layoutManager._startingUp || Main.overview?._visible || Main.overview?._visibleTarget)) {
