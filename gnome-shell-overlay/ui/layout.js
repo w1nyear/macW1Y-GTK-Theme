@@ -803,7 +803,23 @@ export const LayoutManager = GObject.registerClass({
             resolve();
         });
 
-        await promise;
+        // Never hold the whole user session behind a wallpaper decode. The
+        // startup cover already has its own wallpaper and the real background
+        // can finish loading after the desktop is visible.
+        let timeoutId = GLib.timeout_add(GLib.PRIORITY_LOW, 250, () => {
+            timeoutId = 0;
+            resolve();
+            return GLib.SOURCE_REMOVE;
+        });
+        try {
+            await promise;
+        } finally {
+            if (timeoutId) {
+                GLib.source_remove(timeoutId);
+                timeoutId = 0;
+            }
+            try { this._systemBackground.disconnect(signalId); } catch (_) {}
+        }
     }
 
 
@@ -1024,7 +1040,9 @@ export const LayoutManager = GObject.registerClass({
                 widgetLayer.opacity = 0;
             }
 
-            await this._updateBackgrounds();
+            // Background managers are allowed to populate asynchronously;
+            // they must not delay the first usable desktop frame.
+            this._updateBackgrounds().catch(logError);
         }
 
 

@@ -4565,7 +4565,10 @@ void main() {
                     }
 
                     if (withBgUpdate && lm._updateBackgrounds) {
-                        await lm._updateBackgrounds();
+                        // The startup cover already paints the selected
+                        // wallpaper. Do not block the user session on a second
+                        // background-manager decode; it may finish in parallel.
+                        lm._updateBackgrounds().catch(() => {});
                     }
                 };
 
