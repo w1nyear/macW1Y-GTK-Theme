@@ -992,6 +992,10 @@ export const LayoutManager = GObject.registerClass({
 
 
             for (const child of this.uiGroup.get_children()) {
+                if (child.name === 'iconsContainer') {
+                    child.remove_all_transitions();
+                    child.opacity = 0;
+                }
                 if (child.name === 'dashtodockContainer' || child.name === 'liquid-glass-bg-actor') {
                     child.remove_all_transitions();
                     child.opacity = 0;
@@ -1260,6 +1264,14 @@ export const LayoutManager = GObject.registerClass({
         const DURATION = 620;
         const MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
 
+        // Desktop icons are a Shell actor on newer DING versions. Fade in
+        // place alongside widgets, without changing their coordinates.
+        for (const icons of this.uiGroup.get_children().filter(c => c.name === 'iconsContainer')) {
+            icons.remove_all_transitions();
+            icons.opacity = 0;
+            icons.show();
+            icons.ease({opacity: 255, duration: DURATION, mode: MODE});
+        }
 
         if (this.panelBox) {
             this.panelBox.remove_all_transitions();
@@ -1359,9 +1371,8 @@ export const LayoutManager = GObject.registerClass({
             }
             const dockH = dc.height > 0 ? dc.height : 92;
             dc.remove_all_transitions();
-            if (dock.position === undefined || dock.position === St.Side.BOTTOM) {
-                dc.translation_y = -dockH;
-            }
+            dc.translation_x = 0;
+            dc.translation_y = 0;
             dc.opacity = 255;
             dc.show();
             for (const child of dc.get_children()) {

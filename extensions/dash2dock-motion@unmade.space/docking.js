@@ -2404,16 +2404,8 @@ export class DockManager {
                 dock.opacity = 255;
                 dock.visible = true;
                 dock.show();
-                const dockH = dock.height > 0 ? dock.height : 92;
-                const dockW = dock.width > 0 ? dock.width : 92;
-                if (dock._position === St.Side.BOTTOM || dock.position === St.Side.BOTTOM) {
-                    dock.translation_y = -dockH;
-                } else if (dock._position === St.Side.RIGHT || dock.position === St.Side.RIGHT) {
-                    dock.translation_x = -dockW;
-                } else {
-                    dock.translation_y = 0;
-                    dock.translation_x = 0;
-                }
+                dock.translation_x = 0;
+                dock.translation_y = 0;
                 for (const child of dock.get_children()) {
                     child.visible = true;
                     child.opacity = 255;

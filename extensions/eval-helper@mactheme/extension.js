@@ -4656,6 +4656,12 @@ void main() {
                         const DURATION = 620;
                         const MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
 
+                        for (const icons of lm.uiGroup.get_children().filter(c => c.name === 'iconsContainer')) {
+                            icons.remove_all_transitions();
+                            icons.opacity = 0;
+                            icons.show();
+                            icons.ease({opacity: 255, duration: DURATION, mode: MODE});
+                        }
                         if (lm.panelBox) {
                             lm.panelBox.remove_all_transitions();
                             const panelH = lm.panelBox.height > 0 ? lm.panelBox.height : 34;
@@ -4690,9 +4696,8 @@ void main() {
                             }
                             const dockH = dc.height > 0 ? dc.height : 92;
                             dc.remove_all_transitions();
-                            if (dock.position === undefined || dock.position === St.Side.BOTTOM) {
-                                dc.translation_y = -dockH;
-                            }
+                            dc.translation_x = 0;
+                            dc.translation_y = 0;
                             dc.opacity = 255;
                             dc.show();
                             for (const child of dc.get_children()) {

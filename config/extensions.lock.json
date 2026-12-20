@@ -147,7 +147,7 @@
         "50",
         "51"
       ],
-      "sha256": "3c7a40f313dc02895a0e7b80a834ac6ee7b5a457bc5f082df1de8bb97b15b66c",
+      "sha256": "bc9b38ce8629b432a11f2c8ac2a66ad02a2788b447b81beda3fb21c1cad7ac9d",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -173,7 +173,7 @@
         "NOTICE": "66c7fc93e297defd7770d8b29b4c505f56dbe15542e9bb21e5c77c97a2aed95c",
         "desktopIconsIntegration.js": "a69e68c741f76da6537bf0ca9ad4080d82e00b7a7e9852667b289202940953ae",
         "theming.js": "af23eb03e08baf451892a392c687f538c51c3a2e1338c5b87062627bd1356ca5",
-        "docking.js": "a203501322739037a5c6abae430c543cf8ce17333e0fb6f6b2c4db1b7b1844bf",
+        "docking.js": "7ca4df2e7e9309e5ba88b315e02d2620ed92811f4e3620de4b245f366cd7c6b7",
         "fileManager1API.js": "56715f6acad206e5928337ff3326b24f1a9b25678776c79914ab7fe526b2c450",
         "prefs.js": "b25183a44d102a2a6a130eb87d3afcbc213485c9e53391299c5f013b91b417cb",
         "appIcons.js": "2c59ee6067f3dd21768cbb93bc6813f3a25bdeb2c4b5b338028885672804ee93",
@@ -234,7 +234,7 @@
         "locale/nl/LC_MESSAGES/dash2dock-motion.mo": "ba7e144e0ee6edcb4f84f5ffbd0727eb3104c1b1bd2c1e520cc3af49affd5d39",
         "locale/ro/LC_MESSAGES/dash2dock-motion.mo": "3c44204f5671296cb522d7ee5769b18e0506870f8a413f79a23983ebc04bd3fe"
       },
-      "pinned_sha256": "3c7a40f313dc02895a0e7b80a834ac6ee7b5a457bc5f082df1de8bb97b15b66c"
+      "pinned_sha256": "bc9b38ce8629b432a11f2c8ac2a66ad02a2788b447b81beda3fb21c1cad7ac9d"
     },
     "eval-helper@mactheme": {
       "uuid": "eval-helper@mactheme",
@@ -248,7 +248,7 @@
         "50",
         "51"
       ],
-      "sha256": "ee545a5969be3e19aa01532b87cb5f1b3717d84447a3cb897a7c9e5aace83f48",
+      "sha256": "667b7a65440f503555ce90459dcbd291d84d9973511eee1a61b7ea996c9ef276",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -259,7 +259,7 @@
       "has_custom_patches": true,
       "patch_description": "Local D-Bus EvalHelper service and macW1Y Alt+Tab switcher enhancements",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "ee545a5969be3e19aa01532b87cb5f1b3717d84447a3cb897a7c9e5aace83f48",
+      "pinned_sha256": "667b7a65440f503555ce90459dcbd291d84d9973511eee1a61b7ea996c9ef276",
       "integrity": "f5219cbdadcf16d4e5f75d8d3754abe7d184d9ea3fef62fcf5fb2ec510cd91b7"
     },
     "kiwi@kemma": {
