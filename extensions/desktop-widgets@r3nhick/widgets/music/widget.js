@@ -51,6 +51,7 @@ const LOOP_CYCLE = ['None', 'Track', 'Playlist'];
 const SWIPE_THRESHOLD = 30;
 const ANIMATION_DURATION = 250;
 const CROSS_DURATION = Math.round(ANIMATION_DURATION * 2); // 500ms
+const macFrameIntervalMs = () => Math.max(4, Math.round((Number(globalThis._macGlassIntervalUs) || 16667) / 1000));
 // Cover fallback: every candidate GIF is decoded once and cached, so cards
 // after the first one paint instantly instead of re-reading the file.
 const GIF_CANDIDATES = ['pushy.gif', 'pushy2.gif', 'pushy3.gif', 'pushy4.gif', 'pushy5.gif'];
@@ -1329,7 +1330,7 @@ function createCard(theme, createLabel, widgetWidth, widgetHeight) {
 		const durationMs = shown ? 1 : LYR_SCROLL_EASE_MS;
 		const startedAt = GLib.get_monotonic_time() / 1000;
 
-		card._lyricsScrollTween = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+		card._lyricsScrollTween = GLib.timeout_add(GLib.PRIORITY_DEFAULT, macFrameIntervalMs(), () => {
 			const t = Math.min(1, (GLib.get_monotonic_time() / 1000 - startedAt) / durationMs);
 			const eased = 1 - Math.pow(1 - t, 3);
 

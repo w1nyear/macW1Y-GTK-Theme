@@ -622,7 +622,7 @@
         "50",
         "51"
       ],
-      "sha256": "c849af11d3e48de2b5b0e7d9a18bd2b65bac29370416b872faa6999065806347",
+      "sha256": "e3f0d94e7c7d150d23258ec44c711883fe52e4a841321356207134de6433e5df",
       "status": "locked",
       "source": "github",
       "macw1y_components": [
@@ -633,7 +633,7 @@
       "has_custom_patches": true,
       "patch_description": "Liquid Glass GLSL shader scalar uniform binding fix, frosted card styling, and safe snippet support for GNOME 50",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "c849af11d3e48de2b5b0e7d9a18bd2b65bac29370416b872faa6999065806347"
+      "pinned_sha256": "e3f0d94e7c7d150d23258ec44c711883fe52e4a841321356207134de6433e5df"
     },
     "ubuntu-appindicators@ubuntu.com": {
       "uuid": "ubuntu-appindicators@ubuntu.com",

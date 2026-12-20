@@ -7728,3 +7728,10 @@ Task #938:
    - `extensions/eval-helper@mactheme/extension.js`: стартове прогрівання перенесено на відкладений scheduler.
    - Оновлено lock-хеш Eval Helper і синхронізовано користувацькі копії.
    - **Перевірка**: JS syntax PASS, performance guards 13/13 PASS, animation tests 12/12 PASS, extension integrity 21/21 PASS.
+
+1135. [20.12.2026] Синхронізація кадрових таймерів Desktop Widgets macW1Y 0.11:
+   - `desktop-widgets@r3nhick/widgets/music/widget.js`: плавна прокрутка тексту плеєра використовує актуальний інтервал compositor/монітора замість жорстких 16 мс.
+   - `desktop-widgets@r3nhick/widgets/lava/widget.js`: анімація Lava прив’язана до того самого адаптивного кадрового інтервалу; рух залишається time-based і не залежить від фіксованих 30/60 FPS.
+   - Логічні таймери Pomodoro, Timer і ScreenTime не змінювалися, бо вони не є кадровими циклами.
+   - Оновлено lock-хеш `desktop-widgets@r3nhick` і синхронізовано користувацький lock-файл.
+   - **Перевірка**: JS syntax PASS, `git diff --check` PASS, performance guards 13/13 PASS, animation tests 12/12 PASS, extension integrity 21/21 PASS.
