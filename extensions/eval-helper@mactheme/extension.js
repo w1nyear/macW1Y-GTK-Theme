@@ -4656,6 +4656,13 @@ void main() {
                         const DURATION = 620;
                         const MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
 
+                        const desktopIcons = global.window_group?.get_children().filter(actor =>
+                            actor.meta_window?.get_title?.()?.startsWith('Desktop Icons')) ?? [];
+                        for (const actor of desktopIcons) {
+                            actor.remove_all_transitions();
+                            actor.opacity = 0;
+                            actor.ease({opacity: 255, duration: DURATION, mode: MODE});
+                        }
                         for (const icons of lm.uiGroup.get_children().filter(c => c.name === 'iconsContainer')) {
                             icons.remove_all_transitions();
                             icons.opacity = 0;
@@ -4782,7 +4789,7 @@ void main() {
                                 lm._backgroundGroup.opacity = 255;
                             }
                             for (const w of global.window_group.get_children()) {
-                                if (w !== lm._backgroundGroup && w !== widgetLayer) {
+                                if (w !== lm._backgroundGroup && w !== widgetLayer && !desktopIcons.includes(w)) {
                                     w.remove_all_transitions();
                                     w.opacity = 0;
                                     w.ease({

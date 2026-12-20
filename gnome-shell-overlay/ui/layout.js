@@ -1264,6 +1264,15 @@ export const LayoutManager = GObject.registerClass({
         const DURATION = 620;
         const MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
 
+        // DING draws file icons in a separate desktop window on Wayland.
+        // Reveal that actor explicitly, keeping its position unchanged.
+        const desktopIcons = global.window_group?.get_children().filter(actor =>
+            actor.meta_window?.get_title?.()?.startsWith('Desktop Icons')) ?? [];
+        for (const actor of desktopIcons) {
+            actor.remove_all_transitions();
+            actor.opacity = 0;
+            actor.ease({opacity: 255, duration: DURATION, mode: MODE});
+        }
         // Desktop icons are a Shell actor on newer DING versions. Fade in
         // place alongside widgets, without changing their coordinates.
         for (const icons of this.uiGroup.get_children().filter(c => c.name === 'iconsContainer')) {
@@ -1337,7 +1346,7 @@ export const LayoutManager = GObject.registerClass({
                 this._backgroundGroup.opacity = 255;
             }
             for (const w of global.window_group.get_children()) {
-                if (w !== this._backgroundGroup && w !== widgetLayer) {
+                if (w !== this._backgroundGroup && w !== widgetLayer && !desktopIcons.includes(w)) {
                     w.remove_all_transitions();
                     w.opacity = 0;
                     w.ease({
