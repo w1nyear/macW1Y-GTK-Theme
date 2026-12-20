@@ -140,7 +140,7 @@ function _buildSidebar() {
     const searchIcon = new St.Icon({icon_name: 'system-search-symbolic', icon_size: 14,
         y_align: Clutter.ActorAlign.CENTER, style_class: 'tahoe-qse-search-icon'});
     const searchText = new St.Entry({style_class: 'tahoe-qse-search-entry',
-        hint_text: 'Search Controls', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        hint_text: t('search', 'Search'), x_expand: true, y_align: Clutter.ActorAlign.CENTER});
     searchBox.add_child(searchIcon);
     searchBox.add_child(searchText);
     sb.add_child(searchBox);
@@ -207,7 +207,7 @@ function _buildFooter() {
     const f = new St.BoxLayout({x_expand: true, height: FOOTER_H,
         style_class: 'tahoe-qse-footer'});
     const hint = new St.Label({
-        text: 'Drag a control to place it in Control Center…',
+        text: t('edit_controls', 'Edit Controls'),
         style_class: 'tahoe-qse-hint',
         x_expand: true, y_align: Clutter.ActorAlign.CENTER,
     });

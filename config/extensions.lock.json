@@ -248,7 +248,7 @@
         "50",
         "51"
       ],
-      "sha256": "339ebc36f7e0796da2d4bf483f5c846a3ff9eb59d5323aebe1ebe6c831143c58",
+      "sha256": "43d3f59fbf4fbd02ffceb0c8b8e70e472ab9825e480d04b8858181262434edbe",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -259,7 +259,7 @@
       "has_custom_patches": true,
       "patch_description": "Local D-Bus EvalHelper service and macW1Y Alt+Tab switcher enhancements",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "c5491f54b468c62db0f5420b0097136b8486edf5454b4cb4877dbfae179d2f8f",
+      "pinned_sha256": "43d3f59fbf4fbd02ffceb0c8b8e70e472ab9825e480d04b8858181262434edbe",
       "integrity": "f5219cbdadcf16d4e5f75d8d3754abe7d184d9ea3fef62fcf5fb2ec510cd91b7"
     },
     "kiwi@kemma": {
@@ -274,7 +274,7 @@
         "50",
         "51"
       ],
-      "sha256": "1f9b00bd2ec7bb8f487e9d3d14eb597a371109c3b64fea8391d065ac8f785595",
+      "sha256": "6179c87ef5ad1ee697db1f19f3c3f61f6fc930337435e9076ace15a443a4a4fc",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -288,7 +288,7 @@
       "patch_description": "macW1Y Control Center submenus (Wi-Fi, Bluetooth, Sound, Power Mode, Display) backed by hardware-accelerated BackdropGlass liquid glass shader with transparent background and no dark border; macW1Y Screen Recording and Screen Sharing menubar indicator (circular disc with square cutout) with live timer, details card, and stop controls; macW1Y Tahoe/Sequoia OSD segmented slider UI in Control Center for Volume and Brightness; TahoeSlider dragging repaint fix for volume/brightness; macW1Y horizontal Cairo battery indicator; fullscreen drag-to-top menubar reveal with 100% solid dark background and window shrink; authentic unfullscreen window shrink animation and menubar slide-down with solid dark dimming backdrop; fullscreen window controls on revealed panel and LMB headerbar/tabbar unfullscreen drag; authentic 22px OSD and CC slider rounded rectangle corner radius",
       "last_verified": "2026-11-28",
       "integrity_hash": "d38881ab05c367d4c6492e3769f13d000e94efde5926e2ce2a3224308ab6a25e",
-      "pinned_sha256": "0f017b184b0467e82e1abdb22614cb1bf2b2ee2dedcfda67fb7122fce464f459",
+      "pinned_sha256": "6179c87ef5ad1ee697db1f19f3c3f61f6fc930337435e9076ace15a443a4a4fc",
       "expected_hash": "d7d391f17d291fe98b899ee1af85d1bb9c11017ff2e7be5f6b5ab4a555211bcf",
       "dir_hash": "0f017b184b0467e82e1abdb22614cb1bf2b2ee2dedcfda67fb7122fce464f459",
       "integrity": "ec7c44ad7fa2c4fd48b21576722dd4c6bee2391fa0884ec33a6288af17545501"

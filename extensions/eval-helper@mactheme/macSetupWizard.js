@@ -742,7 +742,7 @@ export class MacSetupWizard {
         });
 
         const welcomeLabel = new St.Label({
-            text: 'Welcome to macW1Y',
+            text: t('wizard_welcome_title', 'Welcome to macW1Y'),
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
             x_expand: true,
