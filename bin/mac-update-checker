@@ -309,7 +309,10 @@ def fetch_full_details() -> dict:
             v_lat = parse_ver(latest)
             matched = []
             for rel in releases:
-                if rel.get("draft") or rel.get("prerelease"):
+                # A macW1Y release may intentionally be marked prerelease while
+                # it is being validated.  It is still a valid update when it
+                # has a matching version and a project archive asset.
+                if rel.get("draft"):
                     continue
                 tag = str(rel.get("tag_name") or "").strip()
                 vt = release_version(tag)

@@ -7678,3 +7678,8 @@ Task #938:
    - Додано `systemd/user/macw1y-update-check.service` і `.timer`: перевірка через 2 хвилини після входу та далі щодня (`Persistent=true`).
    - Installer копіює й активує новий user timer під час встановлення/оновлення.
    - **Перевірка**: C syntax PASS, updater AST PASS, `bash -n install.sh` PASS.
+1126. [20.12.2026] Виправлення відображення prerelease macW1Y та стилю ручної перевірки:
+   - `bin/mac-update-checker`: prerelease-релізи GitHub більше не відкидаються; реліз `0.10` з власним `macW1Y-0.10.tar.gz` тепер знаходиться, а його розмір, URL і changelog завантажуються.
+   - `gnome-control-center-overlay/mac_update_ui.c`: кнопка `Перевірити оновлення` більше не має класу `flat` і використовує той самий macOS-стиль, фон та геометрію, що й `Оновити зараз`.
+   - Перескладено `lib/libmac_settings.so` з оновленим UI.
+   - **Перевірка**: реальний GitHub lookup повернув `0.10`, архів `254.1 МБ`, changelog і `has_update=true`; prerelease lookup test PASS; C build PASS.

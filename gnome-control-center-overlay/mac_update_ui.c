@@ -653,7 +653,7 @@ static GtkWidget *get_mac_update_page(void)
     GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_set_valign(actions, GTK_ALIGN_CENTER);
     g_muw.check_btn = gtk_button_new_with_label("Перевірити оновлення");
-    gtk_widget_add_css_class(g_muw.check_btn, "flat");
+    gtk_widget_add_css_class(g_muw.check_btn, "mac-update-btn");
     gtk_widget_add_css_class(g_muw.check_btn, "mac-update-check-btn");
     gtk_widget_set_valign(g_muw.check_btn, GTK_ALIGN_CENTER);
     g_signal_connect(g_muw.check_btn, "clicked", G_CALLBACK(on_mac_update_check_clicked), NULL);
