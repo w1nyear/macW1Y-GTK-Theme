@@ -471,6 +471,13 @@ export default class EvalHelper extends Extension {
         globalThis.St = St;
         globalThis.MacAnimationCache = MacAnimationCache;
         try {
+            // Reloading an extension must not leave a stale exported object on
+            // the session bus. GNOME Shell can keep the old module alive for a
+            // short time while a new enable() runs.
+            if (globalThis._macEvalHelperDbusImpl) {
+                try { globalThis._macEvalHelperDbusImpl.unexport(); } catch (_) {}
+                globalThis._macEvalHelperDbusImpl = null;
+            }
             const nodeInfo = Gio.DBusNodeInfo.new_for_xml(EvalIface);
             this._dbusImpl = Gio.DBusExportedObject.wrapJSObject(nodeInfo.interfaces[0], {
                 EvalAsync: async (params, invocation) => {
@@ -644,6 +651,7 @@ export default class EvalHelper extends Extension {
                 },
             });
             this._dbusImpl.export(Gio.DBus.session, '/org/gnome/Shell/Extensions/EvalHelper');
+            globalThis._macEvalHelperDbusImpl = this._dbusImpl;
         } catch (e) {
             console.error(`[EvalHelper] DBus export error: ${e}`);
         }
@@ -6058,6 +6066,8 @@ void main() {
 
         if (this._dbusImpl) {
             try { this._dbusImpl.unexport(); } catch (_) {}
+            if (globalThis._macEvalHelperDbusImpl === this._dbusImpl)
+                globalThis._macEvalHelperDbusImpl = null;
             this._dbusImpl = null;
         }
 

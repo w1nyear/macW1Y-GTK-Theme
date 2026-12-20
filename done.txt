@@ -7755,3 +7755,7 @@ Task #938:
    - Spotlight, Launchpad і Clipboard більше не створюють приховані glass-актори під час запуску Shell; скло ініціалізується безпосередньо на шляху відкриття.
    - Це прибирає зайві off-stage theme lookups і зменшує роботу холодного старту без зміни вигляду відкритих меню.
    - **Перевірка**: AppMenu lock-хеш оновлено, integrity 21/21 PASS, i18n structural/fallback PASS, performance guards 13/13 PASS.
+
+1139. [20.12.2026] Захист EvalHelper від повторного D-Bus export macW1Y 0.11:
+   - Додано singleton-cleanup для `org.gnome.Shell.Extensions.EvalHelper`, щоб повторне перезавантаження розширення не залишало старий об’єкт і дубльовані обробники.
+   - **Перевірка**: Eval Helper lock-хеш оновлено; JS syntax і integrity перевіряються після синхронізації.
