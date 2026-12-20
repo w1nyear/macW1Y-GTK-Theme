@@ -6656,6 +6656,14 @@ void main() {
             if (!win || win.is_override_redirect?.()) return false;
             const type = win.window_type;
             if (type === Meta.WindowType.DESKTOP) return false;
+            // Client-side decorations may include their own shadow outside the
+            // frame. A forced actor clip would cut off that shadow.
+            const frame = win.get_frame_rect?.();
+            const buffer = win.get_buffer_rect?.();
+            if (frame && buffer && (buffer.x < frame.x || buffer.y < frame.y ||
+                buffer.x + buffer.width > frame.x + frame.width ||
+                buffer.y + buffer.height > frame.y + frame.height))
+                return false;
             const wmClass = (win.get_wm_class?.() || '').toLowerCase();
             const gtkAppId = (win.get_gtk_application_id?.() || '').toLowerCase();
             if (wmClass === 'com.desktop.ding' || win.title?.startsWith('Desktop Icons')) return false;
@@ -6941,6 +6949,10 @@ void main() {
                         return;
                     }
                     ent.bgActor.set_position(fr.x, fr.y);
+                    // Gesture dragging translates the compositor actor before
+                    // Mutter commits the window's frame rectangle.
+                    ent.bgActor.translation_x = ent.actor.translation_x;
+                    ent.bgActor.translation_y = ent.actor.translation_y;
                     ent.bgActor.set_size(ent.hasRoundedBlur ? sw + 22 : sw, fr.height);
                     ent.bgActor.set_clip(0, 0, sw, fr.height);
                     ent.bgActor.opacity = ent.actor.opacity;
@@ -7043,6 +7055,8 @@ void main() {
                 ent.winSigs.push(win.connect('unmanaged', () => untrackLb(win)));
 
                 ent.actSigs.push(actor.connect('notify::position', () => syncLbEntry(win, ent)));
+                ent.actSigs.push(actor.connect('notify::translation-x', () => syncLbEntry(win, ent)));
+                ent.actSigs.push(actor.connect('notify::translation-y', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::size', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::visible', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::mapped', () => syncLbEntry(win, ent)));
