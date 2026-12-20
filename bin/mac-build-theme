@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-macW1Y 0.10.1 — Centralized Master Theme Compiler (mac-build-theme)
+macW1Y 0.11 — Centralized Master Theme Compiler (mac-build-theme)
 Reads Single Source of Truth (SSOT) from config/macw1y-tokens.json
 and generates unified stylesheets for GTK 4, GTK 3, and Libadwaita.
 """
@@ -36,10 +36,10 @@ def get_version():
         if os.path.isfile(c):
             try:
                 with open(c, "r", encoding="utf-8") as f:
-                    return json.load(f).get("version", "0.10.1")
+                    return json.load(f).get("version", "0.11")
             except Exception:
                 pass
-    return "0.10.1"
+    return "0.11"
 
 def load_tokens():
     if not os.path.exists(TOKENS_PATH):
@@ -4242,7 +4242,7 @@ def place_master_imports(file_path):
 
 def build_all():
     print("===================================================================")
-    print("       macW1Y 0.10.1 — Master UI Theme Compiler (mac-build-theme)     ")
+    print("       macW1Y 0.11 — Master UI Theme Compiler (mac-build-theme)     ")
     print("===================================================================")
     
     tokens = load_tokens()

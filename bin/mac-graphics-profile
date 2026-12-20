@@ -220,10 +220,10 @@ def get_version():
         if os.path.isfile(c):
             try:
                 with open(c, "r", encoding="utf-8") as f:
-                    return json.load(f).get("version", "0.10.1")
+                    return json.load(f).get("version", "0.11")
             except Exception:
                 pass
-    return "0.10.1"
+    return "0.11"
 
 def print_status():
     cfg = load_config()

@@ -5,7 +5,7 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(dirname "$SCRIPT_DIR")"
-VERSION="0.10.1"
+VERSION="0.11"
 for _info_path in "$REPO_DIR/info.json" "$SCRIPT_DIR/info.json" "/usr/share/mactheme/info.json" "$HOME/.local/share/macW1Y/info.json"; do
     if [ -f "$_info_path" ]; then
         _v=$(grep -Po '"version":\s*"\K[^"]+' "$_info_path" 2>/dev/null || sed -n 's/.*"version"[^"]*"\([^"]*\)".*/\1/p' "$_info_path" 2>/dev/null)
@@ -300,7 +300,7 @@ if arg:
 else:
     parts = [int(x) for x in re.findall(r"\d+", installed)]
     if not parts:
-        target_ver = "0.10.1"
+        target_ver = "0.11"
     elif len(parts) < 3:
         parts.append(1)
         target_ver = ".".join(str(x) for x in parts)
