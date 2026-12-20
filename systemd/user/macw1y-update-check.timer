@@ -1,0 +1,11 @@
+[Unit]
+Description=Check for macW1Y updates at login and daily
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1d
+Persistent=true
+Unit=macw1y-update-check.service
+
+[Install]
+WantedBy=timers.target

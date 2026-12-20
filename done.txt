@@ -7672,3 +7672,9 @@ Task #938:
    - `bin/mac-update-checker`: GitHub tag нормалізується для форматів `0.10.1`, `v0.10.1`, `macW1Y-0.10.1`; вибирається власний завантажений asset `.tar.gz`/`.zip` з пріоритетом назви `macW1Y`, а `source-code` відкидається.
    - Перевірка updater з релізом `v0.10.1` і власним `macW1Y-0.10.1.tar.gz`: PASS; shell syntax, extension guard 21/21 та i18n: PASS.
    - Синхронізація системного `/usr/local/bin/mac-update-checker` заблокована обмеженням `no new privileges`; файл проєкту оновлено.
+1125. [20.12.2026] Ручна та регулярна перевірка оновлень macW1Y:
+   - У `gnome-control-center-overlay/mac_update_ui.c` додано окрему кнопку `Перевірити оновлення` ліворуч від `Оновити зараз`; кнопка примусово оновлює GitHub status/details і не використовує застарілий кеш.
+   - `bin/mac-update-checker` отримав режим `--force-check`, який очищає status/details/notification cache перед новим запитом.
+   - Додано `systemd/user/macw1y-update-check.service` і `.timer`: перевірка через 2 хвилини після входу та далі щодня (`Persistent=true`).
+   - Installer копіює й активує новий user timer під час встановлення/оновлення.
+   - **Перевірка**: C syntax PASS, updater AST PASS, `bash -n install.sh` PASS.

@@ -1963,7 +1963,7 @@ apply_mac_extensions_gsettings() {
 install_user_systemd_units() {
     local USER_SYSTEMD="$TARGET_HOME/.config/systemd/user"
     mkdir -p "$USER_SYSTEMD"
-    for unit_name in mac-theme-sync.service mac-app-manager.service mac-screenshot-daemon.service mac-integrity-check.service mac-integrity-check.timer; do
+    for unit_name in mac-theme-sync.service mac-app-manager.service mac-screenshot-daemon.service mac-integrity-check.service mac-integrity-check.timer macw1y-update-check.service macw1y-update-check.timer; do
         if [ -f "$SCRIPT_DIR/systemd/$unit_name" ]; then
             sync_or_update_file "$SCRIPT_DIR/systemd/$unit_name" "$USER_SYSTEMD/$unit_name" false
         fi
@@ -1980,7 +1980,7 @@ install_user_systemd_units() {
     fi
     chown -R "${TARGET_USER}:${TARGET_USER}" "$USER_SYSTEMD" 2>/dev/null || true
     run_as_user systemctl --user daemon-reload 2>/dev/null || true
-    run_as_user systemctl --user enable --now mac-theme-sync.service mac-app-manager.service mac-screenshot-daemon.service mac-integrity-check.timer mac-monitor-persist.service 2>/dev/null || true
+    run_as_user systemctl --user enable --now mac-theme-sync.service mac-app-manager.service mac-screenshot-daemon.service mac-integrity-check.timer mac-monitor-persist.service macw1y-update-check.timer 2>/dev/null || true
 }
 
 install_mac_cli_and_overlays() {

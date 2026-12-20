@@ -20,6 +20,7 @@ typedef struct {
     GtkWidget *prog_revealer;
     GtkWidget *prog_bar;
     GtkWidget *eta_lbl;
+    GtkWidget *check_btn;
     GtkWidget *action_btn;
     GtkWidget *desc_revealer;
     GtkWidget *sep1;
@@ -263,6 +264,13 @@ static void mac_update_set_button_mode(const char *mode, const char *label)
     }
 }
 
+static void mac_update_set_check_button_mode(const char *label, gboolean sensitive)
+{
+    if (!g_muw.check_btn || !GTK_IS_BUTTON(g_muw.check_btn)) return;
+    gtk_button_set_label(GTK_BUTTON(g_muw.check_btn), label ? label : "Перевірити оновлення");
+    gtk_widget_set_sensitive(g_muw.check_btn, sensitive);
+}
+
 static void mac_update_stop_poll(void)
 {
     if (g_muw.poll_id > 0) {
@@ -429,8 +437,9 @@ static void mac_update_refresh_ui(void)
         gtk_label_set_text(GTK_LABEL(g_muw.title_lbl), t);
         gtk_label_set_text(GTK_LABEL(g_muw.sub_lbl), s);
         gtk_widget_set_visible(g_muw.sub_lbl, TRUE);
+        mac_update_set_check_button_mode(g_muw.checking ? "Перевірка..." : "Перевірити оновлення", !g_muw.checking);
         mac_update_set_button_mode("text", "Оновити зараз");
-        gtk_widget_set_sensitive(g_muw.action_btn, TRUE);
+        gtk_widget_set_sensitive(g_muw.action_btn, !g_muw.checking);
         g_free(t);
         g_free(s);
     } else {
@@ -443,8 +452,9 @@ static void mac_update_refresh_ui(void)
         gtk_label_set_text(GTK_LABEL(g_muw.title_lbl), "Ваш macW1Y оновлений");
         gtk_label_set_text(GTK_LABEL(g_muw.sub_lbl), s);
         gtk_widget_set_visible(g_muw.sub_lbl, TRUE);
-        mac_update_set_button_mode("text", g_muw.checking ? "Перевірка..." : "Перевірити оновлення");
-        gtk_widget_set_sensitive(g_muw.action_btn, !g_muw.checking);
+        mac_update_set_check_button_mode(g_muw.checking ? "Перевірка..." : "Перевірити оновлення", !g_muw.checking);
+        mac_update_set_button_mode("text", "Оновити зараз");
+        gtk_widget_set_sensitive(g_muw.action_btn, FALSE);
         g_free(s);
     }
 
@@ -518,12 +528,12 @@ static void on_fetch_details_done(GObject *src, GAsyncResult *res, gpointer data
     mac_update_refresh_ui();
 }
 
-static void mac_update_trigger_check(void)
+static void mac_update_trigger_check(gboolean force)
 {
     if (g_muw.checking || g_muw.action_state != MAC_UPD_STATE_IDLE) return;
     g_muw.checking = TRUE;
     mac_update_refresh_ui();
-    const char *argv[] = {"/usr/local/bin/mac-update-checker", "--fetch-details", NULL};
+    const char *argv[] = {"/usr/local/bin/mac-update-checker", force ? "--force-check" : "--fetch-details", NULL};
     GSubprocess *proc = g_subprocess_newv(argv, G_SUBPROCESS_FLAGS_NONE, NULL);
     if (proc) {
         g_subprocess_wait_async(proc, NULL, on_fetch_details_done, NULL);
@@ -531,6 +541,11 @@ static void mac_update_trigger_check(void)
         g_muw.checking = FALSE;
         mac_update_refresh_ui();
     }
+}
+
+static void on_mac_update_check_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
+{
+    mac_update_trigger_check(TRUE);
 }
 
 static void on_mac_update_action_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer data G_GNUC_UNUSED)
@@ -564,14 +579,12 @@ static void on_mac_update_action_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer 
 
         mac_update_stop_poll();
         g_muw.poll_id = g_timeout_add(100, mac_update_poll_progress_cb, NULL);
-    } else {
-        mac_update_trigger_check();
     }
 }
 
 static void on_mac_update_page_map(GtkWidget *w G_GNUC_UNUSED, gpointer d G_GNUC_UNUSED)
 {
-    mac_update_trigger_check();
+    mac_update_trigger_check(FALSE);
 }
 
 static GtkWidget *get_mac_update_page(void)
@@ -637,11 +650,21 @@ static GtkWidget *get_mac_update_page(void)
 
     gtk_box_append(GTK_BOX(top_row), txt_col);
 
-    g_muw.action_btn = gtk_button_new_with_label("Перевірити оновлення");
+    GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_valign(actions, GTK_ALIGN_CENTER);
+    g_muw.check_btn = gtk_button_new_with_label("Перевірити оновлення");
+    gtk_widget_add_css_class(g_muw.check_btn, "flat");
+    gtk_widget_add_css_class(g_muw.check_btn, "mac-update-check-btn");
+    gtk_widget_set_valign(g_muw.check_btn, GTK_ALIGN_CENTER);
+    g_signal_connect(g_muw.check_btn, "clicked", G_CALLBACK(on_mac_update_check_clicked), NULL);
+    gtk_box_append(GTK_BOX(actions), g_muw.check_btn);
+
+    g_muw.action_btn = gtk_button_new_with_label("Оновити зараз");
     gtk_widget_set_valign(g_muw.action_btn, GTK_ALIGN_CENTER);
     gtk_widget_add_css_class(g_muw.action_btn, "mac-update-btn");
     g_signal_connect(g_muw.action_btn, "clicked", G_CALLBACK(on_mac_update_action_clicked), NULL);
-    gtk_box_append(GTK_BOX(top_row), g_muw.action_btn);
+    gtk_box_append(GTK_BOX(actions), g_muw.action_btn);
+    gtk_box_append(GTK_BOX(top_row), actions);
     gtk_box_append(GTK_BOX(card), top_row);
 
     /* Collapsible changelog section (animates smoothly on "Оновити зараз") */
