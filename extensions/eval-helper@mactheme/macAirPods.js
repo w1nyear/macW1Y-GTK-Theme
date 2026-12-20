@@ -39,7 +39,6 @@ class AirPodsButton extends PanelMenu.Button {
             style_class: 'system-status-icon',
         });
         this.add_child(icon);
-        this.visible = false;
         this._devices = [];
         this._pods = null;
         this._podsSerial = 0;
@@ -54,6 +53,14 @@ class AirPodsButton extends PanelMenu.Button {
             'PropertiesChanged', PODS_PATH, PODS_IFACE, Gio.DBusSignalFlags.NONE,
             () => this._queuePods());
         this._control = new Gvc.MixerControl({name: 'macW1Y AirPods'});
+        this._controlSignals = [
+            this._control.connect('state-changed', () => {
+                if (this._devices.length) this._populate();
+            }),
+            this._control.connect('default-sink-changed', () => {
+                if (this._devices.length) this._populate();
+            }),
+        ];
         this._control.open();
         this._serial = 0;
         this._bus = Gio.DBus.system;
@@ -74,7 +81,7 @@ class AirPodsButton extends PanelMenu.Button {
             Gio.BusNameWatcherFlags.NONE, () => this._queueRefresh(), () => {
                 this._serial++;
                 this._devices = [];
-                this.visible = false;
+                this._setConnected(false);
             });
         this.menu.connect('open-state-changed', (_menu, open) => {
             if (open) this._populate();
@@ -104,7 +111,7 @@ class AirPodsButton extends PanelMenu.Button {
                     if (--remaining || serial !== this._podsSerial) return;
                     const changed = JSON.stringify(values) !== JSON.stringify(this._pods);
                     this._pods = values.Connected ? values : null;
-                    if (changed && this.menu.isOpen) this._populate();
+                    if (changed && this._devices.length) this._populate();
                 });
         }
     }
@@ -148,13 +155,24 @@ class AirPodsButton extends PanelMenu.Button {
                         });
                         const changed = JSON.stringify(devices) !== JSON.stringify(this._devices);
                         this._devices = devices;
-                        this.visible = devices.length > 0;
-                        if (!this.visible) this.menu.close();
-                        else if (changed && this.menu.isOpen) this._populate();
+                        this._setConnected(devices.length > 0);
+                        if (!devices.length) this.menu.close();
+                        else if (changed) this._populate();
                     } catch (_) {}
                 });
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    _setConnected(connected) {
+        // PanelMenu wraps the button in a St.Bin. Hiding the button during
+        // construction can leave the wrapper with a cached zero width.
+        if (connected) {
+            this.container.set_width(this.get_preferred_width(-1)[1]);
+            this.container.show();
+        } else {
+            this.container.hide();
+        }
     }
 
     _populate() {
@@ -249,6 +267,7 @@ class AirPodsButton extends PanelMenu.Button {
         if (this._watch) Gio.bus_unwatch_name(this._watch);
         if (this._podsWatch) Gio.bus_unwatch_name(this._podsWatch);
         this._session.signal_unsubscribe(this._podsSignal);
+        for (const id of this._controlSignals) this._control.disconnect(id);
         this._control?.close();
         super.destroy();
     }
@@ -257,7 +276,10 @@ class AirPodsButton extends PanelMenu.Button {
 export function installAirPods(path) {
     const button = new AirPodsButton(path);
     const right = Main.panel._rightBox.get_children();
-    const index = right.indexOf(Main.panel.statusArea.quickSettings?.container);
+    const center = Main.panel.statusArea['ydotool-trigger-button'] ??
+        Main.panel.statusArea.quickSettings;
+    const index = right.indexOf(center?.container);
     Main.panel.addToStatusArea('macw1y-airpods', button, Math.max(0, index), 'right');
+    button._setConnected(false);
     return () => button.destroy();
 }

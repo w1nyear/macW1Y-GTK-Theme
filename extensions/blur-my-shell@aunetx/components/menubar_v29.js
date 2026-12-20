@@ -5716,6 +5716,7 @@ export const MenuBarController = class MenuBarController {
             if (child === this._bluetoothButton?.container || child === this._bluetoothButton) return true;
             if (child === this._volumeButton?.container || child === this._volumeButton) return true;
             if (child === this._batteryWidget?.container || child === this._batteryWidget) return true;
+            if (child === Main.panel.statusArea?.['macw1y-airpods']?.container) return true;
             return false;
         };
 
@@ -5853,6 +5854,9 @@ export const MenuBarController = class MenuBarController {
             desiredOrder.push(this._batteryWidget.container);
         }
 
+        const airPods = Main.panel.statusArea?.['macw1y-airpods']?.container;
+        if (airPods && rightBox.contains(airPods)) desiredOrder.push(airPods);
+
         if (ccBtn && ensureInRightBox(ccBtn)) {
             ccBtn.visible = true;
             ccBtn.show();
@@ -5887,6 +5891,8 @@ export const MenuBarController = class MenuBarController {
 
         try {
             for (const child of rightBox.get_children()) {
+                if (child === Main.panel.statusArea?.['macw1y-airpods']?.container)
+                    continue;
                 try {
 
                     const ccBtn = Main.panel.statusArea?.['ydotool-trigger-button']?.container

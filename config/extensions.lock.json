@@ -46,7 +46,7 @@
         "50",
         "51"
       ],
-      "sha256": "4d1ac46174e4f89997c57c81456c6592fa9b3a383cb6de58c02993a308ebbf28",
+      "sha256": "abec1d4bb4e1db467a65744a4950b3558dff44ae46c87298b74406e9bae0c59f",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -58,7 +58,7 @@
       "has_custom_patches": true,
       "patch_description": "Full frosted blur on net.nokyan.Resources, removal of 345px clip, custom pipeline; macW1Y horizontal Cairo battery indicator",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "4d1ac46174e4f89997c57c81456c6592fa9b3a383cb6de58c02993a308ebbf28",
+      "pinned_sha256": "abec1d4bb4e1db467a65744a4950b3558dff44ae46c87298b74406e9bae0c59f",
       "dir_hash": "5091b0f39d8a47c4c143e678b18f7bb15b2e60b86d135812e908790358a2e0b7",
       "hash": "5091b0f39d8a47c4c143e678b18f7bb15b2e60b86d135812e908790358a2e0b7"
     },
@@ -248,7 +248,7 @@
         "50",
         "51"
       ],
-      "sha256": "22507c97b552e689820bc36f5e8cdc561832deed43b6d2675697f6c5246d4c49",
+      "sha256": "e5e1b25e1b977da3a1b2adfb4dc5ed878e973c1531635873b50a89b75f7d6d4c",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -259,7 +259,7 @@
       "has_custom_patches": true,
       "patch_description": "Local D-Bus EvalHelper service and macW1Y Alt+Tab switcher enhancements",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "22507c97b552e689820bc36f5e8cdc561832deed43b6d2675697f6c5246d4c49",
+      "pinned_sha256": "e5e1b25e1b977da3a1b2adfb4dc5ed878e973c1531635873b50a89b75f7d6d4c",
       "integrity": "f5219cbdadcf16d4e5f75d8d3754abe7d184d9ea3fef62fcf5fb2ec510cd91b7"
     },
     "kiwi@kemma": {

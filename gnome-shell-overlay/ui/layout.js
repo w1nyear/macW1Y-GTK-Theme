@@ -1557,6 +1557,15 @@ export const LayoutManager = GObject.registerClass({
                 if (actor) actor.opacity = 255;
             } catch (_) {}
         }
+        // Interrupted transitions can leave the inner dash offset even when
+        // its container is already at the monitor edge.
+        for (const dc of dockContainers) {
+            const dock = dc._dock || dc;
+            if (!dock.dash) continue;
+            dock.dash.translation_x = 0;
+            dock.dash.translation_y = 0;
+            if (dock._slider) dock._slider.slide_x = 1;
+        }
         if (this.panelBox) this.panelBox.translation_y = 0;
         this._macDockRevealActive = false;
         try { global._liquidGlassDockSync?.(); } catch (_) {}
