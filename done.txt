@@ -7666,3 +7666,9 @@ Task #938:
    - `bin/mac-update-checker`: робочі файли перенесено з фіксованого `/tmp` у user cache, пошук `install.sh` зроблено рекурсивним із відсіканням symlink-файлів.
    - `install.sh`: видалено не-ASCII символи; перевірка кирилиці повертає 0 збігів.
    - **Перевірка**: `bash -n` PASS, AST-перевірка 7 Python-файлів PASS, `mac-extension-guard` 21/21 PASS, `mac-i18n-verify` PASS, анімації 12/12 PASS. Повний unittest має 3 відомі portability failures і 2 environment/missing-file errors; системний root-sync заблокований `no new privileges`.
+1124. [20.12.2026] Підготовка оновлення macW1Y 0.10.1 та виправлення GitHub updater:
+   - Проєктні version/info/README/lock та CLI fallback-значення оновлено до `0.10.1`.
+   - Встановлену macW1Y на цьому ПК не оновлено: локальні version-маркери залишено `0.8.1`.
+   - `bin/mac-update-checker`: GitHub tag нормалізується для форматів `0.10.1`, `v0.10.1`, `macW1Y-0.10.1`; вибирається власний завантажений asset `.tar.gz`/`.zip` з пріоритетом назви `macW1Y`, а `source-code` відкидається.
+   - Перевірка updater з релізом `v0.10.1` і власним `macW1Y-0.10.1.tar.gz`: PASS; shell syntax, extension guard 21/21 та i18n: PASS.
+   - Синхронізація системного `/usr/local/bin/mac-update-checker` заблокована обмеженням `no new privileges`; файл проєкту оновлено.

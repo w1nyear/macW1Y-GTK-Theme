@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 #  macW1Y Transformation Modpack (macW1Y Release)
-#  Installer & Maintenance System - Version 0.10
+#  Installer & Maintenance System - Version 0.10.1
 # ==============================================================================
 
 set -e
@@ -45,7 +45,7 @@ get_project_version() {
             fi
         fi
     done
-    echo "0.10"
+    echo "0.10.1"
 }
 NEW_VERSION="$(get_project_version)"
 

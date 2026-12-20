@@ -479,7 +479,7 @@ def detect_macw1y_version() -> str:
                     return ver
             except Exception:
                 pass
-    return "0.10"
+    return "0.10.1"
 
 
 def find_windows_assets_dir() -> Path | None:

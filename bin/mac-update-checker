@@ -50,6 +50,17 @@ def parse_ver(s: str) -> tuple:
     return tuple(int(x) for x in nums)
 
 
+def release_version(tag: str) -> tuple:
+    """Return the numeric version represented by a GitHub release tag.
+
+    Releases are commonly tagged as ``0.10.1``, ``v0.10.1`` or
+    ``macW1Y-0.10.1``.  The updater must compare the version, not the exact
+    spelling of the tag.
+    """
+    match = re.search(r"(?<!\d)(\d+(?:\.\d+){1,})(?!\d)", str(tag or ""))
+    return parse_ver(match.group(1)) if match else (0,)
+
+
 def bump_patch_version(ver: str) -> str:
     parts = [int(x) for x in re.findall(r"\d+", ver.strip())]
     if not parts:
@@ -67,7 +78,7 @@ def get_installed_version() -> str:
             txt = p.read_text(encoding="utf-8").strip()
             if txt:
                 return txt
-    return "0.10"
+    return "0.8.1"
 
 
 def get_lang() -> str:
@@ -262,6 +273,7 @@ def fetch_full_details() -> dict:
         "icon_path": str(LOCAL_ICON_FALLBACK) if LOCAL_ICON_FALLBACK.is_file() else "",
         "archive_size": "",
         "archive_url": "",
+        "archive_name": "",
         "latest_body": "",
         "older_releases": [],
         "images": {},
@@ -300,9 +312,9 @@ def fetch_full_details() -> dict:
                 if rel.get("draft") or rel.get("prerelease"):
                     continue
                 tag = str(rel.get("tag_name") or "").strip()
-                if not re.fullmatch(r"\d+(?:\.\d+)*", tag):
+                vt = release_version(tag)
+                if vt == (0,):
                     continue
-                vt = parse_ver(tag)
                 if v_inst < vt <= v_lat:
                     matched.append((vt, tag, rel))
             matched.sort(key=lambda x: x[0])
@@ -310,15 +322,32 @@ def fetch_full_details() -> dict:
             all_images = {}
             if matched:
                 _, top_tag, top_rel = matched[-1]
-                details["latest"] = top_tag if parse_ver(top_tag) >= v_lat else latest
+                details["latest"] = ".".join(str(part) for part in release_version(top_tag))
                 body = str(top_rel.get("body") or "").strip()
                 details["latest_body"] = body
                 all_images.update(download_md_images(body))
 
                 assets = top_rel.get("assets") or []
-                if assets:
-                    details["archive_size"] = format_bytes(int(assets[0].get("size") or 0))
-                    details["archive_url"] = str(assets[0].get("browser_download_url") or "")
+                # Only use an uploaded project archive.  GitHub's generated
+                # source archives are not release assets and must never be
+                # inferred from zipball_url/tarball_url.
+                archive_candidates = [
+                    asset for asset in assets
+                    if str(asset.get("name") or "").lower().endswith((".tar.gz", ".tgz", ".zip"))
+                    and str(asset.get("browser_download_url") or "").startswith("https://")
+                    and not re.search(r"(?:^|[-_ ])source(?:[-_ ]|$)", str(asset.get("name") or "").lower())
+                ]
+                archive_candidates.sort(
+                    key=lambda asset: ("macw1y" not in str(asset.get("name") or "").lower(),
+                                      str(asset.get("name") or "").lower())
+                )
+                archive_asset = archive_candidates[0] if archive_candidates else None
+                if archive_asset:
+                    details["archive_size"] = format_bytes(int(archive_asset.get("size") or 0))
+                    details["archive_url"] = str(archive_asset.get("browser_download_url") or "")
+                    details["archive_name"] = str(archive_asset.get("name") or "")
+                else:
+                    details["error"] = "GitHub release has no uploaded .tar.gz or .zip project archive"
 
                 for _, old_tag, old_rel in matched[:-1]:
                     old_body = str(old_rel.get("body") or "").strip()
@@ -390,7 +419,7 @@ def download_and_prepare() -> int:
         except Exception:
             pass
 
-    latest = str(details.get("latest") or "0.10")
+    latest = str(details.get("latest") or "0.10.1")
     is_fake = bool(details.get("fake")) or (read_fake_update() is not None)
 
     if is_fake:
@@ -431,7 +460,8 @@ def download_and_prepare() -> int:
         if WORK_DIR.exists():
             shutil.rmtree(WORK_DIR, ignore_errors=True)
         WORK_DIR.mkdir(parents=True, exist_ok=True)
-        ext = ".zip" if url.lower().endswith(".zip") else ".tar.gz"
+        archive_name = str(details.get("archive_name") or url).lower()
+        ext = ".zip" if archive_name.endswith(".zip") else ".tar.gz"
         archive_path = WORK_DIR / f"macW1Y-{latest}{ext}"
         extract_dir = WORK_DIR / "extracted"
         extract_dir.mkdir(parents=True, exist_ok=True)
@@ -506,7 +536,7 @@ def reboot_and_install() -> int:
         except Exception:
             pass
     is_fake = bool(details.get("fake")) or (read_fake_update() is not None)
-    latest = str(details.get("latest") or "0.10")
+    latest = str(details.get("latest") or "0.10.1")
     lang = get_lang()
     payload = {
         "fake": is_fake,
