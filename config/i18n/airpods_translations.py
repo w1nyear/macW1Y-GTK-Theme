@@ -28,8 +28,21 @@ LABELS = {
 }
 KEYS = ("airpods_listening", "airpods_transparency", "airpods_adaptive",
         "airpods_noise_cancellation", "airpods_conversation")
+EXTRA_KEYS = ("airpods_spatial", "airpods_fixed", "airpods_head_tracked",
+              "airpods_stereo", "airpods_settings", "airpods_adaptive_level", "airpods_output")
+EXTRA_LABELS = {
+    "en": ("Spatialise Stereo", "Fixed", "Head Tracked", "Stereo", "AirPods Settings…", "Adaptive noise level"),
+    "uk": ("Просторове стерео", "Фіксоване", "Відстеження голови", "Стерео", "Параметри AirPods…", "Рівень адаптивного шумозаглушення"),
+    "de": ("Räumliches Stereo", "Fest", "Kopfverfolgung", "Stereo", "AirPods-Einstellungen…", "Adaptiver Geräuschpegel"),
+    "fr": ("Stéréo spatialisée", "Fixe", "Suivi de la tête", "Stéréo", "Réglages AirPods…", "Niveau de bruit adaptatif"),
+    "es": ("Estéreo espacial", "Fijo", "Seguimiento de cabeza", "Estéreo", "Ajustes de AirPods…", "Nivel de ruido adaptativo"),
+    "ru": ("Пространственное стерео", "Фиксированное", "Отслеживание головы", "Стерео", "Настройки AirPods…", "Уровень адаптивного шума"),
+}
 
 
 def add_airpods_translations(translations):
     for locale, dictionary in translations.items():
         dictionary.update(zip(KEYS, LABELS.get(locale, LABELS["en"])))
+        dictionary.update(zip(EXTRA_KEYS, (*EXTRA_LABELS.get(locale, EXTRA_LABELS["en"]), {
+            "uk": "Вивід", "de": "Ausgabe", "fr": "Sortie", "es": "Salida", "ru": "Вывод",
+        }.get(locale, "Output"))))

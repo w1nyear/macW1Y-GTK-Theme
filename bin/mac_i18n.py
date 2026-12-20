@@ -841,7 +841,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "af": {
         "about": "Oor hierdie stelsel",
@@ -1676,7 +1683,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "ak": {
         "about": "Fa Efa Eyi Ho",
@@ -2511,7 +2525,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "am": {
         "about": "ስለዚህ ሲስተም",
@@ -3346,7 +3367,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "ar": {
         "about": "حول هذا النظام",
@@ -4181,7 +4209,14 @@ TRANSLATIONS = {
         "airpods_transparency": "الشفافية",
         "airpods_adaptive": "تكيفي",
         "airpods_noise_cancellation": "إلغاء الضوضاء",
-        "airpods_conversation": "اكتشاف المحادثة"
+        "airpods_conversation": "اكتشاف المحادثة",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "as": {
         "about": "এই ব্যৱস্থাৰ বিষয়ে",
@@ -5016,7 +5051,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "ast": {
         "about": "Tocante a esti sistema",
@@ -5851,7 +5893,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "awa": {
         "about": "इ सिस्टम के बारे मा",
@@ -6686,7 +6735,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "ay": {
         "about": "Aka sistema tuqita",
@@ -7521,7 +7577,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "az": {
         "about": "Bu sistem haqqında",
@@ -8356,7 +8419,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "ba": {
         "about": "Был система тураһында",
@@ -9191,7 +9261,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "be": {
         "about": "Пра гэтую сістэму",
@@ -10026,7 +10103,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "bg": {
         "about": "Относно тази система",
@@ -10861,7 +10945,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "bho": {
         "about": "एह सिस्टम के बारे में",
@@ -11696,7 +11787,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "bn": {
         "about": "এই সিস্টেম সম্পর্কে",
@@ -12531,7 +12629,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "cjy": {
         "about": "关于这台电脑",
@@ -13366,7 +13471,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "cs": {
         "about": "O tomto systému",
@@ -14201,7 +14313,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Propustnost",
         "airpods_adaptive": "Adaptivní",
         "airpods_noise_cancellation": "Potlačení hluku",
-        "airpods_conversation": "Rozpoznání konverzace"
+        "airpods_conversation": "Rozpoznání konverzace",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "de": {
         "about": "Über dieses System",
@@ -15036,7 +15155,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparenz",
         "airpods_adaptive": "Adaptiv",
         "airpods_noise_cancellation": "Geräuschunterdrückung",
-        "airpods_conversation": "Konversationserkennung"
+        "airpods_conversation": "Konversationserkennung",
+        "airpods_spatial": "Räumliches Stereo",
+        "airpods_fixed": "Fest",
+        "airpods_head_tracked": "Kopfverfolgung",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods-Einstellungen…",
+        "airpods_adaptive_level": "Adaptiver Geräuschpegel",
+        "airpods_output": "Ausgabe"
     },
     "en": {
         "about": "About",
@@ -15871,7 +15997,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "es": {
         "about": "Acerca de este sistema",
@@ -16706,7 +16839,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparencia",
         "airpods_adaptive": "Adaptativo",
         "airpods_noise_cancellation": "Cancelación de ruido",
-        "airpods_conversation": "Detección de conversación"
+        "airpods_conversation": "Detección de conversación",
+        "airpods_spatial": "Estéreo espacial",
+        "airpods_fixed": "Fijo",
+        "airpods_head_tracked": "Seguimiento de cabeza",
+        "airpods_stereo": "Estéreo",
+        "airpods_settings": "Ajustes de AirPods…",
+        "airpods_adaptive_level": "Nivel de ruido adaptativo",
+        "airpods_output": "Salida"
     },
     "et": {
         "about": "Teave süsteemi kohta",
@@ -17541,7 +17681,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "fa": {
         "about": "درباره این سیستم",
@@ -18376,7 +18523,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "fr": {
         "about": "À propos de ce système",
@@ -19211,7 +19365,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparence",
         "airpods_adaptive": "Adaptatif",
         "airpods_noise_cancellation": "Réduction du bruit",
-        "airpods_conversation": "Détection des conversations"
+        "airpods_conversation": "Détection des conversations",
+        "airpods_spatial": "Stéréo spatialisée",
+        "airpods_fixed": "Fixe",
+        "airpods_head_tracked": "Suivi de la tête",
+        "airpods_stereo": "Stéréo",
+        "airpods_settings": "Réglages AirPods…",
+        "airpods_adaptive_level": "Niveau de bruit adaptatif",
+        "airpods_output": "Sortie"
     },
     "gan": {
         "about": "关于箇台电脑",
@@ -20046,7 +20207,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "hak": {
         "about": "關於這台 Mac",
@@ -20881,7 +21049,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "he": {
         "about": "אודות מערכת זו",
@@ -21716,7 +21891,14 @@ TRANSLATIONS = {
         "airpods_transparency": "שקיפות",
         "airpods_adaptive": "מסתגל",
         "airpods_noise_cancellation": "ביטול רעשים",
-        "airpods_conversation": "זיהוי שיחה"
+        "airpods_conversation": "זיהוי שיחה",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "hi": {
         "about": "इस सिस्टम के बारे में",
@@ -22551,7 +22733,14 @@ TRANSLATIONS = {
         "airpods_transparency": "पारदर्शिता",
         "airpods_adaptive": "अनुकूली",
         "airpods_noise_cancellation": "शोर रद्द करना",
-        "airpods_conversation": "बातचीत का पता लगाना"
+        "airpods_conversation": "बातचीत का पता लगाना",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "hne": {
         "about": "ये सिस्टम के बारे में",
@@ -23386,7 +23575,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "hr": {
         "about": "O ovom sustavu",
@@ -24221,7 +24417,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "hsn": {
         "about": "关于这台电脑",
@@ -25056,7 +25259,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "hu": {
         "about": "Névjegy",
@@ -25891,7 +26101,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "it": {
         "about": "Informazioni su questo sistema",
@@ -26726,7 +26943,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Trasparenza",
         "airpods_adaptive": "Adattivo",
         "airpods_noise_cancellation": "Cancellazione rumore",
-        "airpods_conversation": "Rilevamento conversazione"
+        "airpods_conversation": "Rilevamento conversazione",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "ja": {
         "about": "このMacについて",
@@ -27561,7 +27785,14 @@ TRANSLATIONS = {
         "airpods_transparency": "外部音取り込み",
         "airpods_adaptive": "適応型",
         "airpods_noise_cancellation": "ノイズキャンセリング",
-        "airpods_conversation": "会話感知"
+        "airpods_conversation": "会話感知",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "ko": {
         "about": "이 Mac에 관하여",
@@ -28396,7 +28627,14 @@ TRANSLATIONS = {
         "airpods_transparency": "주변음 허용",
         "airpods_adaptive": "적응형",
         "airpods_noise_cancellation": "노이즈 캔슬링",
-        "airpods_conversation": "대화 인지"
+        "airpods_conversation": "대화 인지",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "lt": {
         "about": "Apie sistemą",
@@ -29231,7 +29469,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "lv": {
         "about": "Par sistēmu",
@@ -30066,7 +30311,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "mag": {
         "about": "एह सिस्टम के बारे में",
@@ -30901,7 +31153,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "mwr": {
         "about": "इण सिस्टम रै बारै में",
@@ -31736,7 +31995,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "nan": {
         "about": "關於這台 Mac",
@@ -32571,7 +32837,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "nl": {
         "about": "Over dit systeem",
@@ -33406,7 +33679,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparantie",
         "airpods_adaptive": "Adaptief",
         "airpods_noise_cancellation": "Ruisonderdrukking",
-        "airpods_conversation": "Gespreksdetectie"
+        "airpods_conversation": "Gespreksdetectie",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "om": {
         "about": "Waa'ee Sirna Kanaa",
@@ -34241,7 +34521,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "pcm": {
         "about": "About Dis System",
@@ -35076,7 +35363,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "pl": {
         "about": "O tym systemie",
@@ -35911,7 +36205,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Kontakt z otoczeniem",
         "airpods_adaptive": "Adaptacyjny",
         "airpods_noise_cancellation": "Redukcja hałasu",
-        "airpods_conversation": "Wykrywanie rozmowy"
+        "airpods_conversation": "Wykrywanie rozmowy",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "pt": {
         "about": "Acerca deste sistema",
@@ -36746,7 +37047,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparência",
         "airpods_adaptive": "Adaptativo",
         "airpods_noise_cancellation": "Cancelamento de ruído",
-        "airpods_conversation": "Detecção de conversa"
+        "airpods_conversation": "Detecção de conversa",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "ro": {
         "about": "Despre acest sistem",
@@ -37581,7 +37889,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparență",
         "airpods_adaptive": "Adaptiv",
         "airpods_noise_cancellation": "Anulare a zgomotului",
-        "airpods_conversation": "Detectarea conversației"
+        "airpods_conversation": "Detectarea conversației",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "ru": {
         "about": "Об этой системе",
@@ -38416,7 +38731,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Прозрачность",
         "airpods_adaptive": "Адаптивный",
         "airpods_noise_cancellation": "Шумоподавление",
-        "airpods_conversation": "Распознавание разговора"
+        "airpods_conversation": "Распознавание разговора",
+        "airpods_spatial": "Пространственное стерео",
+        "airpods_fixed": "Фиксированное",
+        "airpods_head_tracked": "Отслеживание головы",
+        "airpods_stereo": "Стерео",
+        "airpods_settings": "Настройки AirPods…",
+        "airpods_adaptive_level": "Уровень адаптивного шума",
+        "airpods_output": "Вывод"
     },
     "sk": {
         "about": "O tomto systéme",
@@ -39251,7 +39573,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "skr": {
         "about": "سسٹم بارے",
@@ -40086,7 +40415,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "sl": {
         "about": "O tem sistemu",
@@ -40921,7 +41257,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "sr": {
         "about": "О овом систему",
@@ -41756,7 +42099,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "th": {
         "about": "เกี่ยวกับระบบนี้",
@@ -42591,7 +42941,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "tr": {
         "about": "Bu Sistem Hakkında",
@@ -43426,7 +43783,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Şeffaflık",
         "airpods_adaptive": "Uyarlanabilir",
         "airpods_noise_cancellation": "Gürültü Engelleme",
-        "airpods_conversation": "Sohbet Algılama"
+        "airpods_conversation": "Sohbet Algılama",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "uk": {
         "about": "Про систему",
@@ -44261,7 +44625,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Прозорість",
         "airpods_adaptive": "Адаптивний",
         "airpods_noise_cancellation": "Шумозаглушення",
-        "airpods_conversation": "Розпізнавання розмови"
+        "airpods_conversation": "Розпізнавання розмови",
+        "airpods_spatial": "Просторове стерео",
+        "airpods_fixed": "Фіксоване",
+        "airpods_head_tracked": "Відстеження голови",
+        "airpods_stereo": "Стерео",
+        "airpods_settings": "Параметри AirPods…",
+        "airpods_adaptive_level": "Рівень адаптивного шумозаглушення",
+        "airpods_output": "Вивід"
     },
     "vi": {
         "about": "Giới thiệu về hệ thống",
@@ -45096,7 +45467,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Xuyên âm",
         "airpods_adaptive": "Thích ứng",
         "airpods_noise_cancellation": "Khử tiếng ồn",
-        "airpods_conversation": "Nhận biết hội thoại"
+        "airpods_conversation": "Nhận biết hội thoại",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "wuu": {
         "about": "关于本台电脑",
@@ -45931,7 +46309,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "yue": {
         "about": "關於呢部 Mac",
@@ -46766,7 +47151,14 @@ TRANSLATIONS = {
         "airpods_transparency": "Transparency",
         "airpods_adaptive": "Adaptive",
         "airpods_noise_cancellation": "Noise Cancellation",
-        "airpods_conversation": "Conversation Awareness"
+        "airpods_conversation": "Conversation Awareness",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "zh": {
         "about": "关于本机",
@@ -47601,7 +47993,14 @@ TRANSLATIONS = {
         "airpods_transparency": "通透模式",
         "airpods_adaptive": "自适应",
         "airpods_noise_cancellation": "降噪",
-        "airpods_conversation": "对话感知"
+        "airpods_conversation": "对话感知",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     },
     "zh_tw": {
         "about": "關於這台 Mac",
@@ -48436,7 +48835,14 @@ TRANSLATIONS = {
         "airpods_transparency": "通透模式",
         "airpods_adaptive": "適應性",
         "airpods_noise_cancellation": "主動降噪",
-        "airpods_conversation": "對話感知"
+        "airpods_conversation": "對話感知",
+        "airpods_spatial": "Spatialise Stereo",
+        "airpods_fixed": "Fixed",
+        "airpods_head_tracked": "Head Tracked",
+        "airpods_stereo": "Stereo",
+        "airpods_settings": "AirPods Settings…",
+        "airpods_adaptive_level": "Adaptive noise level",
+        "airpods_output": "Output"
     }
 }
 

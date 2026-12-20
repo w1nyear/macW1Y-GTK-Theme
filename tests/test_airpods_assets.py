@@ -1,0 +1,34 @@
+import json
+import re
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+EXT = ROOT / "extensions/eval-helper@mactheme"
+
+
+class AirPodsAssetsTests(unittest.TestCase):
+    def test_referenced_icons_are_valid_svg(self):
+        source = (EXT / "macAirPods.js").read_text()
+        names = set(re.findall(r"'(airpods-[a-z-]+)'", source))
+        self.assertTrue(names)
+        for name in names:
+            with self.subTest(name=name):
+                root = ET.parse(EXT / "icons" / f"{name}.svg").getroot()
+                self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+                self.assertIn("viewBox", root.attrib)
+
+    def test_airpods_labels_exist_in_every_dictionary(self):
+        translations = json.loads((ROOT / "config/i18n/translations.json").read_text())
+        for locale, labels in translations.items():
+            with self.subTest(locale=locale):
+                for key in ("airpods_listening", "airpods_spatial", "airpods_output",
+                            "airpods_conversation", "airpods_adaptive_level"):
+                    self.assertTrue(labels.get(key))
+
+    def test_menu_has_a_scoped_background(self):
+        css = (EXT / "stylesheet.css").read_text()
+        self.assertIn(".mac-airpods-menu .mac-airpods-content.popup-menu-content", css)
+        self.assertIn("background:", css)

@@ -78,6 +78,7 @@ export class PanelMenuManager {
               const reserved = new Set([
                 (Main.panel.statusArea as any).dateMenu?.menu,
                 (Main.panel.statusArea as any).quickSettings?.menu,
+                (Main.panel.statusArea as any)['macw1y-airpods']?.menu,
               ]);
               if (!reserved.has(this)) {
                 const mgr = new UIManager(
@@ -143,7 +144,8 @@ export class PanelMenuManager {
     const detected: string[] = [];
     const disabled = new Set(this._settings.get_strv('disabled-extra-menus'));
     const enabled = this._settings.get_boolean('enable-extra-menu-glass');
-    const reserved = new Set([panel.statusArea.dateMenu?.menu, panel.statusArea.quickSettings?.menu]);
+    const reserved = new Set([panel.statusArea.dateMenu?.menu, panel.statusArea.quickSettings?.menu,
+      (panel.statusArea as any)['macw1y-airpods']?.menu]);
 
     for (const [name, button] of Object.entries<any>(panel.statusArea)) {
       if (!button || !panel.contains(button.container ?? button)) continue;

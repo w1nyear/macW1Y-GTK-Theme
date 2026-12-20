@@ -1,0 +1,83 @@
+/* AirPods sound panel */
+.mac-airpods-menu {
+  -arrow-rise: 0px;
+  -arrow-base: 0px;
+  -arrow-border-width: 0px;
+  -arrow-background-color: transparent;
+  background-color: transparent;
+}
+.mac-airpods-menu .mac-airpods-content.popup-menu-content {
+  min-width: 310px !important;
+  max-width: 310px !important;
+  padding: 10px 12px;
+  spacing: 0px;
+  border: 1px solid rgba(100, 85, 75, 0.22) !important;
+  border-radius: 18px !important;
+  background: rgba(239, 232, 225, 0.97) !important;
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.25) !important;
+  color: #24211f;
+}
+.mac-airpods-content .popup-menu-item {
+  padding: 0px;
+  margin: 0px;
+  spacing: 7px;
+  border: none;
+  border-radius: 6px;
+  color: #24211f;
+  font-size: 13px;
+}
+.mac-airpods-content .mac-airpods-heading {
+  min-height: 28px;
+  padding: 0px 3px;
+}
+.mac-airpods-content .mac-airpods-title {
+  font-size: 15px;
+  font-weight: bold;
+  color: #24211f;
+}
+.mac-airpods-content .mac-airpods-caption {
+  font-size: 12px;
+  font-weight: normal;
+  color: #69625d;
+}
+.mac-airpods-content .mac-airpods-label {
+  font-size: 13px;
+  color: #24211f;
+}
+.mac-airpods-content .mac-airpods-rule {
+  min-height: 1px;
+  margin: 5px 0px;
+  padding: 0px;
+  background-color: rgba(85, 73, 65, 0.20);
+  border-radius: 0px;
+}
+.mac-airpods-content .mac-airpods-slider-row {
+  min-height: 29px;
+  padding: 0px 3px;
+}
+.mac-airpods-content .mac-airpods-slider {
+  color: #ffffff;
+  -slider-handle-radius: 7px;
+  -barlevel-height: 4px;
+  -barlevel-background-color: #c6beb8;
+  -barlevel-active-background-color: #087fff;
+  -barlevel-overdrive-color: #087fff;
+}
+.mac-airpods-content .mac-airpods-device {
+  min-height: 34px;
+  padding: 2px 4px;
+}
+.mac-airpods-content .mac-airpods-option {
+  min-height: 26px;
+  padding: 0px 5px;
+}
+.mac-airpods-content .mac-airpods-footer {
+  min-height: 25px;
+  padding: 0px 4px;
+}
+.mac-airpods-content .mac-airpods-device:selected,
+.mac-airpods-content .mac-airpods-option:selected,
+.mac-airpods-content .mac-airpods-footer:selected {
+  background-color: rgba(70, 60, 50, 0.11);
+  color: #24211f;
+}

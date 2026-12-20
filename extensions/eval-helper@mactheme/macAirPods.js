@@ -3,6 +3,8 @@ import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Gvc from 'gi://Gvc';
 import St from 'gi://St';
+import Clutter from 'gi://Clutter';
+import Pango from 'gi://Pango';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
@@ -23,7 +25,7 @@ const unpack = value => {
 const PODS = 'io.github.Explor3Universe.LinuxPods';
 const PODS_PATH = '/io/github/Explor3Universe/LinuxPods';
 const PODS_IFACE = PODS + '.Manager';
-const properties = ['Connected', 'BluetoothAddress', 'NoiseControlMode',
+const properties = ['Connected', 'BluetoothAddress', 'NoiseControlMode', 'AdaptiveNoiseLevel',
     'ConversationalAwareness', 'LeftBatteryAvailable', 'LeftBatteryLevel',
     'RightBatteryAvailable', 'RightBatteryLevel', 'CaseBatteryAvailable',
     'CaseBatteryLevel', 'HeadsetBatteryAvailable', 'HeadsetBatteryLevel'];
@@ -33,6 +35,9 @@ class AirPodsButton extends PanelMenu.Button {
     _init(path) {
         super._init(0.5, 'AirPods');
         this._path = path;
+        this._expanded = true;
+        this.menu.actor.add_style_class_name('mac-airpods-menu');
+        this.menu.box.add_style_class_name('mac-airpods-content');
         const icon = new St.Icon({
             gicon: new Gio.FileIcon({file: Gio.File.new_for_path(path + '/icons/airpods-symbolic.svg')}),
             icon_size: 19,
@@ -176,89 +181,12 @@ class AirPodsButton extends PanelMenu.Button {
     }
 
     _populate() {
-        this.menu.removeAll();
-        const control = this._control;
-        const sink = control?.get_default_sink?.();
-        const icon = (name, size) => new St.Icon({
-            gicon: new Gio.FileIcon({file: Gio.File.new_for_path(this._path + '/icons/' + name + '.svg')}),
-            icon_size: size,
-        });
-        this.menu.addMenuItem(new PopupMenu.PopupMenuItem(t('sound', 'Sound'), {reactive: false}));
-        if (sink) {
-            const row = new PopupMenu.PopupBaseMenuItem({activate: false, can_focus: false});
-            row.add_child(new St.Icon({icon_name: 'audio-volume-high-symbolic', style_class: 'popup-menu-icon'}));
-            const normal = control.get_vol_max_norm() || 65536;
-            const volume = new Slider.Slider(Math.min(1, sink.get_volume() / normal));
-            volume.x_expand = true;
-            volume.connect('notify::value', () => {
-                sink.set_volume(Math.round(volume.value * normal));
-                sink.push_volume();
-            });
-            row.add_child(volume);
-            this.menu.addMenuItem(row);
-        }
-        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(t('audio_output', 'Output')));
-        for (const stream of control?.get_sinks?.() || []) {
-            const item = new PopupMenu.PopupMenuItem(stream.get_description() || stream.get_name());
-            if (/airpods/i.test((stream.get_description() || '') + ' ' + (stream.get_name() || '')))
-                item.insert_child_at_index(icon('airpods-color', 28), 0);
-            if (sink && stream.get_id() === sink.get_id())
-                item.setOrnament(PopupMenu.Ornament.CHECK);
-            item.connect('activate', () => control.set_default_sink(stream));
-            this.menu.addMenuItem(item);
-        }
-        for (const device of this._devices) {
-            const pods = this._pods;
-            const matches = pods && device.path.toUpperCase().endsWith('/DEV_' +
-                (pods.BluetoothAddress || '').toUpperCase().replaceAll(':', '_'));
-            const levels = matches ? ['Left', 'Right', 'Case', 'Headset']
-                .filter(part => pods[part + 'BatteryAvailable'])
-                .map(part => ({name: part === 'Left' ? 'L' : part === 'Right' ? 'R' : '',
-                    percent: pods[part + 'BatteryLevel']})) : [];
-            const battery = (levels.length ? levels : device.batteries)
-                .map(b => (b.name ? b.name + ' ' : '') + b.percent + '%').join(' · ');
-            this.menu.addMenuItem(new PopupMenu.PopupMenuItem(device.name + (battery ? '  ' + battery : ''), {reactive: false}));
-        }
-        const pods = this._pods;
-        const matches = pods && this._devices.some(device =>
-            device.path.toUpperCase().endsWith('/DEV_' +
-                (pods.BluetoothAddress || '').toUpperCase().replaceAll(':', '_')));
-        if (matches) {
-            this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(t('airpods_listening', 'Listening Mode')));
-            for (const [mode, key, fallback, image] of [
-                [2, 'airpods_transparency', 'Transparency', 'airpods-transparency'],
-                [3, 'airpods_adaptive', 'Adaptive', 'airpods-adaptive'],
-                [1, 'airpods_noise_cancellation', 'Noise Cancellation', 'airpods-noise'],
-                [0, 'off', 'Off', null],
-            ]) {
-                const item = new PopupMenu.PopupMenuItem(t(key, fallback));
-                if (image) item.insert_child_at_index(icon(image, 18), 0);
-                if (pods.NoiseControlMode === mode) item.setOrnament(PopupMenu.Ornament.CHECK);
-                item.connect('activate', () => this._setPods('SetNoiseControlMode', mode, 'i'));
-                this.menu.addMenuItem(item);
-            }
-            this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem(t('airpods_conversation', 'Conversation Awareness')));
-            const conversation = new PopupMenu.PopupSwitchMenuItem(
-                t('airpods_conversation', 'Conversation Awareness'), !!pods.ConversationalAwareness);
-            conversation.connect('toggled', (_item, enabled) =>
-                this._setPods('SetConversationalAwareness', enabled, 'b'));
-            this.menu.addMenuItem(conversation);
-        }
-        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        const bluetooth = new PopupMenu.PopupMenuItem(t('bluetooth_settings', 'Bluetooth Settings…'));
-        bluetooth.connect('activate', () => {
-            try { Gio.Subprocess.new(['gnome-control-center', 'bluetooth'], Gio.SubprocessFlags.NONE); } catch (_) {}
-        });
-        this.menu.addMenuItem(bluetooth);
-        const settings = new PopupMenu.PopupMenuItem(t('sound_settings', 'Sound Settings…'));
-        settings.connect('activate', () => {
-            try { Gio.Subprocess.new(['gnome-control-center', 'sound'], Gio.SubprocessFlags.NONE); } catch (_) {}
-        });
-        this.menu.addMenuItem(settings);
+        populateAirPodsMenu(this);
     }
 
     destroy() {
         this._destroyed = true;
+        releaseVolumeBinding(this);
         this._serial++;
         this._podsSerial++;
         if (this._pending) GLib.source_remove(this._pending);
@@ -272,6 +200,187 @@ class AirPodsButton extends PanelMenu.Button {
         super.destroy();
     }
 });
+
+function releaseVolumeBinding(button) {
+    if (!button._volumeBinding) return;
+    const [sink, ids] = button._volumeBinding;
+    for (const id of ids) sink.disconnect(id);
+    button._volumeBinding = null;
+}
+
+export function populateAirPodsMenu(button) {
+    const menu = button.menu;
+    releaseVolumeBinding(button);
+    menu.removeAll();
+    const control = button._control;
+    const sink = control?.get_default_sink?.();
+    const pods = button._pods;
+    const devices = button._devices;
+    const matches = pods && devices.some(device => device.path.toUpperCase().endsWith(
+        '/DEV_' + (pods.BluetoothAddress || '').toUpperCase().replaceAll(':', '_')));
+    const icon = (name, size = 18) => new St.Icon({
+        gicon: new Gio.FileIcon({file: Gio.File.new_for_path(button._path + '/icons/' + name + '.svg')}),
+        icon_size: size,
+        y_align: Clutter.ActorAlign.CENTER,
+    });
+    const label = (text, style = 'mac-airpods-label', expand = false) => new St.Label({
+        text, style_class: style, x_expand: expand, y_align: Clutter.ActorAlign.CENTER,
+    });
+    const row = (style, reactive = false) => {
+        const item = new PopupMenu.PopupBaseMenuItem({
+            reactive, activate: reactive, can_focus: reactive, style_class: style,
+        });
+        item._ornamentIcon.hide();
+        menu.addMenuItem(item);
+        return item;
+    };
+    const rule = () => row('mac-airpods-rule');
+    const heading = (text, unavailable = false) => {
+        const item = row('mac-airpods-heading');
+        item.add_child(label(text, 'mac-airpods-caption', true));
+        if (unavailable) item.add_child(label(t('about_unavailable', 'Unavailable'), 'mac-airpods-caption'));
+        return item;
+    };
+    const option = (text, image, selected, action) => {
+        const item = row('mac-airpods-option', !!action);
+        item.add_child(selected ? icon('airpods-check', 16) : new St.Widget({width: 16}));
+        item.add_child(image ? icon(image, 18) : new St.Widget({width: 18}));
+        item.add_child(label(text, 'mac-airpods-label', true));
+        if (action) item.connect('activate', action);
+        return item;
+    };
+    const header = row('mac-airpods-heading');
+    header.add_child(label(t('sound', 'Sound'), 'mac-airpods-title', true));
+    if (sink?.get_channel_map?.()?.get_num_channels?.() === 2) {
+        header.add_child(label(t('airpods_stereo', 'Stereo'), 'mac-airpods-caption'));
+        header.add_child(icon('airpods-music', 17));
+    }
+    if (sink) {
+        const normal = control.get_vol_max_norm() || 65536;
+        const item = row('mac-airpods-slider-row');
+        item.add_child(icon('airpods-volume', 17));
+        const readVolume = () => sink.get_is_muted?.() ? 0 : Math.min(1, sink.get_volume() / normal);
+        const slider = new Slider.Slider(readVolume());
+        slider.add_style_class_name('mac-airpods-slider');
+        slider.accessible_name = t('sound', 'Sound');
+        slider.x_expand = true;
+        let syncing = false;
+        slider.connect('notify::value', () => {
+            if (syncing) return;
+            const value = slider.value;
+            if (value > 0 && sink.get_is_muted?.()) sink.change_is_muted(false);
+            sink.set_volume(Math.round(value * normal));
+            sink.push_volume();
+        });
+        if (sink.connect) {
+            const sync = () => {
+                syncing = true;
+                slider.value = readVolume();
+                syncing = false;
+            };
+            const volumeId = sink.connect('notify::volume', sync);
+            const muteId = sink.connect('notify::is-muted', sync);
+            button._volumeBinding = [sink, [volumeId, muteId]];
+        }
+        item.add_child(slider);
+        item.add_child(icon('airpods-volume-high', 19));
+        if (matches && pods.NoiseControlMode === 3 && Number.isFinite(pods.AdaptiveNoiseLevel)) {
+            const adaptive = row('mac-airpods-slider-row');
+            adaptive.add_child(icon('airpods-adaptive', 17));
+            const level = new Slider.Slider(Math.max(0, Math.min(1, pods.AdaptiveNoiseLevel / 100)));
+            level.add_style_class_name('mac-airpods-slider');
+            level.x_expand = true;
+            level.accessible_name = t('airpods_adaptive_level', 'Adaptive noise level');
+            level.connect('drag-end', () => button._setPods('SetAdaptiveNoiseLevel', Math.round(level.value * 100), 'i'));
+            adaptive.add_child(level);
+        }
+    }
+    rule();
+    heading(t('airpods_output', 'Output'));
+    let shownPods = false;
+    for (const stream of control?.get_sinks?.() || []) {
+        const name = stream.get_description() || stream.get_name();
+        const isPods = /airpods/i.test(name + ' ' + (stream.get_name() || ''));
+        if (!isPods && /HDMI|DisplayPort/i.test(name) && stream.get_id() !== sink?.get_id()) continue;
+        const item = row('mac-airpods-device', true);
+        item.add_child(icon(isPods ? 'airpods-color' : 'airpods-computer', 27));
+        const text = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        const nameLabel = label(name);
+        nameLabel.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
+        text.add_child(nameLabel);
+        if (isPods) {
+            shownPods = true;
+            const levels = matches ? ['Left', 'Right', 'Case', 'Headset']
+                .filter(part => pods[part + 'BatteryAvailable'])
+                .map(part => pods[part + 'BatteryLevel'] + '%') : [];
+            const battery = levels.length ? levels.join('  ·  ') :
+                devices.flatMap(device => device.batteries.map(b => b.percent + '%')).join('  ·  ');
+            if (battery) text.add_child(label(battery, 'mac-airpods-caption'));
+        }
+        item.add_child(text);
+        if (isPods) {
+            item.add_child(icon(button._expanded ? 'airpods-chevron-down' : 'airpods-chevron-right', 16));
+            // Keep the menu open while expanding the device controls.
+            item.activate = () => {
+                if (stream.get_id() !== sink?.get_id()) {
+                    button._expanded = true;
+                    control.set_default_sink(stream);
+                } else {
+                    button._expanded = !button._expanded;
+                }
+                button._populate();
+            };
+        } else {
+            item.connect('activate', () => control.set_default_sink(stream));
+        }
+    }
+    if (!shownPods) {
+        for (const device of devices) {
+            const item = row('mac-airpods-device');
+            item.add_child(icon('airpods-color', 27));
+            item.add_child(label(device.name));
+        }
+    }
+    if (button._expanded) {
+        rule();
+        heading(t('airpods_listening', 'Listening Mode'), !matches);
+        for (const [mode, key, fallback, image] of [
+            [2, 'airpods_transparency', 'Transparency', 'airpods-transparency'],
+            [3, 'airpods_adaptive', 'Adaptive', 'airpods-adaptive'],
+            [1, 'airpods_noise_cancellation', 'Noise Cancellation', 'airpods-noise'],
+        ]) {
+            option(t(key, fallback), image, !!matches && pods.NoiseControlMode === mode,
+                matches ? () => button._setPods('SetNoiseControlMode', mode, 'i') : null);
+        }
+        if (matches && pods.NoiseControlMode === 0)
+            option(t('off', 'Off'), null, true, () => button._setPods('SetNoiseControlMode', 0, 'i'));
+        rule();
+        heading(t('airpods_spatial', 'Spatialise Stereo'), true);
+        for (const [key, fallback, image] of [
+            ['off', 'Off', 'airpods-spatial'],
+            ['airpods_fixed', 'Fixed', 'airpods-spatial'],
+            ['airpods_head_tracked', 'Head Tracked', 'airpods-head'],
+        ])
+            option(t(key, fallback), image, false, null);
+        rule();
+        heading(t('airpods_conversation', 'Conversation Awareness'), !matches);
+        for (const enabled of [false, true])
+            option(t(enabled ? 'on' : 'off', enabled ? 'On' : 'Off'), 'airpods-conversation',
+                !!matches && pods.ConversationalAwareness === enabled,
+                matches ? () => button._setPods('SetConversationalAwareness', enabled, 'b') : null);
+    }
+    rule();
+    for (const [title, page] of [
+        [t('airpods_settings', 'AirPods Settings…'), 'bluetooth'],
+        [t('sound_settings', 'Sound Settings…'), 'sound'],
+    ]) {
+        const item = row('mac-airpods-footer', true);
+        item.add_child(label(title, 'mac-airpods-label', true));
+        item.connect('activate', () => {
+            try { Gio.Subprocess.new(['gnome-control-center', page], Gio.SubprocessFlags.NONE); } catch (_) {}
+        });
+    }
+}
 
 export function installAirPods(path) {
     const button = new AirPodsButton(path);
