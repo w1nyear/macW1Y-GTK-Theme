@@ -4621,12 +4621,12 @@ void main() {
                         let stableSince = 0;
                         while (GLib.get_monotonic_time() < deadline) {
                             const now = GLib.get_monotonic_time();
-                            const enabled = uuid => Main.extensionManager?.lookup(uuid)?.state === 1;
+                            const enabled = uuid => Main.extensionManager?._enabledExtensions?.includes(uuid) || Main.extensionManager?.lookup(uuid)?.state === 1;
                             const children = lm.uiGroup.get_children();
                             const windows = global.window_group?.get_children() ?? [];
                             const ready = lm.panelBox &&
                                 (!enabled('dash2dock-motion@unmade.space') || children.some(c => c.name === 'dashtodockContainer' && c.height > 0)) &&
-                                (!enabled('desktop-widgets@r3nhick') || [...windows, ...(lm._backgroundGroup?.get_children() ?? [])].some(c => c.has_style_class_name?.('widget-layer'))) &&
+                                (!enabled('desktop-widgets@r3nhick') || [...windows, ...(lm._backgroundGroup?.get_children() ?? [])].some(c => c.has_style_class_name?.('widget-layer') && c.get_children().length > 0)) &&
                                 (!enabled('ding@rastersoft.com') || windows.some(c => c.meta_window?.get_title?.()?.startsWith('Desktop Icons')));
                             if (!ready) stableSince = 0;
                             else if (!stableSince) stableSince = now;
@@ -4674,6 +4674,7 @@ void main() {
 
                         const DURATION = 620;
                         const MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
+                        lm._macRevealStarted = true;
 
                         const desktopIcons = global.window_group?.get_children().filter(actor =>
                             actor.meta_window?.get_title?.()?.startsWith('Desktop Icons')) ?? [];
@@ -4852,6 +4853,7 @@ void main() {
                             return GLib.SOURCE_REMOVE;
                         }));
                         lm._macStartupRevealActive = false;
+                        lm._macRevealStarted = false;
                         lm._startingUp = false;
                         try { lm.emit?.('startup-complete'); } catch (_) {}
                     })();
@@ -5594,7 +5596,7 @@ void main() {
                         const wType = win ? win.get_window_type() : (actor?._windowType ?? -1);
                         if (win?.get_title?.()?.startsWith('Desktop Icons')) {
                             actor.remove_all_transitions();
-                            if (Main.layoutManager._startingUp || Main.layoutManager._macStartupRevealActive) {
+                            if (!Main.layoutManager._macRevealStarted && (Main.layoutManager._startingUp || Main.layoutManager._macStartupRevealActive)) {
                                 actor.opacity = 0;
                                 actor.show();
                                 this._mapWindowDone(shellwm, actor);
