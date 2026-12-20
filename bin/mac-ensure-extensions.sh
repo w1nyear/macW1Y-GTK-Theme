@@ -77,18 +77,10 @@ done
 # one by one from autostart: that creates a visible cascade of panel, glass,
 # dock and desktop actors after GNOME Shell has already started drawing.
 
-# Ensure bloat remains disabled
-BLOAT_EXTS=(
-    "snapd-prompting@canonical.com"
-    "snapd-search-provider@canonical.com"
-    "web-search-provider@ubuntu.com"
-    "tiling-assistant@ubuntu.com"
-    "ubuntu-dock@ubuntu.com"
-    "dash-to-dock@micxgx.gmail.com"
-)
-for ext in "${BLOAT_EXTS[@]}"; do
-    LD_PRELOAD= gnome-extensions disable "$ext" 2>/dev/null || true
-done
+# Do not call `gnome-extensions` during session startup. Those D-Bus calls can
+# block while GNOME Shell is still initializing and add 20+ seconds to login.
+# The installer persists the unwanted-extension state; repair is intentionally
+# left to an explicit maintenance run instead of the autostart path.
 
 # Ensure bookmarks and favorite-apps in background so startup dock does not flicker/rebuild Trash twice
 (
