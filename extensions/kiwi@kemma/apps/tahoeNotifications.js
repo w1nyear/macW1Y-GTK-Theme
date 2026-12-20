@@ -57,6 +57,7 @@ let glassForceRefresh = null;
 let addGlassWakeListener = null;
 let removeGlassWakeListener = null;
 let isActorNearGlass = null;
+let queueGlassRedraw = () => {};
 
 const _LG_BASE = resolveExtUri('liquid-glass@thinkingcoding1231.gmail.com', 'dist');
 
@@ -207,6 +208,8 @@ import(_LG_BASE + '/utils.js').then(m => {
         removeGlassWakeListener = m.removeGlassWakeListener;
     if (m.isActorNearGlass)
         isActorNearGlass = m.isActorNearGlass;
+    if (m.queueGlassRedraw)
+        queueGlassRedraw = m.queueGlassRedraw;
     _utilsDone();
 }).catch(e => {
     _toastGlassDead = true;
@@ -1320,8 +1323,7 @@ function _hookToastWake() {
                 try { _toastStack.uiSampler?.refresh?.(); } catch (_) {}
             }
             try { _toastStack.effect?.markBackdropDirty?.(); } catch (_) {}
-            try { _toastStack.liquidBox?.queue_redraw?.(); } catch (_) {}
-            try { _toastStack.bgActor?.queue_redraw?.(); } catch (_) {}
+            queueGlassRedraw(_toastStack.liquidBox, _toastStack.bgActor);
             _toastTickStart();
             return;
         }
@@ -1538,8 +1540,7 @@ function _syncToastGlass(monitor, s) {
         }
         try {
             s.effect?.markBackdropDirty?.();
-            s.liquidBox?.queue_redraw?.();
-            s.bgActor?.queue_redraw?.();
+            queueGlassRedraw(s.liquidBox, s.bgActor);
             glassRefreshDone(s.bgActor, extraH);
         } catch (_) {}
     } catch (e) {
@@ -1845,8 +1846,7 @@ function _invalidateNcStacks(p, rebuild = false) {
             try { s.uiSampler?.refresh?.(); } catch (_) {}
         }
         try { s.effect?.markBackdropDirty?.(); } catch (_) {}
-        try { s.liquidBox?.queue_redraw?.(); } catch (_) {}
-        try { s.bgActor?.queue_redraw?.(); } catch (_) {}
+        queueGlassRedraw(s.liquidBox, s.bgActor);
     }
     p._nextPixelPulseUs = GLib.get_monotonic_time() + _NC_IDLE_PULSE_US;
 }
@@ -1934,7 +1934,7 @@ function _setupNcStack(p, s, monitor = null) {
                     s.uiSampler?.refresh?.();
                     s.wcm?.sync?.();
                     s.effect?.markBackdropDirty?.();
-                    s.bgActor?.queue_redraw?.();
+                    queueGlassRedraw(s.bgActor);
                 } catch (_) {}
                 return GLib.SOURCE_REMOVE;
             });
@@ -2813,8 +2813,7 @@ function _syncCards(p, monitor, s) {
         }
         try {
             s.effect?.markBackdropDirty?.();
-            s.liquidBox?.queue_redraw?.();
-            s.bgActor?.queue_redraw?.();
+            queueGlassRedraw(s.liquidBox, s.bgActor);
             glassRefreshDone(s.bgActor, extraH);
         } catch (_) {}
     } catch (_) {}
@@ -2930,8 +2929,7 @@ function _syncGlass(p, monitor, s) {
         }
         try {
             s.effect?.markBackdropDirty?.();
-            s.liquidBox?.queue_redraw?.();
-            s.bgActor?.queue_redraw?.();
+            queueGlassRedraw(s.liquidBox, s.bgActor);
             glassRefreshDone(s.bgActor, extraH);
         } catch (_) {}
     } catch (_) {}

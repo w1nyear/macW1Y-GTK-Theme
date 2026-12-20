@@ -25,6 +25,40 @@ function utilsLog(msg) {
     catch (_) {   }
 }
 
+// All glass surfaces share one redraw request per compositor frame.  Several
+// managers can receive the same damage signal and previously queued the same
+// actors repeatedly in one main-loop turn.
+const _queuedGlassRedrawActors = new Set();
+let _glassRedrawLaterId = 0;
+
+export function queueGlassRedraw(...actors) {
+    for (const actor of actors) {
+        if (actor?.queue_redraw)
+            _queuedGlassRedrawActors.add(actor);
+    }
+    if (_queuedGlassRedrawActors.size === 0 || _glassRedrawLaterId)
+        return;
+    try {
+        _glassRedrawLaterId = global.compositor.get_laters().add(
+            Meta.LaterType.BEFORE_REDRAW,
+            () => {
+                _glassRedrawLaterId = 0;
+                const pending = [..._queuedGlassRedrawActors];
+                _queuedGlassRedrawActors.clear();
+                for (const actor of pending) {
+                    try { actor.queue_redraw(); } catch (_) {}
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+    } catch (_) {
+        const pending = [..._queuedGlassRedrawActors];
+        _queuedGlassRedrawActors.clear();
+        for (const actor of pending) {
+            try { actor.queue_redraw(); } catch (_) {}
+        }
+    }
+}
+
 
 
 

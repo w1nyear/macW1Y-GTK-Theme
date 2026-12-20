@@ -87,7 +87,7 @@ function _applyCCStylingToActiveStacks() {
                     s._appliedCcBlur = _ccStyling.blur;
                     s._appliedCcTint = _ccStyling.tint;
                     s.effect.queue_repaint?.();
-                    s.bgActor?.queue_redraw?.();
+                    queueGlassRedraw(s.bgActor);
                 }
             }
         }
@@ -128,6 +128,7 @@ let glassForceRefresh = null;
 let addGlassWakeListener = null;
 let removeGlassWakeListener = null;
 let isActorNearGlass = null;
+let queueGlassRedraw = () => {};
 let syncGlassCaptureClip = () => {};
 let reportFrameLoopError = (ctx, e) => console.error(`[${ctx}] ${e}`);
 const _LG_BASE = resolveExtUri('liquid-glass@thinkingcoding1231.gmail.com', 'dist');
@@ -168,6 +169,8 @@ import(_LG_BASE + '/utils.js').then(m => {
         removeGlassWakeListener = m.removeGlassWakeListener;
     if (m.isActorNearGlass)
         isActorNearGlass = m.isActorNearGlass;
+    if (m.queueGlassRedraw)
+        queueGlassRedraw = m.queueGlassRedraw;
 }).catch(e => console.warn(`[tahoe-qs] liquid-glass utils unavailable: ${e}`));
 let _cachedSharedMod = null;
 async function _getSharedMenusMod() {
@@ -4118,8 +4121,7 @@ function _invalidateCCGlass(p, rebuild = false) {
             try { s.uiSampler?.refresh?.(); } catch (_) {}
         }
         try { s.effect?.markBackdropDirty?.(); } catch (_) {}
-        try { s.liquidBox?.queue_redraw?.(); } catch (_) {}
-        try { s.bgActor?.queue_redraw?.(); } catch (_) {}
+        queueGlassRedraw(s.liquidBox, s.bgActor);
     }
     if (p.glass)
         p.glass._nextPixelPulseUs = GLib.get_monotonic_time() + _CC_IDLE_PULSE_US;
@@ -4140,8 +4142,7 @@ function _markCCGlassPixelDirty(p, damagedActor = null) {
             else
                 glassForceRefresh?.(s.bgActor, 0);
             s.effect?.markBackdropDirty?.();
-            s.liquidBox?.queue_redraw?.();
-            s.bgActor?.queue_redraw?.();
+            queueGlassRedraw(s.liquidBox, s.bgActor);
         } catch (_) {}
     }
     try { p?.glass?.ensureTick?.(); } catch (_) {}
@@ -4259,7 +4260,7 @@ function _startGlass(slideOffset = 0) {
                 for (const s of glass.stacks) {
                     try {
                         s.effect?.markBackdropDirty?.();
-                        s.liquidBox?.queue_redraw?.();
+                        queueGlassRedraw(s.liquidBox, s.bgActor);
                     } catch (_) {}
                 }
                 try {
@@ -4533,8 +4534,7 @@ function _syncStack(s, monitor) {
     }
     try {
         s.effect?.markBackdropDirty?.();
-        s.liquidBox?.queue_redraw?.();
-        s.bgActor?.queue_redraw?.();
+        queueGlassRedraw(s.liquidBox, s.bgActor);
         glassRefreshDone(s.bgActor, extraH);
     } catch (_) {}
 }

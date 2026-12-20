@@ -7,7 +7,7 @@ import Meta from 'gi://Meta';
 import { LiquidEffect } from './liquidEffect.js?v=fix3';
 import { getGlassRefreshIntervalUs } from './glassGate.js';
 import { StageContrastSampler, AdaptiveContrastConfig } from './contrastSampler.js';
-import { UnpickableActor, UILayerSampler, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, isActorValid, resolveMonitorGeometry, LayoutOpaqueActor, UnpickableStyledWidget, getAllocatedSize, getTransformedRect, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, resolveCrossFade, adaptiveColorTweener, addGlassWakeListener, removeGlassWakeListener, isActorNearGlass, glassForceRefresh } from './utils.js?v=fix4';
+import { UnpickableActor, UILayerSampler, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, isActorValid, resolveMonitorGeometry, LayoutOpaqueActor, UnpickableStyledWidget, getAllocatedSize, getTransformedRect, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, resolveCrossFade, adaptiveColorTweener, addGlassWakeListener, removeGlassWakeListener, isActorNearGlass, glassForceRefresh, queueGlassRedraw } from './utils.js?v=fix4';
 
 
 
@@ -598,8 +598,7 @@ export class QuickSettingsManager {
             if (!damagedActor || isActorNearGlass(damagedActor, this.bgActor)) {
                 try { this._windowCloneManager?.sync?.(); } catch (_) {}
                 this.effect?.markBackdropDirty?.();
-                this.liquidBox?.queue_redraw?.();
-                this.bgActor?.queue_redraw?.();
+                queueGlassRedraw(this.liquidBox, this.bgActor);
                 this.wakeFrameSync?.();
             }
         };
@@ -942,8 +941,7 @@ export class QuickSettingsManager {
             if (!damagedActor || isActorNearGlass(damagedActor, this.bgActor)) {
                 try { this._windowCloneManager?.sync?.(); } catch (_) {}
                 this.effect?.markBackdropDirty?.();
-                this.liquidBox?.queue_redraw?.();
-                this.bgActor?.queue_redraw?.();
+                queueGlassRedraw(this.liquidBox, this.bgActor);
                 this.wakeFrameSync?.();
             }
         };
@@ -1628,8 +1626,7 @@ export class QuickSettingsManager {
                 try { this._windowCloneManager?.sync?.(); } catch (_) {}
                 try { this._uiSampler?.refresh?.(); } catch (_) {}
                 try { this.effect?.markBackdropDirty?.(); } catch (_) {}
-                try { this.liquidBox?.queue_redraw?.(); } catch (_) {}
-                try { this.bgActor.queue_redraw(); } catch (_) {}
+                queueGlassRedraw(this.liquidBox, this.bgActor);
             }
             this._resampleToggleColors();
             return GLib.SOURCE_CONTINUE;
@@ -2665,8 +2662,7 @@ export class QuickSettingsManager {
                     try { this._windowCloneManager?.sync?.(); } catch (_) {}
                     try { this._uiSampler?.refresh?.(); } catch (_) {}
                     try { this.effect?.markBackdropDirty?.(); } catch (_) {}
-                    try { this.liquidBox?.queue_redraw?.(); } catch (_) {}
-                    try { this.bgActor.queue_redraw(); } catch (_) {}
+                    queueGlassRedraw(this.liquidBox, this.bgActor);
                 }
                 this._updateButtonAlpha();
             }

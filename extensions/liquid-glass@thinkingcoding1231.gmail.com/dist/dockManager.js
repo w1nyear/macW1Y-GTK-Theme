@@ -3,7 +3,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import { LiquidEffect } from './liquidEffect.js?v=fix3';
-import { UnpickableActor, UILayerSampler, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip } from './utils.js?v=fix4';
+import { UnpickableActor, UILayerSampler, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, queueGlassRedraw } from './utils.js?v=fix4';
 import {
     glassRefreshDue,
     glassRefreshDone,
@@ -1205,8 +1205,7 @@ export class DashManager {
             this._syncWindowSignals?.();
         }
         this.effect?.markBackdropDirty?.();
-        this.liquidBox?.queue_redraw?.();
-        this.bgActor?.queue_redraw?.();
+        queueGlassRedraw(this.liquidBox, this.bgActor);
         glassRefreshDone?.(this.bgActor, extraH);
         return true;
     }

@@ -32,6 +32,7 @@ let glassForceRefresh = null;
 let addGlassWakeListener = null;
 let removeGlassWakeListener = null;
 let isActorNearGlass = null;
+let queueGlassRedraw = () => {};
 const _LG_BASE = resolveExtUri('liquid-glass@thinkingcoding1231.gmail.com', 'dist');
 import(_LG_BASE + '/liquidEffect.js').then(m => {
     if (m.LiquidEffect)
@@ -66,6 +67,8 @@ import(_LG_BASE + '/utils.js').then(m => {
         removeGlassWakeListener = m.removeGlassWakeListener;
     if (m.isActorNearGlass)
         isActorNearGlass = m.isActorNearGlass;
+    if (m.queueGlassRedraw)
+        queueGlassRedraw = m.queueGlassRedraw;
 }).catch(e => console.warn(`[tahoe-apps] liquid-glass utils unavailable: ${e}`));
 
 
@@ -692,8 +695,7 @@ class TahoeApps {
                             st.windowCloneManager.sync();
                         }
                         st.effect?.markBackdropDirty?.();
-                        this._liquidBox?.queue_redraw?.();
-                        bgActor?.queue_redraw?.();
+                        queueGlassRedraw(this._liquidBox, bgActor);
                         glassRefreshDone?.(bgActor);
                     }
                 }

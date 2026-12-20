@@ -30,6 +30,36 @@ function utilsLog(msg: string): void {
   try { _utilsLogger?.log(msg); } catch (_) {   }
 }
 
+const queuedGlassRedrawActors = new Set<any>();
+let glassRedrawLaterId = 0;
+
+export function queueGlassRedraw(...actors: any[]): void {
+  for (const actor of actors) {
+    if (actor?.queue_redraw) queuedGlassRedrawActors.add(actor);
+  }
+  if (queuedGlassRedrawActors.size === 0 || glassRedrawLaterId) return;
+  try {
+    glassRedrawLaterId = (global as any).compositor.get_laters().add(
+      Meta.LaterType.BEFORE_REDRAW,
+      () => {
+        glassRedrawLaterId = 0;
+        const pending = [...queuedGlassRedrawActors];
+        queuedGlassRedrawActors.clear();
+        for (const actor of pending) {
+          try { actor.queue_redraw(); } catch (_) { }
+        }
+        return false;
+      }
+    );
+  } catch (_) {
+    const pending = [...queuedGlassRedrawActors];
+    queuedGlassRedrawActors.clear();
+    for (const actor of pending) {
+      try { actor.queue_redraw(); } catch (_) { }
+    }
+  }
+}
+
 
 
 

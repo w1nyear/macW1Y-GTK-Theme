@@ -25,6 +25,7 @@ import {
     addGlassWakeListener,
     removeGlassWakeListener,
     isActorNearGlass
+    ,queueGlassRedraw
 } from '../utils.js?v=fix4';
 
 function lgDir() {
@@ -456,8 +457,7 @@ export const BackdropGlass = _registerBackdropGlass(class BackdropGlass extends 
                         this._windowClones?.sync?.();
                     }
                     this._effect?.markBackdropDirty?.();
-                    this._liquidBox?.queue_redraw?.();
-                    this.queue_redraw?.();
+                    queueGlassRedraw(this._liquidBox, this);
                     glassRefreshDone?.(this);
                 }
             } catch (e) {
