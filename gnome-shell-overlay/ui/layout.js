@@ -1222,6 +1222,27 @@ export const LayoutManager = GObject.registerClass({
     }
 
     async _startupAnimationSession() {
+        // The desktop stage is already visible. Keep the reveal actors hidden
+        // until the enabled desktop components have had time to populate.
+        const deadline = GLib.get_monotonic_time() + 2500000;
+        let stableSince = 0;
+        while (GLib.get_monotonic_time() < deadline) {
+            const now = GLib.get_monotonic_time();
+            const enabled = uuid => Main.extensionManager?.lookup(uuid)?.state === 1;
+            const children = this.uiGroup.get_children();
+            const windows = global.window_group?.get_children() ?? [];
+            const ready = this.panelBox &&
+                (!enabled('dash2dock-motion@unmade.space') || children.some(c => c.name === 'dashtodockContainer' && c.height > 0)) &&
+                (!enabled('desktop-widgets@r3nhick') || [...windows, ...(this._backgroundGroup?.get_children() ?? [])].some(c => c.has_style_class_name?.('widget-layer'))) &&
+                (!enabled('ding@rastersoft.com') || windows.some(c => c.meta_window?.get_title?.()?.startsWith('Desktop Icons')));
+            if (!ready) stableSince = 0;
+            else if (!stableSince) stableSince = now;
+            else if (now - stableSince >= 250000) break;
+            await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
+                resolve();
+                return GLib.SOURCE_REMOVE;
+            }));
+        }
         // Start the reveal after the stage has painted the prepared desktop.
         // A transition started before the first paint can finish off-screen.
         await new Promise(resolve => {
