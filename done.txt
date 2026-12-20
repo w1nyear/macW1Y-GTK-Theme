@@ -7683,3 +7683,6 @@ Task #938:
    - `gnome-control-center-overlay/mac_update_ui.c`: кнопка `Перевірити оновлення` більше не має класу `flat` і використовує той самий macOS-стиль, фон та геометрію, що й `Оновити зараз`.
    - Перескладено `lib/libmac_settings.so` з оновленим UI.
    - **Перевірка**: реальний GitHub lookup повернув `0.10`, архів `254.1 МБ`, changelog і `has_update=true`; prerelease lookup test PASS; C build PASS.
+1127. [20.12.2026] Очищення stale-помилки архіву в ручній перевірці:
+   - `bin/mac-update-checker --force-check` тепер додатково очищає `update-progress.json` і `cancel-update`, щоб старий error-state не залишався в UI після успішного пошуку релізу.
+   - Перевірено реальний GitHub Release `0.10`: власний asset `macW1Y-0.10.tar.gz` доступний, updater отримує розмір `254.1 МБ`, URL і changelog.

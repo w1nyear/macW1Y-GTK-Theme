@@ -656,7 +656,7 @@ def boot_apply() -> int:
 def main() -> int:
     args = sys.argv[1:]
     if "--force-check" in args:
-        for cache_file in (STATUS_FILE, DETAILS_FILE, NOTIFIED_FILE):
+        for cache_file in (STATUS_FILE, DETAILS_FILE, PROGRESS_FILE, NOTIFIED_FILE, CANCEL_FLAG):
             try:
                 cache_file.unlink(missing_ok=True)
             except Exception:
