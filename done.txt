@@ -7715,3 +7715,9 @@ Task #938:
    - Існуючі клони, які вийшли за межі cull rectangle, знищуються та будуть створені повторно лише після повернення в видиму область скла.
    - Оновлено `config/extensions.lock.json` для нових хешів Kiwi та Liquid Glass.
    - **Перевірка**: JS syntax PASS, `test-macw1y-performance-guards.py` 13/13 PASS, `test-macw1y-animations.py` 12/12 PASS, i18n structural checks PASS.
+
+1133. [20.12.2026] Усунення подвійних Dock-rescan і дедуплікація Dock-контейнерів macW1Y 0.11:
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/extension.js`: події створення Dock та зміни стану dock-розширень більше не запускають негайний і відкладений rescan одночасно; залишено один coalesced rescan.
+   - `extensions/kiwi@kemma/apps/dockUtils.js`: `dockContainers()` повертає лише унікальні Dash-контейнери, не повторюючи один Dock у кількох проходах стилізації/blur/іконок.
+   - Оновлено lock-хеші Kiwi та Liquid Glass і синхронізовано користувацькі копії.
+   - **Перевірка**: JS syntax PASS, performance guards 13/13 PASS, animation tests 12/12 PASS.

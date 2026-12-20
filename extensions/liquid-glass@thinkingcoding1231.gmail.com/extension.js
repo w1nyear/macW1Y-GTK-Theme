@@ -218,14 +218,12 @@ export default class LiquidGlassExtension extends Extension {
 
     this._uiGroupChildAddedId = Main.layoutManager.uiGroup.connect('child-added', (group, actor) => {
       if (actor && (actor.name === 'dashtodockContainer' || actor.name === 'dashtodockBox')) {
-        this._findDashToDock();
         this._scheduleDashRescan();
       }
     });
 
     this._extStateChangedId = Main.extensionManager.connect('extension-state-changed', (mgr, ext) => {
       if (ext && ext.uuid && ext.uuid.includes('dock')) {
-        this._findDashToDock();
         this._scheduleDashRescan();
       }
     });
@@ -239,12 +237,16 @@ export default class LiquidGlassExtension extends Extension {
 
   _collectDashContainers() {
     const found = [];
+    const seen = new Set();
     const skip = global.window_group;
     const walk = (actor) => {
       if (actor === skip)
         return;
       if (actor.get_name && actor.get_name() === 'dashtodockDashContainer') {
-        found.push(actor);
+        if (!seen.has(actor)) {
+          seen.add(actor);
+          found.push(actor);
+        }
         return;
       }
       for (const child of actor.get_children())

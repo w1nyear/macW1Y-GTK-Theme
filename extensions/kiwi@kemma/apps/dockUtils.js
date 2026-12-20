@@ -63,7 +63,15 @@ export function isDock(actor) {
 
 
 export function dockContainers() {
-    return Main.uiGroup.get_children().filter(isDock);
+    const seenDashes = new Set();
+    return Main.uiGroup.get_children().filter(isDock).filter(container => {
+        const dash = dashOf(container);
+        const key = dash || container;
+        if (seenDashes.has(key))
+            return false;
+        seenDashes.add(key);
+        return true;
+    });
 }
 
 
