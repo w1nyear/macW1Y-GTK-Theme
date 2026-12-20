@@ -30,8 +30,8 @@ const properties = ['Connected', 'BluetoothAddress', 'NoiseControlMode', 'Adapti
     'RightBatteryAvailable', 'RightBatteryLevel', 'CaseBatteryAvailable',
     'CaseBatteryLevel', 'HeadsetBatteryAvailable', 'HeadsetBatteryLevel'];
 
-const AirPodsButton = GObject.registerClass(
-class AirPodsButton extends PanelMenu.Button {
+export const MacW1YAirPodsButton = GObject.registerClass(
+class MacW1YAirPodsButton extends PanelMenu.Button {
     _init(path) {
         super._init(0.5, 'AirPods');
         this._path = path;
@@ -46,12 +46,15 @@ class AirPodsButton extends PanelMenu.Button {
         this.add_child(icon);
         this._devices = [];
         this._pods = null;
+        this._backend = null;
+        this._backendState = null;
         this._podsSerial = 0;
         this._session = Gio.DBus.session;
         this._podsWatch = Gio.bus_watch_name_on_connection(this._session, PODS,
             Gio.BusNameWatcherFlags.NONE, () => this._refreshPods(), () => {
                 this._podsSerial++;
                 this._pods = null;
+                this._syncBackend();
                 if (this.menu.isOpen) this._populate();
             });
         this._podsSignal = this._session.signal_subscribe(PODS, 'org.freedesktop.DBus.Properties',
@@ -86,6 +89,7 @@ class AirPodsButton extends PanelMenu.Button {
             Gio.BusNameWatcherFlags.NONE, () => this._queueRefresh(), () => {
                 this._serial++;
                 this._devices = [];
+                this._stopBackend();
                 this._setConnected(false);
             });
         this.menu.connect('open-state-changed', (_menu, open) => {
@@ -116,12 +120,91 @@ class AirPodsButton extends PanelMenu.Button {
                     if (--remaining || serial !== this._podsSerial) return;
                     const changed = JSON.stringify(values) !== JSON.stringify(this._pods);
                     this._pods = values.Connected ? values : null;
+                    this._syncBackend();
                     if (changed && this._devices.length) this._populate();
                 });
         }
     }
 
+    _syncBackend() {
+        const device = this._devices[0];
+        const address = this._pods ? null : device?.address ||
+            device?.path?.split('/dev_').at(-1)?.replaceAll('_', ':');
+        if (this._backend && this._backendAddress === address) return;
+        this._stopBackend();
+        if (!address || this._destroyed) return;
+        try {
+            const process = Gio.Subprocess.new(
+                ['/usr/bin/python3', this._path + '/airpods_backend.py', address],
+                Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE |
+                Gio.SubprocessFlags.STDERR_SILENCE);
+            this._backend = process;
+            this._backendAddress = address;
+            const input = new Gio.DataInputStream({base_stream: process.get_stdout_pipe()});
+            const read = () => input.read_line_async(GLib.PRIORITY_DEFAULT, null, (stream, result) => {
+                if (this._backend !== process) return;
+                try {
+                    const [line] = stream.read_line_finish_utf8(result);
+                    if (line === null) throw new Error('AirPods transport closed');
+                    const state = JSON.parse(line);
+                    this._backendState = {...this._backendState, ...state};
+                    for (const key of ['NoiseControlMode', 'ConversationalAwareness']) {
+                        if (key in state)
+                            delete this._backendState['Requested' + key];
+                    }
+                    if ('RequestedNoiseControlMode' in state || 'RequestedConversationalAwareness' in state) {
+                        if (this._requestTimeout) GLib.source_remove(this._requestTimeout);
+                        this._requestTimeout = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 8, () => {
+                            this._requestTimeout = 0;
+                            if (this._backendState) {
+                                delete this._backendState.RequestedNoiseControlMode;
+                                delete this._backendState.RequestedConversationalAwareness;
+                                if (this.menu.isOpen) this._populate();
+                            }
+                            return GLib.SOURCE_REMOVE;
+                        });
+                    }
+                    if (this.menu.isOpen) this._populate();
+                    read();
+                } catch (error) {
+                    this._stopBackend();
+                    if (this.menu.isOpen) this._populate();
+                    if (!this._destroyed && (this._devices[0]?.address || this._devices[0]?.path?.split('/dev_').at(-1)?.replaceAll('_', ':')) === address && !this._pods) {
+                        this._backendRetry = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
+                            this._backendRetry = 0;
+                            this._syncBackend();
+                            return GLib.SOURCE_REMOVE;
+                        });
+                    }
+                }
+            });
+            read();
+        } catch (error) {
+            console.error('macW1Y AirPods transport:', error);
+        }
+    }
+
+    _stopBackend() {
+        if (this._requestTimeout) GLib.source_remove(this._requestTimeout);
+        this._requestTimeout = 0;
+        if (this._backendRetry) GLib.source_remove(this._backendRetry);
+        this._backendRetry = 0;
+        this._backend?.force_exit();
+        this._backend = null;
+        this._backendAddress = null;
+        this._backendState = null;
+    }
+
     _setPods(method, value, type) {
+        if (!this._pods && this._backendState?.Connected) {
+            try {
+                const bytes = new TextEncoder().encode(JSON.stringify({method, value}) + '\n');
+                this._backend.get_stdin_pipe().write_all(bytes, null);
+            } catch (error) {
+                console.error('macW1Y AirPods:', error);
+            }
+            return;
+        }
         this._session.call(PODS, PODS_PATH, PODS_IFACE, method,
             new GLib.Variant('(' + type + ')', [value]), null, Gio.DBusCallFlags.NO_AUTO_START,
             2000, null, (bus, result) => {
@@ -156,10 +239,11 @@ class AirPodsButton extends PanelMenu.Button {
                             const dev = interfaces['org.bluez.Device1'];
                             const name = dev?.Alias || dev?.Name || '';
                             return dev?.Connected && /airpods/i.test(name + ' ' + (dev?.Name || ''))
-                                ? [{path, name, batteries: batteries.get(path) || []}] : [];
+                                ? [{path, name, address: dev.Address, batteries: batteries.get(path) || []}] : [];
                         });
                         const changed = JSON.stringify(devices) !== JSON.stringify(this._devices);
                         this._devices = devices;
+                        this._syncBackend();
                         this._setConnected(devices.length > 0);
                         if (!devices.length) this.menu.close();
                         else if (changed) this._populate();
@@ -186,6 +270,7 @@ class AirPodsButton extends PanelMenu.Button {
 
     destroy() {
         this._destroyed = true;
+        this._stopBackend();
         releaseVolumeBinding(this);
         this._serial++;
         this._podsSerial++;
@@ -214,7 +299,7 @@ export function populateAirPodsMenu(button) {
     menu.removeAll();
     const control = button._control;
     const sink = control?.get_default_sink?.();
-    const pods = button._pods;
+    const pods = button._pods || button._backendState;
     const devices = button._devices;
     const matches = pods && devices.some(device => device.path.toUpperCase().endsWith(
         '/DEV_' + (pods.BluetoothAddress || '').toUpperCase().replaceAll(':', '_')));
@@ -243,10 +328,11 @@ export function populateAirPodsMenu(button) {
     };
     const option = (text, image, selected, action) => {
         const item = row('mac-airpods-option', !!action);
+        if (!action) item.add_style_pseudo_class('insensitive');
         item.add_child(selected ? icon('airpods-check', 16) : new St.Widget({width: 16}));
-        item.add_child(image ? icon(image, 18) : new St.Widget({width: 18}));
+        item.add_child(image ? icon(image, 20) : new St.Widget({width: 20}));
         item.add_child(label(text, 'mac-airpods-label', true));
-        if (action) item.connect('activate', action);
+        if (action) item.activate = () => action();
         return item;
     };
     const header = row('mac-airpods-heading');
@@ -303,6 +389,7 @@ export function populateAirPodsMenu(button) {
         const isPods = /airpods/i.test(name + ' ' + (stream.get_name() || ''));
         if (!isPods && /HDMI|DisplayPort/i.test(name) && stream.get_id() !== sink?.get_id()) continue;
         const item = row('mac-airpods-device', true);
+        if (stream.get_id() === sink?.get_id()) item.add_style_class_name('mac-airpods-current');
         item.add_child(icon(isPods ? 'airpods-color' : 'airpods-computer', 27));
         const text = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         const nameLabel = label(name);
@@ -318,21 +405,19 @@ export function populateAirPodsMenu(button) {
             if (battery) text.add_child(label(battery, 'mac-airpods-caption'));
         }
         item.add_child(text);
-        if (isPods) {
+        if (isPods)
             item.add_child(icon(button._expanded ? 'airpods-chevron-down' : 'airpods-chevron-right', 16));
-            // Keep the menu open while expanding the device controls.
-            item.activate = () => {
-                if (stream.get_id() !== sink?.get_id()) {
-                    button._expanded = true;
-                    control.set_default_sink(stream);
-                } else {
-                    button._expanded = !button._expanded;
-                }
-                button._populate();
-            };
-        } else {
-            item.connect('activate', () => control.set_default_sink(stream));
-        }
+        // PopupBaseMenuItem normally emits activate and closes the menu.
+        // Route every output without emitting that signal.
+        item.activate = () => {
+            if (stream.get_id() !== sink?.get_id()) {
+                button._expanded = true;
+                control.set_default_sink(stream);
+            } else if (isPods) {
+                button._expanded = !button._expanded;
+            }
+            button._populate();
+        };
     }
     if (!shownPods) {
         for (const device of devices) {
@@ -349,7 +434,7 @@ export function populateAirPodsMenu(button) {
             [3, 'airpods_adaptive', 'Adaptive', 'airpods-adaptive'],
             [1, 'airpods_noise_cancellation', 'Noise Cancellation', 'airpods-noise'],
         ]) {
-            option(t(key, fallback), image, !!matches && pods.NoiseControlMode === mode,
+            option(t(key, fallback), image, !!matches && (pods.RequestedNoiseControlMode ?? pods.NoiseControlMode) === mode,
                 matches ? () => button._setPods('SetNoiseControlMode', mode, 'i') : null);
         }
         if (matches && pods.NoiseControlMode === 0)
@@ -366,7 +451,7 @@ export function populateAirPodsMenu(button) {
         heading(t('airpods_conversation', 'Conversation Awareness'), !matches);
         for (const enabled of [false, true])
             option(t(enabled ? 'on' : 'off', enabled ? 'On' : 'Off'), 'airpods-conversation',
-                !!matches && pods.ConversationalAwareness === enabled,
+                !!matches && (pods.RequestedConversationalAwareness ?? pods.ConversationalAwareness) === enabled,
                 matches ? () => button._setPods('SetConversationalAwareness', enabled, 'b') : null);
     }
     rule();
@@ -383,7 +468,7 @@ export function populateAirPodsMenu(button) {
 }
 
 export function installAirPods(path) {
-    const button = new AirPodsButton(path);
+    const button = new MacW1YAirPodsButton(path);
     const right = Main.panel._rightBox.get_children();
     const center = Main.panel.statusArea['ydotool-trigger-button'] ??
         Main.panel.statusArea.quickSettings;

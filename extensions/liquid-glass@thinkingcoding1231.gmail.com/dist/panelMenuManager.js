@@ -78,7 +78,6 @@ export class PanelMenuManager {
                             const reserved = new Set([
                                 Main.panel.statusArea.dateMenu?.menu,
                                 Main.panel.statusArea.quickSettings?.menu,
-                                Main.panel.statusArea['macw1y-airpods']?.menu,
                             ]);
                             if (!reserved.has(this)) {
                                 const prev = this._liquidGlassUIManager;
@@ -158,8 +157,7 @@ export class PanelMenuManager {
         const detected = [];
         const disabled = new Set(this._settings.get_strv('disabled-extra-menus'));
         const enabled = this._settings.get_boolean('enable-extra-menu-glass');
-        const reserved = new Set([panel.statusArea.dateMenu?.menu, panel.statusArea.quickSettings?.menu,
-            panel.statusArea['macw1y-airpods']?.menu]);
+        const reserved = new Set([panel.statusArea.dateMenu?.menu, panel.statusArea.quickSettings?.menu]);
         for (const [name, button] of Object.entries(panel.statusArea)) {
             if (!button || !panel.contains(button.container ?? button))
                 continue;

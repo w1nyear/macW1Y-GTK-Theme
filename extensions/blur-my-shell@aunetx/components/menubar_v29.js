@@ -2863,7 +2863,6 @@ export const MenuBarController = class MenuBarController {
             const found = [];
             const walk = (actor) => {
                 if (!actor) return;
-                if (actor.has_style_class_name?.('mac-airpods-content')) return;
                 if (actor.has_style_class_name && actor.has_style_class_name('popup-menu-content') && !actor.has_style_class_name('quick-settings')) {
                     found.push(actor);
                 }
