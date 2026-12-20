@@ -189,7 +189,7 @@ class MacW1YAirPodsButton extends PanelMenu.Button {
         this._requestTimeout = 0;
         if (this._backendRetry) GLib.source_remove(this._backendRetry);
         this._backendRetry = 0;
-        this._backend?.force_exit();
+        try { this._backend?.send_signal(15); } catch (_) {}
         this._backend = null;
         this._backendAddress = null;
         this._backendState = null;
@@ -300,6 +300,8 @@ export function populateAirPodsMenu(button) {
     const control = button._control;
     const sink = control?.get_default_sink?.();
     const pods = button._pods || button._backendState;
+    const spatialMode = button._backendState?.SpatialMode || 0;
+    const spatialAvailable = !!button._backendState?.SpatialAvailable;
     const devices = button._devices;
     const matches = pods && devices.some(device => device.path.toUpperCase().endsWith(
         '/DEV_' + (pods.BluetoothAddress || '').toUpperCase().replaceAll(':', '_')));
@@ -386,10 +388,12 @@ export function populateAirPodsMenu(button) {
     let shownPods = false;
     for (const stream of control?.get_sinks?.() || []) {
         const name = stream.get_description() || stream.get_name();
+        if (/macW1Y Spatial/i.test(name + ' ' + (stream.get_name() || ''))) continue;
         const isPods = /airpods/i.test(name + ' ' + (stream.get_name() || ''));
+        const selectedOutput = stream.get_id() === sink?.get_id() || (isPods && spatialMode > 0);
         if (!isPods && /HDMI|DisplayPort/i.test(name) && stream.get_id() !== sink?.get_id()) continue;
         const item = row('mac-airpods-device', true);
-        if (stream.get_id() === sink?.get_id()) item.add_style_class_name('mac-airpods-current');
+        if (selectedOutput) item.add_style_class_name('mac-airpods-current');
         item.add_child(icon(isPods ? 'airpods-color' : 'airpods-computer', 27));
         const text = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         const nameLabel = label(name);
@@ -410,8 +414,9 @@ export function populateAirPodsMenu(button) {
         // PopupBaseMenuItem normally emits activate and closes the menu.
         // Route every output without emitting that signal.
         item.activate = () => {
-            if (stream.get_id() !== sink?.get_id()) {
+            if (!selectedOutput) {
                 button._expanded = true;
+                if (spatialMode) button._setPods('SetSpatialMode', 0, 'i');
                 control.set_default_sink(stream);
             } else if (isPods) {
                 button._expanded = !button._expanded;
@@ -440,13 +445,16 @@ export function populateAirPodsMenu(button) {
         if (matches && pods.NoiseControlMode === 0)
             option(t('off', 'Off'), null, true, () => button._setPods('SetNoiseControlMode', 0, 'i'));
         rule();
-        heading(t('airpods_spatial', 'Spatialise Stereo'), true);
-        for (const [key, fallback, image] of [
-            ['off', 'Off', 'airpods-spatial'],
-            ['airpods_fixed', 'Fixed', 'airpods-spatial'],
-            ['airpods_head_tracked', 'Head Tracked', 'airpods-head'],
+        heading(t('airpods_spatial', 'Spatialise Stereo'),
+            !spatialAvailable || button._backendState?.HeadTrackingAvailable === false);
+        for (const [mode, key, fallback, image] of [
+            [0, 'off', 'Off', 'airpods-spatial'],
+            [1, 'airpods_fixed', 'Fixed', 'airpods-spatial'],
+            [2, 'airpods_head_tracked', 'Head Tracked', 'airpods-head'],
         ])
-            option(t(key, fallback), image, false, null);
+            option(t(key, fallback), image, spatialAvailable && spatialMode === mode,
+                spatialAvailable && !(mode === 2 && button._backendState?.HeadTrackingAvailable === false)
+                    ? () => button._setPods('SetSpatialMode', mode, 'i') : null);
         rule();
         heading(t('airpods_conversation', 'Conversation Awareness'), !matches);
         for (const enabled of [false, true])

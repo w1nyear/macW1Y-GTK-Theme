@@ -10,7 +10,13 @@ import os
 import re
 import select
 import socket
+import signal
+import struct
+import subprocess
+import time
 import sys
+sys.dont_write_bytecode = True
+import airpods_spatial as spatial
 
 HANDSHAKE = bytes.fromhex("00000400010002000000000000000000")
 FEATURES = bytes.fromhex("040004004d00d700000000000000")
@@ -42,14 +48,37 @@ def main(address):
         return 2
     with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_SEQPACKET,
                        socket.BTPROTO_L2CAP) as transport:
+        # The larger receive MTU exposes SensorDataWX on supported AirPods.
+        try:
+            transport.setsockopt(274, 4, struct.pack("BB", 2, 0))
+            options = bytearray(transport.getsockopt(6, 1, 12))
+            struct.pack_into("<H", options, 2, 2582)
+            transport.setsockopt(6, 1, bytes(options))
+        except OSError:
+            pass
         transport.settimeout(8)
         transport.connect((address, 0x1001))
         transport.sendall(HANDSHAKE)
         transport.settimeout(None)
-        emit({"Connected": True, "BluetoothAddress": address})
+        emit({"Connected": True, "BluetoothAddress": address,
+              "SpatialAvailable": spatial.available(), "SpatialMode": 0})
         incoming = b""
-        while True:
-            ready, _, _ = select.select([transport, sys.stdin], [], [])
+        engine = spatial.SpatialEngine()
+        mode, origin, tracking_deadline, sequence = 0, None, None, 64
+
+        def sensor(service, interval):
+            nonlocal sequence
+            sequence = (sequence + 1) & 127
+            transport.sendall(spatial.sensor_request(sequence, service, interval))
+
+        try:
+          while True:
+            ready, _, _ = select.select([transport, sys.stdin], [], [], 0.25)
+            if tracking_deadline and time.monotonic() > tracking_deadline:
+                tracking_deadline = None
+                mode = 1
+                sensor(0x10, 0)
+                emit({"SpatialMode": 1, "HeadTrackingAvailable": False})
             if transport in ready:
                 packet = transport.recv(4096)
                 if not packet:
@@ -58,6 +87,13 @@ def main(address):
                     transport.sendall(FEATURES)
                 elif packet.startswith(bytes.fromhex("040004002b00")):
                     transport.sendall(NOTIFICATIONS)
+                if mode == 2:
+                    for quaternion in spatial.motion_quaternions(packet):
+                        if origin is None:
+                            origin = quaternion
+                            tracking_deadline = None
+                            emit({"HeadTrackingAvailable": True})
+                        engine.update_yaw(spatial.relative_yaw(quaternion, origin))
                 state = parse_state(packet)
                 if state:
                     emit(state)
@@ -77,16 +113,49 @@ def main(address):
                             transport.sendall(command(0x0D, value + 1))
                             transport.sendall(NOTIFICATIONS)
                             emit({"RequestedNoiseControlMode": value})
+                        elif method == "SetSpatialMode" and type(value) is int and value in (0, 1, 2):
+                            if mode == 2:
+                                sensor(0x10, 0)
+                            origin, tracking_deadline = None, None
+                            try:
+                                if value:
+                                    engine.start(address)
+                                    if value == 1:
+                                        engine.update_yaw(0, force=True)
+                                else:
+                                    engine.close()
+                                mode = value
+                                if mode == 2:
+                                    sensor(0x0e, 40000)
+                                    time.sleep(0.25)
+                                    sensor(0x10, 10000)
+                                    sensor(0x0e, 0)
+                                    tracking_deadline = time.monotonic() + 5
+                                emit({"SpatialMode": mode, "SpatialError": False})
+                            except (OSError, RuntimeError, subprocess.SubprocessError, ValueError):
+                                engine.close()
+                                mode = 0
+                                emit({"SpatialMode": 0, "SpatialError": True})
                         elif method == "SetConversationalAwareness" and type(value) is bool:
                             transport.sendall(command(0x28, 1 if value else 2))
                             transport.sendall(NOTIFICATIONS)
                             emit({"RequestedConversationalAwareness": value})
                     except (ValueError, KeyError, TypeError):
                         continue
+        finally:
+            if mode == 2:
+                try:
+                    sensor(0x10, 0)
+                except OSError:
+                    pass
+            engine.close()
     return 0
 
 
 if __name__ == "__main__":
+    def terminate(_signum, _frame):
+        raise SystemExit(0)
+    signal.signal(signal.SIGTERM, terminate)
     try:
         sys.exit(main(sys.argv[1]))
     except (OSError, IndexError) as error:
