@@ -67,7 +67,11 @@ export default class DING extends Extension {
         * and not in enable() or disable() (disable already guarantees that
         * the current instance is killed).
         */
-        this.doKillAllOldDesktopProcesses();
+        // Wayland ties the desktop client to the compositor. Scanning every
+        // /proc cmdline synchronously here blocks extension initialization.
+        // X11 can retain an old client after a Shell restart.
+        if (!is_wayland_compositor())
+            this.doKillAllOldDesktopProcesses();
     }
 
     enable() {

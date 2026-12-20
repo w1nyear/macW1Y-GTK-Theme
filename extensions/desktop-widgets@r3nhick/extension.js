@@ -684,13 +684,15 @@ class WidgetController {
       this
     );
 
-    // Build the layer during the coordinated startup reveal. The cover pane
-    // keeps it invisible until the panel, glass and dock are ready, avoiding
-    // the old second-stage flash where widgets appeared after the desktop.
+    // Keep widget construction outside the critical Shell startup path.
     if (Main.layoutManager._startingUp) {
-      this._deferredStartId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
-        startWidgetsDeferred();
-        return GLib.SOURCE_REMOVE;
+      this._startupCompleteId = Main.layoutManager.connect('startup-complete', () => {
+        Main.layoutManager.disconnect(this._startupCompleteId);
+        this._startupCompleteId = 0;
+        this._deferredStartId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+          startWidgetsDeferred();
+          return GLib.SOURCE_REMOVE;
+        });
       });
     } else {
       this._deferredStartId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {

@@ -248,7 +248,7 @@
         "50",
         "51"
       ],
-      "sha256": "666144d8c56927edb740c2fcbe5dd82c0a2eed9e5cc2f756f7c4cd1945d3f554",
+      "sha256": "98f0aecb0d926a4f571ea3364110897ddcc78b9e7fbf5f476100def1dd3646d2",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -259,7 +259,7 @@
       "has_custom_patches": true,
       "patch_description": "Local D-Bus EvalHelper service and macW1Y Alt+Tab switcher enhancements",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "666144d8c56927edb740c2fcbe5dd82c0a2eed9e5cc2f756f7c4cd1945d3f554",
+      "pinned_sha256": "98f0aecb0d926a4f571ea3364110897ddcc78b9e7fbf5f476100def1dd3646d2",
       "integrity": "f5219cbdadcf16d4e5f75d8d3754abe7d184d9ea3fef62fcf5fb2ec510cd91b7"
     },
     "kiwi@kemma": {
@@ -598,7 +598,7 @@
         "50",
         "51"
       ],
-      "sha256": "cff7dec0a33ea4f355d2efc3e5046bb35de0fe64e98868d7f95de60d53798c84",
+      "sha256": "06a79fa8d7c402c6d39b7a8a40bdd3c87f8f34871f71e31fe6a2d8ea021491da",
       "status": "locked",
       "source": "bundled_snapshot",
       "macw1y_components": [
@@ -608,7 +608,7 @@
       "has_custom_patches": true,
       "patch_description": "Bundled DING with macW1Y app patches and local schema; installed per user without overwriting distro files.",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "cff7dec0a33ea4f355d2efc3e5046bb35de0fe64e98868d7f95de60d53798c84"
+      "pinned_sha256": "06a79fa8d7c402c6d39b7a8a40bdd3c87f8f34871f71e31fe6a2d8ea021491da"
     },
     "desktop-widgets@r3nhick": {
       "uuid": "desktop-widgets@r3nhick",
@@ -622,7 +622,7 @@
         "50",
         "51"
       ],
-      "sha256": "01c36e0ddf6ba8a2ae15be422a4f7e04d0981b5d19687cde368cdecad309a5af",
+      "sha256": "96eb6f783430df6eb8cbce05d44e58f04580ba2bb4feca7fab2dc0b70f2904f0",
       "status": "locked",
       "source": "github",
       "macw1y_components": [
@@ -633,7 +633,7 @@
       "has_custom_patches": true,
       "patch_description": "Liquid Glass GLSL shader scalar uniform binding fix, frosted card styling, and safe snippet support for GNOME 50",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "01c36e0ddf6ba8a2ae15be422a4f7e04d0981b5d19687cde368cdecad309a5af"
+      "pinned_sha256": "96eb6f783430df6eb8cbce05d44e58f04580ba2bb4feca7fab2dc0b70f2904f0"
     },
     "ubuntu-appindicators@ubuntu.com": {
       "uuid": "ubuntu-appindicators@ubuntu.com",

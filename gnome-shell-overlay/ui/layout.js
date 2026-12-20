@@ -766,20 +766,26 @@ export const LayoutManager = GObject.registerClass({
     }
 
     async _doStartupAnimation() {
+        const started = GLib.get_monotonic_time();
+        const mark = phase => console.log(`[macW1Y startup] ${phase}: ${Math.round((GLib.get_monotonic_time() - started) / 1000)} ms`);
         this._isMacLayoutOverlay = true;
         await this._loadBackground();
+        mark('system-background');
 
         try {
             await this._prepareStartupAnimation();
+            mark('prepared');
             this._systemBackground.show();
             global.stage.show();
             await this._startupAnimation();
+            mark('revealed');
         } catch (e) {
             logError(e);
             this._systemBackground.show();
             global.stage.show();
         } finally {
             this._startupAnimationComplete();
+            mark('complete');
         }
     }
 
