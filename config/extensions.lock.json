@@ -248,7 +248,7 @@
         "50",
         "51"
       ],
-      "sha256": "36a0341312ccabe1266530b3b54cfcfbf4a9b0ad91e7d61436447f190a691e07",
+      "sha256": "cb4869c12c2cbc3aa289b00f18865884ac086f7fdf0e6198a4c28d532bca34c9",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -259,7 +259,7 @@
       "has_custom_patches": true,
       "patch_description": "Local D-Bus EvalHelper service and macW1Y Alt+Tab switcher enhancements",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "36a0341312ccabe1266530b3b54cfcfbf4a9b0ad91e7d61436447f190a691e07",
+      "pinned_sha256": "cb4869c12c2cbc3aa289b00f18865884ac086f7fdf0e6198a4c28d532bca34c9",
       "integrity": "f5219cbdadcf16d4e5f75d8d3754abe7d184d9ea3fef62fcf5fb2ec510cd91b7"
     },
     "kiwi@kemma": {
