@@ -15,7 +15,7 @@
   border-radius: 18px !important;
   background: transparent !important;
   box-shadow: none !important;
-  color: inherit;
+  color: #ffffff !important;
 }
 .mac-airpods-content .popup-menu-item {
   padding: 0px;
@@ -23,7 +23,7 @@
   spacing: 7px;
   border: none;
   border-radius: 6px;
-  color: inherit;
+  color: #ffffff !important;
   font-size: 13px;
 }
 .mac-airpods-content .mac-airpods-heading {
@@ -33,17 +33,17 @@
 .mac-airpods-content .mac-airpods-title {
   font-size: 15px;
   font-weight: bold;
-  color: inherit;
+  color: #ffffff !important;
 }
 .mac-airpods-content .mac-airpods-caption {
   font-size: 12px;
   font-weight: normal;
-  color: inherit;
-  opacity: 0.70;
+  color: #ffffff !important;
+  opacity: 1;
 }
 .mac-airpods-content .mac-airpods-label {
   font-size: 13px;
-  color: inherit;
+  color: #ffffff !important;
 }
 .mac-airpods-content .mac-airpods-rule {
   min-height: 1px;
@@ -76,26 +76,33 @@
   min-height: 25px;
   padding: 0px 4px;
 }
-.mac-airpods-content .mac-airpods-device:selected,
-.mac-airpods-content .mac-airpods-option:selected,
-.mac-airpods-content .mac-airpods-footer:selected {
-  background-color: rgba(128, 128, 128, 0.18);
-  color: inherit;
-}
-
 .mac-airpods-content .mac-airpods-option:insensitive {
-  opacity: 0.55;
+  opacity: 1;
 }
 
 .mac-menu-hover-glide-active .mac-airpods-device:hover,
 .mac-menu-hover-glide-active .mac-airpods-option:hover,
 .mac-menu-hover-glide-active .mac-airpods-footer:hover,
-.mac-menu-hover-glide-active .mac-airpods-device:selected,
-.mac-menu-hover-glide-active .mac-airpods-option:selected,
-.mac-menu-hover-glide-active .mac-airpods-footer:selected {
-  background-color: transparent;
+.mac-airpods-content .mac-airpods-device:hover,
+.mac-airpods-content .mac-airpods-option:hover,
+.mac-airpods-content .mac-airpods-footer:hover {
+  background-color: -st-accent-color !important;
+  color: #ffffff !important;
+  border-radius: 9999px;
 }
-.mac-airpods-content .mac-airpods-device.mac-airpods-current {
+
+.mac-airpods-content .mac-airpods-device:focus,
+.mac-airpods-content .mac-airpods-option:focus,
+.mac-airpods-content .mac-airpods-footer:focus,
+.mac-airpods-content .mac-airpods-device:selected,
+.mac-airpods-content .mac-airpods-option:selected,
+.mac-airpods-content .mac-airpods-footer:selected {
+  background-color: transparent !important;
+  box-shadow: none;
+}
+
+.mac-airpods-content StIcon.mac-airpods-output-current {
   background-color: -st-accent-color;
-  color: white;
+  border-radius: 9999px;
+  padding: 4px;
 }

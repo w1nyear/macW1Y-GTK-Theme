@@ -315,7 +315,7 @@ export function populateAirPodsMenu(button) {
     });
     const row = (style, reactive = false) => {
         const item = new PopupMenu.PopupBaseMenuItem({
-            reactive, activate: reactive, can_focus: reactive, style_class: style,
+            reactive, activate: reactive, can_focus: false, style_class: style,
         });
         item._ornamentIcon.hide();
         menu.addMenuItem(item);
@@ -393,8 +393,9 @@ export function populateAirPodsMenu(button) {
         const selectedOutput = stream.get_id() === sink?.get_id() || (isPods && spatialMode > 0);
         if (!isPods && /HDMI|DisplayPort/i.test(name) && stream.get_id() !== sink?.get_id()) continue;
         const item = row('mac-airpods-device', true);
-        if (selectedOutput) item.add_style_class_name('mac-airpods-current');
-        item.add_child(icon(isPods ? 'airpods-color' : 'airpods-computer', 27));
+        const outputIcon = icon(isPods ? 'airpods-color' : 'airpods-computer', 27);
+        if (selectedOutput) outputIcon.add_style_class_name('mac-airpods-output-current');
+        item.add_child(outputIcon);
         const text = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         const nameLabel = label(name);
         nameLabel.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);

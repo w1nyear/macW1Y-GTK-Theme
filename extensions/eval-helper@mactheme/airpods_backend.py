@@ -93,7 +93,8 @@ def main(address):
                             origin = quaternion
                             tracking_deadline = None
                             emit({"HeadTrackingAvailable": True})
-                        engine.update_yaw(spatial.relative_yaw(quaternion, origin))
+                        yaw, pitch = spatial.relative_pose(quaternion, origin)
+                        engine.update_pose(yaw, pitch)
                 state = parse_state(packet)
                 if state:
                     emit(state)
@@ -121,7 +122,7 @@ def main(address):
                                 if value:
                                     engine.start(address)
                                     if value == 1:
-                                        engine.update_yaw(0, force=True)
+                                        engine.update_pose(0, 0, force=True)
                                 else:
                                     engine.close()
                                 mode = value

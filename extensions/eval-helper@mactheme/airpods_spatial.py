@@ -100,15 +100,17 @@ def motion_quaternions(packet):
     return result
 
 
-def relative_yaw(q, origin):
-    """World-vertical rotation from the initial pose, in degrees."""
+def relative_pose(q, origin):
+    """Return head yaw and pitch relative to the centered starting pose."""
     w, x, y, z = q
     a, b, c, d = origin
     rw = w*a + x*b + y*c + z*d
     rx = -w*b + x*a - y*d + z*c
     ry = -w*c + x*d + y*a - z*b
     rz = -w*d - x*c + y*b + z*a
-    return math.degrees(math.atan2(2*(rw*rz + rx*ry), 1-2*(ry*ry + rz*rz)))
+    yaw = math.degrees(math.atan2(2*(rw*rz + rx*ry), 1-2*(ry*ry + rz*rz)))
+    pitch = math.degrees(math.asin(max(-1.0, min(1.0, 2*(rw*ry - rz*rx)))))
+    return yaw, pitch
 
 
 def _run(args, timeout=3):
@@ -152,25 +154,17 @@ context.modules = [
       nodes = [
         { type = sofa name = left label = spatializer config = { filename = %s blocksize = 128 tailsize = 128 } control = { Azimuth = 30.0 } }
         { type = sofa name = right label = spatializer config = { filename = %s blocksize = 128 tailsize = 128 } control = { Azimuth = 330.0 } }
-        { type = builtin name = mixL label = mixer control = { "Gain 1" = 0.58 "Gain 2" = 0.58 } }
-        { type = builtin name = mixR label = mixer control = { "Gain 1" = 0.58 "Gain 2" = 0.58 } }
-        { type = builtin name = bassL label = bq_lowshelf control = { "Freq" = 150.0 "Q" = 0.70 "Gain" = -2.0 } }
-        { type = builtin name = bassR label = bq_lowshelf control = { "Freq" = 150.0 "Q" = 0.70 "Gain" = -2.0 } }
-        { type = builtin name = airL label = bq_highshelf control = { "Freq" = 6500.0 "Q" = 0.70 "Gain" = 1.0 } }
-        { type = builtin name = airR label = bq_highshelf control = { "Freq" = 6500.0 "Q" = 0.70 "Gain" = 1.0 } }
+        { type = builtin name = mixL label = mixer control = { "Gain 1" = 0.5 "Gain 2" = 0.5 } }
+        { type = builtin name = mixR label = mixer control = { "Gain 1" = 0.5 "Gain 2" = 0.5 } }
       ]
       links = [
         { output = "left:Out L" input = "mixL:In 1" }
         { output = "right:Out L" input = "mixL:In 2" }
         { output = "left:Out R" input = "mixR:In 1" }
         { output = "right:Out R" input = "mixR:In 2" }
-        { output = "mixL:Out" input = "bassL:In" }
-        { output = "bassL:Out" input = "airL:In" }
-        { output = "mixR:Out" input = "bassR:In" }
-        { output = "bassR:Out" input = "airR:In" }
       ]
       inputs = [ "left:In" "right:In" ]
-      outputs = [ "airL:Out" "airR:Out" ]
+      outputs = [ "mixL:Out" "mixR:Out" ]
     }
     capture.props = { node.name = "%s" media.class = Audio/Sink audio.channels = 2 audio.position = [ FL FR ] node.latency = "128/48000" }
     playback.props = { node.name = "%s.output" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = %s node.dont-fallback = true node.latency = "128/48000" }
@@ -187,8 +181,73 @@ class SpatialEngine:
         self.node = None
         self.previous = None
         self.previous_name = None
+        self._moved_links = []
         self.activated = False
         self.last_update = 0
+
+    def _move_active_streams(self, previous, spatial):
+        """Move live application links to the spatial sink without restarting them."""
+        if previous is None or spatial is None:
+            return
+        try:
+            objects = _nodes()
+        except (OSError, subprocess.SubprocessError, ValueError, json.JSONDecodeError):
+            return
+        nodes, ports, links = {}, {}, []
+        for obj in objects:
+            info = obj.get("info", {})
+            props = info.get("props", {})
+            obj_id = obj.get("id")
+            if obj_id is not None:
+                if obj.get("type", "").endswith("Node"):
+                    nodes[obj_id] = props
+                elif obj.get("type", "").endswith("Port"):
+                    ports[obj_id] = props
+            if "link.output.node" in props and "link.input.node" in props:
+                links.append((obj_id, props))
+        spatial_ports = {}
+        for props in ports.values():
+            if props.get("node.id") == spatial and props.get("port.direction") == "in":
+                spatial_ports[props.get("port.name")] = (
+                    nodes.get(spatial, {}).get("node.name", NAME),
+                    props.get("port.name"))
+        for link_id, props in links:
+            if props.get("link.input.node") != previous:
+                continue
+            output_node = props.get("link.output.node")
+            output_props = nodes.get(output_node, {})
+            if not output_props.get("media.class", "").startswith("Stream/Output/Audio"):
+                continue
+            output_port = ports.get(props.get("link.output.port"), {})
+            input_port = ports.get(props.get("link.input.port"), {})
+            output_name = "%s:%s" % (output_props.get("node.name", ""),
+                                      output_port.get("port.name", ""))
+            old_name = "%s:%s" % (nodes.get(previous, {}).get("node.name", ""),
+                                   input_port.get("port.name", ""))
+            channel = "FR" if str(output_port.get("port.name", "")).endswith("FR") else "FL"
+            new_node, new_port = spatial_ports.get("playback_" + channel, (None, None))
+            if not output_name or not old_name or not new_port:
+                continue
+            new_name = "%s:%s" % (new_node, new_port)
+            disconnected = subprocess.run(["pw-link", "-d", str(link_id)],
+                                          stdout=subprocess.DEVNULL,
+                                          stderr=subprocess.DEVNULL).returncode == 0
+            connected = disconnected and subprocess.run(
+                ["pw-link", output_name, new_name],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+            if connected:
+                self._moved_links.append((output_name, old_name, new_name))
+            elif disconnected:
+                subprocess.run(["pw-link", output_name, old_name],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def _restore_active_streams(self):
+        for output_name, old_name, new_name in reversed(self._moved_links):
+            subprocess.run(["pw-link", "-d", output_name, new_name],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["pw-link", output_name, old_name],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self._moved_links = []
 
     def start(self, address, activate=True):
         if self.process:
@@ -231,6 +290,7 @@ class SpatialEngine:
                 raise RuntimeError("PipeWire spatial filter could not start")
             if activate:
                 _run(["wpctl", "set-default", str(self.node)])
+                self._move_active_streams(self.previous, self.node)
                 self.activated = True
             self.cli = subprocess.Popen(["pw-cli"], stdin=subprocess.PIPE,
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=_parent_death_signal)
@@ -238,21 +298,28 @@ class SpatialEngine:
             self.close()
             raise
 
-    def update_yaw(self, yaw, force=False):
+    def update_pose(self, yaw, pitch, force=False):
         now = time.monotonic()
         if not self.cli or self.cli.poll() is not None or (not force and now - self.last_update < 0.025):
             return
         self.last_update = now
         left, right = (30 - yaw) % 360, (330 - yaw) % 360
-        message = ('s %d Props { params = [ "left:Azimuth" %.2f "right:Azimuth" %.2f ] }\n'
-                   % (self.node, left, right))
+        elevation = max(-90.0, min(90.0, -pitch))
+        message = ('s %d Props { params = [ "left:Azimuth" %.2f '
+                   '"right:Azimuth" %.2f "left:Elevation" %.2f '
+                   '"right:Elevation" %.2f ] }\n'
+                   % (self.node, left, right, elevation, elevation))
         try:
             self.cli.stdin.write(message.encode())
             self.cli.stdin.flush()
         except (BrokenPipeError, OSError):
             pass
 
+    def update_yaw(self, yaw, force=False):
+        self.update_pose(yaw, 0.0, force=force)
+
     def close(self):
+        self._restore_active_streams()
         if self.activated and self.previous is not None:
             try:
                 if _default_id() == self.node:
