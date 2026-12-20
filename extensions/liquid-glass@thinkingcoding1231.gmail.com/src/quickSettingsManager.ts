@@ -24,6 +24,9 @@ import {
 
 import { Logger } from './logger.js';
 
+const adaptiveAnimationIntervalMs = (): number => Math.max(4,
+  Math.round((Number((globalThis as any)._macGlassIntervalUs) || 16667) / 1000));
+
 
 
 
@@ -151,7 +154,7 @@ export class QuickSettingsManager {
   private _lastBgY: number | undefined;
 
   private _cornerRadius: number = 0;
-  private _animationInterval: number = 16;
+  private _animationInterval: number = adaptiveAnimationIntervalMs();
 
 
   private _enableSubmenuFix: boolean = false;
@@ -372,7 +375,8 @@ export class QuickSettingsManager {
     });
 
     connectSetting('quick-settings-animation-interval-ms', () => {
-      this._animationInterval = this._settings.get_int('quick-settings-animation-interval-ms');
+      const configuredInterval = this._settings.get_int('quick-settings-animation-interval-ms');
+      this._animationInterval = configuredInterval > 0 ? configuredInterval : adaptiveAnimationIntervalMs();
     });
 
     connectSetting('quick-settings-tint-color', () => {
@@ -520,7 +524,8 @@ export class QuickSettingsManager {
     this._menuYoffset = this._settings.get_int('quick-settings-y-offset');
     this._menuXoffset = this._settings.get_int('quick-settings-x-offset');
     this._glassExpand = this._settings.get_int('quick-settings-glass-expand');
-    this._animationInterval = this._settings.get_int('quick-settings-animation-interval-ms');
+    const configuredInterval = this._settings.get_int('quick-settings-animation-interval-ms');
+    this._animationInterval = configuredInterval > 0 ? configuredInterval : adaptiveAnimationIntervalMs();
 
     this._adaptiveConfig = {
       ...AdaptiveContrastConfig,

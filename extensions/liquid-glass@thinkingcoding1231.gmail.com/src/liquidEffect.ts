@@ -2169,7 +2169,7 @@ export const LiquidEffect = GObject.registerClass({
     const now = GLib.get_monotonic_time();
 
 
-    const MIN_BLUR_INTERVAL_US = (globalThis as any)._macGlassIntervalUs ?? 6060;
+    const MIN_BLUR_INTERVAL_US = (globalThis as any)._macGlassIntervalUs ?? 16667;
     const timeSinceLastBlur = now - (this._lastBlurTimeUs || 0);
     const canReuseBlur = this.PASS_COUNT > 0 &&
       this._blurResultTex !== null &&

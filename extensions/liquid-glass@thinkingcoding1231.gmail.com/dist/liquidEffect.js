@@ -1896,7 +1896,7 @@ export const LiquidEffect = _registerLiquidEffect(class LiquidEffect extends Clu
 
 
 
-        const minBlurIntervalUs = globalThis._macGlassIntervalUs ?? (isActivelyTransforming ? 4000 : 6060);
+        const minBlurIntervalUs = globalThis._macGlassIntervalUs ?? (isActivelyTransforming ? 4000 : 16667);
 
         const canReuseBlur = this.PASS_COUNT > 0 &&
             this._blurResultTex !== null &&

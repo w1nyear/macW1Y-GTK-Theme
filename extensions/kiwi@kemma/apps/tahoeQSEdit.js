@@ -13,6 +13,7 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import { t } from './mac_i18n.js';
 
 const MENU_W = 660;
 const MENU_H = 700;
@@ -36,23 +37,23 @@ export function setCatalog(items) {
 function _categories() {
 
     return [
-        {id: 'all', title: 'All Controls', icon: 'view-grid-symbolic', color: '#8e8e93'},
-        {id: 'battery', title: 'Battery', icon: 'battery-symbolic', color: '#30d158'},
-        {id: 'clock', title: 'Clock', icon: 'preferences-system-time-symbolic', color: '#8e8e93'},
-        {id: 'connectivity', title: 'Connectivity', icon: 'network-wireless-symbolic', color: '#0a84ff'},
-        {id: 'desktop', title: 'Desktop & Finder', icon: 'folder-symbolic', color: '#0a84ff'},
-        {id: 'display', title: 'Display & Brightness', icon: 'display-brightness-symbolic', color: '#0a84ff'},
-        {id: 'fastuser', title: 'Fast User Switching', icon: 'system-users-symbolic', color: '#8e8e93'},
-        {id: 'focus', title: 'Focus', icon: 'weather-clear-night-symbolic', color: '#bf5af2'},
-        {id: 'home', title: 'Home', icon: 'user-home-symbolic', color: '#ff9f0a'},
-        {id: 'keyboards', title: 'Keyboards', icon: 'input-keyboard-symbolic', color: '#8e8e93'},
-        {id: 'lockscreen', title: 'Lock Screen', icon: 'system-lock-screen-symbolic', color: '#8e8e93'},
-        {id: 'notes', title: 'Notes', icon: 'accessories-text-editor-symbolic', color: '#ffcc00'},
-        {id: 'nowplaying', title: 'Now Playing', icon: 'multimedia-player-symbolic', color: '#ff2d55'},
-        {id: 'screenshot', title: 'Screenshot', icon: 'camera-photo-symbolic', color: '#8e8e93'},
-        {id: 'shortcuts', title: 'Shortcuts', icon: 'system-run-symbolic', color: '#bf5af2'},
-        {id: 'sounds', title: 'Sounds', icon: 'audio-volume-high-symbolic', color: '#ff375f'},
-        {id: 'stagemanager', title: 'Stage Manager', icon: 'preferences-desktop-display-symbolic', color: '#8e8e93'},
+        {id: 'all', title: t('all_controls', 'All Controls'), icon: 'view-grid-symbolic', color: '#8e8e93'},
+        {id: 'battery', title: t('battery', 'Battery'), icon: 'battery-symbolic', color: '#30d158'},
+        {id: 'clock', title: t('clock', 'Clock'), icon: 'preferences-system-time-symbolic', color: '#8e8e93'},
+        {id: 'connectivity', title: t('connectivity', 'Connectivity'), icon: 'network-wireless-symbolic', color: '#0a84ff'},
+        {id: 'desktop', title: t('desktop_finder', 'Desktop & Finder'), icon: 'folder-symbolic', color: '#0a84ff'},
+        {id: 'display', title: t('display_brightness', 'Display & Brightness'), icon: 'display-brightness-symbolic', color: '#0a84ff'},
+        {id: 'fastuser', title: t('fast_user_switching', 'Fast User Switching'), icon: 'system-users-symbolic', color: '#8e8e93'},
+        {id: 'focus', title: t('focus', 'Focus'), icon: 'weather-clear-night-symbolic', color: '#bf5af2'},
+        {id: 'home', title: t('home', 'Home'), icon: 'user-home-symbolic', color: '#ff9f0a'},
+        {id: 'keyboards', title: t('keyboards', 'Keyboards'), icon: 'input-keyboard-symbolic', color: '#8e8e93'},
+        {id: 'lockscreen', title: t('lock_screen', 'Lock Screen'), icon: 'system-lock-screen-symbolic', color: '#8e8e93'},
+        {id: 'notes', title: t('notes', 'Notes'), icon: 'accessories-text-editor-symbolic', color: '#ffcc00'},
+        {id: 'nowplaying', title: t('now_playing', 'Now Playing'), icon: 'multimedia-player-symbolic', color: '#ff2d55'},
+        {id: 'screenshot', title: t('screenshot', 'Screenshot'), icon: 'camera-photo-symbolic', color: '#8e8e93'},
+        {id: 'shortcuts', title: t('shortcuts', 'Shortcuts'), icon: 'system-run-symbolic', color: '#bf5af2'},
+        {id: 'sounds', title: t('sounds', 'Sounds'), icon: 'audio-volume-high-symbolic', color: '#ff375f'},
+        {id: 'stagemanager', title: t('stage_manager', 'Stage Manager'), icon: 'preferences-desktop-display-symbolic', color: '#8e8e93'},
     ];
 }
 
@@ -213,7 +214,7 @@ function _buildFooter() {
     f.add_child(hint);
     const done = new St.Button({
         style_class: 'tahoe-qse-done',
-        label: 'Done',
+        label: t('done', 'Done'),
         reactive: true, can_focus: true,
         x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.CENTER,
     });

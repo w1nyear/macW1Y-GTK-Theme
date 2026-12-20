@@ -3491,6 +3491,8 @@ export class WindowCloneManager {
 
 
     label;
+    _rebuildLaterId = 0;
+    _destroyed = false;
     constructor(container, cloneContainer = null, label = 'lg') {
         this.container = container;
         this.label = label;
@@ -3518,6 +3520,24 @@ export class WindowCloneManager {
         this.container.insert_child_at_index(this.bgClone, 0);
     }
     rebuildClones() {
+        if (this._rebuildLaterId || this._destroyed)
+            return;
+        try {
+            this._rebuildLaterId = global.compositor.get_laters().add(
+                Meta.LaterType.BEFORE_REDRAW,
+                () => {
+                    this._rebuildLaterId = 0;
+                    this._rebuildClonesNow();
+                    return GLib.SOURCE_REMOVE;
+                });
+            return;
+        } catch (_) {
+            this._rebuildLaterId = 0;
+        }
+        this._rebuildClonesNow();
+    }
+
+    _rebuildClonesNow() {
         if (!isActorValid(this.container))
             return;
         this._cullRect = null;
@@ -3835,6 +3855,11 @@ export class WindowCloneManager {
         }
     }
     destroy() {
+        this._destroyed = true;
+        if (this._rebuildLaterId) {
+            try { global.compositor.get_laters().remove(this._rebuildLaterId); } catch (_) {}
+            this._rebuildLaterId = 0;
+        }
 
 
 

@@ -28,10 +28,10 @@ import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-export const GLASS_REFRESH_ACTIVE_INTERVAL_US = 6060;
-export const GLASS_REFRESH_BACKGROUND_INTERVAL_US = 6060;
-export const GLASS_REFRESH_60FPS_INTERVAL_US = 6060;
-export const GLASS_REFRESH_PIXEL_INTERVAL_US = 6060;
+export let GLASS_REFRESH_ACTIVE_INTERVAL_US = 16667;
+export let GLASS_REFRESH_BACKGROUND_INTERVAL_US = 16667;
+export let GLASS_REFRESH_60FPS_INTERVAL_US = 16667;
+export let GLASS_REFRESH_PIXEL_INTERVAL_US = 16667;
 export const GLASS_REFRESH_HEARTBEAT_US = 1500000;
 
 function _detectDisplayRefreshHz() {
@@ -69,13 +69,24 @@ function _detectDisplayRefreshHz() {
             }
         } catch (_) {}
     }
-    return maxHz >= 24 ? Math.round(maxHz) : 165;
+    return maxHz >= 24 ? maxHz : 60;
 }
 
 let _systemGlassFps = _detectDisplayRefreshHz();
 let _glassFpsIntervalUs = Math.max(2000, Math.round(1000000 / _systemGlassFps));
 let _glassFpsMonitor = null;
 globalThis._macGlassIntervalUs = _glassFpsIntervalUs;
+
+function _publishGlassInterval() {
+    GLASS_REFRESH_ACTIVE_INTERVAL_US = _glassFpsIntervalUs;
+    GLASS_REFRESH_BACKGROUND_INTERVAL_US = _glassFpsIntervalUs;
+    GLASS_REFRESH_PIXEL_INTERVAL_US = _glassFpsIntervalUs;
+    GLASS_REFRESH_60FPS_INTERVAL_US = 16667;
+    globalThis._macGlassIntervalUs = _glassFpsIntervalUs;
+    globalThis._macGlassRefreshRateHz = _systemGlassFps;
+}
+
+_publishGlassInterval();
 
 function _loadGlassFps() {
     const detectedHz = _detectDisplayRefreshHz();
@@ -96,7 +107,7 @@ function _loadGlassFps() {
             }
         }
     } catch (_) {}
-    globalThis._macGlassIntervalUs = _glassFpsIntervalUs;
+    _publishGlassInterval();
 }
 
 function _ensureGlassFpsMonitor() {
@@ -117,6 +128,10 @@ function _ensureGlassFpsMonitor() {
 }
 
 _ensureGlassFpsMonitor();
+
+try {
+    Main.layoutManager?.connect('monitors-changed', () => _loadGlassFps());
+} catch (_) {}
 
 export function getGlassRefreshIntervalUs() {
     return _glassFpsIntervalUs;

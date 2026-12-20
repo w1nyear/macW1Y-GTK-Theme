@@ -7694,3 +7694,12 @@ Task #938:
    - Перевірено на ПК наявність `/usr/local/lib/libmac_terminal.so` і `/usr/local/lib/libmacpopover.so`; обидві бібліотеки присутні та мають усі runtime-залежності.
    - Тест `env LD_PRELOAD=/usr/local/lib/libmac_terminal.so:/usr/local/lib/libmacpopover.so true`: PASS без loader errors.
    - `install.sh` і wrapper-и macW1Y зберігають санітизацію LD_PRELOAD та не додають відсутні бібліотеки; попереднє повідомлення походило зі старої shell-сесії до встановлення бібліотек.
+
+1130. [20.12.2026] Оптимізація frame scheduling, Liquid Glass clone rebuild та локалізації macW1Y 0.11:
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/glassGate.js`: прибрано fallback на 165 Гц, інтервал скла синхронізується з актуальною частотою монітора та оновлюється після `monitors-changed`.
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/utils.js` і `src/utils.ts`: повторні `WindowCloneManager.rebuildClones()` об’єднуються в один `BEFORE_REDRAW`, а відкладений rebuild безпечно скасовується під час destroy.
+   - `dist/uiManager.js`, `dist/quickSettingsManager.js`, `src/uiManager.ts`, `src/quickSettingsManager.ts`: інтервал анімацій використовує адаптивний compositor interval замість фіксованого 16 мс, зберігаючи ручне налаштування користувача.
+   - `kiwi@kemma/apps/tahoeOnScreenDisplay.js` і `tahoeOSD.js`: high-priority 10-мс polling замінено на `BEFORE_REDRAW` із безпечним адаптивним fallback.
+   - `dist/liquidEffect.js`, `src/liquidEffect.ts`, `eval-helper@mactheme/extension.js`: fallback-інтервали перемальовування більше не прив’язані до 6060 мкс.
+   - `kiwi@kemma/apps/tahoeQSEdit.js`: категорії та кнопка завершення переведені на runtime i18n.
+   - **Перевірка**: JavaScript syntax PASS, `test-macw1y-performance-guards.py` 13/13 PASS, `test-macw1y-animations.py` 12/12 PASS, `mac-extension-guard` 21/21 PASS, `mac-i18n-verify` PASS. Повний unittest зберігає 4 попередні portability failures та 2 environment/missing-file errors; системний root-sync потребує sudo користувача.

@@ -950,7 +950,7 @@ export default class EvalHelper extends Extension {
 
 
 
-                                const _minCopyUs = Math.max(2000, Number(globalThis._macGlassIntervalUs) || 6060);
+                                const _minCopyUs = Math.max(2000, Number(globalThis._macGlassIntervalUs) || 16667);
                                 if (!mustCopy && !isForced && sameGeometry && copy?.texture && (nowUs - (copy.lastTimeUs || 0) < _minCopyUs)) {
                                     this.reuseCount++;
                                     return { copy, missed: false };

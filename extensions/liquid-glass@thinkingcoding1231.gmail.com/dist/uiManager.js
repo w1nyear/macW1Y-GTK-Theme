@@ -8,6 +8,7 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import Gio from 'gi://Gio';
 import { LiquidEffect } from './liquidEffect.js?v=fix3';
+import { getGlassRefreshIntervalUs } from './glassGate.js';
 import { StageContrastSampler, AdaptiveContrastConfig } from './contrastSampler.js';
 import { UnpickableActor, UILayerSampler, UnpickableWidget, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, resolveMonitorGeometry, isActorValid, getAllocatedSize, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, resolveCrossFade, adaptiveColorTweener, glassRefreshDue, glassRefreshDone, glassForceRefresh, addGlassWakeListener, removeGlassWakeListener, isActorNearGlass } from './utils.js?v=fix4';
 
@@ -81,7 +82,7 @@ export class UIManager {
     _accentColorSignalId = 0;
     _dynamicCssFile = null;
     _cornerRadius = 0;
-    _animationInterval = 16;
+    _animationInterval = Math.max(4, Math.round(getGlassRefreshIntervalUs() / 1000));
     _uiSampler = null;
     _lastScreenW;
     _lastScreenH;
@@ -357,7 +358,9 @@ export class UIManager {
                 this._springScale.updateParams(this._springStiffness, this._springDamping, this._springMass);
         });
         connectSetting(this._key('animation-interval-ms'), () => {
-            this._animationInterval = this._settings.get_int(this._key('animation-interval-ms'));
+            const configuredInterval = this._settings.get_int(this._key('animation-interval-ms'));
+            this._animationInterval = configuredInterval > 0
+                ? configuredInterval : Math.max(4, Math.round(getGlassRefreshIntervalUs() / 1000));
         });
         connectSetting(this._key('tint-color'), () => {
             if (this.effect) {
@@ -444,7 +447,9 @@ export class UIManager {
         this.animActor.translation_x = this._menuXoffset;
         this.animActor.translation_y = this._menuYoffset;
         this._glassExpand = this._settings.get_int(this._key('glass-expand'));
-        this._animationInterval = this._settings.get_int(this._key('animation-interval-ms'));
+            const configuredInterval = this._settings.get_int(this._key('animation-interval-ms'));
+            this._animationInterval = configuredInterval > 0
+                ? configuredInterval : Math.max(4, Math.round(getGlassRefreshIntervalUs() / 1000));
         this._adaptiveConfig = {
             ...AdaptiveContrastConfig,
             enabled: this._settings.get_boolean(this._key('enable-adaptive-text-color')),

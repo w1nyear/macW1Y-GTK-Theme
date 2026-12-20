@@ -340,9 +340,8 @@ let _animTimerId = 0;
 
 function _cancelAnim() {
     if (_animTimerId) {
-        try {
-            GLib.Source.remove(_animTimerId);
-        } catch (_) {}
+        try { global.compositor.get_laters().remove(_animTimerId); }
+        catch (_) { try { GLib.Source.remove(_animTimerId); } catch (_) {} }
         _animTimerId = 0;
     }
 }
@@ -362,7 +361,16 @@ function _animateReposition(targetX, targetY) {
     const startTime = GLib.get_monotonic_time();
     const durationUs = 200 * 1000;
 
-    _animTimerId = GLib.timeout_add(GLib.PRIORITY_HIGH, 10, () => {
+    const scheduleNextFrame = (callback) => {
+        try {
+            return global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, callback);
+        } catch (_) {
+            const intervalMs = Math.max(4, Math.round((globalThis._macGlassIntervalUs || 16667) / 1000));
+            return GLib.timeout_add(GLib.PRIORITY_DEFAULT, intervalMs, callback);
+        }
+    };
+
+    const step = () => {
         const elapsed = GLib.get_monotonic_time() - startTime;
         const progress = Math.min(1.0, elapsed / durationUs);
         const easeP = 1 - Math.pow(1 - progress, 3);
@@ -384,8 +392,11 @@ function _animateReposition(targetX, targetY) {
             _animTimerId = 0;
             return GLib.SOURCE_REMOVE;
         }
-        return GLib.SOURCE_CONTINUE;
-    });
+        _animTimerId = scheduleNextFrame(step);
+        return GLib.SOURCE_REMOVE;
+    };
+
+    _animTimerId = scheduleNextFrame(step);
 }
 
 function _applyPredictedPosition(smoothIfVisible = true, fsOverride = null) {
@@ -1330,7 +1341,7 @@ function _show(kind, title, iconL, iconR, value) {
                 }
                 return GLib.SOURCE_CONTINUE;
             };
-            GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.max(4, Math.round((globalThis._macGlassIntervalUs || 6060) / 1000)), step);
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.max(4, Math.round((globalThis._macGlassIntervalUs || 16667) / 1000)), step);
         } else {
             _box.remove_all_transitions();
             if (_osdShadow)

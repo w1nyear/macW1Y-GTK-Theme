@@ -13,6 +13,9 @@ import { UnpickableActor, UILayerSampler, UnpickableWidget, WindowCloneManager, 
 
 import { Logger } from './logger.js';
 
+const adaptiveAnimationIntervalMs = (): number => Math.max(4,
+  Math.round((Number((globalThis as any)._macGlassIntervalUs) || 16667) / 1000));
+
 
 
 
@@ -101,7 +104,7 @@ export class UIManager {
   private _dynamicCssFile: Gio.File | null = null;
   private _cornerRadius: number = 0;
 
-  private _animationInterval: number = 16;
+  private _animationInterval: number = adaptiveAnimationIntervalMs();
   private _uiSampler: UILayerSampler | null = null;
 
   private _lastScreenW: number | undefined;
@@ -415,7 +418,8 @@ export class UIManager {
     });
 
     connectSetting(this._key('animation-interval-ms'), () => {
-      this._animationInterval = this._settings.get_int(this._key('animation-interval-ms'));
+      const configuredInterval = this._settings.get_int(this._key('animation-interval-ms'));
+      this._animationInterval = configuredInterval > 0 ? configuredInterval : adaptiveAnimationIntervalMs();
     });
 
     connectSetting(this._key('tint-color'), () => {
@@ -519,7 +523,8 @@ export class UIManager {
     this.animActor.translation_y = this._menuYoffset;
 
     this._glassExpand = this._settings.get_int(this._key('glass-expand'));
-    this._animationInterval = this._settings.get_int(this._key('animation-interval-ms'));
+    const configuredInterval = this._settings.get_int(this._key('animation-interval-ms'));
+    this._animationInterval = configuredInterval > 0 ? configuredInterval : adaptiveAnimationIntervalMs();
 
     this._adaptiveConfig = {
       ...AdaptiveContrastConfig,

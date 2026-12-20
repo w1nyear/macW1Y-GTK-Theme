@@ -5,6 +5,7 @@ import St from 'gi://St';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import { LiquidEffect } from './liquidEffect.js?v=fix3';
+import { getGlassRefreshIntervalUs } from './glassGate.js';
 import { StageContrastSampler, AdaptiveContrastConfig } from './contrastSampler.js';
 import { UnpickableActor, UILayerSampler, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, isActorValid, resolveMonitorGeometry, LayoutOpaqueActor, UnpickableStyledWidget, getAllocatedSize, getTransformedRect, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, resolveCrossFade, adaptiveColorTweener, addGlassWakeListener, removeGlassWakeListener, isActorNearGlass, glassForceRefresh } from './utils.js?v=fix4';
 
@@ -111,7 +112,7 @@ export class QuickSettingsManager {
     _lastBgX;
     _lastBgY;
     _cornerRadius = 0;
-    _animationInterval = 16;
+    _animationInterval = Math.max(4, Math.round(getGlassRefreshIntervalUs() / 1000));
 
     _enableSubmenuFix = false;
     _cachedSubmenus = null;
@@ -279,7 +280,9 @@ export class QuickSettingsManager {
                 this._springScale.updateParams(this._springStiffness, this._springDamping, this._springMass);
         });
         connectSetting('quick-settings-animation-interval-ms', () => {
-            this._animationInterval = this._settings.get_int('quick-settings-animation-interval-ms');
+            const configuredInterval = this._settings.get_int('quick-settings-animation-interval-ms');
+            this._animationInterval = configuredInterval > 0
+                ? configuredInterval : Math.max(4, Math.round(getGlassRefreshIntervalUs() / 1000));
         });
         connectSetting('quick-settings-tint-color', () => {
 
@@ -408,7 +411,9 @@ export class QuickSettingsManager {
         this._menuYoffset = this._settings.get_int('quick-settings-y-offset');
         this._menuXoffset = this._settings.get_int('quick-settings-x-offset');
         this._glassExpand = this._settings.get_int('quick-settings-glass-expand');
-        this._animationInterval = this._settings.get_int('quick-settings-animation-interval-ms');
+            const configuredInterval = this._settings.get_int('quick-settings-animation-interval-ms');
+            this._animationInterval = configuredInterval > 0
+                ? configuredInterval : Math.max(4, Math.round(getGlassRefreshIntervalUs() / 1000));
         this._adaptiveConfig = {
             ...AdaptiveContrastConfig,
             enabled: this._settings.get_boolean('quick-settings-enable-adaptive-text-color'),
