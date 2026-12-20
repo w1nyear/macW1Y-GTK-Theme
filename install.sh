@@ -1963,12 +1963,9 @@ apply_mac_extensions_gsettings() {
 install_user_systemd_units() {
     local USER_SYSTEMD="$TARGET_HOME/.config/systemd/user"
     mkdir -p "$USER_SYSTEMD"
-    # Bound slow camera-monitor activation without changing other GVfs units.
+    # Remove the obsolete timeout override from earlier macW1Y revisions.
     local camera_dropin="gvfs-gphoto2-volume-monitor.service.d/50-macw1y-timeout.conf"
-    if [ -f "$SCRIPT_DIR/systemd/user/$camera_dropin" ]; then
-        mkdir -p "$USER_SYSTEMD/${camera_dropin%/*}"
-        sync_or_update_file "$SCRIPT_DIR/systemd/user/$camera_dropin" "$USER_SYSTEMD/$camera_dropin" false
-    fi
+    rm -f "$USER_SYSTEMD/$camera_dropin"
     for unit_name in mac-theme-sync.service mac-app-manager.service mac-screenshot-daemon.service mac-integrity-check.service mac-integrity-check.timer macw1y-update-check.service macw1y-update-check.timer; do
         if [ -f "$SCRIPT_DIR/systemd/$unit_name" ]; then
             sync_or_update_file "$SCRIPT_DIR/systemd/$unit_name" "$USER_SYSTEMD/$unit_name" false
@@ -2296,6 +2293,11 @@ install_touchpad() {
         sudo cp "$SCRIPT_DIR/etc/udev/rules.d/99-uinput.rules" /etc/udev/rules.d/
         sudo udevadm control --reload-rules 2>/dev/null || true
         sudo udevadm trigger 2>/dev/null || true
+    fi
+    if [ -f "$SCRIPT_DIR/etc/udev/rules.d/99-macw1y-iphone-gphoto.rules" ]; then
+        sudo install -Dm644 "$SCRIPT_DIR/etc/udev/rules.d/99-macw1y-iphone-gphoto.rules" /etc/udev/rules.d/99-macw1y-iphone-gphoto.rules
+        sudo udevadm control --reload-rules 2>/dev/null || true
+        sudo udevadm trigger --action=change --subsystem-match=usb --attr-match=idVendor=05ac --attr-match='product=iPhone*' 2>/dev/null || true
     fi
     
     [ -f "$SCRIPT_DIR/touchpad/mac-touchpad.conf" ] && sudo cp "$SCRIPT_DIR/touchpad/mac-touchpad.conf" /etc/mac-touchpad.conf
@@ -3533,6 +3535,11 @@ EOF_CUR_THEME_UP
     fi
     [ -f "$SCRIPT_DIR/touchpad/mac-touchpad.conf" ] && sync_or_update_file "$SCRIPT_DIR/touchpad/mac-touchpad.conf" "/etc/mac-touchpad.conf" true
     [ -f "$SCRIPT_DIR/etc/udev/rules.d/99-uinput.rules" ] && sync_or_update_file "$SCRIPT_DIR/etc/udev/rules.d/99-uinput.rules" "/etc/udev/rules.d/99-uinput.rules" true
+    if [ -f "$SCRIPT_DIR/etc/udev/rules.d/99-macw1y-iphone-gphoto.rules" ]; then
+        sync_or_update_file "$SCRIPT_DIR/etc/udev/rules.d/99-macw1y-iphone-gphoto.rules" "/etc/udev/rules.d/99-macw1y-iphone-gphoto.rules" true
+        sudo udevadm control --reload-rules 2>/dev/null || true
+        sudo udevadm trigger --action=change --subsystem-match=usb --attr-match=idVendor=05ac --attr-match='product=iPhone*' 2>/dev/null || true
+    fi
     [ -f "$SCRIPT_DIR/systemd/mac-touchpad-daemon.service" ] && sync_or_update_file "$SCRIPT_DIR/systemd/mac-touchpad-daemon.service" "/etc/systemd/system/mac-touchpad-daemon.service" true
     [ -f "$SCRIPT_DIR/systemd/mac-hwinfo.service" ] && sync_or_update_file "$SCRIPT_DIR/systemd/mac-hwinfo.service" "/etc/systemd/system/mac-hwinfo.service" true
     [ -f "$SCRIPT_DIR/applications/org.macw1y.About.desktop" ] && sync_or_update_file "$SCRIPT_DIR/applications/org.macw1y.About.desktop" "/usr/share/applications/org.macw1y.About.desktop" true
@@ -3871,6 +3878,9 @@ run_clean_update() {
     sudo systemctl stop mac-touchpad-daemon.service 2>/dev/null || true
     sudo systemctl disable mac-touchpad-daemon.service 2>/dev/null || true
     sudo rm -f /etc/systemd/system/mac-touchpad-daemon.service /usr/local/bin/mac-touchpad-daemon /etc/mac-touchpad.conf /etc/udev/rules.d/99-uinput.rules
+    sudo rm -f /etc/udev/rules.d/99-macw1y-iphone-gphoto.rules
+    sudo udevadm control --reload-rules 2>/dev/null || true
+    sudo udevadm trigger --action=change --subsystem-match=usb --attr-match=idVendor=05ac --attr-match='product=iPhone*' 2>/dev/null || true
     
     sudo systemctl stop mac-gamemode.service 2>/dev/null || true
     sudo systemctl disable mac-gamemode.service 2>/dev/null || true
