@@ -4808,6 +4808,10 @@ void main() {
                             try { lm._systemBackground.destroy(); } catch (_) {}
                             lm._systemBackground = null;
                         }
+                        await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, DURATION, () => {
+                            resolve();
+                            return GLib.SOURCE_REMOVE;
+                        }));
                         lm._macStartupRevealActive = false;
                         lm._startingUp = false;
                         try { lm.emit?.('startup-complete'); } catch (_) {}

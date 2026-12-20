@@ -7803,3 +7803,9 @@ Task #938:
    - macw1y-gdm/99-wack-lockscreen, extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro/gdm.css, install.sh (1707–1711) — увімкнено Rounded Corners, Kiwi та Liquid Glass у GDM, додано скляний заокруглений верхній рядок і системну установку розширення кутів.
    - Контрольні суми Eval Helper і WACK оновлено. JS, shell, JSON, локалізація та цілісність 21 розширення перевірено.
    - Системний GDM-конфіг і системна копія layout.js потребують root-встановлення. Користувацька копія Eval Helper оновлена. Візуальний запуск після наступного входу ще не виміряно.
+
+1147. 2026-12-20 — Усунуто передчасне завершення macW1Y-анімації входу:
+   - gnome-shell-overlay/ui/layout.js та extensions/eval-helper@mactheme/extension.js тепер утримують startup pipeline до завершення повної 620 мс анімації, щоб стандартний перехід GNOME не перекривав менюбар, Dock, скло та віджети.
+   - Стан запуску й сигнал startup-complete тепер завершуються після reveal, а не одразу після його запланованого старту.
+   - config/extensions.lock.json синхронізовано з новою контрольною сумою Eval Helper.
+   - Перевірено JS, shell, JSON, diff та цілісність усіх 21 керованого розширення. Візуальне перезавантаження сесії не виконувалось.

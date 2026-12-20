@@ -1432,7 +1432,6 @@ export const LayoutManager = GObject.registerClass({
 
 
         this._macDockRevealActive = false;
-        this._startingUp = false;
 
 
         try {
@@ -1450,6 +1449,15 @@ export const LayoutManager = GObject.registerClass({
                 }
             }
         } catch (_) {}
+        // Keep GNOME's startup pipeline from advancing while the macW1Y
+        // reveal is still running. Otherwise the native reveal can paint over
+        // the panel and dock transitions on the next frame.
+        await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, DURATION, () => {
+            resolve();
+            return GLib.SOURCE_REMOVE;
+        }));
+
+        this._startingUp = false;
         if (!this._hasEmittedStartupComplete) {
             this._hasEmittedStartupComplete = true;
             this.emit('startup-complete');
