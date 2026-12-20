@@ -681,10 +681,7 @@ export default class EvalHelper extends Extension {
         }
 
 
-        GLib.idle_add(GLib.PRIORITY_LOW, () => {
-            try { MacAnimationCache.prewarmAll(); } catch (_) {}
-            return GLib.SOURCE_REMOVE;
-        });
+        try { MacAnimationCache.schedulePrewarm?.(1400); } catch (_) {}
 
 
         try {

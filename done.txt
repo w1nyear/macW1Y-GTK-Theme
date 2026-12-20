@@ -7721,3 +7721,10 @@ Task #938:
    - `extensions/kiwi@kemma/apps/dockUtils.js`: `dockContainers()` повертає лише унікальні Dash-контейнери, не повторюючи один Dock у кількох проходах стилізації/blur/іконок.
    - Оновлено lock-хеші Kiwi та Liquid Glass і синхронізовано користувацькі копії.
    - **Перевірка**: JS syntax PASS, performance guards 13/13 PASS, animation tests 12/12 PASS.
+
+1134. [20.12.2026] Відкладене та поетапне prewarm-прогрівання анімацій macW1Y 0.11:
+   - `extensions/eval-helper@mactheme/macAnimationCache.js`: додано low-priority `schedulePrewarm()` із затримкою після входу в сесію, захистом від паралельних прогрівань і повторним відкладенням під час Overview/Quick Settings/Notification Center.
+   - Після invalidation кеша прогрівання більше не запускається негайно через idle callback, а планується після короткого спокійного інтервалу.
+   - `extensions/eval-helper@mactheme/extension.js`: стартове прогрівання перенесено на відкладений scheduler.
+   - Оновлено lock-хеш Eval Helper і синхронізовано користувацькі копії.
+   - **Перевірка**: JS syntax PASS, performance guards 13/13 PASS, animation tests 12/12 PASS, extension integrity 21/21 PASS.

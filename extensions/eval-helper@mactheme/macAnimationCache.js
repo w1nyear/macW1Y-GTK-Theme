@@ -45,6 +45,8 @@ class MacAnimationCacheEngine {
 
         this._signals = [];
         this._cleanupTimerId = 0;
+        this._prewarmTimerId = 0;
+        this._prewarmInFlight = false;
         this._frameSignalId = 0;
         this._lastFrameTimestamp = 0;
         this._activeUiCapture = null;
@@ -276,7 +278,40 @@ class MacAnimationCacheEngine {
 
 
 
+    schedulePrewarm(delayMs = 1200) {
+        if (this._prewarmTimerId) {
+            GLib.source_remove(this._prewarmTimerId);
+            this._prewarmTimerId = 0;
+        }
+        this._prewarmTimerId = GLib.timeout_add(GLib.PRIORITY_LOW, Math.max(100, delayMs), () => {
+            this._prewarmTimerId = 0;
+            this.prewarmAll();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _prewarmBlockedByUserActivity() {
+        try {
+            if (Main.overview?.visible)
+                return true;
+            const menus = [
+                Main.panel?.statusArea?.quickSettings?.menu,
+                Main.panel?.statusArea?.dateMenu?.menu,
+            ];
+            return menus.some(menu => menu?.isOpen);
+        } catch (_) {
+            return false;
+        }
+    }
+
     async prewarmAll() {
+        if (this._prewarmInFlight)
+            return;
+        if (this._prewarmBlockedByUserActivity()) {
+            this.schedulePrewarm(600);
+            return;
+        }
+        this._prewarmInFlight = true;
         this.setSchedulerState('PREWARMING');
         try {
             await this.prewarmOverview();
@@ -290,6 +325,7 @@ class MacAnimationCacheEngine {
             console.warn('[MacAnimationCache] Prewarm error:', e);
         } finally {
             this.setSchedulerState('IDLE');
+            this._prewarmInFlight = false;
         }
     }
 
@@ -551,10 +587,7 @@ class MacAnimationCacheEngine {
         this._prewarmed.clear();
 
 
-        GLib.idle_add(GLib.PRIORITY_LOW, () => {
-            this.prewarmAll();
-            return GLib.SOURCE_REMOVE;
-        });
+        this.schedulePrewarm(900);
     }
 
 
@@ -641,6 +674,10 @@ class MacAnimationCacheEngine {
         if (this._cleanupTimerId) {
             GLib.source_remove(this._cleanupTimerId);
             this._cleanupTimerId = 0;
+        }
+        if (this._prewarmTimerId) {
+            GLib.source_remove(this._prewarmTimerId);
+            this._prewarmTimerId = 0;
         }
         if (this._frameSignalId && global.stage) {
             try { global.stage.disconnect(this._frameSignalId); } catch (_) {}
