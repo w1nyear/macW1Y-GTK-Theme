@@ -5572,6 +5572,22 @@ void main() {
                     try {
                         const win = actor?.meta_window;
                         const wType = win ? win.get_window_type() : (actor?._windowType ?? -1);
+                        if (win?.get_title?.()?.startsWith('Desktop Icons')) {
+                            actor.remove_all_transitions();
+                            this._mapping.add(actor);
+                            actor.opacity = 0;
+                            actor.show();
+                            actor.ease({
+                                opacity: 255,
+                                duration: 620,
+                                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                                onStopped: () => {
+                                    actor.opacity = 255;
+                                    this._mapWindowDone(shellwm, actor);
+                                },
+                            });
+                            return;
+                        }
                         const isAppWindow = (
                             wType === Meta.WindowType.NORMAL ||
                             wType === Meta.WindowType.DIALOG ||
