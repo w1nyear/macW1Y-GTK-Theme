@@ -16,6 +16,9 @@ import sys
 
 # Define base translations for all 34 languages
 from translations_data import TRANSLATIONS, RTL_LANGUAGES
+from airpods_translations import add_airpods_translations
+
+add_airpods_translations(TRANSLATIONS)
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 

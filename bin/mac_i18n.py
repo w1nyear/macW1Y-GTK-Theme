@@ -836,7 +836,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Updated configuration and native macW1Y components",
         "wizard_welcome_title": "Seulamat teuka bak macW1Y",
         "yesterday": "Uroe nyang ka lheueh",
-        "yesterday_time": "Uroe nyang ka lheueh, {time}"
+        "yesterday_time": "Uroe nyang ka lheueh, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "af": {
         "about": "Oor hierdie stelsel",
@@ -1666,7 +1671,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Opgedateerde konfigurasie en inheemse macW1Y-komponente",
         "wizard_welcome_title": "Welkom by macW1Y",
         "yesterday": "Gister",
-        "yesterday_time": "Gister, {time}"
+        "yesterday_time": "Gister, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "ak": {
         "about": "Fa Efa Eyi Ho",
@@ -2496,7 +2506,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Updated configuration and native macW1Y components",
         "wizard_welcome_title": "Akwaaba kɔ macW1Y",
         "yesterday": "Ɛnɛ",
-        "yesterday_time": "Ɛnɛ, {time}"
+        "yesterday_time": "Ɛnɛ, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "am": {
         "about": "ስለዚህ ሲስተም",
@@ -3326,7 +3341,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Updated configuration and native macW1Y components",
         "wizard_welcome_title": "ወደ macW1Y እንኳን በደህና መጡ",
         "yesterday": "ትናንት",
-        "yesterday_time": "ትናንት፣ {time}"
+        "yesterday_time": "ትናንት፣ {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "ar": {
         "about": "حول هذا النظام",
@@ -4156,7 +4176,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "تكوين محدث ومكونات macW1Y الأصلية",
         "wizard_welcome_title": "مرحبًا بك في macW1Y",
         "yesterday": "أمس",
-        "yesterday_time": "أمس، {time}"
+        "yesterday_time": "أمس، {time}",
+        "airpods_listening": "نمط الاستماع",
+        "airpods_transparency": "الشفافية",
+        "airpods_adaptive": "تكيفي",
+        "airpods_noise_cancellation": "إلغاء الضوضاء",
+        "airpods_conversation": "اكتشاف المحادثة"
     },
     "as": {
         "about": "এই ব্যৱস্থাৰ বিষয়ে",
@@ -4986,7 +5011,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "আপডেট কৰা সংৰূপ আৰু স্থানীয় macW1Y উপাদান",
         "wizard_welcome_title": "macW1Y-লৈ স্বাগতম",
         "yesterday": "কালি",
-        "yesterday_time": "কালি, {time}"
+        "yesterday_time": "কালি, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "ast": {
         "about": "Tocante a esti sistema",
@@ -5816,7 +5846,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Configuración anovada y componentes macW1Y nativos",
         "wizard_welcome_title": "Afáyate a macW1Y",
         "yesterday": "Ayer",
-        "yesterday_time": "Ayer, {time}"
+        "yesterday_time": "Ayer, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "awa": {
         "about": "इ सिस्टम के बारे मा",
@@ -6646,7 +6681,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "अपडेट कीन गा कॉन्फ़िगरेशन अउर मूल macW1Y अंग",
         "wizard_welcome_title": "macW1Y मा राउर स्वागत अहइ",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "ay": {
         "about": "Aka sistema tuqita",
@@ -7476,7 +7516,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Updated configuration and native macW1Y components",
         "wizard_welcome_title": "macW1Y ukar purintawi",
         "yesterday": "Qharüru",
-        "yesterday_time": "Qharüruxa, {time}"
+        "yesterday_time": "Qharüruxa, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "az": {
         "about": "Bu sistem haqqında",
@@ -8306,7 +8351,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Yenilənmiş konfiqurasiya və yerli macW1Y komponentləri",
         "wizard_welcome_title": "macW1Y-ə xoş gəlmisiniz",
         "yesterday": "Dünən",
-        "yesterday_time": "Dünən, {time}"
+        "yesterday_time": "Dünən, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "ba": {
         "about": "Был система тураһында",
@@ -9136,7 +9186,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Яңыртылған көйләүҙәр һәм macW1Y компоненттары",
         "wizard_welcome_title": "macW1Y-гә рәхим итегеҙ",
         "yesterday": "Кисә",
-        "yesterday_time": "Кисә, {time}"
+        "yesterday_time": "Кисә, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "be": {
         "about": "Пра гэтую сістэму",
@@ -9966,7 +10021,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Абноўленая канфігурацыя і натыўныя кампаненты macW1Y",
         "wizard_welcome_title": "Сардэчна запрашаем у macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "bg": {
         "about": "Относно тази система",
@@ -10796,7 +10856,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Обновена конфигурация и нативни компоненти macW1Y",
         "wizard_welcome_title": "Добре дошли в macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "bho": {
         "about": "एह सिस्टम के बारे में",
@@ -11626,7 +11691,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "अपडेट कइल गइल सेटिंग्स आ मूल macW1Y पुर्जा",
         "wizard_welcome_title": "macW1Y में राउर स्वागत बा",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "bn": {
         "about": "এই সিস্টেম সম্পর্কে",
@@ -12456,7 +12526,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "আপডেট করা কনফিগারেশন এবং নেটিভ macW1Y উপাদান",
         "wizard_welcome_title": "macW1Y-এ স্বাগতম",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "cjy": {
         "about": "关于这台电脑",
@@ -13286,7 +13361,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "已更新配置和原生 macW1Y 组件",
         "wizard_welcome_title": "欢迎使用 macW1Y",
         "yesterday": "昨天",
-        "yesterday_time": "昨天, {time}"
+        "yesterday_time": "昨天, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "cs": {
         "about": "O tomto systému",
@@ -14116,7 +14196,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Aktualizovaná konfigurace a nativní komponenty macW1Y",
         "wizard_welcome_title": "Vítejte v macW1Y",
         "yesterday": "Včera",
-        "yesterday_time": "Včera v {time}"
+        "yesterday_time": "Včera v {time}",
+        "airpods_listening": "Režim poslechu",
+        "airpods_transparency": "Propustnost",
+        "airpods_adaptive": "Adaptivní",
+        "airpods_noise_cancellation": "Potlačení hluku",
+        "airpods_conversation": "Rozpoznání konverzace"
     },
     "de": {
         "about": "Über dieses System",
@@ -14946,7 +15031,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Aktualisierte Konfiguration und native macW1Y Komponenten",
         "wizard_welcome_title": "Willkommen bei macW1Y",
         "yesterday": "Gestern",
-        "yesterday_time": "Gestern, {time}"
+        "yesterday_time": "Gestern, {time}",
+        "airpods_listening": "Hörmodus",
+        "airpods_transparency": "Transparenz",
+        "airpods_adaptive": "Adaptiv",
+        "airpods_noise_cancellation": "Geräuschunterdrückung",
+        "airpods_conversation": "Konversationserkennung"
     },
     "en": {
         "about": "About",
@@ -15776,7 +15866,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Updated configuration and native macW1Y components",
         "wizard_welcome_title": "Welcome to macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "es": {
         "about": "Acerca de este sistema",
@@ -16606,7 +16701,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Configuración actualizada y componentes nativos macW1Y",
         "wizard_welcome_title": "Bienvenido a macW1Y",
         "yesterday": "Ayer",
-        "yesterday_time": "Ayer, {time}"
+        "yesterday_time": "Ayer, {time}",
+        "airpods_listening": "Modo de escucha",
+        "airpods_transparency": "Transparencia",
+        "airpods_adaptive": "Adaptativo",
+        "airpods_noise_cancellation": "Cancelación de ruido",
+        "airpods_conversation": "Detección de conversación"
     },
     "et": {
         "about": "Teave süsteemi kohta",
@@ -17436,7 +17536,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Uuendatud seadistus ja autentsed macW1Y komponendid",
         "wizard_welcome_title": "Tere tulemast süsteemi macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "fa": {
         "about": "درباره این سیستم",
@@ -18266,7 +18371,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "پیکربندی به‌روزشده و اجزای اصلی macW1Y",
         "wizard_welcome_title": "به macW1Y خوش آمدید",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "fr": {
         "about": "À propos de ce système",
@@ -19096,7 +19206,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Configuration mise à jour et composants natifs macW1Y",
         "wizard_welcome_title": "Bienvenue dans macW1Y",
         "yesterday": "Hier",
-        "yesterday_time": "Hier, {time}"
+        "yesterday_time": "Hier, {time}",
+        "airpods_listening": "Mode d’écoute",
+        "airpods_transparency": "Transparence",
+        "airpods_adaptive": "Adaptatif",
+        "airpods_noise_cancellation": "Réduction du bruit",
+        "airpods_conversation": "Détection des conversations"
     },
     "gan": {
         "about": "关于箇台电脑",
@@ -19926,7 +20041,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "已更新配置和原生 macW1Y 组件",
         "wizard_welcome_title": "欢迎使用 macW1Y",
         "yesterday": "昨天",
-        "yesterday_time": "昨天, {time}"
+        "yesterday_time": "昨天, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "hak": {
         "about": "關於這台 Mac",
@@ -20756,7 +20876,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "已更新設定與原生 macW1Y 組件",
         "wizard_welcome_title": "歡迎使用 macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "he": {
         "about": "אודות מערכת זו",
@@ -21586,7 +21711,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "תצורה מעודכנת ורכיבי macW1Y מקוריים",
         "wizard_welcome_title": "ברוך בואך ל-macW1Y",
         "yesterday": "אתמול",
-        "yesterday_time": "אתמול, {time}"
+        "yesterday_time": "אתמול, {time}",
+        "airpods_listening": "מצב האזנה",
+        "airpods_transparency": "שקיפות",
+        "airpods_adaptive": "מסתגל",
+        "airpods_noise_cancellation": "ביטול רעשים",
+        "airpods_conversation": "זיהוי שיחה"
     },
     "hi": {
         "about": "इस सिस्टम के बारे में",
@@ -22416,7 +22546,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "अद्यतन कॉन्फ़िगरेशन और मूल macW1Y घटक",
         "wizard_welcome_title": "macW1Y में आपका स्वागत है",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "सुनने का मोड",
+        "airpods_transparency": "पारदर्शिता",
+        "airpods_adaptive": "अनुकूली",
+        "airpods_noise_cancellation": "शोर रद्द करना",
+        "airpods_conversation": "बातचीत का पता लगाना"
     },
     "hne": {
         "about": "ये सिस्टम के बारे में",
@@ -23246,7 +23381,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "नवा अद्यतन सेटिंग्स अउर असली macW1Y अंग",
         "wizard_welcome_title": "macW1Y म तुंहर स्वागत हे",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "hr": {
         "about": "O ovom sustavu",
@@ -24076,7 +24216,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Ažurirana konfiguracija i nativne komponente macW1Y",
         "wizard_welcome_title": "Dobrodošli u macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "hsn": {
         "about": "关于这台电脑",
@@ -24906,7 +25051,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "已更新配置和原生 macW1Y 组件",
         "wizard_welcome_title": "欢迎使用 macW1Y",
         "yesterday": "昨天",
-        "yesterday_time": "昨天, {time}"
+        "yesterday_time": "昨天, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "hu": {
         "about": "Névjegy",
@@ -25736,7 +25886,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Frissített konfiguráció és natív macW1Y összetevők",
         "wizard_welcome_title": "Üdvözli a macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "it": {
         "about": "Informazioni su questo sistema",
@@ -26566,7 +26721,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Configurazione aggiornata e componenti nativi macW1Y",
         "wizard_welcome_title": "Benvenuto in macW1Y",
         "yesterday": "Ieri",
-        "yesterday_time": "Ieri, {time}"
+        "yesterday_time": "Ieri, {time}",
+        "airpods_listening": "Modalità di ascolto",
+        "airpods_transparency": "Trasparenza",
+        "airpods_adaptive": "Adattivo",
+        "airpods_noise_cancellation": "Cancellazione rumore",
+        "airpods_conversation": "Rilevamento conversazione"
     },
     "ja": {
         "about": "このMacについて",
@@ -27396,7 +27556,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "最新の設定とネイティブな macW1Y コンポーネント",
         "wizard_welcome_title": "macW1Y へようこそ",
         "yesterday": "昨日",
-        "yesterday_time": "昨日 {time}"
+        "yesterday_time": "昨日 {time}",
+        "airpods_listening": "リスニングモード",
+        "airpods_transparency": "外部音取り込み",
+        "airpods_adaptive": "適応型",
+        "airpods_noise_cancellation": "ノイズキャンセリング",
+        "airpods_conversation": "会話感知"
     },
     "ko": {
         "about": "이 Mac에 관하여",
@@ -28226,7 +28391,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "업데이트된 구성 및 기본 macW1Y 컴포넌트",
         "wizard_welcome_title": "macW1Y에 오신 것을 환영합니다",
         "yesterday": "어제",
-        "yesterday_time": "어제, {time}"
+        "yesterday_time": "어제, {time}",
+        "airpods_listening": "청취 모드",
+        "airpods_transparency": "주변음 허용",
+        "airpods_adaptive": "적응형",
+        "airpods_noise_cancellation": "노이즈 캔슬링",
+        "airpods_conversation": "대화 인지"
     },
     "lt": {
         "about": "Apie sistemą",
@@ -29056,7 +29226,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Atnaujinta konfigūracija ir autentiški macW1Y komponentai",
         "wizard_welcome_title": "Sveiki, čia macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "lv": {
         "about": "Par sistēmu",
@@ -29886,7 +30061,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Atjaunināta konfigurācija un autentiski macW1Y komponenti",
         "wizard_welcome_title": "Laipni lūdzam macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "mag": {
         "about": "एह सिस्टम के बारे में",
@@ -30716,7 +30896,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "अपडेट कएल गेल कॉन्फ़िगरेशन अउर मूल macW1Y पुर्जा",
         "wizard_welcome_title": "macW1Y में तोहर स्वागत हे",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "mwr": {
         "about": "इण सिस्टम रै बारै में",
@@ -31546,7 +31731,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "अपडेट करियोड़ी सैटिंग्स अर असल macW1Y पुर्जा",
         "wizard_welcome_title": "macW1Y में आपरो स्वागत है",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "nan": {
         "about": "關於這台 Mac",
@@ -32376,7 +32566,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "已更新設定與原生 macW1Y 組件",
         "wizard_welcome_title": "歡迎使用 macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "nl": {
         "about": "Over dit systeem",
@@ -33206,7 +33401,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Bijgewerkte configuratie en native macW1Y componenten",
         "wizard_welcome_title": "Welkom bij macW1Y",
         "yesterday": "Gisteren",
-        "yesterday_time": "Gisteren, {time}"
+        "yesterday_time": "Gisteren, {time}",
+        "airpods_listening": "Luistermodus",
+        "airpods_transparency": "Transparantie",
+        "airpods_adaptive": "Adaptief",
+        "airpods_noise_cancellation": "Ruisonderdrukking",
+        "airpods_conversation": "Gespreksdetectie"
     },
     "om": {
         "about": "Waa'ee Sirna Kanaa",
@@ -34036,7 +34236,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Qindaa'ina haaraa fi kutaalee macW1Y",
         "wizard_welcome_title": "Baga gara macW1Y dhuftan",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "pcm": {
         "about": "About Dis System",
@@ -34866,7 +35071,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "New correct setup and original macW1Y parts",
         "wizard_welcome_title": "Welcome to macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "pl": {
         "about": "O tym systemie",
@@ -35696,7 +35906,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Zaktualizowana konfiguracja i natywne komponenty macW1Y",
         "wizard_welcome_title": "Witamy w macW1Y",
         "yesterday": "Wczoraj",
-        "yesterday_time": "Wczoraj, {time}"
+        "yesterday_time": "Wczoraj, {time}",
+        "airpods_listening": "Tryb słuchania",
+        "airpods_transparency": "Kontakt z otoczeniem",
+        "airpods_adaptive": "Adaptacyjny",
+        "airpods_noise_cancellation": "Redukcja hałasu",
+        "airpods_conversation": "Wykrywanie rozmowy"
     },
     "pt": {
         "about": "Acerca deste sistema",
@@ -36526,7 +36741,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Configuração atualizada e componentes nativos macW1Y",
         "wizard_welcome_title": "Bem-vindo ao macW1Y",
         "yesterday": "Ontem",
-        "yesterday_time": "Ontem, {time}"
+        "yesterday_time": "Ontem, {time}",
+        "airpods_listening": "Modo de audição",
+        "airpods_transparency": "Transparência",
+        "airpods_adaptive": "Adaptativo",
+        "airpods_noise_cancellation": "Cancelamento de ruído",
+        "airpods_conversation": "Detecção de conversa"
     },
     "ro": {
         "about": "Despre acest sistem",
@@ -37356,7 +37576,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Configurație actualizată și componente native macW1Y",
         "wizard_welcome_title": "Bun venit în macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Mod de ascultare",
+        "airpods_transparency": "Transparență",
+        "airpods_adaptive": "Adaptiv",
+        "airpods_noise_cancellation": "Anulare a zgomotului",
+        "airpods_conversation": "Detectarea conversației"
     },
     "ru": {
         "about": "Об этой системе",
@@ -38186,7 +38411,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Обновленная конфигурация и нативные компоненты macW1Y",
         "wizard_welcome_title": "Добро пожаловать в macW1Y",
         "yesterday": "Вчера",
-        "yesterday_time": "Вчера, {time}"
+        "yesterday_time": "Вчера, {time}",
+        "airpods_listening": "Режим прослушивания",
+        "airpods_transparency": "Прозрачность",
+        "airpods_adaptive": "Адаптивный",
+        "airpods_noise_cancellation": "Шумоподавление",
+        "airpods_conversation": "Распознавание разговора"
     },
     "sk": {
         "about": "O tomto systéme",
@@ -39016,7 +39246,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Aktualizovaná konfigurácia a natívne komponenty macW1Y",
         "wizard_welcome_title": "Vitajte v macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "skr": {
         "about": "سسٹم بارے",
@@ -39846,7 +40081,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "اپ ڈیٹ تھئی ترتیب تے اصل macW1Y پرزے",
         "wizard_welcome_title": "macW1Y وچ بھلی کار",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "sl": {
         "about": "O tem sistemu",
@@ -40676,7 +40916,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Posodobljena konfiguracija in nativne komponente macW1Y",
         "wizard_welcome_title": "Dobrodošli v macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "sr": {
         "about": "О овом систему",
@@ -41506,7 +41751,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Ажурирана конфигурација и нативне macW1Y компоненте",
         "wizard_welcome_title": "Добродошли у macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "th": {
         "about": "เกี่ยวกับระบบนี้",
@@ -42336,7 +42586,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "การกำหนดค่าที่อัปเดตและส่วนประกอบดั้งเดิมของ macW1Y",
         "wizard_welcome_title": "ยินดีต้อนรับสู่ macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "tr": {
         "about": "Bu Sistem Hakkında",
@@ -43166,7 +43421,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Güncellenmiş yapılandırma ve yerel macW1Y bileşenleri",
         "wizard_welcome_title": "macW1Y'ye Hoş Geldiniz",
         "yesterday": "Dün",
-        "yesterday_time": "Dün, {time}"
+        "yesterday_time": "Dün, {time}",
+        "airpods_listening": "Dinleme Modu",
+        "airpods_transparency": "Şeffaflık",
+        "airpods_adaptive": "Uyarlanabilir",
+        "airpods_noise_cancellation": "Gürültü Engelleme",
+        "airpods_conversation": "Sohbet Algılama"
     },
     "uk": {
         "about": "Про систему",
@@ -43996,7 +44256,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Оновлена конфігурація та нативні компоненти macW1Y",
         "wizard_welcome_title": "Ласкаво просимо до macW1Y",
         "yesterday": "Вчора",
-        "yesterday_time": "Вчора, {time}"
+        "yesterday_time": "Вчора, {time}",
+        "airpods_listening": "Режим прослуховування",
+        "airpods_transparency": "Прозорість",
+        "airpods_adaptive": "Адаптивний",
+        "airpods_noise_cancellation": "Шумозаглушення",
+        "airpods_conversation": "Розпізнавання розмови"
     },
     "vi": {
         "about": "Giới thiệu về hệ thống",
@@ -44826,7 +45091,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "Cấu hình cập nhật và các thành phần macW1Y gốc",
         "wizard_welcome_title": "Chào mừng bạn đến với macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Chế độ nghe",
+        "airpods_transparency": "Xuyên âm",
+        "airpods_adaptive": "Thích ứng",
+        "airpods_noise_cancellation": "Khử tiếng ồn",
+        "airpods_conversation": "Nhận biết hội thoại"
     },
     "wuu": {
         "about": "关于本台电脑",
@@ -45656,7 +45926,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "已更新配置和原生 macW1Y 组件",
         "wizard_welcome_title": "欢喜侬用 macW1Y",
         "yesterday": "昨天",
-        "yesterday_time": "昨天, {time}"
+        "yesterday_time": "昨天, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "yue": {
         "about": "關於呢部 Mac",
@@ -46486,7 +46761,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "已更新設定同原生 macW1Y 組件",
         "wizard_welcome_title": "歡迎使用 macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "Listening Mode",
+        "airpods_transparency": "Transparency",
+        "airpods_adaptive": "Adaptive",
+        "airpods_noise_cancellation": "Noise Cancellation",
+        "airpods_conversation": "Conversation Awareness"
     },
     "zh": {
         "about": "关于本机",
@@ -47316,7 +47596,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "已更新配置和原生 macW1Y 组件",
         "wizard_welcome_title": "欢迎使用 macW1Y",
         "yesterday": "昨天",
-        "yesterday_time": "昨天, {time}"
+        "yesterday_time": "昨天, {time}",
+        "airpods_listening": "聆听模式",
+        "airpods_transparency": "通透模式",
+        "airpods_adaptive": "自适应",
+        "airpods_noise_cancellation": "降噪",
+        "airpods_conversation": "对话感知"
     },
     "zh_tw": {
         "about": "關於這台 Mac",
@@ -48146,7 +48431,12 @@ TRANSLATIONS = {
         "wizard_welcome_sub": "已更新設定與原生 macW1Y 組件",
         "wizard_welcome_title": "歡迎使用 macW1Y",
         "yesterday": "Yesterday",
-        "yesterday_time": "Yesterday, {time}"
+        "yesterday_time": "Yesterday, {time}",
+        "airpods_listening": "聆聽模式",
+        "airpods_transparency": "通透模式",
+        "airpods_adaptive": "適應性",
+        "airpods_noise_cancellation": "主動降噪",
+        "airpods_conversation": "對話感知"
     }
 }
 

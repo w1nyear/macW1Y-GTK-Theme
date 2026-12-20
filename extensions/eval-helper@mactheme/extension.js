@@ -17,6 +17,7 @@ import * as MacSetupWizard from './macSetupWizard.js';
 import * as MacScreenshotUI from './macScreenshotUI.js';
 import { t } from './mac_i18n.js';
 import { MacAnimationCache } from './macAnimationCache.js';
+import { installAirPods } from './macAirPods.js';
 
 let Blur = null;
 try {
@@ -449,6 +450,11 @@ class MacMenuHoverGlide {
 
 export default class EvalHelper extends Extension {
     enable() {
+        try {
+            this._removeAirPods = installAirPods(this.path);
+        } catch (error) {
+            console.error('macW1Y AirPods:', error);
+        }
         try {
             let uid = null;
             try { uid = new Gio.Credentials().get_unix_user(); } catch (_) {}
@@ -5895,6 +5901,8 @@ void main() {
     }
 
     disable() {
+        try { this._removeAirPods?.(); } catch (error) { console.error('macW1Y AirPods:', error); }
+        this._removeAirPods = null;
         this._teardownExtensionUpdateGuard();
         try {
             if (PopupMenu.PopupMenu.prototype._origMacAutoAlignOpen) {

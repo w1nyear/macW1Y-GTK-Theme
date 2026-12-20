@@ -20,7 +20,7 @@
         "50",
         "51"
       ],
-      "sha256": "920a583a21592f03cf590692c9966d523b81fa7718c96411236d7f4114bbafb3",
+      "sha256": "556bd8b52b7ed72dbd153718d5efa510e32e97f04dffbac14205114e9686f210",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -32,7 +32,7 @@
       "has_custom_patches": true,
       "patch_description": "macW1Y Monterey style spotlight, main menu, finder naming, wine exclusions; clipboard dialog copy-and-close & click-to-paste injection",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "920a583a21592f03cf590692c9966d523b81fa7718c96411236d7f4114bbafb3"
+      "pinned_sha256": "556bd8b52b7ed72dbd153718d5efa510e32e97f04dffbac14205114e9686f210"
     },
     "blur-my-shell@aunetx": {
       "uuid": "blur-my-shell@aunetx",
@@ -46,7 +46,7 @@
         "50",
         "51"
       ],
-      "sha256": "5091b0f39d8a47c4c143e678b18f7bb15b2e60b86d135812e908790358a2e0b7",
+      "sha256": "4d1ac46174e4f89997c57c81456c6592fa9b3a383cb6de58c02993a308ebbf28",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -58,7 +58,7 @@
       "has_custom_patches": true,
       "patch_description": "Full frosted blur on net.nokyan.Resources, removal of 345px clip, custom pipeline; macW1Y horizontal Cairo battery indicator",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "5091b0f39d8a47c4c143e678b18f7bb15b2e60b86d135812e908790358a2e0b7",
+      "pinned_sha256": "4d1ac46174e4f89997c57c81456c6592fa9b3a383cb6de58c02993a308ebbf28",
       "dir_hash": "5091b0f39d8a47c4c143e678b18f7bb15b2e60b86d135812e908790358a2e0b7",
       "hash": "5091b0f39d8a47c4c143e678b18f7bb15b2e60b86d135812e908790358a2e0b7"
     },
@@ -248,7 +248,7 @@
         "50",
         "51"
       ],
-      "sha256": "0677c8e5db49b9569275e6e8b1a8ce8910893193e044f5e0dbab80a91fe6727a",
+      "sha256": "22507c97b552e689820bc36f5e8cdc561832deed43b6d2675697f6c5246d4c49",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -259,7 +259,7 @@
       "has_custom_patches": true,
       "patch_description": "Local D-Bus EvalHelper service and macW1Y Alt+Tab switcher enhancements",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "0677c8e5db49b9569275e6e8b1a8ce8910893193e044f5e0dbab80a91fe6727a",
+      "pinned_sha256": "22507c97b552e689820bc36f5e8cdc561832deed43b6d2675697f6c5246d4c49",
       "integrity": "f5219cbdadcf16d4e5f75d8d3754abe7d184d9ea3fef62fcf5fb2ec510cd91b7"
     },
     "kiwi@kemma": {
@@ -274,7 +274,7 @@
         "50",
         "51"
       ],
-      "sha256": "6179c87ef5ad1ee697db1f19f3c3f61f6fc930337435e9076ace15a443a4a4fc",
+      "sha256": "1d01f1bf718880ea4ee24208b9eaf512d441aa9126678e3fc5a2b6cc5770e23e",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -288,7 +288,7 @@
       "patch_description": "macW1Y Control Center submenus (Wi-Fi, Bluetooth, Sound, Power Mode, Display) backed by hardware-accelerated BackdropGlass liquid glass shader with transparent background and no dark border; macW1Y Screen Recording and Screen Sharing menubar indicator (circular disc with square cutout) with live timer, details card, and stop controls; macW1Y Tahoe/Sequoia OSD segmented slider UI in Control Center for Volume and Brightness; TahoeSlider dragging repaint fix for volume/brightness; macW1Y horizontal Cairo battery indicator; fullscreen drag-to-top menubar reveal with 100% solid dark background and window shrink; authentic unfullscreen window shrink animation and menubar slide-down with solid dark dimming backdrop; fullscreen window controls on revealed panel and LMB headerbar/tabbar unfullscreen drag; authentic 22px OSD and CC slider rounded rectangle corner radius",
       "last_verified": "2026-11-28",
       "integrity_hash": "d38881ab05c367d4c6492e3769f13d000e94efde5926e2ce2a3224308ab6a25e",
-      "pinned_sha256": "6179c87ef5ad1ee697db1f19f3c3f61f6fc930337435e9076ace15a443a4a4fc",
+      "pinned_sha256": "1d01f1bf718880ea4ee24208b9eaf512d441aa9126678e3fc5a2b6cc5770e23e",
       "expected_hash": "d7d391f17d291fe98b899ee1af85d1bb9c11017ff2e7be5f6b5ab4a555211bcf",
       "dir_hash": "0f017b184b0467e82e1abdb22614cb1bf2b2ee2dedcfda67fb7122fce464f459",
       "integrity": "ec7c44ad7fa2c4fd48b21576722dd4c6bee2391fa0884ec33a6288af17545501"
@@ -387,7 +387,7 @@
         "50",
         "51"
       ],
-      "sha256": "bcfb68a3fab246367c41249d34acfc01b34dd16f8c766d0c546c07e2346bf8b0",
+      "sha256": "b5b9aee5751a6b86d2da08c9d543da19f28dd3687615752f91996aa0328f8f57",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -398,7 +398,7 @@
       "has_custom_patches": true,
       "patch_description": "Local custom macW1Y touchpad gesture suite",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "bcfb68a3fab246367c41249d34acfc01b34dd16f8c766d0c546c07e2346bf8b0"
+      "pinned_sha256": "b5b9aee5751a6b86d2da08c9d543da19f28dd3687615752f91996aa0328f8f57"
     },
     "quick-settings-scroll@diskmth.fr": {
       "uuid": "quick-settings-scroll@diskmth.fr",
