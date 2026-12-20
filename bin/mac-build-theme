@@ -460,7 +460,7 @@ navigation-split-view list.navigation-sidebar row:selected:backdrop {{
   border: none;
   box-shadow: none;
   background-image: none;
-  background-color: {"#363638" if is_dark else "#dcdce0"};
+  background-color: {"rgba(255, 255, 255, 0.10)" if is_dark else "rgba(0, 0, 0, 0.08)"};
   color: {"#ffffff" if is_dark else "#000000"};
   outline: none;
 }}
@@ -501,7 +501,7 @@ window.nautilus-window .sidebar-pane placessidebar row:selected:focus,
 window.nautilus-window .sidebar-pane placessidebar row:selected:focus-within,
 window.nautilus-window placessidebar row:selected,
 window.nautilus-window placessidebar row:selected:backdrop {{
-  background-color: {"#363638" if is_dark else "#dcdce0"};
+  background-color: {"rgba(255, 255, 255, 0.10)" if is_dark else "rgba(0, 0, 0, 0.08)"};
   color: {"#ffffff" if is_dark else "#000000"};
 }}
 
@@ -513,7 +513,7 @@ window.nautilus-window placessidebar row:selected:hover {{
   border: none;
   box-shadow: none;
   background-image: none;
-  background-color: {"#3e3e41" if is_dark else "#d2d2d7"};
+  background-color: {"rgba(255, 255, 255, 0.14)" if is_dark else "rgba(0, 0, 0, 0.12)"};
   color: {"#ffffff" if is_dark else "#000000"};
   outline: none;
 }}
@@ -3620,7 +3620,7 @@ placessidebar row:hover,
 stacksidebar row:hover,
 .sidebar row:hover {{
   border-radius: 10px;
-  background-color: {"#2f2f31" if is_dark else "#e6e6ea"};
+  background-color: {"rgba(255, 255, 255, 0.06)" if is_dark else "rgba(0, 0, 0, 0.05)"};
   border: none;
   box-shadow: none;
 }}
@@ -3646,7 +3646,7 @@ paned.horizontal > box:first-child > scrolledwindow > treeview.view:selected:hov
 paned.horizontal > scrolledwindow:first-child > treeview.view:selected,
 paned.horizontal > scrolledwindow:first-child > treeview.view:selected:hover {{
   border-radius: 10px;
-  background-color: {"#363638" if is_dark else "#dcdce0"};
+  background-color: {"rgba(255, 255, 255, 0.10)" if is_dark else "rgba(0, 0, 0, 0.08)"};
   background-image: none;
   border: none;
   box-shadow: none;

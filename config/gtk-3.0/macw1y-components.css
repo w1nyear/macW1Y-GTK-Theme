@@ -261,7 +261,7 @@ placessidebar row:hover,
 stacksidebar row:hover,
 .sidebar row:hover {
   border-radius: 10px;
-  background-color: #2f2f31;
+  background-color: rgba(255, 255, 255, 0.06);
   border: none;
   box-shadow: none;
 }
@@ -287,7 +287,7 @@ paned.horizontal > box:first-child > scrolledwindow > treeview.view:selected:hov
 paned.horizontal > scrolledwindow:first-child > treeview.view:selected,
 paned.horizontal > scrolledwindow:first-child > treeview.view:selected:hover {
   border-radius: 10px;
-  background-color: #363638;
+  background-color: rgba(255, 255, 255, 0.10);
   background-image: none;
   border: none;
   box-shadow: none;

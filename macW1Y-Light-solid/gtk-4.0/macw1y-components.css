@@ -275,7 +275,7 @@ window.nautilus-window .sidebar-pane placessidebar row:hover {
   border: none;
   box-shadow: none;
   background-image: none;
-  background-color: rgba(255, 255, 255, 0.06);
+  background-color: rgba(0, 0, 0, 0.05);
 }
 
 navigation-split-view list row:selected,
@@ -311,8 +311,8 @@ navigation-split-view list.navigation-sidebar row:selected:backdrop {
   border: none;
   box-shadow: none;
   background-image: none;
-  background-color: #363638;
-  color: #ffffff;
+  background-color: rgba(0, 0, 0, 0.08);
+  color: #000000;
   outline: none;
 }
 
@@ -352,8 +352,8 @@ window.nautilus-window .sidebar-pane placessidebar row:selected:focus,
 window.nautilus-window .sidebar-pane placessidebar row:selected:focus-within,
 window.nautilus-window placessidebar row:selected,
 window.nautilus-window placessidebar row:selected:backdrop {
-  background-color: #363638;
-  color: #ffffff;
+  background-color: rgba(0, 0, 0, 0.08);
+  color: #000000;
 }
 
 .nautilus-window .sidebar-pane placessidebar row:selected:hover,
@@ -364,8 +364,8 @@ window.nautilus-window placessidebar row:selected:hover {
   border: none;
   box-shadow: none;
   background-image: none;
-  background-color: #3e3e41;
-  color: #ffffff;
+  background-color: rgba(0, 0, 0, 0.12);
+  color: #000000;
   outline: none;
 }
 
@@ -690,11 +690,11 @@ row.expander list.nested > row {
 }
 
 row.expander list.nested > row:hover {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: rgba(0, 0, 0, 0.04);
 }
 
 row.expander list.nested > row:active {
-  background-color: rgba(255, 255, 255, 0.10);
+  background-color: rgba(0, 0, 0, 0.08);
 }
 
 list.boxed-list > row:last-child.expander:checked list.nested > row:last-child,
@@ -2787,7 +2787,7 @@ window.mac-settings-window .mac-settings-sidebar list.navigation-sidebar row {
 window.mac-settings-window list.mac-settings-sidebar-list row:hover,
 window.mac-settings-window .mac-settings-sidebar list.navigation-sidebar row:hover {
   border-radius: 7px;
-  background-color: rgba(255, 255, 255, 0.06);
+  background-color: rgba(0, 0, 0, 0.05);
 }
 
 window.mac-settings-window list.mac-settings-sidebar-list row:selected,
@@ -2898,9 +2898,9 @@ window.mac-settings-window .sidebar-pane searchbar entry {
   min-height: 24px;
   margin: 1.5px 19px 1.5px 3px;
   border-radius: 9999px;
-  background-color: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  color: rgba(255, 255, 255, 0.90);
+  background-color: rgba(0, 0, 0, 0.06);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  color: rgba(0, 0, 0, 0.85);
   font-size: 12.5px;
   padding: 1px 10px;
 }
