@@ -3745,7 +3745,7 @@ export class WindowCloneManager {
             if (!isActorValid(w))
                 continue;
             let metaWindow = w.get_meta_window();
-            if (!metaWindow || metaWindow.minimized || !w.visible)
+            if (!metaWindow || metaWindow.minimized || !w.visible || w.mapped === false)
                 continue;
             if (metaWindow.get_window_type?.() === 1 || metaWindow.get_gtk_application_id?.() === 'com.rastersoft.ding')
                 continue;
@@ -3774,7 +3774,6 @@ export class WindowCloneManager {
 
 
 
-            activeWindows.add(w);
             const sxSafe = Number.isFinite(w.scale_x) && w.scale_x > 0 ? w.scale_x : 1;
             const sySafe = Number.isFinite(w.scale_y) && w.scale_y > 0 ? w.scale_y : 1;
 
@@ -3805,6 +3804,17 @@ export class WindowCloneManager {
             const culled = !!this._cullRect && isCullSiteEnabled('windows') &&
                 !rectsIntersect(wX, wY, width * sxSafe, height * sySafe, this._cullRect);
             let clone = this._windowClones.get(w);
+
+            // Do not allocate a Clutter.Clone for windows outside the glass
+            // cull rectangle. They will be recreated only if they become
+            // visible to this surface again.
+            if (culled) {
+                if (clone && isActorValid(clone))
+                    clone.destroy();
+                this._windowClones.delete(w);
+                continue;
+            }
+            activeWindows.add(w);
 
 
 

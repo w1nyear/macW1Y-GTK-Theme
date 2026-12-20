@@ -7709,3 +7709,9 @@ Task #938:
    - `dist/rendering/backdropGlass.js`, `dist/quickSettingsManager.js`, `dist/notificationManager.js`, `dist/dockManager.js`: прибрано дубльовані redraw-запити для однакових поверхонь.
    - `kiwi@kemma/apps/tahoeApps.js`, `tahoeControlCenter.js`, `tahoeNotifications.js`: повторні `liquidBox/bgActor.queue_redraw()` замінено спільним coalesced scheduler.
    - **Перевірка**: JS syntax PASS, `test-macw1y-performance-guards.py` 13/13 PASS, `test-macw1y-animations.py` 12/12 PASS, `git diff --check` PASS.
+
+1132. [20.12.2026] Оптимізація створення window clones для невидимих поверхонь macW1Y 0.11:
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/utils.js` і `src/utils.ts`: немаплені, приховані, мінімізовані та повністю позакульовані вікна більше не отримують `Clutter.Clone`.
+   - Існуючі клони, які вийшли за межі cull rectangle, знищуються та будуть створені повторно лише після повернення в видиму область скла.
+   - Оновлено `config/extensions.lock.json` для нових хешів Kiwi та Liquid Glass.
+   - **Перевірка**: JS syntax PASS, `test-macw1y-performance-guards.py` 13/13 PASS, `test-macw1y-animations.py` 12/12 PASS, i18n structural checks PASS.
