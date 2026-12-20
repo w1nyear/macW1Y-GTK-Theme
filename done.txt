@@ -7690,3 +7690,7 @@ Task #938:
    - `bin/mac-update-checker`: додано `safe_tar_filter`, який блокує absolute/path-traversal entries і пропускає host-specific absolute symlink-посилання з архіву теми.
    - Відносні symlink та звичайні файли всередині staging залишаються доступними для встановлення; захист не дозволяє вихід за межі staging.
    - **Перевірка**: на реальному `macW1Y-0.10.tar.gz` відфільтровано 5 абсолютних symlink, 56 196 safe entries пройшли, updater syntax PASS.
+1129. [20.12.2026] Перевірка помилок LD_PRELOAD після синхронізації native-бібліотек:
+   - Перевірено на ПК наявність `/usr/local/lib/libmac_terminal.so` і `/usr/local/lib/libmacpopover.so`; обидві бібліотеки присутні та мають усі runtime-залежності.
+   - Тест `env LD_PRELOAD=/usr/local/lib/libmac_terminal.so:/usr/local/lib/libmacpopover.so true`: PASS без loader errors.
+   - `install.sh` і wrapper-и macW1Y зберігають санітизацію LD_PRELOAD та не додають відсутні бібліотеки; попереднє повідомлення походило зі старої shell-сесії до встановлення бібліотек.
