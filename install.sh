@@ -1963,6 +1963,12 @@ apply_mac_extensions_gsettings() {
 install_user_systemd_units() {
     local USER_SYSTEMD="$TARGET_HOME/.config/systemd/user"
     mkdir -p "$USER_SYSTEMD"
+    # Bound slow camera-monitor activation without changing other GVfs units.
+    local camera_dropin="gvfs-gphoto2-volume-monitor.service.d/50-macw1y-timeout.conf"
+    if [ -f "$SCRIPT_DIR/systemd/user/$camera_dropin" ]; then
+        mkdir -p "$USER_SYSTEMD/${camera_dropin%/*}"
+        sync_or_update_file "$SCRIPT_DIR/systemd/user/$camera_dropin" "$USER_SYSTEMD/$camera_dropin" false
+    fi
     for unit_name in mac-theme-sync.service mac-app-manager.service mac-screenshot-daemon.service mac-integrity-check.service mac-integrity-check.timer macw1y-update-check.service macw1y-update-check.timer; do
         if [ -f "$SCRIPT_DIR/systemd/$unit_name" ]; then
             sync_or_update_file "$SCRIPT_DIR/systemd/$unit_name" "$USER_SYSTEMD/$unit_name" false
@@ -3871,6 +3877,7 @@ run_clean_update() {
     sudo rm -f /etc/systemd/system/mac-gamemode.service /usr/local/bin/mac-gamemode /usr/local/bin/gamemoderun /usr/local/bin/nvidia-game-run /usr/local/bin/prime-run /usr/local/bin/mac-clipboard /etc/mac-gamemode.state
     sudo rm -f /etc/sysctl.d/99-macw1y-performance.conf /etc/systemd/system/system.slice.d/50-macw1y-priority.conf /dev/shm/mac_focused_pid
     rm -f "$TARGET_HOME/.config/systemd/user/session.slice.d/50-priority.conf"
+    rm -f "$TARGET_HOME/.config/systemd/user/gvfs-gphoto2-volume-monitor.service.d/50-macw1y-timeout.conf"
     rm -rf "$TARGET_HOME/.cache/mac-clipboard"
     
     sudo rm -rf /etc/gnome-shell/ui/layout.js /etc/gnome-shell/ui 2>/dev/null || true

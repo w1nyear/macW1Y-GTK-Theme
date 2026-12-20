@@ -20,7 +20,7 @@
         "50",
         "51"
       ],
-      "sha256": "e848ab52064f095cf71300ffcf6768bd6bf036bfe4d6152a1bb307ee3fb8d310",
+      "sha256": "920a583a21592f03cf590692c9966d523b81fa7718c96411236d7f4114bbafb3",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -32,7 +32,7 @@
       "has_custom_patches": true,
       "patch_description": "macW1Y Monterey style spotlight, main menu, finder naming, wine exclusions; clipboard dialog copy-and-close & click-to-paste injection",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "e848ab52064f095cf71300ffcf6768bd6bf036bfe4d6152a1bb307ee3fb8d310"
+      "pinned_sha256": "920a583a21592f03cf590692c9966d523b81fa7718c96411236d7f4114bbafb3"
     },
     "blur-my-shell@aunetx": {
       "uuid": "blur-my-shell@aunetx",

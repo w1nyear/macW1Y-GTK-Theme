@@ -79,26 +79,15 @@ export default class AppMenuExtension extends Extension {
         }
         this._addSearchKeybinding();
         this._addClipboardKeybinding();
-        const baseUri = this.dir.get_uri();
-        try {
-            const m = await import(`${baseUri}/searchDialog.js?v=${Date.now()}`);
-            globalThis._macSpotlightToggle = (mode = 'search') => m.toggleSearchDialog(typeof mode === 'string' ? mode : 'search');
-            globalThis.toggleMacSpotlight = (mode = 'search') => m.toggleSearchDialog(typeof mode === 'string' ? mode : 'search');
-            globalThis.toggleMacApplications = () => m.toggleSearchDialog('apps');
-            globalThis.toggleApplicationsMenu = () => m.toggleSearchDialog('apps');
-            globalThis.toggleMacClipboard = () => m.toggleSearchDialog('clipboard');
-            try {
-                m.ensureSearchDialog?.();
-                m.prewarmSpotlight?.();
-            } catch (_) {}
-        } catch (_) {
-            globalThis._macSpotlightToggle = (mode = 'search') => toggleSearchDialog(typeof mode === 'string' ? mode : 'search');
-            globalThis.toggleMacSpotlight = (mode = 'search') => toggleSearchDialog(typeof mode === 'string' ? mode : 'search');
-            globalThis.toggleMacApplications = () => toggleSearchDialog('apps');
-            globalThis.toggleApplicationsMenu = () => toggleSearchDialog('apps');
-            globalThis.toggleMacClipboard = () => toggleSearchDialog('clipboard');
-            try { toggleSearchDialog('search'); } catch (_) {}
-        }
+        // Keep one module instance. Construct the dialog on the first request
+        // so hidden widgets and glass never compete with session startup.
+        const toggleSpotlight = (mode = 'search') =>
+            toggleSearchDialog(typeof mode === 'string' ? mode : 'search');
+        globalThis._macSpotlightToggle = toggleSpotlight;
+        globalThis.toggleMacSpotlight = toggleSpotlight;
+        globalThis.toggleMacApplications = () => toggleSearchDialog('apps');
+        globalThis.toggleApplicationsMenu = globalThis.toggleMacApplications;
+        globalThis.toggleMacClipboard = () => toggleSearchDialog('clipboard');
 
         if (Main.overview) {
             Main.overview.connectObject('showing', () => {
