@@ -2404,8 +2404,8 @@ export class DockManager {
                 dock.opacity = 255;
                 dock.visible = true;
                 dock.show();
-                dock.translation_x = 0;
-                dock.translation_y = 0;
+                dock.translation_x = dock.position === St.Side.RIGHT ? -dock.width : 0;
+                dock.translation_y = dock.position === St.Side.BOTTOM ? -dock.height : 0;
                 for (const child of dock.get_children()) {
                     child.visible = true;
                     child.opacity = 255;

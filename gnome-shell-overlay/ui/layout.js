@@ -781,6 +781,21 @@ export const LayoutManager = GObject.registerClass({
                 // Finish GNOME startup first so the compositor can present the
                 // user session. Run the reveal after that handoff.
                 this._macStartupRevealActive = true;
+                // Startup-complete can make extensions show their actors again.
+                // Hold only the reveal layers hidden until the shared animation.
+                const holdRevealLayers = () => {
+                    if (this.panelBox) this.panelBox.opacity = 0;
+                    for (const actor of this.uiGroup.get_children()) {
+                        if (['dashtodockContainer', 'liquid-glass-bg-actor', 'iconsContainer'].includes(actor.name))
+                            actor.opacity = 0;
+                    }
+                    for (const actor of [...(global.window_group?.get_children() ?? []), ...(this._backgroundGroup?.get_children() ?? [])]) {
+                        if (actor.has_style_class_name?.('widget-layer') || actor.meta_window?.get_title?.()?.startsWith('Desktop Icons'))
+                            actor.opacity = 0;
+                    }
+                };
+                holdRevealLayers();
+                this._macRevealHoldId = global.stage.connect('before-update', holdRevealLayers);
                 this._startupAnimationComplete();
                 mark('shell-ready');
                 GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
@@ -1297,6 +1312,10 @@ export const LayoutManager = GObject.registerClass({
 
         const DURATION = 620;
         const MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
+        if (this._macRevealHoldId) {
+            global.stage.disconnect(this._macRevealHoldId);
+            this._macRevealHoldId = 0;
+        }
         this._macRevealStarted = true;
 
         // DING draws file icons in a separate desktop window on Wayland.
@@ -1408,8 +1427,10 @@ export const LayoutManager = GObject.registerClass({
             }
             const dockH = dc.height > 0 ? dc.height : 92;
             dc.remove_all_transitions();
-            dc.translation_x = 0;
-            dc.translation_y = 0;
+            // Dock is positioned at the monitor edge. Its container must be
+            // translated into the monitor before animating the inner dash.
+            dc.translation_x = dock.position === St.Side.RIGHT ? -dc.width : 0;
+            dc.translation_y = dock.position === St.Side.BOTTOM ? -dc.height : 0;
             dc.opacity = 255;
             dc.show();
             for (const child of dc.get_children()) {

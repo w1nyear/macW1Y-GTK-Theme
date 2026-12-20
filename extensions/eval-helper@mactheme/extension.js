@@ -4723,8 +4723,8 @@ void main() {
                             }
                             const dockH = dc.height > 0 ? dc.height : 92;
                             dc.remove_all_transitions();
-                            dc.translation_x = 0;
-                            dc.translation_y = 0;
+                            dc.translation_x = dock.position === St.Side.RIGHT ? -dc.width : 0;
+                            dc.translation_y = dock.position === St.Side.BOTTOM ? -dc.height : 0;
                             dc.opacity = 255;
                             dc.show();
                             for (const child of dc.get_children()) {
