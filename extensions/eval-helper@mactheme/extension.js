@@ -4766,16 +4766,8 @@ void main() {
                         if (widgetLayer) {
                             widgetLayer.remove_all_transitions();
                             widgetLayer.show();
-                            if (widgetLayer.get_parent() === global.window_group) {
-                                widgetLayer.opacity = 255;
-                            } else {
-                                widgetLayer.opacity = 0;
-                                widgetLayer.ease({
-                                    opacity: 255,
-                                    duration: DURATION,
-                                    mode: MODE,
-                                });
-                            }
+                            widgetLayer.opacity = 0;
+                            widgetLayer.ease({opacity: 255, duration: DURATION, mode: MODE});
                         }
 
                         if (lm._macWinGroupChildAddedId && global.window_group) {
@@ -4790,7 +4782,7 @@ void main() {
                                 lm._backgroundGroup.opacity = 255;
                             }
                             for (const w of global.window_group.get_children()) {
-                                if (w !== lm._backgroundGroup) {
+                                if (w !== lm._backgroundGroup && w !== widgetLayer) {
                                     w.remove_all_transitions();
                                     w.opacity = 0;
                                     w.ease({

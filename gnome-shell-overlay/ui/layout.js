@@ -1315,20 +1315,13 @@ export const LayoutManager = GObject.registerClass({
 
         const widgetsExt = Main.extensionManager?.lookup('desktop-widgets@r3nhick');
         const widgetLayer = widgetsExt?.stateObj?._controller?._layer ||
-            this._backgroundGroup?.get_children().find(c => c.has_style_class_name?.('widget-layer'));
+            this._backgroundGroup?.get_children().find(c => c.has_style_class_name?.('widget-layer')) ||
+            global.window_group?.get_children().find(c => c.has_style_class_name?.('widget-layer'));
         if (widgetLayer) {
             widgetLayer.remove_all_transitions();
             widgetLayer.show();
-            if (widgetLayer.get_parent() === global.window_group) {
-                widgetLayer.opacity = 255;
-            } else {
-                widgetLayer.opacity = 0;
-                widgetLayer.ease({
-                    opacity: 255,
-                    duration: DURATION,
-                    mode: MODE,
-                });
-            }
+            widgetLayer.opacity = 0;
+            widgetLayer.ease({opacity: 255, duration: DURATION, mode: MODE});
         }
 
 
@@ -1344,7 +1337,7 @@ export const LayoutManager = GObject.registerClass({
                 this._backgroundGroup.opacity = 255;
             }
             for (const w of global.window_group.get_children()) {
-                if (w !== this._backgroundGroup) {
+                if (w !== this._backgroundGroup && w !== widgetLayer) {
                     w.remove_all_transitions();
                     w.opacity = 0;
                     w.ease({
