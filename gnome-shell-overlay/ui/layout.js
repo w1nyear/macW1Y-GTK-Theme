@@ -1218,6 +1218,24 @@ export const LayoutManager = GObject.registerClass({
     }
 
     async _startupAnimationSession() {
+        // Start the reveal after the stage has painted the prepared desktop.
+        // A transition started before the first paint can finish off-screen.
+        await new Promise(resolve => {
+            let paintId = 0;
+            let timeoutId = 0;
+            const finish = () => {
+                if (paintId) global.stage.disconnect(paintId);
+                if (timeoutId) GLib.source_remove(timeoutId);
+                resolve();
+            };
+            paintId = global.stage.connect('after-paint', finish);
+            timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+                timeoutId = 0;
+                finish();
+                return GLib.SOURCE_REMOVE;
+            });
+            global.stage.queue_redraw();
+        });
         this.uiGroup.scale_x = 1.0;
         this.uiGroup.scale_y = 1.0;
         this.uiGroup.set_pivot_point(0, 0);

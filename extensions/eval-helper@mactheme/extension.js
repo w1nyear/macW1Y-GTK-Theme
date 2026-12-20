@@ -4617,6 +4617,22 @@ void main() {
                     suppressStartupOverview();
 
                     this._macSessionRevealPromise = (async () => {
+                        await new Promise(resolve => {
+                            let paintId = 0;
+                            let timeoutId = 0;
+                            const finish = () => {
+                                if (paintId) global.stage.disconnect(paintId);
+                                if (timeoutId) GLib.source_remove(timeoutId);
+                                resolve();
+                            };
+                            paintId = global.stage.connect('after-paint', finish);
+                            timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+                                timeoutId = 0;
+                                finish();
+                                return GLib.SOURCE_REMOVE;
+                            });
+                            global.stage.queue_redraw();
+                        });
                         if (!lm._coverPane && (lm._startingUp || lm._macDockChildAddedId === undefined)) {
                             await prepareMacDesktopHidden(false).catch(() => {});
                         }
