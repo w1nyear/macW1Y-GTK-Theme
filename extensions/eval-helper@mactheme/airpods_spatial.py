@@ -150,22 +150,30 @@ context.modules = [
     media.name = "macW1Y Spatial"
     filter.graph = {
       nodes = [
-        { type = sofa name = left label = spatializer config = { filename = %s } control = { Azimuth = 30.0 } }
-        { type = sofa name = right label = spatializer config = { filename = %s } control = { Azimuth = 330.0 } }
-        { type = builtin name = mixL label = mixer control = { "Gain 1" = 0.5 "Gain 2" = 0.5 } }
-        { type = builtin name = mixR label = mixer control = { "Gain 1" = 0.5 "Gain 2" = 0.5 } }
+        { type = sofa name = left label = spatializer config = { filename = %s blocksize = 128 tailsize = 128 } control = { Azimuth = 30.0 } }
+        { type = sofa name = right label = spatializer config = { filename = %s blocksize = 128 tailsize = 128 } control = { Azimuth = 330.0 } }
+        { type = builtin name = mixL label = mixer control = { "Gain 1" = 0.58 "Gain 2" = 0.58 } }
+        { type = builtin name = mixR label = mixer control = { "Gain 1" = 0.58 "Gain 2" = 0.58 } }
+        { type = builtin name = bassL label = bq_lowshelf control = { "Freq" = 150.0 "Q" = 0.70 "Gain" = -2.0 } }
+        { type = builtin name = bassR label = bq_lowshelf control = { "Freq" = 150.0 "Q" = 0.70 "Gain" = -2.0 } }
+        { type = builtin name = airL label = bq_highshelf control = { "Freq" = 6500.0 "Q" = 0.70 "Gain" = 1.0 } }
+        { type = builtin name = airR label = bq_highshelf control = { "Freq" = 6500.0 "Q" = 0.70 "Gain" = 1.0 } }
       ]
       links = [
         { output = "left:Out L" input = "mixL:In 1" }
         { output = "right:Out L" input = "mixL:In 2" }
         { output = "left:Out R" input = "mixR:In 1" }
         { output = "right:Out R" input = "mixR:In 2" }
+        { output = "mixL:Out" input = "bassL:In" }
+        { output = "bassL:Out" input = "airL:In" }
+        { output = "mixR:Out" input = "bassR:In" }
+        { output = "bassR:Out" input = "airR:In" }
       ]
       inputs = [ "left:In" "right:In" ]
-      outputs = [ "mixL:Out" "mixR:Out" ]
+      outputs = [ "airL:Out" "airR:Out" ]
     }
-    capture.props = { node.name = "%s" media.class = Audio/Sink audio.channels = 2 audio.position = [ FL FR ] }
-    playback.props = { node.name = "%s.output" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = %s node.dont-fallback = true }
+    capture.props = { node.name = "%s" media.class = Audio/Sink audio.channels = 2 audio.position = [ FL FR ] node.latency = "128/48000" }
+    playback.props = { node.name = "%s.output" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = %s node.dont-fallback = true node.latency = "128/48000" }
   } }
 ]
 """ % (quote(sofa), quote(sofa), NAME, NAME, quote(target))
@@ -232,7 +240,7 @@ class SpatialEngine:
 
     def update_yaw(self, yaw, force=False):
         now = time.monotonic()
-        if not self.cli or self.cli.poll() is not None or (not force and now - self.last_update < 0.125):
+        if not self.cli or self.cli.poll() is not None or (not force and now - self.last_update < 0.025):
             return
         self.last_update = now
         left, right = (30 - yaw) % 360, (330 - yaw) % 360
