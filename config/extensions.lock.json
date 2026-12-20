@@ -20,7 +20,7 @@
         "50",
         "51"
       ],
-      "sha256": "471db95896792527e57b11963d0f3a1f7eb363f9253ac1145897f6c5e7607136",
+      "sha256": "e848ab52064f095cf71300ffcf6768bd6bf036bfe4d6152a1bb307ee3fb8d310",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -32,7 +32,7 @@
       "has_custom_patches": true,
       "patch_description": "macW1Y Monterey style spotlight, main menu, finder naming, wine exclusions; clipboard dialog copy-and-close & click-to-paste injection",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "6439c3a1061a4f27100d265ac1cdb1523c8d4c45480050717561e9648fee8560"
+      "pinned_sha256": "e848ab52064f095cf71300ffcf6768bd6bf036bfe4d6152a1bb307ee3fb8d310"
     },
     "blur-my-shell@aunetx": {
       "uuid": "blur-my-shell@aunetx",
@@ -248,7 +248,7 @@
         "50",
         "51"
       ],
-      "sha256": "43d3f59fbf4fbd02ffceb0c8b8e70e472ab9825e480d04b8858181262434edbe",
+      "sha256": "1b2e629c2c9c8385273021f032d2a6ce3967ceb1d3f05f410939f8fb1f1ed405",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -259,7 +259,7 @@
       "has_custom_patches": true,
       "patch_description": "Local D-Bus EvalHelper service and macW1Y Alt+Tab switcher enhancements",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "43d3f59fbf4fbd02ffceb0c8b8e70e472ab9825e480d04b8858181262434edbe",
+      "pinned_sha256": "1b2e629c2c9c8385273021f032d2a6ce3967ceb1d3f05f410939f8fb1f1ed405",
       "integrity": "f5219cbdadcf16d4e5f75d8d3754abe7d184d9ea3fef62fcf5fb2ec510cd91b7"
     },
     "kiwi@kemma": {
@@ -387,7 +387,7 @@
         "50",
         "51"
       ],
-      "sha256": "e07839578b3cea4a9400afb9d79eac7415a7c5f1f09392855403de68c9b16adc",
+      "sha256": "bcfb68a3fab246367c41249d34acfc01b34dd16f8c766d0c546c07e2346bf8b0",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -398,7 +398,7 @@
       "has_custom_patches": true,
       "patch_description": "Local custom macW1Y touchpad gesture suite",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "8c0e06d741d95a1162318fed3f5ef23ca0ae8195bb69b7376ef3ab88c83b82ac"
+      "pinned_sha256": "bcfb68a3fab246367c41249d34acfc01b34dd16f8c766d0c546c07e2346bf8b0"
     },
     "quick-settings-scroll@diskmth.fr": {
       "uuid": "quick-settings-scroll@diskmth.fr",
@@ -622,7 +622,7 @@
         "50",
         "51"
       ],
-      "sha256": "e3f0d94e7c7d150d23258ec44c711883fe52e4a841321356207134de6433e5df",
+      "sha256": "01c36e0ddf6ba8a2ae15be422a4f7e04d0981b5d19687cde368cdecad309a5af",
       "status": "locked",
       "source": "github",
       "macw1y_components": [
@@ -633,7 +633,7 @@
       "has_custom_patches": true,
       "patch_description": "Liquid Glass GLSL shader scalar uniform binding fix, frosted card styling, and safe snippet support for GNOME 50",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "e3f0d94e7c7d150d23258ec44c711883fe52e4a841321356207134de6433e5df"
+      "pinned_sha256": "01c36e0ddf6ba8a2ae15be422a4f7e04d0981b5d19687cde368cdecad309a5af"
     },
     "ubuntu-appindicators@ubuntu.com": {
       "uuid": "ubuntu-appindicators@ubuntu.com",

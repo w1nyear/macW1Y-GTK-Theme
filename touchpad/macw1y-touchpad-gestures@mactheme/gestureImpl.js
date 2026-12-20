@@ -27,73 +27,9 @@ export default class GestureImpl {
     }
 
     enable() {
-        try {
-            const EvalIface = `
-            <node>
-              <interface name="org.gnome.Shell.Extensions.EvalHelper">
-                <method name="Eval">
-                  <arg type="s" direction="in" name="code"/>
-                  <arg type="s" direction="out" name="result"/>
-                </method>
-                <method name="ShowSetupWizard">
-                  <arg type="b" direction="in" name="force"/>
-                  <arg type="b" direction="out" name="success"/>
-                </method>
-                <method name="GetSetupWizardStatus">
-                  <arg type="s" direction="out" name="status"/>
-                </method>
-                <method name="ResetSetupWizard">
-                  <arg type="b" direction="out" name="success"/>
-                </method>
-              </interface>
-            </node>`;
-            this._dbusImpl = Gio.DBusExportedObject.wrapJSObject(EvalIface, {
-                Eval: async (code) => {
-                    try {
-                        let res = eval(code);
-                        if (res && typeof res.then === 'function')
-                            res = await res;
-                        return JSON.stringify(res !== undefined ? res : null) ?? 'null';
-                    } catch (e) {
-                        return `ERROR: ${e?.name}: ${e?.message}\n${e?.stack || e}`;
-                    }
-                },
-                ShowSetupWizard: async (force) => {
-                    try {
-                        const m = await import(`file://${_getEvalHelperPath()}/macSetupWizard.js?v=${Date.now()}`);
-                        return m.startSetupWizard(force);
-                    } catch (e) {
-                        return false;
-                    }
-                },
-                GetSetupWizardStatus: async () => {
-                    try {
-                        const m = await import(`file://${_getEvalHelperPath()}/macSetupWizard.js?v=${Date.now()}`);
-                        return JSON.stringify({
-                            active: !!globalThis.macSetupWizardActive,
-                            flag: m.getSetupWizardFlag(),
-                            version: m.getModpackVersion(),
-                            hasTouchpad: m.hasTouchpadGestures()
-                        });
-                    } catch (e) {
-                        return JSON.stringify({ error: String(e) });
-                    }
-                },
-                ResetSetupWizard: async () => {
-                    try {
-                        const m = await import(`file://${_getEvalHelperPath()}/macSetupWizard.js?v=${Date.now()}`);
-                        m.setSetupWizardFlag(true);
-                        return true;
-                    } catch (e) {
-                        return false;
-                    }
-                }
-            });
-            this._dbusImpl.export(Gio.DBus.session, '/org/gnome/Shell/Extensions/EvalHelper');
-            log('[EvalHelper] DBus interface registered at /org/gnome/Shell/Extensions/EvalHelper');
-        } catch (e) {
-            log(`[EvalHelper] DBus registration error: ${e}`);
-        }
+        // EvalHelper owns the shared D-Bus object path. Touchpad gestures use
+        // that service when available and must not export a second object at
+        // the same path during login.
 
 
         try {

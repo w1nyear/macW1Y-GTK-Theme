@@ -424,8 +424,10 @@ export const MacApplicationsDialog = GObject.registerClass({
             this._onDestroy();
         });
 
+        // Defer the glass effect until Launchpad is actually opened; hidden
+        // construction during login causes off-stage theme lookups.
         this._initializingGlass = false;
-        this._initGlassPromise = this._initGlass().catch(() => {});
+        this._initGlassPromise = null;
         this._setupStylingMonitor();
 
         try {

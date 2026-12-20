@@ -1571,8 +1571,11 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
             return Clutter.EVENT_PROPAGATE;
         });
 
+        // Create the glass only when Spotlight is opened. Constructing it
+        // during extension startup queries theme nodes before the actor is on
+        // stage and stalls the first real opening.
         this._initializingGlass = false;
-        this._initGlassPromise = this._initGlass().catch(() => {});
+        this._initGlassPromise = null;
 
 
         const disp = global.display;

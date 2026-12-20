@@ -279,15 +279,16 @@ class MacAnimationCacheEngine {
 
 
     schedulePrewarm(delayMs = 1200) {
+        // UI prewarming used to construct hidden actors and glass effects
+        // outside the stage. That caused allocation assertions and consumed
+        // the compositor while the login reveal was still in progress.
+        // Animation resources are now created lazily on the first real open.
         if (this._prewarmTimerId) {
             GLib.source_remove(this._prewarmTimerId);
             this._prewarmTimerId = 0;
         }
-        this._prewarmTimerId = GLib.timeout_add(GLib.PRIORITY_LOW, Math.max(100, delayMs), () => {
-            this._prewarmTimerId = 0;
-            this.prewarmAll();
-            return GLib.SOURCE_REMOVE;
-        });
+        this._prewarmInFlight = false;
+        this.setSchedulerState('IDLE');
     }
 
     _prewarmBlockedByUserActivity() {
@@ -305,28 +306,7 @@ class MacAnimationCacheEngine {
     }
 
     async prewarmAll() {
-        if (this._prewarmInFlight)
-            return;
-        if (this._prewarmBlockedByUserActivity()) {
-            this.schedulePrewarm(600);
-            return;
-        }
-        this._prewarmInFlight = true;
-        this.setSchedulerState('PREWARMING');
-        try {
-            await this.prewarmOverview();
-            await this.prewarmSpotlight();
-            await this.prewarmQuickSettings();
-            await this.prewarmControlCenter();
-            await this.prewarmNotificationCenter();
-            await this.prewarmOSD();
-            await this.prewarmDock();
-        } catch (e) {
-            console.warn('[MacAnimationCache] Prewarm error:', e);
-        } finally {
-            this.setSchedulerState('IDLE');
-            this._prewarmInFlight = false;
-        }
+        this.schedulePrewarm(0);
     }
 
     async prewarmControlCenter() {
@@ -665,6 +645,7 @@ class MacAnimationCacheEngine {
                 }])),
                 recentCaptures: this._recentUiCaptures.slice(-10),
             },
+            prewarmMode: 'lazy-on-demand',
             prewarmed: Array.from(this._prewarmed),
             invalidationReasons: this._stats.invalidationReasons.slice(-5),
         };

@@ -684,16 +684,13 @@ class WidgetController {
       this
     );
 
-    // Lazy-load widgets after Shell startup completes so Panel, menubar, and Dock
-    // render immediately on login without double-rebuilding all widget actors.
+    // Build the layer during the coordinated startup reveal. The cover pane
+    // keeps it invisible until the panel, glass and dock are ready, avoiding
+    // the old second-stage flash where widgets appeared after the desktop.
     if (Main.layoutManager._startingUp) {
-      this._startupCompleteId = Main.layoutManager.connect('startup-complete', () => {
-        Main.layoutManager.disconnect(this._startupCompleteId);
-        this._startupCompleteId = 0;
-        this._deferredStartId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
-          startWidgetsDeferred();
-          return GLib.SOURCE_REMOVE;
-        });
+      this._deferredStartId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+        startWidgetsDeferred();
+        return GLib.SOURCE_REMOVE;
       });
     } else {
       this._deferredStartId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {

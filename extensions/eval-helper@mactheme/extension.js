@@ -4756,11 +4756,6 @@ void main() {
                             });
                         });
 
-                        try {
-                            if (typeof globalThis._macPrewarmSpotlight === 'function')
-                                globalThis._macPrewarmSpotlight();
-                        } catch (_) {}
-
                         checkLiquidGlass().catch(() => {});
                         checkWidgets().catch(() => {});
                         checkDing().catch(() => {});

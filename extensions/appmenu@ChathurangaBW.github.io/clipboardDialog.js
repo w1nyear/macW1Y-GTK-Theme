@@ -548,8 +548,10 @@ export const MacClipboardDialog = GObject.registerClass({
             return Clutter.EVENT_PROPAGATE;
         });
 
+        // Clipboard UI is lazy too; do not build its glass surface while the
+        // dialog is hidden during shell startup.
         this._initializingGlass = false;
-        this._initGlassPromise = this._initGlass().catch(() => {});
+        this._initGlassPromise = null;
 
 
         this._headerRow = new St.BoxLayout({

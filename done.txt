@@ -7742,3 +7742,16 @@ Task #938:
    - Технічні ідентифікатори, назви брендів, одиниці вимірювання та приклади користувацьких даних залишені незмінними, бо вони не є локалізованим UI-текстом.
    - Оновлено lock-хеші Kiwi та Eval Helper і синхронізовано користувацький lock-файл.
    - **Перевірка**: JS syntax PASS, i18n structural/fallback PASS, performance guards 13/13 PASS, animation tests 12/12 PASS, extension integrity 21/21 PASS.
+
+1137. [20.12.2026] Виправлення холодного старту та idle-навантаження macW1Y 0.11:
+   - `macAnimationCache`: UI-prewarm переведено в безпечний `lazy-on-demand` режим; приховані Spotlight/Control Center/Overview/Dock актори більше не створюються поза сценою під час входу.
+   - `eval-helper`: прибрано примусовий Spotlight-prewarm зі startup barrier; `macw1y-touchpad-gestures` більше не експортує дубльований EvalHelper D-Bus object path.
+   - `desktop-widgets`: шар віджетів створюється під startup cover до reveal, а не після `startup-complete`, тому менюбар, скло, Dock і віджети виходять синхронно.
+   - `mac-ensure-extensions.sh`: автозапуск більше не вмикає розширення по одному після появи робочого столу, що усуває каскадне миготіння.
+   - `mac-leftbar-wallpaper`: прибрано GTK-незрозумілі `:has(...)` псевдокласи з генератора CSS.
+   - **Перевірка**: JS/Python syntax PASS, performance guards 13/13 PASS; integrity lock оновлено для Eval Helper, Touchpad Gestures і Desktop Widgets.
+
+1138. [20.12.2026] Відкладене створення скла AppMenu macW1Y 0.11:
+   - Spotlight, Launchpad і Clipboard більше не створюють приховані glass-актори під час запуску Shell; скло ініціалізується безпосередньо на шляху відкриття.
+   - Це прибирає зайві off-stage theme lookups і зменшує роботу холодного старту без зміни вигляду відкритих меню.
+   - **Перевірка**: AppMenu lock-хеш оновлено, integrity 21/21 PASS, i18n structural/fallback PASS, performance guards 13/13 PASS.

@@ -66,17 +66,7 @@ window.nautilus-window overlay-split-view,
 window.nautilus-window navigation-split-view,
 window.mac-du-window,
 window.mac-du-window.background,
-window.mac-du-window.background.csd,
-window.background:has(navigation-split-view),
-window.background:has(overlay-split-view),
-window.background:has(navigation-split-view) > toastoverlay,
-window.background:has(overlay-split-view) > toastoverlay,
-window.background:has(navigation-split-view) > dialog-host,
-window.background:has(overlay-split-view) > dialog-host,
-window.background:has(navigation-split-view) breakpoint-bin,
-window.background:has(overlay-split-view) breakpoint-bin,
-window.background:has(navigation-split-view) navigation-split-view,
-window.background:has(overlay-split-view) overlay-split-view {{
+window.mac-du-window.background.csd {{
   background-color: transparent;
   background: transparent;
   background-image: none;

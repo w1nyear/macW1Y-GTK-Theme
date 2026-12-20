@@ -66,7 +66,6 @@ for ext in "${REQUIRED_EXTENSIONS[@]}"; do
     fi
 done
 
-ENABLED=$(LD_PRELOAD= gnome-extensions list --enabled 2>/dev/null)
 for ext_dir in "$HOME/.local/share/gnome-shell/extensions"/*; do
     if [ -d "$ext_dir/schemas" ]; then
         if [ ! -f "$ext_dir/schemas/gschemas.compiled" ] || find "$ext_dir/schemas" -name '*.gschema.xml' -newer "$ext_dir/schemas/gschemas.compiled" | grep -q .; then
@@ -74,11 +73,9 @@ for ext_dir in "$HOME/.local/share/gnome-shell/extensions"/*; do
         fi
     fi
 done
-for ext in "${REQUIRED_EXTENSIONS[@]}"; do
-    if ! echo "$ENABLED" | grep -qx "$ext"; then
-        LD_PRELOAD= gnome-extensions enable "$ext" 2>/dev/null || true
-    fi
-done
+# Extensions are enabled persistently by the installer. Do not enable them
+# one by one from autostart: that creates a visible cascade of panel, glass,
+# dock and desktop actors after GNOME Shell has already started drawing.
 
 # Ensure bloat remains disabled
 BLOAT_EXTS=(
