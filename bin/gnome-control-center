@@ -1,0 +1,107 @@
+#!/bin/sh
+OVERLAY_DIR="/usr/share/mactheme/gnome-control-center-overlay"
+[ ! -d "$OVERLAY_DIR" ] && OVERLAY_DIR="$HOME/.local/share/gnome-control-center-overlay"
+
+LOCALE="en"
+if [ -f "$HOME/.config/mac-styling/locale" ]; then
+    IFS= read -r LOCALE < "$HOME/.config/mac-styling/locale"
+    LOCALE=${LOCALE%%_*}
+    LOCALE=${LOCALE%%.*}
+    LOCALE=${LOCALE%% *}
+elif [ -n "$LANG" ]; then
+    LOCALE=${LANG%%_*}
+    LOCALE=${LOCALE%%.*}
+fi
+[ -z "$LOCALE" ] && LOCALE="en"
+
+LOC_DIR="$OVERLAY_DIR/locales/$LOCALE"
+if [ ! -d "$LOC_DIR" ]; then
+    if [ "$LOCALE" = "uk" ]; then
+        LOC_DIR="$OVERLAY_DIR"
+    elif [ -d "$OVERLAY_DIR/locales/en" ]; then
+        LOC_DIR="$OVERLAY_DIR/locales/en"
+    else
+        LOC_DIR="$OVERLAY_DIR"
+    fi
+fi
+
+GCC_BIN="/usr/bin/gnome-control-center"
+[ ! -x "$GCC_BIN" ] && [ -x "/usr/bin/gnome-control-center.orig" ] && GCC_BIN="/usr/bin/gnome-control-center.orig"
+
+GCC_MAJOR=""
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/macW1Y"
+GCC_CACHE="$CACHE_DIR/gcc-major"
+if [ -f "$GCC_CACHE" ] && [ "$GCC_CACHE" -nt "$GCC_BIN" ]; then
+    IFS= read -r GCC_MAJOR < "$GCC_CACHE"
+fi
+if [ -z "$GCC_MAJOR" ] && [ -x "$GCC_BIN" ]; then
+    GCC_MAJOR=$("$GCC_BIN" --version 2>/dev/null | sed -n 's/.* \([0-9][0-9]*\)\..*/\1/p' | head -n 1)
+    if [ -n "$GCC_MAJOR" ]; then
+        mkdir -p "$CACHE_DIR" 2>/dev/null || true
+        printf '%s\n' "$GCC_MAJOR" > "$GCC_CACHE" 2>/dev/null || true
+    fi
+fi
+
+if [ -n "$GCC_MAJOR" ] && [ "$GCC_MAJOR" -ge 51 ] 2>/dev/null; then
+    export G_RESOURCE_OVERLAYS="/org/gnome/Settings/gtk/cc-window.ui=$LOC_DIR/cc-window.ui:/org/gnome/control-center/power/cc-power-panel.ui=$LOC_DIR/cc-power-panel.ui:/org/gnome/control-center/mouse/cc-mouse-panel.ui=$LOC_DIR/cc-mouse-panel.ui:/org/gnome/control-center/background/cc-background-panel.ui=$LOC_DIR/cc-background-panel.ui:/org/gnome/control-center/background/preview.css=$OVERLAY_DIR/preview.css"
+else
+    export G_RESOURCE_OVERLAYS="/org/gnome/Settings/gtk/cc-window.ui=$LOC_DIR/cc-window.ui:/org/gnome/control-center/system/cc-system-panel.ui=$LOC_DIR/cc-system-panel.ui:/org/gnome/control-center/power/cc-power-panel.ui=$LOC_DIR/cc-power-panel.ui:/org/gnome/control-center/mouse/cc-mouse-panel.ui=$LOC_DIR/cc-mouse-panel.ui:/org/gnome/control-center/background/cc-background-panel.ui=$LOC_DIR/cc-background-panel.ui:/org/gnome/control-center/background/preview.css=$OVERLAY_DIR/preview.css"
+fi
+
+find_mac_lib() {
+    for d in /usr/local/lib "$HOME/.local/lib" /usr/lib/*-linux-gnu /usr/lib64 /usr/lib /usr/share/mactheme/gnome-control-center-overlay "$HOME/.local/share/gnome-control-center-overlay"; do
+        if [ -f "$d/$1" ]; then
+            eval "$2=\$d/\$1"
+            return 0
+        fi
+    done
+    return 1
+}
+
+POPOVER_LIB=""
+SETTINGS_LIB=""
+find_mac_lib libmacpopover.so POPOVER_LIB
+find_mac_lib libmac_settings.so SETTINGS_LIB
+
+if [ -n "$POPOVER_LIB" ]; then
+    export LD_PRELOAD="$POPOVER_LIB${LD_PRELOAD:+:$LD_PRELOAD}"
+fi
+if [ -n "$SETTINGS_LIB" ]; then
+    export LD_PRELOAD="$SETTINGS_LIB${LD_PRELOAD:+:$LD_PRELOAD}"
+fi
+
+if [ "$1" = "about" ] || [ "$1" = "info" ]; then
+    export MAC_SETTINGS_OPEN_ABOUT=1
+    set -- "system"
+elif [ "$1" = "system" ] && [ "$2" = "about" ]; then
+    export MAC_SETTINGS_OPEN_ABOUT=1
+    set -- "system"
+fi
+
+if [ "$1" = "screenshot" ] || [ "$1" = "screenshots" ]; then
+    export MAC_SETTINGS_OPEN_SCREENSHOT=1
+    set -- "system"
+fi
+
+if [ "$1" = "widgets" ] || [ "$1" = "desktop-widgets" ]; then
+    export MAC_SETTINGS_OPEN_WIDGETS=1
+    shift
+fi
+
+if [ "$1" = "mac-styling" ] || [ "$1" = "styling" ]; then
+    export MAC_SETTINGS_OPEN_STYLING=1
+    shift
+fi
+
+for candidate in /usr/bin/gnome-control-center /usr/bin/gnome-control-center.orig; do
+    [ -x "$candidate" ] || continue
+    IFS= read -r _hdr < "$candidate" 2>/dev/null || _hdr=""
+    case "$_hdr" in
+        '#!'*)
+            grep -q 'find_mac_lib()' "$candidate" && continue
+            ;;
+    esac
+    exec "$candidate" "$@"
+done
+printf '%s\n' 'macW1Y: original gnome-control-center binary not found.' >&2
+exit 127

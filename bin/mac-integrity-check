@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""
+mac-integrity-check - Automated Background Integrity Watchdog for macW1Y
+Runs via systemd user timer (daily and upon session start).
+Audits:
+- Extension integrity (SHA256 vs extensions.lock.json)
+- Extension updates pending review
+- SSOT theme/icon/font alignment (macw1y-manifest.json)
+- Required extensions active
+Logs to systemd journal; triggers a clean desktop notification only if issues are detected.
+"""
+
+import sys
+import os
+import subprocess
+import json
+
+def log(msg):
+    print(f"[macW1Y Integrity] {msg}")
+
+def _int_tf(key, params, fallback):
+    try:
+        sys.path.insert(0, "/usr/local/bin")
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import mac_i18n
+        return mac_i18n.tf(key, params, fallback, override_locale=get_integrity_locale())
+    except Exception:
+        return fallback.format(**params) if params else fallback
+
+def check_integrity():
+    issues = []
+
+    # 1. Check extension SHA256 integrity
+    guard_candidates = [
+        os.path.expanduser("~/MACTHEMEFILES/bin/mac-extension-guard"),
+        os.path.expanduser("~/macW1Y/bin/mac-extension-guard"),
+        os.path.expanduser("~/.local/bin/mac-extension-guard"),
+        "/usr/local/bin/mac-extension-guard",
+    ]
+    guard_cmd = next((p for p in guard_candidates if os.path.isfile(p) and os.access(p, os.X_OK)), "mac-extension-guard")
+
+    try:
+        res = subprocess.run([guard_cmd, "verify"],
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=15)
+        if res.returncode != 0:
+            for line in res.stdout.splitlines():
+                if "mismatch" in line or "missing" in line:
+                    issues.append(_int_tf("integrity_ext_modified", {"detail": line.strip('- ')}, "Extension files modified: {detail}"))
+    except Exception as e:
+        issues.append(_int_tf("integrity_ext_check_err", {"err": e}, "Extension integrity check error: {err}"))
+
+    # 2. Check pending unverified extension updates
+    try:
+        res = subprocess.run(["/usr/local/bin/mac-extension-guard", "check"],
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=15)
+        for line in res.stdout.splitlines():
+            if "PENDING UPDATE" in line:
+                issues.append(_int_tf("integrity_upd_avail", {"detail": line.strip('- ')}, "Update available: {detail}"))
+    except Exception as e:
+        pass
+
+    # 3. Quick check of SSOT manifest
+    manifest_candidates = [
+        os.path.expanduser("~/MACTHEMEFILES/config/macw1y-manifest.json"),
+        os.path.expanduser("~/macW1Y/config/macw1y-manifest.json"),
+        "/usr/share/mactheme/config/macw1y-manifest.json",
+    ]
+    manifest_path = next((p for p in manifest_candidates if os.path.isfile(p)), manifest_candidates[0])
+    if os.path.exists(manifest_path):
+        try:
+            with open(manifest_path) as f:
+                manifest = json.load(f)
+            th = manifest.get("theme", {})
+            checks = [
+                ("org.gnome.desktop.interface", "gtk-theme", th.get("gtk_theme")),
+                ("org.gnome.desktop.interface", "icon-theme", th.get("icon_theme")),
+                ("org.gnome.shell.extensions.user-theme", "name", th.get("shell_theme")),
+            ]
+            for schema, key, expected in checks:
+                if not expected:
+                    continue
+                cur = subprocess.check_output(["gsettings", "get", schema, key], text=True).strip().strip("'\"")
+                if cur != expected:
+                    issues.append(_int_tf("integrity_ssot_mismatch", {"key": key, "cur": cur, "expected": expected}, "Mismatch {key}: active '{cur}', expected '{expected}'"))
+        except Exception as e:
+            issues.append(_int_tf("integrity_manifest_err", {"err": e}, "Manifest verification error: {err}"))
+
+    # 4. Check enabled extensions
+    lock_candidates = [
+        os.path.expanduser("~/MACTHEMEFILES/config/extensions.lock.json"),
+        os.path.expanduser("~/macW1Y/config/extensions.lock.json"),
+        os.path.expanduser("~/.config/macw1y/extensions.lock.json"),
+        "/usr/share/mactheme/config/extensions.lock.json",
+    ]
+    lock_path = next((p for p in lock_candidates if os.path.isfile(p)), lock_candidates[0])
+    if os.path.exists(lock_path):
+        try:
+            with open(lock_path) as f:
+                lock = json.load(f).get("extensions", {})
+            import time
+            for attempt in range(10):
+                enabled = set(subprocess.check_output(["gnome-extensions", "list", "--enabled"], text=True).splitlines())
+                missing = [uuid for uuid in lock if uuid not in enabled]
+                if not missing or attempt == 9:
+                    for uuid in missing:
+                        issues.append(_int_tf("integrity_ext_disabled", {"uuid": uuid}, "Critical extension disabled: {uuid}"))
+                    break
+                time.sleep(1)
+        except Exception as e:
+            pass
+
+    return issues
+
+def get_integrity_locale():
+    try:
+        loc_f = os.path.expanduser("~/.config/mac-styling/locale")
+        if os.path.exists(loc_f):
+            with open(loc_f, "r", encoding="utf-8") as f:
+                return f.read().strip().lower()
+        if os.environ.get("LANGUAGE"):
+            return os.environ.get("LANGUAGE", "").split(":")[0].split(".")[0].split("_")[0].lower()
+        if os.environ.get("LANG"):
+            return os.environ.get("LANG", "").split(".")[0].split("_")[0].lower()
+    except Exception:
+        pass
+    return "en"
+
+INTEGRITY_I18N = {
+    "pl": {
+        "title": "macW1Y: Kontrola spójności",
+        "body": "Wykryto {n} niezgodności ze standardem motywu.\nOtwórz Ustawienia → Stylizacja Mac, aby sprawdzić lub przywrócić."
+    },
+    "uk": {
+        "title": "macW1Y: Контроль цілісності",
+        "body": "Виявлено {n} невідповідностей з еталоном оформлення.\nВідкрийте Параметри → Mac стилізація для перевірки або відновлення."
+    },
+    "de": {
+        "title": "macW1Y: Integritätsprüfung",
+        "body": "{n} Abweichung(en) vom Designstandard festgestellt.\nÖffnen Sie Einstellungen → Mac-Styling zur Überprüfung oder Wiederherstellung."
+    },
+    "fr": {
+        "title": "macW1Y : Contrôle d'intégrité",
+        "body": "{n} écart(s) détecté(s) par rapport au standard visuel.\nOuvrez Paramètres → Style Mac pour vérifier ou restaurer."
+    },
+    "es": {
+        "title": "macW1Y: Control de integridad",
+        "body": "Se detectaron {n} discrepancia(s) con el estándar de diseño.\nAbra Configuración → Estilo Mac para verificar o restaurar."
+    },
+    "it": {
+        "title": "macW1Y: Controllo di integrità",
+        "body": "Rilevate {n} deviazione/i dallo standard di progettazione.\nApri Impostazioni → Stile Mac per verificare o ripristinare."
+    },
+    "en": {
+        "title": "macW1Y: Integrity Guard",
+        "body": "Detected {n} deviation(s) from design standard.\nOpen Settings → Mac Styling to inspect or restore."
+    }
+}
+
+def notify_user(issues):
+    log(f"Integrity check failed: {len(issues)} issue(s) detected:")
+    for iss in issues:
+        log(f" - {iss}")
+
+    loc = get_integrity_locale()
+    title = "macW1Y: Integrity Guard"
+    body = f"Detected {len(issues)} deviation(s) from design standard.\nOpen Settings → Mac Styling to inspect or restore."
+    try:
+        import mac_i18n
+        title = mac_i18n.t("integrity_check_title", override_locale=loc)
+        body = mac_i18n.tf("integrity_check_body", {"n": len(issues)}, override_locale=loc)
+    except Exception:
+        loc_base = loc.split('_')[0]
+        data = INTEGRITY_I18N.get(loc_base, INTEGRITY_I18N.get("en", {}))
+        if data:
+            title = data.get("title", title)
+            body = data.get("body", body).format(n=len(issues))
+
+    try:
+        subprocess.run([
+            "notify-send",
+            "-a", "macW1Y",
+            "-i", "dialog-warning",
+            "-u", "normal",
+            title,
+            body
+        ], check=False)
+        sound_path = "/usr/share/sounds/macW1Y/stereo/dialog-warning.ogg"
+        if os.path.exists(sound_path):
+            subprocess.Popen(["pw-play", sound_path], stderr=subprocess.DEVNULL)
+    except Exception as e:
+        log(f"Notification error: {e}")
+
+def main():
+    log("Starting background integrity check...")
+    issues = check_integrity()
+    if not issues:
+        log("All macW1Y integrity checks passed successfully. System is green.")
+        return 0
+    else:
+        notify_user(issues)
+        return 1
+
+if __name__ == "__main__":
+    sys.exit(main())

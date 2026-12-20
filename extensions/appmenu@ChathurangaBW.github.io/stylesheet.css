@@ -1,0 +1,482 @@
+/* AppMenu panel button label - regular weight for standard menubar items */
+.panel-button-label {
+    font-weight: 400 !important;
+    font-size: 10pt;
+    padding: 0 6px;
+}
+
+/* Active Application Name in panel: macW1Y Sonoma/Tahoe authentic bold title */
+.appmenu-app-name-button,
+.appmenu-app-name-button .panel-button-label,
+.appmenu-app-name-label,
+.panel-button.appmenu-app-name-button StLabel,
+#panel .appmenu-app-name-button StLabel {
+    font-weight: 700 !important;
+}
+
+/* Window/App Menu Items (File, Edit, View, Window, Help, etc.): macW1Y authentic regular/plain weight */
+.appmenu-menu-item-button,
+.appmenu-menu-item-button .panel-button-label,
+.appmenu-menu-item-label,
+.panel-button.appmenu-menu-item-button StLabel,
+#panel .appmenu-menu-item-button StLabel {
+    font-weight: 400 !important;
+}
+
+/* Tighter panel spacing for AppMenu buttons */
+.appmenu-panel-button {
+    -natural-hpadding: 3px;
+    -minimum-hpadding: 3px;
+    padding-left: 2px;
+    padding-right: 2px;
+}
+
+/* AppMenu panel buttons - macW1Y grey-translucent hover pill */
+#panel .appmenu-panel-button,
+#panel .appmenu-menu-item-button,
+#panel .appmenu-app-name-button,
+#panel .appmenu-system-logo-button {
+    height: 28px !important;
+    min-height: 28px !important;
+    border-radius: 9999px !important;
+    transition-duration: 120ms !important;
+}
+
+#panel .appmenu-panel-button:hover,
+#panel .appmenu-menu-item-button:hover,
+#panel .appmenu-app-name-button:hover,
+#panel .appmenu-system-logo-button:hover {
+    color: white !important;
+    background-color: transparent !important;
+    box-shadow: inset 0 0 0 1000px rgba(255, 255, 255, 0.14) !important;
+    border-radius: 9999px !important;
+}
+
+#panel .appmenu-panel-button:active,
+#panel .appmenu-menu-item-button:active,
+#panel .appmenu-app-name-button:active,
+#panel .appmenu-system-logo-button:active {
+    color: white !important;
+    background-color: transparent !important;
+    box-shadow: inset 0 0 0 1000px rgba(255, 255, 255, 0.24) !important;
+    border-radius: 9999px !important;
+}
+
+/* Distro icon — use panel foreground color for currentColor in SVGs */
+.system-status-icon {
+    icon-size: 16px !important;
+    padding: 0 4px;
+}
+
+.appmenu-panel-button .system-status-icon,
+.appmenu-panel-button StIcon {
+    icon-size: 16px !important;
+}
+
+/* Section headers in popup menus (e.g. "Open Windows") */
+.popup-subtitle-menu-item {
+    font-weight: bold;
+    font-size: 9pt;
+    color: -st-dim-text;
+}
+
+/* Recent items submenu */
+.appmenu-recent-menu {
+    min-width: 280px;
+}
+
+/* Document tooltip for recent file paths */
+.appmenu-document-tooltip {
+    font-size: 9pt;
+    padding: 4px 8px;
+    border-radius: 4px;
+    max-width: 400px;
+}
+
+/*###############################################*/
+/*          User Switcher Styles                 */
+/*###############################################*/
+.appmenu-user-switcher-button {
+    margin-left: 3px;
+    margin-right: 3px;
+}
+
+.appmenu-user-switcher-menu {
+    min-width: 300px;
+    padding: 6px 0;
+}
+
+.appmenu-user-grid {
+    min-width: 100%;
+    margin: 0 auto;
+}
+
+.appmenu-user-item {
+    border-radius: 12px;
+    padding: 12px;
+    margin: 0 12px 0 12px;
+}
+
+.appmenu-user-item:hover {
+    background-color: rgba(128, 128, 128, 0.15);
+}
+
+.appmenu-user-item-content {
+    align-items: center;
+}
+
+.appmenu-user-card-avatar-frame {
+    width: 64px;
+    height: 64px;
+    border-radius: 32px;
+    overflow: hidden;
+    border: 2px solid transparent;
+}
+
+.appmenu-user-card-avatar-frame.current-user {
+    border-color: -st-accent-color;
+}
+
+.appmenu-user-card-avatar-frame.logged-in {
+    border-color: rgba(128, 128, 128, 0.4);
+}
+
+.appmenu-user-card-avatar {
+    border-radius: 999px;
+    background-size: cover;
+    background-position: center;
+}
+
+.appmenu-user-card-name {
+    font-weight: bold;
+    text-align: center;
+    margin-top: 8px;
+}
+
+.appmenu-user-avatar-container {
+    width: 68px;
+    height: 68px;
+}
+
+.appmenu-user-session-badge {
+    background-color: -st-accent-color;
+    border-radius: 99px;
+    padding: 3px;
+    font-weight: bold;
+    color: -st-accent-fg-color;
+    border: 1px solid;
+    border-color: lightgray;
+}
+
+.appmenu-user-session-badge.current-user {
+    background-color: darkgoldenrod;
+    color: -st-accent-fg-color;
+    border: 1px solid;
+    border-color: lightgray;
+}
+
+
+/* Workspace indicator */
+.appmenu-workspace-indicator-button {
+    margin-left: 3px;
+    margin-right: 3px;
+}
+
+.appmenu-workspace-indicator-label {
+    font-size: 10pt;
+    font-weight: bold;
+    letter-spacing: 1px;
+    padding: 0 6px;
+}
+
+
+/* AppMenu Search */
+.appmenu-search-dialog {
+    width: 540px;
+}
+
+.appmenu-search-entry {
+    min-height: 42px;
+    border-radius: 14px;
+    padding: 8px 14px;
+    font-size: 14pt;
+}
+
+.appmenu-search-results {
+    margin-top: 10px;
+    spacing: 6px;
+}
+
+.appmenu-search-section-title {
+    font-size: 9pt;
+    font-weight: bold;
+    color: -st-dim-text;
+    margin: 8px 0 2px 4px;
+}
+
+.appmenu-search-result {
+    border-radius: 10px;
+    padding: 9px 12px;
+}
+
+.appmenu-search-result:hover,
+.appmenu-search-result:focus,
+.appmenu-search-result.selected {
+    background-color: rgba(128, 128, 128, 0.18);
+}
+
+.appmenu-search-result-content {
+    spacing: 10px;
+}
+
+.appmenu-search-result-icon {
+    icon-size: 22px;
+    color: -st-dim-text;
+}
+
+.appmenu-search-result-text {
+    spacing: 2px;
+}
+
+.appmenu-search-result-title {
+    font-weight: bold;
+}
+
+.appmenu-search-empty-state {
+    padding: 18px 12px;
+    spacing: 8px;
+    text-align: center;
+}
+
+.appmenu-search-empty-icon {
+    icon-size: 32px;
+    color: -st-dim-text;
+}
+
+.appmenu-search-empty-title {
+    font-weight: bold;
+}
+
+.appmenu-search-result-subtitle,
+.appmenu-search-empty {
+    color: -st-dim-text;
+    font-size: 9pt;
+}
+
+/* AppMenu Menubar Popup Menus */
+.appmenu-popup-menu,
+.appmenu-popup-menu.popup-menu-boxpointer,
+.popup-menu-boxpointer.appmenu-popup-menu {
+    -arrow-rise: 0px !important;
+    -arrow-base: 0px !important;
+    -arrow-border-radius: 0px !important;
+    -arrow-border-width: 0px !important;
+    -boxpointer-gap: 0px !important;
+}
+
+.appmenu-cascading-menu {
+    min-width: 140px !important;
+    max-width: 480px !important;
+    width: auto !important;
+}
+
+.appmenu-popup-menu-item .popup-menu-arrow,
+.appmenu-popup-menu .popup-menu-arrow {
+    icon-size: 12px !important;
+    color: rgba(255, 255, 255, 0.7) !important;
+    margin-left: 12px !important;
+}
+
+.appmenu-popup-menu-item:hover .popup-menu-arrow,
+.appmenu-popup-menu-item:selected .popup-menu-arrow,
+.appmenu-popup-menu-item:active .popup-menu-arrow {
+    color: #ffffff !important;
+}
+
+.appmenu-popup-menu-content,
+.appmenu-popup-menu .popup-menu-content,
+.appmenu-popup-menu.popup-menu-boxpointer .popup-menu-content {
+    border-radius: 14px !important;
+    padding: 6px 0 !important;
+    background-color: transparent !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    min-width: 140px !important;
+    max-width: 480px !important;
+    width: auto !important;
+}
+
+.appmenu-popup-menu .popup-sub-menu {
+    border-radius: 14px !important;
+    border: none !important;
+    background-color: transparent !important;
+    background: transparent !important;
+}
+
+.appmenu-popup-menu-item,
+.appmenu-popup-menu .popup-menu-item,
+.appmenu-popup-menu-content .popup-menu-item {
+    min-height: 22px !important;
+    padding: 3px 12px !important;
+    margin: 1px 6px !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    border-radius: 9999px !important;
+    spacing: 6px !important;
+    color: #ffffff !important;
+    text-shadow: none !important;
+    icon-shadow: none !important;
+    transition: color 80ms ease !important;
+}
+
+.appmenu-popup-menu-item StLabel,
+.appmenu-popup-menu .popup-menu-item StLabel,
+.appmenu-popup-menu-content .popup-menu-item StLabel {
+    color: inherit !important;
+    text-shadow: none !important;
+}
+
+.appmenu-popup-menu-item:focus,
+.appmenu-popup-menu-item:hover,
+.appmenu-popup-menu-item:selected,
+.appmenu-popup-menu .popup-menu-item:focus,
+.appmenu-popup-menu .popup-menu-item:hover,
+.appmenu-popup-menu .popup-menu-item:selected,
+.appmenu-popup-menu-content .popup-menu-item:focus,
+.appmenu-popup-menu-content .popup-menu-item:hover,
+.appmenu-popup-menu-content .popup-menu-item:selected {
+    background-color: transparent !important;
+    background: transparent !important;
+    color: #ffffff !important;
+    border-radius: 9999px !important;
+    box-shadow: none !important;
+}
+
+.appmenu-popup-menu-item:active,
+.appmenu-popup-menu-item.selected:active,
+.appmenu-popup-menu .popup-menu-item:active,
+.appmenu-popup-menu-content .popup-menu-item:active {
+    background-color: transparent !important;
+    background: transparent !important;
+    color: #ffffff !important;
+    border-radius: 9999px !important;
+}
+
+.mac-menu-hover-pill {
+    background-color: -st-accent-color !important;
+    border-radius: 9999px !important;
+    box-shadow: none !important;
+}
+
+.appmenu-popup-menu-item:insensitive,
+.appmenu-popup-menu .popup-menu-item:insensitive,
+.appmenu-popup-menu-content .popup-menu-item:insensitive,
+.appmenu-popup-menu-item.insensitive,
+.appmenu-popup-menu .popup-menu-item.insensitive,
+.appmenu-popup-menu-content .popup-menu-item.insensitive {
+    color: rgba(255, 255, 255, 0.45) !important;
+    background-color: transparent !important;
+}
+
+.appmenu-popup-menu-item:insensitive StLabel,
+.appmenu-popup-menu .popup-menu-item:insensitive StLabel,
+.appmenu-popup-menu-content .popup-menu-item:insensitive StLabel,
+.appmenu-popup-menu-item.insensitive StLabel,
+.appmenu-popup-menu .popup-menu-item.insensitive StLabel,
+.appmenu-popup-menu-content .popup-menu-item.insensitive StLabel {
+    color: rgba(255, 255, 255, 0.45) !important;
+}
+
+.popup-menu-item.popup-separator-menu-item,
+.popup-separator-menu-item,
+.appmenu-popup-menu .popup-menu-item.popup-separator-menu-item,
+.appmenu-popup-menu-content .popup-menu-item.popup-separator-menu-item,
+.appmenu-separator-menu-item,
+.appmenu-popup-menu .popup-separator-menu-item,
+.appmenu-popup-menu-content .popup-separator-menu-item {
+    min-height: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: 3px 8px !important;
+    border: none !important;
+    background-color: transparent !important;
+}
+
+.popup-menu-item.popup-separator-menu-item .popup-separator-menu-item-separator,
+.popup-separator-menu-item .popup-separator-menu-item-separator,
+.appmenu-separator-menu-item .popup-separator-menu-item-separator,
+.appmenu-popup-menu .popup-separator-menu-item-separator,
+.appmenu-popup-menu-content .popup-separator-menu-item-separator {
+    min-height: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+/* Spotlight & Modal Search Entries */
+.mac-spotlight-ghost-label,
+.mac-spotlight-ghost-label ClutterText {
+    padding-left: 0px !important;
+    padding-right: 0px !important;
+    margin-left: 0px !important;
+}
+
+.mac-spotlight-entry,
+#mac-applications-search,
+.mac-applications-search,
+.mac-clipboard-search {
+    color: #ffffff !important;
+    hint-text-color: #ffffff !important;
+    caret-color: #ffffff !important;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.10) !important;
+    padding-left: 0px !important;
+    padding-right: 0px !important;
+    margin-left: 0px !important;
+}
+
+.mac-spotlight-entry ClutterText,
+#mac-applications-search ClutterText,
+.mac-applications-search ClutterText,
+.mac-clipboard-search ClutterText {
+    caret-color: #ffffff !important;
+}
+
+.mac-spotlight-entry StLabel,
+#mac-applications-search StLabel,
+.mac-applications-search StLabel,
+.mac-clipboard-search StLabel {
+    color: #ffffff !important;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.10) !important;
+}
+
+/* Category Filter Bar Horizontal Scroller */
+.mac-category-scroll StScrollBar,
+.mac-category-scroll StScrollBar * {
+    min-height: 0px !important;
+    height: 0px !important;
+    min-width: 0px !important;
+    width: 0px !important;
+    opacity: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: none !important;
+    background-color: transparent !important;
+}
+
+/* Scroll Edge Gradient Fade is handled by AppmenuGradientBlurFadeEffect */
+.mac-launchpad-scroll,
+.mac-spotlight-scroll,
+.mac-clipboard-scroll {
+    -st-vfade-offset: 0px !important;
+}
+
+.mac-launchpad-scroll StScrollBar,
+.mac-spotlight-scroll StScrollBar,
+.mac-clipboard-scroll StScrollBar {
+    padding: 0 !important;
+    margin: 10px 4px 24px 0 !important;
+}
+

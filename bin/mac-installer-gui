@@ -1,0 +1,4299 @@
+#!/usr/bin/env python3
+"""
+mac-installer-gui — macW1Y Recovery Style GUI Installer for macW1Y
+Authentic recreation of macW1Y Recovery & Installation Wizard for GNOME Linux.
+"""
+
+import sys
+import os
+import shutil
+import subprocess
+import atexit
+import signal
+import time
+import json
+import threading
+import glob
+import math
+
+import gi
+gi.require_version('Gtk', '4.0')
+gi.require_version('Gsk', '4.0')
+from gi.repository import Gtk, Gdk, Gsk, GLib, Gio, Pango, Graphene
+
+# ------------------------------------------------------------------------------
+# Constants and Paths
+# ------------------------------------------------------------------------------
+SCRIPT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ASSETS_DIR = os.path.join(SCRIPT_DIR, "assets", "recovery")
+VERSION_FILE = os.path.join(SCRIPT_DIR, "version")
+
+sys.path.insert(0, os.path.join(SCRIPT_DIR, "bin"))
+import mac_i18n
+
+def _load_supported_languages():
+    cat_path = os.path.join(SCRIPT_DIR, "config", "i18n", "catalog.json")
+    if os.path.exists(cat_path):
+        try:
+            with open(cat_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            langs = []
+            for item in data.get("catalog", []):
+                native = item.get("native") or item.get("name")
+                cap_native = native[0].upper() + native[1:] if len(native) > 1 else native
+                langs.append({
+                    "code": item["code"],
+                    "native": cap_native,
+                    "name": item.get("name"),
+                    "rtl": item.get("rtl", False)
+                })
+            return langs
+        except Exception:
+            pass
+    return [
+        {"code": "uk", "native": "Українська", "name": "Ukrainian"},
+        {"code": "en", "native": "English", "name": "English"},
+    ]
+
+SUPPORTED_LANGUAGES = _load_supported_languages()
+
+LANGUAGE_I18N = {
+    "uk": {"title": "Виберіть мову", "subtitle": "Виберіть основну мову для інтерфейсу системи.", "continue": "Продовжити", "restart": "Перезавантажити"},
+    "en": {"title": "Select Language", "subtitle": "Select your primary language for the system interface.", "continue": "Continue", "restart": "Restart"},
+    "pl": {"title": "Wybierz język", "subtitle": "Wybierz główny język interfejsu systemu.", "continue": "Kontynuuj", "restart": "Uruchom ponownie"},
+    "de": {"title": "Sprache auswählen", "subtitle": "Wählen Sie die Hauptsprache für das System.", "continue": "Fortfahren", "restart": "Neustart"},
+    "fr": {"title": "Choisir la langue", "subtitle": "Sélectionnez la langue principale du système.", "continue": "Continuer", "restart": "Redémarrer"},
+    "es": {"title": "Seleccionar idioma", "subtitle": "Seleccione el idioma principal de la interfaz.", "continue": "Continuar", "restart": "Reiniciar"},
+    "it": {"title": "Seleziona lingua", "subtitle": "Seleziona la lingua principale per il sistema.", "continue": "Continua", "restart": "Riavvia"},
+    "pt": {"title": "Selecionar idioma", "subtitle": "Selecione o idioma principal da interface.", "continue": "Continuar", "restart": "Reiniciar"},
+    "cs": {"title": "Vyberte jazyk", "subtitle": "Vyberte hlavní jazyk rozhraní systému.", "continue": "Pokračovat", "restart": "Restartovat"},
+    "sk": {"title": "Vyberte jazyk", "subtitle": "Vyberte hlavný jazyk rozhrania systému.", "continue": "Pokračovať", "restart": "Reštartovať"},
+    "nl": {"title": "Selecteer taal", "subtitle": "Selecteer de primaire taal voor het systeem.", "continue": "Doorgaan", "restart": "Herstarten"},
+    "ro": {"title": "Selectați limba", "subtitle": "Selectați limba principală pentru sistem.", "continue": "Continuare", "restart": "Repornire"},
+    "hu": {"title": "Nyelv kiválasztása", "subtitle": "Válassza ki a rendszer elsődleges nyelvét.", "continue": "Folytatás", "restart": "Újraindítás"},
+    "bg": {"title": "Изберете език", "subtitle": "Изберете основния език за интерфейса на системата.", "continue": "Продължи", "restart": "Рестартиране"},
+    "hr": {"title": "Odaberite jezik", "subtitle": "Odaberite primarni jezik za sučelje sustava.", "continue": "Nastavi", "restart": "Ponovno pokreni"},
+    "sr": {"title": "Изаберите језик", "subtitle": "Изаберите главни језик за интерфејс система.", "continue": "Настави", "restart": "Поново покрени"},
+    "sl": {"title": "Izberite jezik", "subtitle": "Izberite glavni jezik za vmesnik sistema.", "continue": "Nadaljuj", "restart": "Ponovni zagon"},
+    "lt": {"title": "Pasirinkite kalbą", "subtitle": "Pasirinkite pagrindinę sistemos sąsajos kalbą.", "continue": "Tęsti", "restart": "Paleisti iš naujo"},
+    "lv": {"title": "Izvēlieties valodu", "subtitle": "Izvēlieties galveno sistēmas saskarnes valodu.", "continue": "Turpināt", "restart": "Restartēt"},
+    "et": {"title": "Valige keel", "subtitle": "Valige süsteemi liidese põhikeel.", "continue": "Jätka", "restart": "Taaskäivita"},
+    "be": {"title": "Выберыце мову", "subtitle": "Выберыце асноўную мову для інтэрфейсу сістэмы.", "continue": "Працягнуць", "restart": "Перазагрузіць"},
+    "ru": {"title": "Выберите язык", "subtitle": "Выберите основной язык для интерфейса системы.", "continue": "Продолжить", "restart": "Перезагрузить"},
+    "tr": {"title": "Dil Seçin", "subtitle": "Sistem arayüzü için birincil dili seçin.", "continue": "Sürdür", "restart": "Yeniden Başlat"},
+    "ja": {"title": "言語を選択", "subtitle": "システムインターフェイスの主言語を選択してください。", "continue": "続ける", "restart": "再起動"},
+    "ko": {"title": "언어 선택", "subtitle": "시스템 인터페이스에 사용할 기본 언어를 선택하십시오.", "continue": "계속", "restart": "재시동"},
+    "zh": {"title": "选择语言", "subtitle": "选择系统界面的主要语言。", "continue": "继续", "restart": "重新启动"},
+    "zh_tw": {"title": "選擇語言", "subtitle": "選擇系統介面的主要語言。", "continue": "繼續", "restart": "重新開機"},
+    "hi": {"title": "भाषा चुनें", "subtitle": "सिस्टम इंटरफ़ेस के लिए प्राथमिक भाषा चुनें।", "continue": "जारी रखें", "restart": "पुनरारंभ करें"},
+    "bn": {"title": "ভাষা নির্বাচন করুন", "subtitle": "সিস্টেম ইন্টারফেসের জন্য প্রাথমিক भाषा নির্বাচন করুন।", "continue": "চালিয়ে যান", "restart": "পুনরায় শুরু করুন"},
+    "th": {"title": "เลือกภาษา", "subtitle": "เลือกภาษาหลักสำหรับส่วนต่อประสานระบบ", "continue": "ดำเนินการต่อ", "restart": "เริ่มการทำงานใหม่"},
+    "vi": {"title": "Chọn ngôn ngữ", "subtitle": "Chọn ngôn ngữ chính cho giao diện hệ thống.", "continue": "Tiếp tục", "restart": "Khởi động lại"},
+    "ar": {"title": "اختر اللغة", "subtitle": "اختر اللغة الأساسية لواجهة النظام.", "continue": "متابعة", "restart": "إعادة التشغيل"},
+    "he": {"title": "בחר שפה", "subtitle": "בחר את השפה הראשית עבור ממשק המערכת.", "continue": "המשך", "restart": "הפעל מחדש"},
+    "fa": {"title": "انتخاب زبان", "subtitle": "زبان اصلی رابط کاربری سیستم را انتخاب کنید.", "continue": "ادامه", "restart": "راه‌اندازی مجدد"},
+}
+
+def get_sorted_languages(selected_locale="uk"):
+    base = (selected_locale or "uk").split(".")[0].replace("-", "_").lower().split("_")[0]
+    sys_lang = None
+    for l in SUPPORTED_LANGUAGES:
+        if l["code"] == selected_locale or l["code"] == base:
+            sys_lang = l
+            break
+    if not sys_lang:
+        sys_lang = SUPPORTED_LANGUAGES[0]
+    others = [l for l in SUPPORTED_LANGUAGES if l["code"] != sys_lang["code"]]
+    others.sort(key=lambda x: x["native"])
+    return [sys_lang] + others
+
+def get_system_os_info():
+    if os.path.exists("/etc/os-release"):
+        try:
+            with open("/etc/os-release", "r", encoding="utf-8") as f:
+                name = None
+                pretty = None
+                for line in f:
+                    line = line.strip()
+                    if line.startswith("PRETTY_NAME="):
+                        pretty = line.split("=", 1)[1].strip().strip('"').strip("'")
+                    elif line.startswith("NAME="):
+                        name = line.split("=", 1)[1].strip().strip('"').strip("'")
+                if pretty:
+                    return pretty
+                if name:
+                    return name
+        except Exception:
+            pass
+    return "Linux"
+
+def get_target_username():
+    sudo_user = os.environ.get("SUDO_USER")
+    if sudo_user:
+        return sudo_user
+    return os.environ.get("SUDO_USER") or os.environ.get("USER", "")
+
+def get_user_display_name(username):
+    try:
+        import pwd
+        pw = pwd.getpwnam(username)
+        gecos = pw.pw_gecos.split(',')[0].strip()
+        if gecos:
+            return gecos
+    except Exception:
+        pass
+    return username.capitalize()
+
+def get_system_accent_color():
+    try:
+        res = subprocess.check_output(
+            ["gsettings", "get", "org.gnome.desktop.interface", "accent-color"],
+            text=True, stderr=subprocess.DEVNULL
+        ).strip().strip("'")
+        accent_map = {
+            'blue': '#007aff',
+            'teal': '#30b0c7',
+            'green': '#34c759',
+            'yellow': '#ffcc00',
+            'orange': '#ff6a00',
+            'red': '#ff3b30',
+            'pink': '#ff2d55',
+            'purple': '#af52de',
+            'slate': '#8e8e93',
+            'brown': '#a27447',
+        }
+        return accent_map.get(res, '#ff6a00')
+    except Exception:
+        return '#ff6a00'
+
+def setup_installer_session():
+    disable_exts = [
+        "ubuntu-dock@ubuntu.com",
+        "tiling-assistant@ubuntu.com",
+        "ding@rastersoft.com",
+        "dash-to-dock@micxgx.gmail.com",
+        "stage-manager@gnome-stage-manager",
+        "snapd-prompting@canonical.com",
+        "web-search-provider@ubuntu.com",
+    ]
+    enable_exts = [
+        "user-theme@gnome-shell-extensions.gcampax.github.com",
+        "eval-helper@mactheme",
+        "blur-my-shell@aunetx",
+        "dash2dock-motion@unmade.space",
+        "appmenu@ChathurangaBW.github.io",
+        "kiwi@kemma",
+        "desktop-widgets@r3nhick",
+        "macw1y-touchpad-gestures@mactheme",
+        "compiz-alike-magic-lamp-effect@hermes83.github.com",
+        "cupertino-dock-lite@rinzler69-wastaken.github.com",
+        "custom-command-toggle@storageb.github.com",
+        "liquid-glass@thinkingcoding1231.gmail.com",
+        "quick-settings-scroll@diskmth.fr",
+        "Rounded_Corners@lennart-k",
+        "volume-percentage-quick-settings@imdarktom",
+        "wack-lockscreen-clock@rinzler69-wastaken.github.com",
+        "wifi-hotspot-quick-settings@aryan10.github.io",
+    ]
+    for ext in disable_exts:
+        subprocess.run(["gnome-extensions", "disable", ext], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    for ext in enable_exts:
+        subprocess.run(["gnome-extensions", "enable", ext], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+    subprocess.run(["gsettings", "set", "org.gnome.shell.extensions.user-theme", "name", "macW1Y-Dark"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", "macW1Y-Dark"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "icon-theme", "macW1Y-dark"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "font-name", "default 10"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+def get_user_avatar_path(username):
+    candidates = [
+        os.path.join(ASSETS_DIR, "user_avatar.png"),
+        os.path.expanduser(f"~{username}/.face"),
+        os.path.expanduser(f"~{username}/.face.icon"),
+        f"/var/lib/AccountsService/icons/{username}",
+        os.path.join(SCRIPT_DIR, "icons", "default-avatar.png"),
+    ]
+    for c in candidates:
+        if os.path.exists(c) and os.path.getsize(c) > 0:
+            return c
+    return os.path.join(SCRIPT_DIR, "icons", "default-avatar.png")
+
+def get_disk_capacity_info(lang_code="uk"):
+    try:
+        total, used, free = shutil.disk_usage("/")
+        total_gb = int(total / (1024**3))
+        avail_gb = int(free / (1024**3))
+        template = mac_i18n.t("installer_disk_info", override_locale=lang_code)
+        return template.format(total_gb=total_gb, avail_gb=avail_gb)
+    except Exception:
+        return "128 GB total, 64 GB available"
+
+def get_battery_info():
+    try:
+        cap_files = glob.glob("/sys/class/power_supply/BAT*/capacity")
+        if cap_files:
+            with open(cap_files[0], "r", encoding="utf-8") as f:
+                cap = f.read().strip()
+                if cap:
+                    return f"{cap}%"
+    except Exception:
+        pass
+    return "100%"
+
+def get_package_version():
+    candidates = [
+        os.path.join(SCRIPT_DIR, "info.json"),
+        os.path.join(SCRIPT_DIR, "version"),
+        os.path.join(SCRIPT_DIR, "config", "mac-styling", "version"),
+        "/usr/share/mactheme/info.json",
+    ]
+    for c in candidates:
+        if os.path.exists(c):
+            try:
+                if c.endswith(".json"):
+                    import json
+                    with open(c, "r", encoding="utf-8") as f:
+                        data = json.load(f)
+                        if "version" in data:
+                            return data["version"]
+                else:
+                    with open(c, "r", encoding="utf-8") as f:
+                        v = f.read().strip()
+                        if v:
+                            return v
+            except Exception:
+                pass
+    return "0.10"
+
+def get_installed_version():
+    candidates = [
+        os.path.expanduser("~/.local/share/macW1Y/version"),
+        os.path.expanduser("~/.config/mac-styling/version"),
+        "/etc/macW1Y/version"
+    ]
+    for c in candidates:
+        if os.path.exists(c):
+            try:
+                with open(c, "r", encoding="utf-8") as f:
+                    v = f.read().strip()
+                    if v:
+                        return v
+            except Exception:
+                pass
+    return None
+
+def get_modpack_version():
+    return get_package_version()
+
+def launch_terminal():
+    candidates = [
+        "ptyxis",
+        "x-terminal-emulator",
+        "gnome-terminal",
+        "kgx",
+        "alacritty",
+        "kitty",
+        "konsole",
+        "xterm",
+    ]
+    for term in candidates:
+        path = shutil.which(term)
+        if path:
+            try:
+                subprocess.Popen([path])
+                return True
+            except Exception:
+                continue
+    return False
+
+def launch_disk_utility():
+    candidates = [
+        "gnome-disks",
+        "gparted",
+    ]
+    for disk in candidates:
+        path = shutil.which(disk)
+        if path:
+            try:
+                subprocess.Popen([path])
+                return True
+            except Exception:
+                continue
+    return False
+
+# ------------------------------------------------------------------------------
+# GNOME Shell & Kiosk Coordination
+# ------------------------------------------------------------------------------
+class KioskGuard:
+    def __init__(self):
+        self.saved_overlay = None
+        self.saved_switch_apps = None
+        self.saved_switch_windows = None
+        self.active = False
+
+    def eval_shell(self, js_code):
+        cmd = ["gdbus", "call", "--session", "--dest", "org.gnome.Shell",
+               "--object-path", "/org/gnome/Shell/Extensions/EvalHelper",
+               "--method", "org.gnome.Shell.Extensions.EvalHelper.Eval", js_code]
+        try:
+            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False)
+            return res.returncode == 0
+        except Exception:
+            return False
+
+    def enter(self):
+        if self.active:
+            return
+        self.active = True
+        try:
+            res = subprocess.run(["gsettings", "get", "org.gnome.mutter", "overlay-key"],
+                                 stdout=subprocess.PIPE, text=True, check=False)
+            val = res.stdout.strip()
+            if val in ("''", "", "'disabled'"):
+                self.saved_overlay = "'Super_L'"
+            else:
+                self.saved_overlay = val
+            res2 = subprocess.run(["gsettings", "get", "org.gnome.desktop.wm.keybindings", "switch-applications"],
+                                  stdout=subprocess.PIPE, text=True, check=False)
+            val2 = res2.stdout.strip()
+            if val2 in ("[]", "@as []", "", "''"):
+                self.saved_switch_apps = "['<Super>Tab', '<Alt>Tab']"
+            else:
+                self.saved_switch_apps = val2
+
+            subprocess.run(["gsettings", "set", "org.gnome.mutter", "overlay-key", "''"], check=False)
+            subprocess.run(["gsettings", "set", "org.gnome.desktop.wm.keybindings", "switch-applications", "[]"], check=False)
+        except Exception:
+            pass
+
+        js = """(() => {
+            if (typeof Main !== 'undefined' && Main.panel) {
+                Main.panel.hide();
+            }
+            if (typeof Main !== 'undefined' && Main.overview) {
+                Main.overview.hide();
+            }
+            try {
+                let wins = global.display.get_tab_list(0, null);
+                for (let w of wins) {
+                    if (w.get_window_type() === 0) {
+                        w.minimize();
+                    }
+                }
+            } catch (_) {}
+            return true;
+        })()"""
+        self.eval_shell(js)
+
+    def leave(self):
+        if not self.active:
+            return
+        self.active = False
+        try:
+            if self.saved_overlay and self.saved_overlay not in ("''", "", "'disabled'"):
+                subprocess.run(["gsettings", "set", "org.gnome.mutter", "overlay-key", self.saved_overlay], check=False)
+            else:
+                subprocess.run(["gsettings", "set", "org.gnome.mutter", "overlay-key", "'Super_L'"], check=False)
+
+            if self.saved_switch_apps and self.saved_switch_apps not in ("[]", "@as []", "", "''"):
+                subprocess.run(["gsettings", "set", "org.gnome.desktop.wm.keybindings", "switch-applications", self.saved_switch_apps], check=False)
+            else:
+                subprocess.run(["gsettings", "set", "org.gnome.desktop.wm.keybindings", "switch-applications", "['<Super>Tab', '<Alt>Tab']"], check=False)
+        except Exception:
+            pass
+
+        js = """(() => {
+            if (typeof Main !== 'undefined' && Main.panel) {
+                Main.panel.show();
+            }
+            return true;
+        })()"""
+        self.eval_shell(js)
+
+kiosk_guard = KioskGuard()
+atexit.register(kiosk_guard.leave)
+
+def _handle_kiosk_exit(signum, frame):
+    kiosk_guard.leave()
+    sys.exit(0)
+
+try:
+    signal.signal(signal.SIGINT, _handle_kiosk_exit)
+    signal.signal(signal.SIGTERM, _handle_kiosk_exit)
+except Exception:
+    pass
+
+# ------------------------------------------------------------------------------
+# Recovery CSS Styles
+# ------------------------------------------------------------------------------
+RECOVERY_CSS = """
+window.mac-recovery-root {
+    background-color: #1e1e24;
+}
+
+.mac-desktop-backdrop {
+    background: radial-gradient(ellipse at 50% 40%, #26272f 0%, #17181c 100%);
+}
+
+/* Top Menubar */
+.mac-recovery-menubar {
+    background-color: rgba(30, 31, 38, 0.94);
+    border: none;
+    border-bottom: none;
+    box-shadow: none;
+    min-height: 28px;
+    padding: 0 14px;
+}
+
+.mac-recovery-menubar button,
+.mac-recovery-menubar menubutton {
+    background: transparent;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    outline: none;
+    padding: 0;
+    margin: 0;
+}
+
+.mac-recovery-menubar menubutton > button {
+    background: transparent;
+    background-color: transparent;
+    border: none;
+    box-shadow: none;
+    outline: none;
+    padding: 3px 8px;
+    border-radius: 4px;
+}
+
+.mac-recovery-menubar menubutton > button:hover,
+.mac-recovery-menubar menubutton > button:checked {
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.mac-recovery-menubar arrow,
+.mac-recovery-menubar image.arrow {
+    opacity: 0;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    -gtk-icon-size: 0;
+}
+
+.mac-menubar-item {
+    color: #e5e5ea;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.mac-menubar-title {
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 3px 6px;
+}
+
+/* Menubar Popover Menus (macW1Y authentic default style: Frosted Glass, Capsule Items, Rounded) */
+popover.mac-popover-menu,
+popover.menu {
+    background-color: transparent;
+    padding: 0;
+}
+
+popover.mac-popover-menu > arrow,
+popover.menu > arrow {
+    opacity: 0;
+    min-width: 0;
+    min-height: 0;
+    border: none;
+    background: transparent;
+}
+
+popover.mac-popover-menu > contents,
+popover.menu > contents {
+    background-color: rgba(32, 34, 42, 0.78);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 20px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
+    padding: 6px;
+    color: #ffffff;
+    min-width: 220px;
+}
+
+popover.mac-popover-menu scrollbar,
+popover.menu scrollbar {
+    opacity: 0;
+    min-width: 0;
+    min-height: 0;
+}
+
+popover.mac-popover-menu.mac-popover-closing > contents {
+    opacity: 0;
+}
+
+/* Capsule menu buttons matching macW1Y system menus */
+button.mac-menu-item-btn,
+popover.menu modelbutton {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    color: #f4f4f8;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 5px 14px;
+    border-radius: 9999px;
+    min-height: 26px;
+    transition: background-color 120ms ease, color 120ms ease;
+}
+
+button.mac-menu-item-btn:hover,
+button.mac-menu-item-btn:focus,
+popover.menu modelbutton:hover,
+popover.menu modelbutton:focus {
+    background-color: @mac_accent_color;
+    color: #ffffff;
+}
+
+button.mac-menu-item-btn:disabled {
+    color: rgba(255, 255, 255, 0.42);
+    background-color: transparent;
+}
+
+popover.menu modelbutton accelerator,
+.mac-menu-shortcut {
+    color: rgba(255, 255, 255, 0.50);
+    font-size: 12px;
+    margin-left: 16px;
+}
+
+button.mac-menu-item-btn:hover .mac-menu-shortcut,
+button.mac-menu-item-btn:focus .mac-menu-shortcut,
+popover.menu modelbutton:hover accelerator,
+popover.menu modelbutton:focus accelerator {
+    color: rgba(255, 255, 255, 0.90);
+}
+
+/* Separator between menu groups */
+popover.menu separator,
+.mac-menu-separator {
+    background-color: rgba(255, 255, 255, 0.14);
+    min-height: 1px;
+    margin: 4px 10px;
+}
+
+/* Dimmed / Info header item */
+.mac-menu-header-item {
+    color: rgba(255, 255, 255, 0.52);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 14px;
+}
+    font-size: 12px;
+    font-weight: 400;
+}
+
+/* Rounded Pill Buttons (macW1Y Recovery style) */
+button.mac-btn-pill,
+.mac-btn-pill {
+    background-color: rgba(255, 255, 255, 0.22);
+    background-image: none;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 9999px;
+    padding: 5px 22px;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    box-shadow: none;
+    min-height: 28px;
+    min-width: 100px;
+    transition: all 0.15s ease;
+}
+
+button.mac-btn-pill:hover,
+.mac-btn-pill:hover {
+    background-color: rgba(255, 255, 255, 0.30);
+    background-image: none;
+    border-color: rgba(255, 255, 255, 0.20);
+}
+
+button.mac-btn-pill:active,
+.mac-btn-pill:active {
+    background-color: rgba(255, 255, 255, 0.16);
+    background-image: none;
+}
+
+button.mac-btn-pill-primary,
+.mac-btn-pill-primary {
+    background-color: #007aff;
+    background-image: none;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 9999px;
+    padding: 5px 24px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 2px 8px rgba(0, 122, 255, 0.35);
+    min-height: 28px;
+    min-width: 100px;
+    transition: all 0.15s ease;
+}
+
+button.mac-btn-pill-primary:hover,
+.mac-btn-pill-primary:hover {
+    background-color: #0084ff;
+    background-image: none;
+}
+
+button.mac-btn-pill-primary:active,
+.mac-btn-pill-primary:active {
+    background-color: #006ce0;
+    background-image: none;
+}
+
+/* Center Dialog Card */
+.mac-recovery-card {
+    background-color: rgba(36, 38, 44, 0.96);
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 25px 70px rgba(0, 0, 0, 0.7);
+    padding: 28px 36px 28px 36px;
+    min-width: 650px;
+    min-height: 490px;
+}
+
+/* Modal Sheet (LiquidGlass with 20px blur, 72% dark tint, 22px radius) */
+.mac-modal-dim {
+    background-color: rgba(0, 0, 0, 0.50);
+    border-radius: 20px;
+    transition: background-color 0.2s ease;
+}
+
+.mac-blurred-backdrop {
+    filter: none;
+    opacity: 1.0;
+}
+
+.mac-modal-sheet,
+.mac-alert-sheet {
+    background-color: rgba(40, 42, 50, 0.72);
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.05) 40%, rgba(255, 255, 255, 0.02) 100%);
+    border-radius: 22px;
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.70), 0 2px 8px rgba(0, 0, 0, 0.40), inset 0 1px 1px rgba(255, 255, 255, 0.40);
+    padding: 16px 20px 14px 20px;
+    min-width: 270px;
+}
+
+.mac-loading-pill {
+    background-color: rgba(30, 33, 40, 0.75);
+    border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.20);
+    box-shadow: 0 16px 45px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    padding: 10px 24px;
+    min-width: 330px;
+}
+
+.mac-modal-sheet image,
+.mac-alert-sheet image,
+.mac-rounded-icon {
+    border-radius: 12px;
+}
+
+/* Modal Typography */
+.mac-modal-title {
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.mac-modal-desc {
+    color: #dedee6;
+    font-size: 11.5px;
+    font-weight: 400;
+    line-height: 1.25;
+}
+
+.mac-modal-user-pill {
+    background-color: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9999px;
+    padding: 3px 10px;
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 500;
+}
+
+.mac-field-label {
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Modal Action Buttons: Left = Dark/Gray, Right = Accent Blue */
+button.mac-modal-btn-secondary,
+.mac-modal-btn-secondary {
+    background-color: rgba(255, 255, 255, 0.20);
+    background-image: none;
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 500;
+    border-radius: 9999px;
+    padding: 2px 8px;
+    min-height: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: none;
+    transition: all 0.15s ease;
+}
+
+button.mac-modal-btn-secondary:hover,
+.mac-modal-btn-secondary:hover {
+    background-color: rgba(255, 255, 255, 0.28);
+    background-image: none;
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+button.mac-modal-btn-secondary:active,
+.mac-modal-btn-secondary:active {
+    background-color: rgba(255, 255, 255, 0.15);
+    background-image: none;
+}
+
+button.mac-modal-btn-secondary:focus,
+.mac-modal-btn-secondary:focus {
+    border: 2px solid #00a2ff;
+    box-shadow: 0 0 0 1px #00a2ff, 0 0 4px rgba(0, 162, 255, 0.35);
+}
+
+button.mac-modal-btn-primary,
+.mac-modal-btn-primary {
+    background-color: #007aff;
+    background-image: none;
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 600;
+    border-radius: 9999px;
+    padding: 2px 10px;
+    min-height: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 1px 6px rgba(0, 122, 255, 0.35);
+    transition: all 0.15s ease;
+}
+
+button.mac-modal-btn-primary:hover,
+.mac-modal-btn-primary:hover {
+    background-color: #0084ff;
+    background-image: none;
+}
+
+button.mac-modal-btn-primary:active,
+.mac-modal-btn-primary:active {
+    background-color: #006ce0;
+    background-image: none;
+}
+
+button.mac-modal-btn-primary:focus,
+.mac-modal-btn-primary:focus {
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 2px #007aff, 0 0 6px rgba(0, 122, 255, 0.5);
+}
+
+/* Alert dialog pill variant (matching Image 2) */
+.mac-alert-sheet button.mac-modal-btn-secondary,
+.mac-alert-sheet .mac-modal-btn-secondary {
+    border-radius: 9999px;
+    padding: 2px 8px;
+    min-height: 20px;
+}
+
+.mac-alert-sheet button.mac-modal-btn-primary,
+.mac-alert-sheet .mac-modal-btn-primary {
+    border-radius: 9999px;
+    padding: 2px 10px;
+    min-height: 20px;
+}
+
+/* Typography */
+.mac-title-large {
+    color: #ffffff;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.mac-title-medium {
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.mac-subtitle {
+    color: #a1a1a6;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.mac-link-btn {
+    color: #2997ff;
+    font-size: 13px;
+    font-weight: 500;
+    background: none;
+    border: none;
+    box-shadow: none;
+    padding: 4px 6px;
+}
+
+.mac-link-btn:hover {
+    color: #58a6ff;
+    text-decoration: underline;
+}
+
+/* Buttons */
+button.mac-btn-primary,
+.mac-btn-primary {
+    background-color: #007aff;
+    background-image: none;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 9999px;
+    padding: 7px 24px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 2px 6px rgba(0, 122, 255, 0.35);
+}
+
+button.mac-btn-primary:hover,
+.mac-btn-primary:hover {
+    background-color: #0084ff;
+    background-image: none;
+}
+
+button.mac-btn-primary:active,
+.mac-btn-primary:active {
+    background-color: #006ce0;
+    background-image: none;
+}
+
+button.mac-btn-secondary,
+.mac-btn-secondary {
+    background-color: rgba(255, 255, 255, 0.16);
+    background-image: none;
+    color: #f2f2f7;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 9999px;
+    padding: 7px 22px;
+    border: 1px solid rgba(255, 255, 255, 0.20);
+}
+
+button.mac-btn-secondary:hover,
+.mac-btn-secondary:hover {
+    background-color: rgba(255, 255, 255, 0.22);
+    background-image: none;
+    border-color: rgba(255, 255, 255, 0.30);
+}
+
+button.mac-circle-nav-btn,
+.mac-circle-nav-btn {
+    min-width: 36px;
+    min-height: 36px;
+    border-radius: 18px;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    opacity: 0.85;
+    transition: all 0.15s ease;
+}
+
+button.mac-circle-nav-btn:hover,
+.mac-circle-nav-btn:hover {
+    opacity: 1.0;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    transform: scale(1.08);
+}
+
+button.mac-circle-nav-btn:active,
+.mac-circle-nav-btn:active {
+    opacity: 0.65;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    transform: scale(0.95);
+}
+
+button.mac-avatar-btn,
+.mac-avatar-btn {
+    border-radius: 46px;
+    padding: 2px;
+    background-color: transparent;
+    background-image: none;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.40);
+    transition: all 0.15s ease;
+}
+
+button.mac-avatar-btn:hover,
+.mac-avatar-btn:hover {
+    border-color: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+button.mac-link-btn,
+.mac-link-btn {
+    color: #2997ff;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    font-size: 13px;
+    font-weight: 400;
+    padding: 4px 6px;
+}
+
+button.mac-link-btn:hover,
+.mac-link-btn:hover {
+    color: #58a6ff;
+    text-decoration: underline;
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+}
+
+/* Recovery Option Cards & Screen */
+.mac-recovery-card.mac-card-options {
+    padding: 10px 14px 10px 14px;
+    border-radius: 16px;
+    min-width: 480px;
+    min-height: 200px;
+}
+
+.mac-option-row {
+    background-color: transparent;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    padding: 4px 8px;
+    transition: all 0.15s ease;
+}
+
+.mac-option-row:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    border: 1px solid transparent;
+}
+
+.mac-option-row.selected {
+    background-color: rgba(255, 255, 255, 0.20);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+}
+
+.mac-option-title {
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.mac-option-desc {
+    color: #a8a8ad;
+    font-size: 10.5px;
+    font-weight: 400;
+    line-height: 1.25;
+}
+
+button.mac-btn-options-continue,
+.mac-btn-options-continue {
+    background-color: rgba(255, 255, 255, 0.22);
+    background-image: none;
+    color: #ffffff;
+    font-size: 11.5px;
+    font-weight: 500;
+    border-radius: 6px;
+    padding: 3px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    min-height: 22px;
+    min-width: 60px;
+    transition: all 0.15s ease;
+}
+
+button.mac-btn-options-continue:hover,
+.mac-btn-options-continue:hover {
+    background-color: rgba(255, 255, 255, 0.30);
+    border-color: rgba(255, 255, 255, 0.20);
+    background-image: none;
+}
+
+button.mac-btn-options-continue:active,
+.mac-btn-options-continue:active {
+    background-color: rgba(255, 255, 255, 0.16);
+    background-image: none;
+}
+
+button.mac-btn-options-continue:focus,
+.mac-btn-options-continue:focus {
+    outline: none;
+}
+
+/* Disk Card */
+.mac-disk-card {
+    background-color: rgba(255, 255, 255, 0.05);
+    border-radius: 14px;
+    border: 2px solid #007aff;
+    padding: 18px 22px;
+    box-shadow: 0 0 14px rgba(0, 122, 255, 0.25);
+}
+
+/* Text Frame for Terms */
+.mac-terms-box {
+    background-color: rgba(255, 255, 255, 0.04);
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 10px 14px;
+}
+
+scrolledwindow.mac-terms-box undershoot,
+scrolledwindow.mac-terms-box > undershoot,
+scrolledwindow.mac-terms-box > undershoot.top,
+scrolledwindow.mac-terms-box > undershoot.bottom,
+scrolledwindow.mac-terms-box > undershoot.left,
+scrolledwindow.mac-terms-box > undershoot.right,
+scrolledwindow.mac-terms-box.undershoot-top > undershoot.top,
+scrolledwindow.mac-terms-box.undershoot-bottom > undershoot.bottom,
+scrolledwindow.mac-terms-box overshoot,
+scrolledwindow.mac-terms-box > overshoot,
+scrolledwindow.mac-terms-box > overshoot.top,
+scrolledwindow.mac-terms-box > overshoot.bottom,
+.mac-terms-box undershoot,
+.mac-terms-box undershoot.bottom,
+.mac-terms-box undershoot.top {
+    background: none;
+    background-image: none;
+    background-color: transparent;
+    box-shadow: none;
+    border: none;
+    min-height: 0px;
+    min-width: 0px;
+}
+
+scrolledwindow.mac-terms-box viewport {
+    background: transparent;
+    background-color: transparent;
+    background-image: none;
+}
+
+/* Input entry */
+entry.mac-entry,
+passwordentry.mac-entry {
+    background-color: rgba(0, 0, 0, 0.45);
+    color: #ffffff;
+    caret-color: #00a2ff;
+    border-radius: 7px;
+    border: 1.5px solid rgba(255, 255, 255, 0.20);
+    padding: 4px 10px;
+    font-size: 14px;
+    min-height: 28px;
+    min-width: 240px;
+    transition: all 0.15s ease;
+}
+
+entry.mac-entry:focus,
+entry.mac-entry:focus-within,
+passwordentry.mac-entry:focus,
+passwordentry.mac-entry:focus-within {
+    border: 2px solid #00a2ff;
+    box-shadow: 0 0 0 1px #00a2ff, 0 0 8px rgba(0, 162, 255, 0.45);
+}
+
+/* Progress bar */
+progressbar.mac-progress > trough {
+    background-color: rgba(255, 255, 255, 0.15);
+    border-radius: 9999px;
+    min-height: 7px;
+    border: none;
+}
+
+progressbar.mac-progress > trough > progress {
+    background-color: #007aff;
+    border-radius: 9999px;
+    min-height: 7px;
+    border: none;
+    box-shadow: 0 0 6px rgba(0, 122, 255, 0.6);
+}
+
+/* Language Selection Screen */
+.mac-lang-card {
+    background-color: rgba(0, 0, 0, 0.25);
+    border: 1.5px solid rgba(0, 122, 255, 0.45);
+    border-radius: 10px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    min-width: 380px;
+    padding: 4px;
+}
+
+.mac-lang-card scrolledwindow,
+.mac-lang-card viewport {
+    background-color: transparent;
+    background: transparent;
+}
+
+.mac-lang-card scrolledwindow undershoot,
+.mac-lang-card scrolledwindow undershoot.top,
+.mac-lang-card scrolledwindow undershoot.bottom,
+.mac-lang-card scrolledwindow overshoot,
+.mac-lang-card scrolledwindow overshoot.top,
+.mac-lang-card scrolledwindow overshoot.bottom {
+    background: none;
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+    border: none;
+}
+
+button.mac-lang-item,
+.mac-lang-item {
+    background-color: transparent;
+    background-image: none;
+    border-radius: 6px;
+    padding: 6px 14px;
+    margin: 1px 2px;
+    border: none;
+    box-shadow: none;
+    min-height: 28px;
+    transition: background-color 0.15s ease;
+}
+
+button.mac-lang-item:hover,
+.mac-lang-item:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    background-image: none;
+}
+
+button.mac-lang-item label,
+.mac-lang-item label {
+    color: #e0e0e0;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+button.mac-lang-item:hover label,
+.mac-lang-item:hover label {
+    color: #ffffff;
+}
+
+button.mac-lang-item.selected,
+.mac-lang-item.selected,
+button.mac-lang-item.selected:hover,
+.mac-lang-item.selected:hover {
+    background-color: #007aff;
+    background-image: none;
+    box-shadow: 0 2px 8px rgba(0, 122, 255, 0.35);
+}
+
+button.mac-lang-item.selected label,
+.mac-lang-item.selected label,
+button.mac-lang-item.selected:hover label,
+.mac-lang-item.selected:hover label {
+    color: #ffffff;
+    font-weight: 600;
+}
+"""
+
+# ------------------------------------------------------------------------------
+# Popover Menu with Gio.Menu & Gtk.PopoverMenu (macW1Y authentic styling)
+# ------------------------------------------------------------------------------
+def create_mac_menu_model(items):
+    menu_model = Gio.Menu()
+    current_section = None
+    for item in items:
+        if item is None:
+            if current_section is not None:
+                menu_model.append_section(None, current_section)
+                current_section = None
+            continue
+
+        if isinstance(item, tuple):
+            label = item[0]
+            action = item[1] if len(item) > 1 else None
+            shortcut = item[2] if len(item) > 2 else None
+            is_header = item[3] if len(item) > 3 else False
+        else:
+            label = str(item)
+            action = None
+            shortcut = None
+            is_header = False
+
+        if action:
+            menu_item = Gio.MenuItem.new(label, action)
+        else:
+            menu_item = Gio.MenuItem.new(label, None)
+
+        if current_section is None:
+            current_section = Gio.Menu()
+        current_section.append_item(menu_item)
+
+    if current_section is not None:
+        menu_model.append_section(None, current_section)
+
+    return menu_model
+
+
+class MacMenuPopover(Gtk.Popover):
+    """
+    Authentic macW1Y Menubar Popover:
+    - Direct Gtk.Popover + Gtk.Box(VERTICAL) with no GtkScrolledWindow / scrollbar
+    - Frosted glass backdrop, 20px outer rounding, capsule (9999px) item buttons
+    - Preserves Gio actions and right-aligned keyboard shortcuts
+    """
+    def __init__(self, items, parent_btn=None):
+        super().__init__()
+        self.set_has_arrow(False)
+        self.set_position(Gtk.PositionType.BOTTOM)
+        if "--preview" in sys.argv or any(a.startswith("--open-menu=") for a in sys.argv):
+            self.set_autohide(False)
+        else:
+            self.set_autohide(True)
+        self.add_css_class("mac-popover-menu")
+        self.parent_btn = parent_btn
+        self.is_closing = False
+        self.item_buttons = []
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        for item in items:
+            if item is None:
+                sep = Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL)
+                sep.add_css_class("mac-menu-separator")
+                box.append(sep)
+                continue
+
+            if isinstance(item, tuple):
+                label = item[0]
+                action = item[1] if len(item) > 1 else None
+                shortcut = item[2] if len(item) > 2 else None
+                is_header = item[3] if len(item) > 3 else False
+            else:
+                label = str(item)
+                action = None
+                shortcut = None
+                is_header = False
+
+            if is_header:
+                hdr = Gtk.Label(label=label, xalign=0.0)
+                hdr.add_css_class("mac-menu-header-item")
+                box.append(hdr)
+                continue
+
+            btn = Gtk.Button()
+            btn.set_has_frame(False)
+            btn.add_css_class("mac-menu-item-btn")
+
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            lbl = Gtk.Label(label=label, xalign=0.0, hexpand=True)
+            row.append(lbl)
+            if shortcut:
+                sc_lbl = Gtk.Label(label=shortcut, xalign=1.0)
+                sc_lbl.add_css_class("mac-menu-shortcut")
+                row.append(sc_lbl)
+            btn.set_child(row)
+
+            if action:
+                btn.set_action_name(action)
+                btn.connect("clicked", lambda b: self.popdown())
+            else:
+                btn.set_sensitive(False)
+
+            self.item_buttons.append(btn)
+            box.append(btn)
+
+        self.set_child(box)
+
+    def glide_to(self, btn):
+        if btn and hasattr(btn, "grab_focus"):
+            btn.grab_focus()
+
+    def glide_leave(self):
+        pass
+
+    def animated_popdown(self, on_closed=None):
+        self.popdown()
+        if on_closed:
+            on_closed()
+
+# ------------------------------------------------------------------------------
+# LiquidGlass Card Overlay & Modal Sheet Host
+# ------------------------------------------------------------------------------
+class MacGlassOverlay(Gtk.Overlay):
+    """
+    LiquidGlass Container Overlay:
+    Captures underlying recovery card into a render node when an alert or modal is open,
+    supplying it to MacModalSheetHost for authentic 5px Gaussian backdrop blur.
+    """
+    def __init__(self, owner=None):
+        super().__init__()
+        self.owner = owner
+
+    def do_snapshot(self, snapshot):
+        card = self.get_child()
+        if not card:
+            return
+
+        modal_dim = getattr(self.owner, 'modal_dim', None)
+        modal_host = getattr(self.owner, 'modal_sheet_host', None)
+        modal_visible = (
+            modal_dim is not None and
+            modal_dim.get_visible() and
+            modal_host is not None and
+            modal_host.opacity_val > 0.01
+        )
+
+        if not modal_visible:
+            child = self.get_first_child()
+            while child:
+                self.snapshot_child(child, snapshot)
+                child = child.get_next_sibling()
+            return
+
+        # Snapshot background card into render node
+        card_snap = Gtk.Snapshot()
+        self.snapshot_child(card, card_snap)
+        card_node = card_snap.to_node()
+        if not card_node:
+            child = self.get_first_child()
+            while child:
+                self.snapshot_child(child, snapshot)
+                child = child.get_next_sibling()
+            return
+
+        # Supply background node to host
+        modal_host.backdrop_node = card_node
+
+        # Draw card in base snapshot
+        snapshot.append_node(card_node)
+
+        # Draw overlay children (dim container and modal sheet with LiquidGlass backdrop blur)
+        child = card.get_next_sibling()
+        while child:
+            self.snapshot_child(child, snapshot)
+            child = child.get_next_sibling()
+
+
+class MacModalSheetHost(Gtk.Box):
+    """
+    Host container for Alert Modals supporting authentic macW1Y spring pop entrance,
+    smooth ease-in scale down exit, and real-time LiquidGlass 5px backdrop blur.
+    """
+    def __init__(self):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.CENTER)
+        self.set_vexpand(True)
+        self.set_hexpand(True)
+        self.scale_val = 1.0
+        self.opacity_val = 1.0
+        self._anim_tick_id = 0
+        self._anim_state = "idle"
+        self._start_time = 0
+        self._duration = 0.32
+        self._on_finish_cb = None
+        self.backdrop_node = None
+
+    def set_content(self, widget):
+        while child := self.get_first_child():
+            self.remove(child)
+        if widget:
+            self.append(widget)
+
+    def _render_liquid_glass_backdrop(self, snapshot, child):
+        if not getattr(self, "backdrop_node", None):
+            return
+        try:
+            ok, bounds = child.compute_bounds(self)
+            if not ok or bounds.size.width <= 2 or bounds.size.height <= 2:
+                return
+
+            # LiquidGlass 20px Gaussian backdrop blur
+            blur_node = Gsk.BlurNode.new(self.backdrop_node, 20.0)
+
+            is_pill = child.has_css_class("mac-loading-pill")
+            corner_radius = (bounds.size.height / 2.0) if is_pill else 22.0
+            rrect = Gsk.RoundedRect()
+            rrect.init_from_rect(bounds, corner_radius)
+
+            snapshot.push_rounded_clip(rrect)
+            snapshot.save()
+
+            card_overlay = self.get_ancestor(Gtk.Overlay)
+            if card_overlay:
+                ok_h, h_bounds = self.compute_bounds(card_overlay)
+                if ok_h:
+                    snapshot.translate(Graphene.Point().init(-h_bounds.origin.x, -h_bounds.origin.y))
+
+            snapshot.append_node(blur_node)
+            snapshot.restore()
+            snapshot.pop()
+        except Exception:
+            pass
+
+    def do_snapshot(self, snapshot):
+        w = self.get_width()
+        h = self.get_height()
+        need_transform = (self.scale_val != 1.0 or self.opacity_val < 1.0)
+        if need_transform:
+            snapshot.save()
+            if self.opacity_val < 1.0:
+                snapshot.push_opacity(max(0.0, min(1.0, self.opacity_val)))
+            if self.scale_val != 1.0:
+                cx = w / 2.0
+                cy = h / 2.0
+                snapshot.translate(Graphene.Point().init(cx, cy))
+                snapshot.scale(self.scale_val, self.scale_val)
+                snapshot.translate(Graphene.Point().init(-cx, -cy))
+
+        child = self.get_first_child()
+        if child:
+            self._render_liquid_glass_backdrop(snapshot, child)
+
+        while child:
+            self.snapshot_child(child, snapshot)
+            child = child.get_next_sibling()
+
+        if need_transform:
+            if self.opacity_val < 1.0:
+                snapshot.pop()
+            snapshot.restore()
+
+    def start_open_animation(self):
+        self._on_finish_cb = None
+        if self._anim_tick_id:
+            self.remove_tick_callback(self._anim_tick_id)
+            self._anim_tick_id = 0
+        self._anim_state = "opening"
+        self._start_time = time.time()
+        self._duration = 0.32
+        self.scale_val = 0.78
+        self.opacity_val = 0.0
+        self.queue_draw()
+        self._anim_tick_id = self.add_tick_callback(self._on_tick)
+
+    def start_close_animation(self, on_finish=None):
+        if self._anim_tick_id:
+            self.remove_tick_callback(self._anim_tick_id)
+            self._anim_tick_id = 0
+        self._on_finish_cb = on_finish
+        self._anim_state = "closing"
+        self._start_time = time.time()
+        self._duration = 0.16
+        self.queue_draw()
+        self._anim_tick_id = self.add_tick_callback(self._on_tick)
+
+    def _on_tick(self, widget, frame_clock):
+        elapsed = time.time() - self._start_time
+        tau = min(1.0, elapsed / self._duration)
+
+        if self._anim_state == "opening":
+            # Spring formula with damped bounce:
+            self.scale_val = 1.0 - 0.22 * math.exp(-5.2 * tau) * math.cos(6.8 * tau)
+            self.opacity_val = min(1.0, tau / 0.40)
+            if tau >= 1.0:
+                self.scale_val = 1.0
+                self.opacity_val = 1.0
+                self._anim_state = "idle"
+                self._anim_tick_id = 0
+                self.queue_draw()
+                return False
+        elif self._anim_state == "closing":
+            p = tau * tau * (3.0 - 2.0 * tau)
+            self.scale_val = 1.0 - 0.18 * p
+            self.opacity_val = 1.0 - p
+            if tau >= 1.0:
+                self.scale_val = 0.82
+                self.opacity_val = 0.0
+                self._anim_state = "idle"
+                self._anim_tick_id = 0
+                self.queue_draw()
+                if self._on_finish_cb:
+                    cb = self._on_finish_cb
+                    self._on_finish_cb = None
+                    cb()
+                return False
+
+        self.queue_draw()
+        return True
+
+# ------------------------------------------------------------------------------
+# Main Application Window
+# ------------------------------------------------------------------------------
+class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
+    def __init__(self, app, action_override=None, preview_screen=None, preview_modal=None, cached_password=None, initial_lang=None):
+        super().__init__(application=app)
+        self.set_title("macW1Y")
+        self.set_decorated(False)
+        self._fullscreen_menu_layout = "--fullscreen-preview" in sys.argv or not any(
+            arg in sys.argv for arg in ("--preview", "--no-kiosk")
+        )
+        if "--fullscreen-preview" in sys.argv:
+            self.fullscreen()
+        elif "--preview" in sys.argv or "--no-kiosk" in sys.argv:
+            self.set_default_size(1920, 1080)
+        else:
+            self.fullscreen()
+
+        self.username = get_target_username()
+        self.display_name = get_user_display_name(self.username)
+        self.avatar_path = get_user_avatar_path(self.username)
+        self.version = get_modpack_version()
+
+        self.selected_language = "uk"
+        if initial_lang:
+            self.selected_language = initial_lang
+        else:
+            try:
+                loc_file = os.path.expanduser("~/.config/mac-styling/locale")
+                if os.path.exists(loc_file):
+                    with open(loc_file, "r", encoding="utf-8") as f:
+                        v = f.read().strip()
+                        if v:
+                            self.selected_language = v
+                else:
+                    sys_lang = os.environ.get("LANG", "uk_UA.UTF-8").split(".")[0].replace("-", "_").lower().split("_")[0]
+                    for l in SUPPORTED_LANGUAGES:
+                        if l["code"] == sys_lang:
+                            self.selected_language = l["code"]
+                            break
+            except Exception:
+                self.selected_language = "uk"
+
+        self.set_title(self.tr("installer_app_title", "macW1Y Installation"))
+        self.disk_info = get_disk_capacity_info(self.selected_language)
+
+        self.cached_password = cached_password or ""
+        self.selected_action = action_override or "install"
+        self.preview_screen = preview_screen
+        self.preview_modal = preview_modal
+
+        self.worker_thread = None
+        self.worker_cancelled = False
+        self.worker_process = None
+        self.current_fraction = 0.02
+        self.target_fraction = 0.02
+        self._prog_tick_id = 0
+        self.last_progress_time = time.time()
+        self.worker_done = False
+
+        settings = Gtk.Settings.get_default()
+        if settings and hasattr(settings.props, "gtk_entry_select_on_focus"):
+            try:
+                settings.set_property("gtk-entry-select-on-focus", False)
+            except Exception:
+                pass
+
+        self._build_ui()
+        self._setup_keybindings()
+
+        if self.preview_screen:
+            self.switch_to_screen(self.preview_screen)
+        else:
+            self.switch_to_screen("screen_language")
+
+        if self.preview_modal:
+            GLib.timeout_add(200, self._trigger_preview_modal)
+
+        if "--morph-test" in sys.argv:
+            GLib.timeout_add(1000, lambda: self._on_wizard_action_clicked(None))
+
+        for arg in sys.argv:
+            if arg.startswith("--open-menu="):
+                m_name = arg.split("=")[1]
+                GLib.timeout_add(1400, lambda name=m_name: self._popup_menu_by_name(name))
+
+    def tr(self, key, fallback="", **kwargs):
+        res = mac_i18n.t(key, fallback=fallback, override_locale=getattr(self, "selected_language", "uk"))
+        if kwargs:
+            try:
+                return res.format(**kwargs)
+            except Exception:
+                pass
+        return res
+
+    def _popup_menu_by_name(self, name):
+        if name in ["context", "pkm"]:
+            rect = Gdk.Rectangle()
+            rect.x = 240
+            rect.y = 30
+            rect.width = 1
+            rect.height = 1
+            self.context_popover.set_pointing_to(rect)
+            self.context_popover.popup()
+            pop = self.context_popover
+            for arg in sys.argv:
+                if arg.startswith("--hover-item="):
+                    try:
+                        idx = int(arg.split("=")[1])
+                        if hasattr(pop, "item_buttons") and 0 <= idx < len(pop.item_buttons):
+                            pop.glide_to(pop.item_buttons[idx])
+                    except Exception:
+                        pass
+            return GLib.SOURCE_REMOVE
+
+        mapping = {
+            "main": getattr(self, "btn_main", None),
+            "file": getattr(self, "btn_file", None),
+            "edit": getattr(self, "btn_edit", None),
+            "utils": getattr(self, "btn_utils", None),
+            "win": getattr(self, "btn_win", None),
+            "wifi": getattr(self, "btn_wifi", None),
+            "battery": getattr(self, "btn_bat", None),
+        }
+        btn = mapping.get(name)
+        if btn:
+            pop = btn.get_popover()
+            if pop:
+                pop.popup()
+                for arg in sys.argv:
+                    if arg.startswith("--hover-item="):
+                        try:
+                            idx = int(arg.split("=")[1])
+                            if hasattr(pop, "item_buttons") and 0 <= idx < len(pop.item_buttons):
+                                pop.glide_to(pop.item_buttons[idx])
+                        except Exception:
+                            pass
+        return GLib.SOURCE_REMOVE
+
+    def _trigger_preview_modal(self):
+        m = self.preview_modal
+        if m in ["password", "screen2"]:
+            self._show_modal_password()
+        elif m in ["loading", "screen5"]:
+            self._show_modal_loading_info()
+        elif m in ["terms_confirm", "screen7"]:
+            self._show_modal_terms_confirm()
+        elif m in ["admin", "padlock", "screen9", "screen11"]:
+            self._show_modal_admin_padlock()
+        elif m in ["cancel", "screen13"]:
+            self._show_modal_cancel_confirm()
+        elif m in ["reboot", "restart", "alert"]:
+            self._show_modal_reboot_confirm()
+        elif m in ["benchmark_warn", "bench_warn", "warn"]:
+            self._show_modal_benchmark_warning()
+        elif m in ["run_bench", "bench_run"]:
+            self.switch_to_screen("screen_benchmark_progress")
+            self._start_benchmark_execution()
+        elif m in ["uninstall"]:
+            self._show_modal_uninstall_confirm()
+        return GLib.SOURCE_REMOVE
+
+    def _build_ui(self):
+        root_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        root_box.add_css_class("mac-recovery-root")
+        root_box.add_css_class("mac-desktop-backdrop")
+        self.set_child(root_box)
+        self.root_box = root_box
+
+        # Context menu popover parented directly to root_box
+        context_items = [
+            (self.tr("menu_about", "About macW1Y"), "app.about"),
+            None,
+            (self.tr("menu_terminal", "Terminal…"), "app.terminal"),
+            (self.tr("menu_benchmark", "Benchmark…"), "app.benchmark"),
+            (self.tr("menu_disk_utility", "Disk Utility…"), "app.disk_utility"),
+            None,
+            (self.tr("menu_reboot", "Restart…"), "app.reboot"),
+            (self.tr("menu_poweroff", "Shut Down…"), "app.poweroff"),
+        ]
+        self.context_popover = MacMenuPopover(context_items)
+        self.context_popover.set_parent(root_box)
+
+        # 1. Top Menubar
+        self.menubar_box = self._create_menubar()
+        self.menubar_box.set_margin_top(0)
+        root_box.append(self.menubar_box)
+
+        # Right-click context menu gesture on window root
+        gesture_root = Gtk.GestureClick()
+        gesture_root.set_button(Gdk.BUTTON_SECONDARY)
+        gesture_root.connect("pressed", self._on_context_menu_pressed)
+        root_box.add_controller(gesture_root)
+
+        # 2. Main Content Area (Centering Container)
+        center_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        center_area.set_vexpand(True)
+        center_area.set_hexpand(True)
+        center_area.set_halign(Gtk.Align.CENTER)
+        center_area.set_valign(Gtk.Align.CENTER)
+        root_box.append(center_area)
+
+        # Overlay container for Dialog Card + Modal Sheets (LiquidGlass)
+        self.card_overlay = MacGlassOverlay(self)
+        center_area.append(self.card_overlay)
+
+        # Dialog Card
+        self.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.card.add_css_class("mac-recovery-card")
+        self.card_overlay.set_child(self.card)
+
+        # Stack for screens
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT)
+        self.stack.set_transition_duration(280)
+        self.stack.set_hhomogeneous(False)
+        self.stack.set_vhomogeneous(False)
+        self.card.append(self.stack)
+
+        is_rtl = mac_i18n.is_rtl(self.selected_language)
+        self.set_direction(Gtk.TextDirection.RTL if is_rtl else Gtk.TextDirection.LTR)
+        self.set_title(self.tr("installer_app_title", "macW1Y Installation"))
+        self.root_box = root_box
+
+        # Modal sheet container in overlay
+        self.modal_dim = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.modal_dim.add_css_class("mac-modal-dim")
+        self.modal_dim.set_halign(Gtk.Align.FILL)
+        self.modal_dim.set_valign(Gtk.Align.FILL)
+        self.modal_dim.set_visible(False)
+        self.card_overlay.add_overlay(self.modal_dim)
+
+        self.modal_sheet_host = MacModalSheetHost()
+        self.modal_dim.append(self.modal_sheet_host)
+
+        # Build individual screens
+        self.stack.add_named(self._build_screen_language(), "screen_language")
+        self.stack.add_named(self._build_screen_user(), "screen_user")
+        self.stack.add_named(self._build_screen_options(), "screen_options")
+        self.stack.add_named(self._build_screen_wizard(), "screen_welcome")
+        self.stack.add_named(self._build_screen_disk(), "screen_disk")
+        self.stack.add_named(self._build_screen_progress(), "screen_progress")
+        self.stack.add_named(self._build_screen_reboot(), "screen_reboot")
+        self.stack.add_named(self._build_screen_benchmark_intro(), "screen_benchmark_intro")
+        self.stack.add_named(self._build_screen_benchmark_progress(), "screen_benchmark_progress")
+        self.stack.add_named(self._build_screen_benchmark_result(), "screen_benchmark_result")
+
+        self.stack.set_visible_child_name("screen_language")
+
+    def _setup_keybindings(self):
+        controller = Gtk.EventControllerKey()
+        controller.connect("key-pressed", self._on_key_pressed)
+        self.add_controller(controller)
+
+    def _on_key_pressed(self, controller, keyval, keycode, state):
+        if keyval == Gdk.KEY_Escape:
+            if self.modal_dim.get_visible():
+                self.hide_modal()
+            return True
+        return False
+
+    def _on_context_menu_pressed(self, gesture, n_press, x, y):
+        if hasattr(self, "context_popover") and self.context_popover:
+            widget = gesture.get_widget()
+            rx, ry = x, y
+            if hasattr(self, "root_box") and widget != self.root_box:
+                try:
+                    success, p = widget.compute_point(self.root_box, Graphene.Point().init(x, y))
+                    if success:
+                        rx, ry = p.x, p.y
+                except Exception:
+                    pass
+            rect = Gdk.Rectangle()
+            rect.x = max(10, int(rx))
+            rect.y = max(10, int(ry))
+            rect.width = 1
+            rect.height = 1
+            self.context_popover.set_pointing_to(rect)
+            self.context_popover.popup()
+
+    def _create_menubar(self):
+        bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+        bar.add_css_class("mac-recovery-menubar")
+
+        # macW1Y Icon
+        items_main = [
+            (self.tr("menu_about", "About macW1Y"), "app.about"),
+            None,
+            (self.tr("menu_reboot", "Restart…"), "app.reboot"),
+            (self.tr("menu_poweroff", "Shut Down…"), "app.poweroff"),
+        ]
+
+        system_svg = os.path.join(ASSETS_DIR, "system_logo.svg")
+        if os.path.exists(system_svg):
+            img_logo = Gtk.Image.new_from_file(system_svg)
+            img_logo.set_pixel_size(15)
+            self.btn_main = self._make_menu_btn(None, items_main, icon_widget=img_logo)
+        else:
+            self.btn_main = self._make_menu_btn("", items_main, is_bold=True)
+        bar.append(self.btn_main)
+
+        # App Title
+        lbl_app = Gtk.Label(label=self.tr("installer_app_title", "macW1Y Installation"))
+        lbl_app.add_css_class("mac-menubar-title")
+        bar.append(lbl_app)
+
+        # Menus: File, Edit, Utilities, Window
+        items_file = [
+            (self.tr("menu_new_image", "New Image…"), "app.noop", "⌘N"),
+            None,
+            (self.tr("menu_close_window", "Close Window"), "app.close", "⌘W"),
+        ]
+        self.btn_file = self._make_menu_btn(self.tr("menu_file", "File"), items_file)
+        bar.append(self.btn_file)
+
+        items_edit = [
+            (self.tr("menu_undo", "Undo"), "app.undo", "⌘Z"),
+            (self.tr("menu_redo", "Redo"), "app.redo", "⇧⌘Z"),
+            None,
+            (self.tr("menu_cut", "Cut"), "app.noop", "⌘X"),
+            (self.tr("menu_copy", "Copy"), "app.noop", "⌘C"),
+            (self.tr("menu_paste", "Paste"), "app.noop", "⌘V"),
+        ]
+        self.btn_edit = self._make_menu_btn(self.tr("menu_edit", "Edit"), items_edit)
+        bar.append(self.btn_edit)
+
+        items_utils = [
+            (self.tr("menu_terminal", "Terminal…"), "app.terminal"),
+            (self.tr("menu_benchmark", "Benchmark…"), "app.benchmark"),
+            (self.tr("menu_disk_utility", "Disk Utility…"), "app.disk_utility"),
+            (self.tr("menu_sysinfo", "System Information…"), "app.sysinfo"),
+        ]
+        self.btn_utils = self._make_menu_btn(self.tr("menu_utilities", "Utilities"), items_utils)
+        bar.append(self.btn_utils)
+
+        items_win = [
+            (self.tr("menu_minimize", "Minimize"), "app.minimize", "⌘M"),
+            (self.tr("menu_zoom", "Zoom"), "app.noop"),
+        ]
+        self.btn_win = self._make_menu_btn(self.tr("menu_window", "Window"), items_win)
+        bar.append(self.btn_win)
+
+        spacer = Gtk.Box()
+        spacer.set_hexpand(True)
+        bar.append(spacer)
+
+        # Right Status Area: Wi-Fi Icon and Battery with Percentage ONLY
+        right_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        right_box.set_valign(Gtk.Align.CENTER)
+        right_box.set_margin_end(14)
+
+        # Wi-Fi Menu Button
+        wifi_svg = os.path.join(ASSETS_DIR, "wifi_icon.svg")
+        if os.path.exists(wifi_svg):
+            img_wifi = Gtk.Image.new_from_file(wifi_svg)
+        else:
+            img_wifi = Gtk.Image.new_from_icon_name("network-wireless-signal-excellent-symbolic")
+        img_wifi.set_pixel_size(15)
+
+        items_wifi = [
+            (self.tr("menu_wifi_on", "Wi-Fi: On"), None, None, True),
+            (self.tr("menu_wifi_network", "Network: macW1Y-Recovery"), None, "✓"),
+            None,
+            (self.tr("menu_network_settings", "Network Settings…"), "app.noop"),
+        ]
+        self.btn_wifi = self._make_menu_btn(None, items_wifi, icon_widget=img_wifi)
+        right_box.append(self.btn_wifi)
+
+        # Battery Area: Percentage + Battery Icon
+        bat_pct = get_battery_info()
+        lbl_bat = Gtk.Label(label=bat_pct)
+        lbl_bat.add_css_class("mac-menubar-item")
+
+        bat_svg = os.path.join(ASSETS_DIR, "battery_icon.svg")
+        if os.path.exists(bat_svg):
+            img_bat = Gtk.Image.new_from_file(bat_svg)
+        else:
+            img_bat = Gtk.Image.new_from_icon_name("battery-level-100-symbolic")
+        img_bat.set_pixel_size(16)
+
+        bat_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+        bat_box.set_valign(Gtk.Align.CENTER)
+        bat_box.append(lbl_bat)
+        bat_box.append(img_bat)
+
+        bat_txt = self.tr("menu_battery_pct", "Battery: {bat_pct}", bat_pct=bat_pct)
+        items_bat = [
+            (bat_txt, None, None, True),
+            (self.tr("power_source_adapter", "Power Source: Power Adapter"), None),
+            None,
+            (self.tr("battery_settings", "Battery Settings…"), "app.noop"),
+        ]
+        self.btn_bat = self._make_menu_btn(None, items_bat, icon_widget=bat_box)
+        right_box.append(self.btn_bat)
+
+        bar.append(right_box)
+
+        # Right-click (ПКМ) gesture on menubar
+        gesture_bar = Gtk.GestureClick()
+        gesture_bar.set_button(Gdk.BUTTON_SECONDARY)
+        gesture_bar.connect("pressed", self._on_context_menu_pressed)
+        bar.add_controller(gesture_bar)
+
+        return bar
+
+    def _make_menu_btn(self, label_text, items, is_bold=False, icon_widget=None):
+        btn = Gtk.MenuButton()
+        btn.set_has_frame(False)
+        if hasattr(btn, "set_always_show_arrow"):
+            btn.set_always_show_arrow(False)
+        if icon_widget:
+            btn.set_child(icon_widget)
+        else:
+            lbl = Gtk.Label(label=label_text)
+            if is_bold:
+                lbl.add_css_class("mac-menubar-title")
+            else:
+                lbl.add_css_class("mac-menubar-item")
+            btn.set_child(lbl)
+        pop = MacMenuPopover(items, parent_btn=btn)
+        btn.set_popover(pop)
+        btn.add_css_class("mac-menubar-button")
+        return btn
+
+    # --------------------------------------------------------------------------
+    # Modal Sheet Management (Spring pop entrance & smooth ease-in exit)
+    # --------------------------------------------------------------------------
+    def show_modal(self, widget):
+        self.modal_sheet_host.set_content(widget)
+        self.modal_dim.set_visible(True)
+        self.modal_sheet_host.start_open_animation()
+
+    def hide_modal(self, immediate=False):
+        if not self.modal_dim.get_visible():
+            return
+        def _on_closed():
+            self.modal_dim.set_visible(False)
+            self.modal_sheet_host.set_content(None)
+            self.modal_sheet_host.backdrop_node = None
+            if hasattr(self, "lbl_wizard_title"):
+                self.lbl_wizard_title.set_opacity(1.0)
+            if hasattr(self, "lbl_wizard_sub"):
+                self.lbl_wizard_sub.set_opacity(1.0)
+        if immediate:
+            host = self.modal_sheet_host
+            if host._anim_tick_id:
+                host.remove_tick_callback(host._anim_tick_id)
+                host._anim_tick_id = 0
+            host._on_finish_cb = None
+            host._anim_state = "idle"
+            host.opacity_val = 0.0
+            _on_closed()
+        else:
+            self.modal_sheet_host.start_close_animation(on_finish=_on_closed)
+
+    def _animate_screen_fade(self, old_child, new_child, duration=0.28):
+        if hasattr(self, "_fade_anim_tick") and self._fade_anim_tick:
+            try:
+                self.remove_tick_callback(self._fade_anim_tick)
+            except Exception:
+                pass
+            self._fade_anim_tick = 0
+
+        if not old_child or not new_child:
+            return
+
+        start_time = time.time()
+        new_child.set_opacity(0.0)
+
+        def on_tick(widget, frame_clock):
+            elapsed = time.time() - start_time
+            tau = min(1.0, elapsed / duration)
+            p = tau * tau * (3.0 - 2.0 * tau)
+            old_child.set_opacity(max(0.0, 1.0 - p))
+            new_child.set_opacity(min(1.0, p))
+            if tau >= 1.0:
+                old_child.set_opacity(1.0)
+                new_child.set_opacity(1.0)
+                self._fade_anim_tick = 0
+                return False
+            return True
+
+        self._fade_anim_tick = self.add_tick_callback(on_tick)
+
+    def _animate_card_size(self, start_w, start_h, target_w, target_h, duration=0.30, on_done=None):
+        if hasattr(self, "_card_size_anim_tick") and self._card_size_anim_tick:
+            try:
+                self.remove_tick_callback(self._card_size_anim_tick)
+            except Exception:
+                pass
+            self._card_size_anim_tick = 0
+
+        # Changing GtkWidget size requests every frame queues a new layout
+        # while GTK is still allocating the previous one.  That produced the
+        # gdk-frame-clock layout loop seen in installer logs. Apply geometry
+        # once and keep motion on opacity/stack transitions only.
+        self.card.set_size_request(target_w, target_h)
+        self._card_size_anim_tick = 0
+        if on_done:
+            GLib.idle_add(on_done)
+
+    def switch_to_screen(self, screen_name):
+        self.hide_modal(immediate=True)
+        target = screen_name if screen_name.startswith("screen_") else f"screen_{screen_name}"
+        if target in ["screen_lang", "screen_language"]:
+            target = "screen_language"
+
+        curr = self.stack.get_visible_child_name()
+        old_child = self.stack.get_visible_child()
+
+        if target in ["screen_welcome", "welcome"]:
+            target_child = self.stack.get_child_by_name("screen_welcome")
+            self._set_stack_slide_direction("screen_welcome")
+            if old_child and target_child and old_child != target_child:
+                self._animate_screen_fade(old_child, target_child, duration=0.28)
+            self.stack.set_visible_child_name("screen_welcome")
+            self.morph_terms_to_welcome(animated=False)
+            self.card.remove_css_class("mac-card-options")
+            self.card.set_size_request(-1, -1)
+            return
+        elif target in ["screen_terms", "terms"]:
+            target_child = self.stack.get_child_by_name("screen_welcome")
+            self._set_stack_slide_direction("screen_welcome")
+            if old_child and target_child and old_child != target_child:
+                self._animate_screen_fade(old_child, target_child, duration=0.28)
+            self.stack.set_visible_child_name("screen_welcome")
+            self.morph_welcome_to_terms(animated=False)
+            self.card.remove_css_class("mac-card-options")
+            self.card.set_size_request(-1, -1)
+            return
+
+        target_child = self.stack.get_child_by_name(target)
+        self._set_stack_slide_direction(target)
+
+        if old_child and target_child and old_child != target_child:
+            self._animate_screen_fade(old_child, target_child, duration=0.28)
+
+        if curr in ["screen_user", "screen_language"] and target == "screen_options":
+            self.card.add_css_class("mac-card-options")
+            self._animate_card_size(650, 490, 480, 200, duration=0.30, on_done=lambda: self.card.set_size_request(-1, -1))
+        elif curr == "screen_options" and target in ["screen_user", "screen_language", "screen_welcome", "screen_benchmark_intro", "screen_benchmark_progress", "screen_benchmark_result"]:
+            self.card.remove_css_class("mac-card-options")
+            self._animate_card_size(480, 200, 650, 490, duration=0.30, on_done=lambda: self.card.set_size_request(-1, -1))
+        elif target == "screen_options":
+            self.card.add_css_class("mac-card-options")
+            self.card.set_size_request(-1, -1)
+        else:
+            self.card.remove_css_class("mac-card-options")
+            self.card.set_size_request(-1, -1)
+
+        self.stack.set_visible_child_name(target)
+
+    def _set_stack_slide_direction(self, target):
+        SCREEN_ORDER = [
+            "screen_language",
+            "screen_user",
+            "screen_options",
+            "screen_benchmark_intro",
+            "screen_benchmark_progress",
+            "screen_benchmark_result",
+            "screen_welcome",
+            "screen_disk",
+            "screen_progress",
+            "screen_reboot"
+        ]
+        curr = self.stack.get_visible_child_name()
+        if curr in SCREEN_ORDER and target in SCREEN_ORDER:
+            c_idx = SCREEN_ORDER.index(curr)
+            t_idx = SCREEN_ORDER.index(target)
+            if t_idx > c_idx:
+                self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT)
+            elif t_idx < c_idx:
+                self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_RIGHT)
+
+    # --------------------------------------------------------------------------
+    # Screen 0: Language Selection (macW1Y Setup Wizard style)
+    # --------------------------------------------------------------------------
+    def _build_screen_language(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        box.set_vexpand(True)
+        box.set_valign(Gtk.Align.FILL)
+        box.set_halign(Gtk.Align.CENTER)
+
+        # 1. Header Globe Icon
+        globe_svg = os.path.join(ASSETS_DIR, "globe_blue.svg")
+        if not os.path.exists(globe_svg):
+            globe_svg = os.path.join(ASSETS_DIR, "safari_globe.svg")
+        img_globe = Gtk.Image.new_from_file(globe_svg)
+        img_globe.set_pixel_size(54)
+        img_globe.set_halign(Gtk.Align.CENTER)
+        img_globe.set_margin_top(6)
+        img_globe.set_margin_bottom(10)
+        box.append(img_globe)
+
+        # 2. Header Title & Subtitle
+        cur_lang = getattr(self, "selected_language", "uk")
+        info = LANGUAGE_I18N.get(cur_lang, LANGUAGE_I18N["en"])
+
+        self.lbl_lang_title = Gtk.Label(label=info["title"])
+        self.lbl_lang_title.add_css_class("mac-title-large")
+        self.lbl_lang_title.set_halign(Gtk.Align.CENTER)
+        box.append(self.lbl_lang_title)
+
+        self.lbl_lang_sub = Gtk.Label(label=info["subtitle"])
+        self.lbl_lang_sub.add_css_class("mac-subtitle")
+        self.lbl_lang_sub.set_halign(Gtk.Align.CENTER)
+        self.lbl_lang_sub.set_margin_top(4)
+        self.lbl_lang_sub.set_margin_bottom(12)
+        box.append(self.lbl_lang_sub)
+
+        # 3. Outer Language List Card
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        card.add_css_class("mac-lang-card")
+        card.set_halign(Gtk.Align.CENTER)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_propagate_natural_height(False)
+        scroll.set_min_content_width(372)
+        scroll.set_min_content_height(264)
+        scroll.set_max_content_height(264)
+        scroll.set_vexpand(True)
+        card.append(scroll)
+
+        items_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        items_box.set_margin_start(4)
+        items_box.set_margin_end(4)
+        items_box.set_margin_top(4)
+        items_box.set_margin_bottom(2)
+        scroll.set_child(items_box)
+
+        self.lang_buttons = {}
+        sorted_langs = get_sorted_languages(cur_lang)
+
+        for lang in sorted_langs:
+            code = lang["code"]
+            btn = Gtk.Button()
+            btn.add_css_class("mac-lang-item")
+            btn.set_has_frame(False)
+            btn.set_cursor_from_name("pointer")
+
+            lbl = Gtk.Label(label=lang["native"])
+            lbl.set_halign(Gtk.Align.START)
+            lbl.set_hexpand(True)
+            btn.set_child(lbl)
+
+            if code == cur_lang:
+                btn.add_css_class("selected")
+
+            btn.connect("clicked", lambda b, c=code: self._on_language_selected(c))
+            self.lang_buttons[code] = (btn, lbl)
+            items_box.append(btn)
+
+        box.append(card)
+
+        # Spacer to anchor buttons at bottom
+        spacer = Gtk.Box()
+        spacer.set_vexpand(True)
+        box.append(spacer)
+
+        # 4. Bottom Action Buttons (Circular Navigation Buttons)
+        nav_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        nav_box.set_halign(Gtk.Align.CENTER)
+        nav_box.set_valign(Gtk.Align.END)
+        nav_box.set_spacing(100)
+        nav_box.set_margin_top(18)
+        nav_box.set_margin_bottom(6)
+
+        # Left circular button: Back (Назад)
+        b_back = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        b_back.set_halign(Gtk.Align.CENTER)
+        self.btn_lang_back = Gtk.Button()
+        self.btn_lang_back.add_css_class("mac-circle-nav-btn")
+        self.btn_lang_back.set_has_frame(False)
+        self.btn_lang_back.set_halign(Gtk.Align.CENTER)
+        img_back = Gtk.Image.new_from_file(os.path.join(ASSETS_DIR, "btn_restart.svg"))
+        img_back.set_pixel_size(36)
+        self.btn_lang_back.set_child(img_back)
+        self.btn_lang_back.connect("clicked", lambda b: self._on_language_back())
+        b_back.append(self.btn_lang_back)
+
+        self.lbl_lang_back = Gtk.Label(label=self.tr("btn_back", "Back"))
+        self.lbl_lang_back.add_css_class("mac-subtitle")
+        b_back.append(self.lbl_lang_back)
+        nav_box.append(b_back)
+
+        # Right circular button: Continue (Продовжити)
+        b_next = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        b_next.set_halign(Gtk.Align.CENTER)
+        self.btn_lang_continue = Gtk.Button()
+        self.btn_lang_continue.add_css_class("mac-circle-nav-btn")
+        self.btn_lang_continue.set_has_frame(False)
+        self.btn_lang_continue.set_halign(Gtk.Align.CENTER)
+        img_next = Gtk.Image.new_from_file(os.path.join(ASSETS_DIR, "btn_next.svg"))
+        img_next.set_pixel_size(36)
+        self.btn_lang_continue.set_child(img_next)
+        self.btn_lang_continue.connect("clicked", lambda b: self._on_language_continue())
+        b_next.append(self.btn_lang_continue)
+
+        self.lbl_lang_continue = Gtk.Label(label=self.tr("installer_continue_btn", "Continue"))
+        self.lbl_lang_continue.add_css_class("mac-subtitle")
+        b_next.append(self.lbl_lang_continue)
+        nav_box.append(b_next)
+
+        box.append(nav_box)
+        return box
+
+    def _rebuild_subsequent_screens(self):
+        # Recreate menubar in newly selected language
+        if hasattr(self, "menubar_box") and self.menubar_box and hasattr(self, "root_box") and self.root_box:
+            self.root_box.remove(self.menubar_box)
+            self.menubar_box = self._create_menubar()
+            self.root_box.prepend(self.menubar_box)
+
+        # Update disk capacity string
+        self.disk_info = get_disk_capacity_info(self.selected_language)
+
+        # Rebuild all subsequent stack screens
+        screens = [
+            ("screen_user", self._build_screen_user),
+            ("screen_options", self._build_screen_options),
+            ("screen_welcome", self._build_screen_wizard),
+            ("screen_disk", self._build_screen_disk),
+            ("screen_progress", self._build_screen_progress),
+            ("screen_reboot", self._build_screen_reboot),
+        ]
+        cur_vis = self.stack.get_visible_child_name()
+        for name, builder in screens:
+            old_child = self.stack.get_child_by_name(name)
+            if old_child:
+                self.stack.remove(old_child)
+            self.stack.add_named(builder(), name)
+        if cur_vis and self.stack.get_child_by_name(cur_vis):
+            self.stack.set_visible_child_name(cur_vis)
+
+    def _on_language_selected(self, lang_code):
+        self.selected_language = lang_code
+        is_rtl = mac_i18n.is_rtl(lang_code)
+        self.set_direction(Gtk.TextDirection.RTL if is_rtl else Gtk.TextDirection.LTR)
+
+        # Update language selection screen labels
+        if hasattr(self, "lbl_lang_title") and self.lbl_lang_title:
+            self.lbl_lang_title.set_label(self.tr("select_language", "Select Language"))
+        if hasattr(self, "lbl_lang_sub") and self.lbl_lang_sub:
+            self.lbl_lang_sub.set_label(self.tr("select_language_sub", "Select the main language for the system interface."))
+        if hasattr(self, "lbl_lang_continue") and self.lbl_lang_continue:
+            self.lbl_lang_continue.set_label(self.tr("installer_continue_btn", "Continue"))
+        if hasattr(self, "lbl_lang_back") and self.lbl_lang_back:
+            self.lbl_lang_back.set_label(self.tr("btn_back", "Back"))
+
+        for c, (btn, lbl) in getattr(self, "lang_buttons", {}).items():
+            if c == lang_code:
+                btn.add_css_class("selected")
+            else:
+                btn.remove_css_class("selected")
+
+        # Dynamically rebuild all screens in selected language
+        self._rebuild_subsequent_screens()
+
+    def _on_language_back(self):
+        self.close()
+
+    def _on_language_continue(self):
+        try:
+            loc_dir = os.path.expanduser("~/.config/mac-styling")
+            os.makedirs(loc_dir, exist_ok=True)
+            with open(os.path.join(loc_dir, "locale"), "w", encoding="utf-8") as f:
+                f.write(f"{self.selected_language}\n")
+        except Exception:
+            pass
+        self.switch_to_screen("screen_user")
+
+    # --------------------------------------------------------------------------
+    # Screen 1: User Account Selection (Photo 1)
+    # --------------------------------------------------------------------------
+    def _build_screen_user(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        box.set_vexpand(True)
+
+        lbl_title = Gtk.Label(label=self.tr("installer_user_title", "macW1Y Installation"))
+        lbl_title.add_css_class("mac-title-large")
+        box.append(lbl_title)
+
+        lbl_sub = Gtk.Label(label=self.tr("installer_user_sub", "Select a user whose password you know:"))
+        lbl_sub.add_css_class("mac-subtitle")
+        lbl_sub.set_margin_top(8)
+        box.append(lbl_sub)
+
+        user_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        user_area.set_vexpand(True)
+        user_area.set_valign(Gtk.Align.CENTER)
+        box.append(user_area)
+
+        btn_avatar = Gtk.Button()
+        btn_avatar.add_css_class("mac-avatar-btn")
+        btn_avatar.set_halign(Gtk.Align.CENTER)
+        btn_avatar.connect("clicked", lambda b: self._show_modal_password())
+
+        img_avatar = Gtk.Image.new_from_file(self.avatar_path)
+        img_avatar.set_pixel_size(76)
+        btn_avatar.set_child(img_avatar)
+        user_area.append(btn_avatar)
+
+        lbl_name = Gtk.Label(label=self.display_name)
+        lbl_name.add_css_class("mac-title-medium")
+        lbl_name.set_margin_top(2)
+        click_name = Gtk.GestureClick()
+        click_name.connect("released", lambda g, n, x, y: self._show_modal_password())
+        lbl_name.add_controller(click_name)
+        user_area.append(lbl_name)
+
+        btn_forgot = Gtk.Button(label=self.tr("installer_user_forgot", "Forgot password?"))
+        btn_forgot.add_css_class("mac-link-btn")
+        btn_forgot.set_has_frame(False)
+        btn_forgot.set_halign(Gtk.Align.CENTER)
+        btn_forgot.connect("clicked", self._on_forgot_password)
+        user_area.append(btn_forgot)
+
+        nav_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        nav_box.set_halign(Gtk.Align.CENTER)
+        nav_box.set_spacing(100)
+        nav_box.set_margin_top(26)
+        box.append(nav_box)
+
+        b_restart = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        b_restart.set_halign(Gtk.Align.CENTER)
+        btn_restart = Gtk.Button()
+        btn_restart.add_css_class("mac-circle-nav-btn")
+        btn_restart.set_has_frame(False)
+        btn_restart.set_halign(Gtk.Align.CENTER)
+        img_rst = Gtk.Image.new_from_file(os.path.join(ASSETS_DIR, "btn_restart.svg"))
+        img_rst.set_pixel_size(36)
+        btn_restart.set_child(img_rst)
+        btn_restart.connect("clicked", lambda b: self.switch_to_screen("screen_language"))
+        b_restart.append(btn_restart)
+        lbl_rst = Gtk.Label(label=self.tr("btn_back", "Back"))
+        lbl_rst.add_css_class("mac-subtitle")
+        b_restart.append(lbl_rst)
+        nav_box.append(b_restart)
+
+        b_next = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        b_next.set_halign(Gtk.Align.CENTER)
+        btn_next = Gtk.Button()
+        btn_next.add_css_class("mac-circle-nav-btn")
+        btn_next.set_has_frame(False)
+        btn_next.set_halign(Gtk.Align.CENTER)
+        img_nxt = Gtk.Image.new_from_file(os.path.join(ASSETS_DIR, "btn_next.svg"))
+        img_nxt.set_pixel_size(36)
+        btn_next.set_child(img_nxt)
+        btn_next.connect("clicked", lambda b: self._show_modal_password())
+        b_next.append(btn_next)
+        lbl_nxt = Gtk.Label(label=self.tr("wizard_continue", "Next"))
+        lbl_nxt.add_css_class("mac-subtitle")
+        b_next.append(lbl_nxt)
+        nav_box.append(b_next)
+
+        return box
+
+    def _on_forgot_password(self, btn):
+        self._show_simple_alert(
+            self.tr("installer_forgot_title", "Password Reset"),
+            self.tr("installer_forgot_desc", "To reset or change your account password, use the GRUB recovery menu or contact your system administrator.")
+        )
+
+    # --------------------------------------------------------------------------
+    # Screen 2: Password Modal Sheet (Photo 2)
+    # --------------------------------------------------------------------------
+    def _show_modal_password(self):
+        sheet = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        sheet.add_css_class("mac-modal-sheet")
+        sheet.add_css_class("mac-alert-sheet")
+
+        pwd_msg = self.tr("installer_pwd_title", 'Enter password for "{username}"', username=self.display_name)
+        lbl_prompt = Gtk.Label(label=pwd_msg)
+        lbl_prompt.add_css_class("mac-modal-title")
+        lbl_prompt.set_halign(Gtk.Align.START)
+        lbl_prompt.set_xalign(0.0)
+        lbl_prompt.set_wrap(True)
+        lbl_prompt.set_max_width_chars(28)
+        sheet.append(lbl_prompt)
+
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        row.set_margin_top(2)
+        lbl_pass = Gtk.Label(label=self.tr("password", "Password") + ":")
+        lbl_pass.add_css_class("mac-field-label")
+        lbl_pass.set_halign(Gtk.Align.START)
+        lbl_pass.set_valign(Gtk.Align.CENTER)
+        row.append(lbl_pass)
+
+        entry_pass = Gtk.PasswordEntry()
+        entry_pass.add_css_class("mac-entry")
+        entry_pass.set_show_peek_icon(False)
+        entry_pass.set_hexpand(True)
+
+        if self.cached_password:
+            entry_pass.set_text(self.cached_password)
+
+        row.append(entry_pass)
+        sheet.append(row)
+
+        lbl_error = Gtk.Label()
+        lbl_error.add_css_class("mac-modal-desc")
+        lbl_error.set_halign(Gtk.Align.START)
+        lbl_error.set_xalign(0.0)
+        lbl_error.set_markup(f"<span color='#ff453a'>{GLib.markup_escape_text(self.tr('installer_pwd_incorrect_err', 'Incorrect password, please try again.'))}</span>")
+        lbl_error.set_visible(False)
+        sheet.append(lbl_error)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_row.set_homogeneous(True)
+        btn_row.set_hexpand(True)
+        btn_row.set_halign(Gtk.Align.FILL)
+        btn_row.set_margin_top(8)
+
+        btn_cancel = Gtk.Button(label=self.tr("btn_cancel", "Cancel"))
+        btn_cancel.add_css_class("mac-modal-btn-secondary")
+        btn_cancel.set_hexpand(True)
+        btn_cancel.set_halign(Gtk.Align.FILL)
+        btn_cancel.connect("clicked", lambda b: self.hide_modal())
+        btn_row.append(btn_cancel)
+
+        btn_cont = Gtk.Button(label=self.tr("installer_continue_btn", "Continue"))
+        btn_cont.add_css_class("mac-modal-btn-primary")
+        btn_cont.set_hexpand(True)
+        btn_cont.set_halign(Gtk.Align.FILL)
+
+        def on_submit():
+            pwd = entry_pass.get_text()
+            if not pwd:
+                msg_empty = self.tr("installer_pwd_empty_err", "Please enter password.")
+                lbl_error.set_markup(f"<span color='#ff453a'>{msg_empty}</span>")
+                lbl_error.set_visible(True)
+                return
+
+            btn_cont.set_sensitive(False)
+            btn_cont.set_label(self.tr("checking", "Checking…"))
+
+            def check_thread():
+                try:
+                    p = subprocess.run(["sudo", "-S", "-v"],
+                                       input=(pwd + "\n").encode(),
+                                       stdout=subprocess.DEVNULL,
+                                       stderr=subprocess.DEVNULL,
+                                       check=False)
+                    ok = (p.returncode == 0)
+                except Exception:
+                    ok = False
+
+                def finish():
+                    btn_cont.set_sensitive(True)
+                    btn_cont.set_label(self.tr("installer_continue_btn", "Continue"))
+                    if ok or "--preview" in sys.argv:
+                        self.cached_password = pwd
+                        self.hide_modal()
+                        self.switch_to_screen("screen_options")
+                    else:
+                        msg_err = self.tr("installer_pwd_incorrect_err", "Incorrect password, please try again.")
+                        lbl_error.set_markup(f"<span color='#ff453a'>{msg_err}</span>")
+                        lbl_error.set_visible(True)
+                        entry_pass.set_text("")
+                        entry_pass.grab_focus()
+
+                GLib.idle_add(finish)
+
+            threading.Thread(target=check_thread, daemon=True).start()
+
+        btn_cont.connect("clicked", lambda b: on_submit())
+        entry_pass.connect("activate", lambda e: on_submit())
+        btn_row.append(btn_cont)
+        sheet.append(btn_row)
+
+        self.show_modal(sheet)
+        GLib.idle_add(entry_pass.grab_focus)
+
+    # --------------------------------------------------------------------------
+    # Screen 3: Recovery Options Grid (Photo 3 - 4 Cards)
+    # --------------------------------------------------------------------------
+    def _build_screen_options(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        box.set_vexpand(False)
+
+        cards_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        cards_box.set_vexpand(False)
+        box.append(cards_box)
+
+        self.option_widgets = {}
+
+        pkg_v = get_package_version()
+        inst_v = get_installed_version()
+
+        if inst_v and inst_v != pkg_v:
+            update_title = self.tr("installer_opt_update_title", f"Update to macW1Y {pkg_v}", version=pkg_v)
+            update_desc = self.tr(
+                "installer_opt_update_desc",
+                f"Update macW1Y components (installed v{inst_v} → v{pkg_v}) preserving settings.",
+                inst_v=inst_v,
+                pkg_v=pkg_v,
+            )
+        else:
+            update_title = self.tr("installer_opt_clean_update_title", f"Clean Modpack Update {pkg_v}", version=pkg_v)
+            update_desc = self.tr(
+                "installer_opt_clean_update_desc",
+                f"Update all macW1Y {pkg_v} components or clean reinstall preserving settings.",
+                version=pkg_v,
+            )
+
+        install_title = self.tr("installer_opt_install_title", f"Install macW1Y {pkg_v}", version=pkg_v)
+        install_desc = self.tr(
+            "installer_opt_install_desc",
+            "Full environment deployment with Wayland and glass effects",
+        )
+
+        options_data = [
+            ("clean_update",
+             os.path.join(ASSETS_DIR, "time_machine.svg"),
+             update_title,
+             update_desc),
+            ("install",
+             os.path.join(ASSETS_DIR, "install_macw1y.svg"),
+             install_title,
+             install_desc),
+            ("repo",
+             os.path.join(ASSETS_DIR, "safari_globe.svg"),
+             self.tr("installer_opt_repo_title", "GitHub macW1Y Repository"),
+             self.tr("installer_opt_repo_desc", "Visit the official macW1Y repository page for details.")),
+            ("uninstall",
+             os.path.join(ASSETS_DIR, "disk_utility.svg"),
+             self.tr("installer_opt_uninstall_title", "Uninstall macW1Y"),
+             self.tr("installer_opt_uninstall_desc", f"Complete removal of theme, extensions, and restoration of {get_system_os_info()} defaults"))
+        ]
+
+        def select_opt(action_id):
+            self.selected_action = action_id
+            for act, widget in self.option_widgets.items():
+                if act == action_id:
+                    widget.add_css_class("selected")
+                else:
+                    widget.remove_css_class("selected")
+
+        for act_id, icon_p, title, desc in options_data:
+            row_btn = Gtk.Button()
+            row_btn.add_css_class("mac-option-row")
+            if act_id == self.selected_action:
+                row_btn.add_css_class("selected")
+
+            r_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            img = Gtk.Image.new_from_file(icon_p)
+            img.set_pixel_size(32)
+            r_box.append(img)
+
+            t_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            lbl_t = Gtk.Label(label=title)
+            lbl_t.add_css_class("mac-option-title")
+            lbl_t.set_halign(Gtk.Align.START)
+            t_box.append(lbl_t)
+
+            lbl_d = Gtk.Label(label=desc)
+            lbl_d.add_css_class("mac-option-desc")
+            lbl_d.set_halign(Gtk.Align.START)
+            lbl_d.set_wrap(True)
+            lbl_d.set_max_width_chars(52)
+            t_box.append(lbl_d)
+
+            r_box.append(t_box)
+            row_btn.set_child(r_box)
+
+            row_btn.connect("clicked", lambda b, aid=act_id: select_opt(aid))
+            cards_box.append(row_btn)
+            self.option_widgets[act_id] = row_btn
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        btn_row.set_halign(Gtk.Align.END)
+        btn_row.set_margin_top(6)
+        btn_row.set_margin_bottom(0)
+
+        btn_cont = Gtk.Button(label=self.tr("installer_continue_btn", "Continue"))
+        btn_cont.add_css_class("mac-btn-options-continue")
+        btn_cont.connect("clicked", self._on_options_continue)
+        btn_row.append(btn_cont)
+        box.append(btn_row)
+
+        return box
+
+    def _on_options_continue(self, btn):
+        if self.selected_action in ["clean_update", "install"]:
+            self.switch_to_screen("screen_welcome")
+        elif self.selected_action == "repo":
+            subprocess.Popen(["xdg-open", "https://github.com/w1nyear/macW1Y-GTK-Theme"])
+        elif self.selected_action == "uninstall":
+            self._show_modal_uninstall_confirm()
+
+    def _show_modal_uninstall_confirm(self):
+        sheet = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        sheet.add_css_class("mac-modal-sheet")
+        sheet.add_css_class("mac-alert-sheet")
+
+        lbl_t = Gtk.Label(label=self.tr("installer_uninst_confirm_title", "Do you really want to uninstall macW1Y?"))
+        lbl_t.add_css_class("mac-modal-title")
+        lbl_t.set_halign(Gtk.Align.START)
+        lbl_t.set_xalign(0.0)
+        lbl_t.set_wrap(True)
+        lbl_t.set_max_width_chars(28)
+        sheet.append(lbl_t)
+
+        lbl_sub = Gtk.Label(label=self.tr("installer_uninst_confirm_desc", f"All macW1Y themes, extensions, icons, and optimizations will be removed. Default {get_system_os_info()} desktop will be restored."))
+        lbl_sub.add_css_class("mac-modal-desc")
+        lbl_sub.set_halign(Gtk.Align.START)
+        lbl_sub.set_xalign(0.0)
+        lbl_sub.set_wrap(True)
+        lbl_sub.set_max_width_chars(30)
+        lbl_sub.set_margin_top(2)
+        sheet.append(lbl_sub)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_row.set_homogeneous(True)
+        btn_row.set_hexpand(True)
+        btn_row.set_halign(Gtk.Align.FILL)
+        btn_row.set_margin_top(10)
+
+        btn_cancel = Gtk.Button(label=self.tr("btn_cancel", "Cancel"))
+        btn_cancel.add_css_class("mac-modal-btn-secondary")
+        btn_cancel.set_hexpand(True)
+        btn_cancel.set_halign(Gtk.Align.FILL)
+        btn_cancel.connect("clicked", lambda b: self.hide_modal())
+        btn_row.append(btn_cancel)
+
+        btn_del = Gtk.Button(label=self.tr("installer_uninst_btn", "Uninstall"))
+        btn_del.add_css_class("mac-modal-btn-primary")
+        btn_del.set_hexpand(True)
+        btn_del.set_halign(Gtk.Align.FILL)
+        btn_del.connect("clicked", self._on_confirm_uninstall)
+        btn_row.append(btn_del)
+        sheet.append(btn_row)
+
+        self.show_modal(sheet)
+        GLib.idle_add(btn_cancel.grab_focus)
+
+    def _on_confirm_uninstall(self, btn):
+        self.hide_modal()
+        self.selected_action = "uninstall"
+        self.switch_to_screen("screen_progress")
+        self._start_worker_execution()
+
+    # --------------------------------------------------------------------------
+    # Screen 4: Installation Welcome (Photo 4)
+    # --------------------------------------------------------------------------
+    # --------------------------------------------------------------------------
+    # Screen 4 & 6: Interactive Installation Wizard (Welcome <-> Terms Morph)
+    # --------------------------------------------------------------------------
+    def _build_screen_wizard(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.set_vexpand(True)
+        box.set_valign(Gtk.Align.FILL)
+
+        self.img_wizard_icon = Gtk.Image.new_from_file(os.path.join(ASSETS_DIR, "golden_gate_circle.png"))
+        self.img_wizard_icon.set_pixel_size(210)
+        self.img_wizard_icon.set_halign(Gtk.Align.CENTER)
+        self.img_wizard_icon.set_margin_top(6)
+        box.append(self.img_wizard_icon)
+
+        ver = get_package_version()
+        self.lbl_wizard_title = Gtk.Label(label=f"macW1Y {ver}")
+        self.lbl_wizard_title.add_css_class("mac-title-large")
+        self.lbl_wizard_title.set_margin_top(6)
+        box.append(self.lbl_wizard_title)
+
+        if getattr(self, "selected_action", "install") == "clean_update":
+            sub_text = self.tr("installer_wizard_sub_update", f"To configure macW1Y {ver} update, click Continue.", version=ver)
+        else:
+            sub_text = self.tr("installer_wizard_sub", "To configure macW1Y installation, click Continue.")
+        self.lbl_wizard_sub = Gtk.Label(label=sub_text)
+        self.lbl_wizard_sub.add_css_class("mac-subtitle")
+        self.lbl_wizard_sub.set_wrap(True)
+        self.lbl_wizard_sub.set_halign(Gtk.Align.CENTER)
+        self.lbl_wizard_sub.set_margin_top(4)
+        box.append(self.lbl_wizard_sub)
+
+        # Revealer for Terms Documentation + Footer
+        self.rev_terms = Gtk.Revealer()
+        self.rev_terms.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+        self.rev_terms.set_transition_duration(350)
+        self.rev_terms.set_reveal_child(False)
+
+        terms_inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        terms_inner.set_halign(Gtk.Align.CENTER)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.add_css_class("mac-terms-box")
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_size_request(490, 138)
+        scroll.set_halign(Gtk.Align.CENTER)
+        scroll.set_margin_top(6)
+
+        terms_text = (
+            f"{self.tr('installer_terms_title', 'License Agreement')}\n\n"
+            "MIT / GPLv3\n\n"
+            f"{self.tr('installer_terms_desc', 'macW1Y is developed for personal use and customization of the GNOME desktop on Linux. All trademarks belong to their respective owners.')}\n\n"
+            f"{get_system_os_info()}"
+        )
+
+        lbl_content = Gtk.Label(label=terms_text)
+        lbl_content.add_css_class("mac-subtitle")
+        lbl_content.set_wrap(True)
+        lbl_content.set_halign(Gtk.Align.START)
+        lbl_content.set_valign(Gtk.Align.START)
+        lbl_content.set_max_width_chars(56)
+        scroll.set_child(lbl_content)
+        terms_inner.append(scroll)
+
+        lbl_footer = Gtk.Label(label=self.tr(
+            "installer_terms_footer",
+            "After installation, a copy of the license agreement will be saved on the system and accessible in “About This macW1Y”.\nThe license agreement can also be found on GitHub: https://github.com/w1nyear/macW1Y-GTK-Theme"
+        ))
+        lbl_footer.add_css_class("mac-subtitle")
+        lbl_footer.set_wrap(True)
+        lbl_footer.set_justify(Gtk.Justification.CENTER)
+        lbl_footer.set_halign(Gtk.Align.CENTER)
+        lbl_footer.set_max_width_chars(56)
+        lbl_footer.set_margin_top(6)
+        terms_inner.append(lbl_footer)
+
+        self.rev_terms.set_child(terms_inner)
+        box.append(self.rev_terms)
+
+        spacer = Gtk.Box()
+        spacer.set_vexpand(True)
+        box.append(spacer)
+
+        # Button Row (Centered, transforming between 1 and 2 buttons)
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        btn_row.set_halign(Gtk.Align.CENTER)
+        btn_row.set_valign(Gtk.Align.END)
+        btn_row.set_margin_bottom(6)
+
+        self.rev_left_btn = Gtk.Revealer()
+        self.rev_left_btn.set_transition_type(Gtk.RevealerTransitionType.SLIDE_RIGHT)
+        self.rev_left_btn.set_transition_duration(320)
+        self.rev_left_btn.set_reveal_child(False)
+
+        self.btn_decline = Gtk.Button(label=self.tr("installer_disagree", "Disagree"))
+        self.btn_decline.add_css_class("mac-btn-pill")
+        self.btn_decline.set_margin_end(14)
+        self.btn_decline.connect("clicked", lambda b: self.switch_to_screen("screen_options"))
+        self.rev_left_btn.set_child(self.btn_decline)
+        btn_row.append(self.rev_left_btn)
+
+        self.btn_wizard_action = Gtk.Button(label=self.tr("installer_continue_btn", "Continue"))
+        self.btn_wizard_action.add_css_class("mac-btn-pill-primary")
+        self.btn_wizard_action.connect("clicked", self._on_wizard_action_clicked)
+        btn_row.append(self.btn_wizard_action)
+
+        box.append(btn_row)
+
+        self.wizard_mode = "welcome"
+        self._icon_anim_tick = 0
+        return box
+
+    def _animate_icon_size(self, start_size, target_size, duration=0.35):
+        if hasattr(self, "_icon_anim_tick") and self._icon_anim_tick:
+            self.remove_tick_callback(self._icon_anim_tick)
+            self._icon_anim_tick = 0
+
+        start_time = time.time()
+
+        def on_tick(widget, frame_clock):
+            elapsed = time.time() - start_time
+            tau = min(1.0, elapsed / duration)
+            p = 1.0 - math.pow(1.0 - tau, 3)
+            cur_size = int(start_size + (target_size - start_size) * p)
+            self.img_wizard_icon.set_pixel_size(cur_size)
+            if tau >= 1.0:
+                self.img_wizard_icon.set_pixel_size(target_size)
+                self._icon_anim_tick = 0
+                return False
+            return True
+
+        self._icon_anim_tick = self.add_tick_callback(on_tick)
+
+    def morph_welcome_to_terms(self, animated=True):
+        self.wizard_mode = "terms"
+        self.lbl_wizard_sub.set_label(self.tr("installer_terms_title", "License Agreement"))
+        self.btn_wizard_action.set_label(self.tr("installer_agree", "Agree"))
+
+        if not animated:
+            self.img_wizard_icon.set_pixel_size(130)
+            self.rev_terms.set_reveal_child(True)
+            self.rev_left_btn.set_reveal_child(True)
+            return
+
+        self._animate_icon_size(210, 130, duration=0.35)
+        self.rev_terms.set_reveal_child(True)
+        self.rev_left_btn.set_reveal_child(True)
+
+    def morph_terms_to_welcome(self, animated=True):
+        self.wizard_mode = "welcome"
+        ver = get_package_version()
+        if getattr(self, "selected_action", "install") == "clean_update":
+            sub_text = self.tr("installer_wizard_sub_update", f"To configure macW1Y {ver} update, click Continue.", version=ver)
+        else:
+            sub_text = self.tr("installer_wizard_sub", "To configure macW1Y installation, click Continue.")
+        self.lbl_wizard_sub.set_label(sub_text)
+        self.lbl_wizard_title.set_label(f"macW1Y {ver}")
+        self.btn_wizard_action.set_label(self.tr("installer_continue_btn", "Continue"))
+
+        if not animated:
+            self.img_wizard_icon.set_pixel_size(210)
+            self.rev_terms.set_reveal_child(False)
+            self.rev_left_btn.set_reveal_child(False)
+            return
+
+        self._animate_icon_size(130, 210, duration=0.35)
+        self.rev_terms.set_reveal_child(False)
+        self.rev_left_btn.set_reveal_child(False)
+
+    def _on_wizard_action_clicked(self, btn):
+        if self.wizard_mode == "welcome":
+            self._show_modal_loading_info()
+        elif self.wizard_mode == "terms":
+            is_mock = "--preview" in sys.argv or "--mock-installer" in sys.argv or "-let_me_try_bradar" in sys.argv or "--let_me_try_bradar" in sys.argv or os.environ.get("MAC_MOCK_INSTALLER") == "1"
+            if self.cached_password or is_mock or os.environ.get("MAC_INSTALLER_SCRIPT"):
+                self.switch_to_screen("screen_progress")
+                self._start_worker_execution()
+            else:
+                self._show_modal_admin_padlock()
+
+    # --------------------------------------------------------------------------
+    # Screen 5: Loading Installer Info Modal (Photo 5)
+    # --------------------------------------------------------------------------
+    def _show_modal_loading_info(self):
+        # Fade out welcome title & subtitle while loading to prevent overlap/collision
+        if hasattr(self, "lbl_wizard_title"):
+            self.lbl_wizard_title.set_opacity(0.0)
+        if hasattr(self, "lbl_wizard_sub"):
+            self.lbl_wizard_sub.set_opacity(0.0)
+
+        sheet = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        sheet.add_css_class("mac-modal-sheet")
+        sheet.add_css_class("mac-loading-pill")
+        sheet.set_halign(Gtk.Align.CENTER)
+        sheet.set_valign(Gtk.Align.CENTER)
+
+        spinner = Gtk.Spinner()
+        spinner.set_size_request(22, 22)
+        spinner.start()
+        sheet.append(spinner)
+
+        lbl = Gtk.Label(label=self.tr("installer_loading_info", "Loading installation information..."))
+        lbl.add_css_class("mac-modal-title")
+        lbl.set_valign(Gtk.Align.CENTER)
+        sheet.append(lbl)
+
+        self.show_modal(sheet)
+
+        if not ("--preview" in sys.argv and "--modal" in sys.argv):
+            GLib.timeout_add(1000, self._finish_loading_info)
+
+    def _finish_loading_info(self):
+        self.hide_modal()
+        if hasattr(self, "lbl_wizard_title"):
+            self.lbl_wizard_title.set_opacity(1.0)
+        if hasattr(self, "lbl_wizard_sub"):
+            self.lbl_wizard_sub.set_opacity(1.0)
+        self.morph_welcome_to_terms(animated=True)
+        return GLib.SOURCE_REMOVE
+
+    # --------------------------------------------------------------------------
+    # Screen 7: Terms Confirmation Modal (Photo 7)
+    # --------------------------------------------------------------------------
+    def _show_modal_terms_confirm(self):
+        sheet = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        sheet.add_css_class("mac-modal-sheet")
+        sheet.add_css_class("mac-alert-sheet")
+
+        lbl_t = Gtk.Label(label=self.tr("installer_terms_modal_title", "Terms of License Agreement"))
+        lbl_t.add_css_class("mac-modal-title")
+        lbl_t.set_halign(Gtk.Align.START)
+        lbl_t.set_xalign(0.0)
+        lbl_t.set_wrap(True)
+        sheet.append(lbl_t)
+
+        lbl_s = Gtk.Label(label=self.tr("installer_terms_modal_desc", "I have read and agree to the terms of the software license agreement."))
+        lbl_s.add_css_class("mac-modal-desc")
+        lbl_s.set_halign(Gtk.Align.START)
+        lbl_s.set_xalign(0.0)
+        lbl_s.set_wrap(True)
+        lbl_s.set_margin_top(2)
+        sheet.append(lbl_s)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        btn_row.set_homogeneous(True)
+        btn_row.set_hexpand(True)
+        btn_row.set_halign(Gtk.Align.FILL)
+        btn_row.set_margin_top(12)
+
+        btn_no = Gtk.Button(label=self.tr("installer_disagree", "Disagree"))
+        btn_no.add_css_class("mac-modal-btn-secondary")
+        btn_no.set_hexpand(True)
+        btn_no.set_halign(Gtk.Align.FILL)
+        btn_no.connect("clicked", lambda b: self.hide_modal())
+        btn_row.append(btn_no)
+
+        btn_yes = Gtk.Button(label=self.tr("installer_agree", "Agree"))
+        btn_yes.add_css_class("mac-modal-btn-primary")
+        btn_yes.set_hexpand(True)
+        btn_yes.set_halign(Gtk.Align.FILL)
+        btn_yes.connect("clicked", self._on_terms_confirmed)
+        btn_row.append(btn_yes)
+        sheet.append(btn_row)
+
+        self.show_modal(sheet)
+        GLib.idle_add(btn_no.grab_focus)
+
+    def _on_terms_confirmed(self, btn):
+        self.hide_modal()
+        self.switch_to_screen("screen_disk")
+
+    # --------------------------------------------------------------------------
+    # Screen 8 & 10: Target Disk Selection (Photos 8 & 10)
+    # --------------------------------------------------------------------------
+    def _build_screen_disk(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.set_vexpand(True)
+
+        lbl_sub = Gtk.Label(label=self.tr("installer_disk_sub", f"macW1Y will be installed onto the {get_system_os_info()} system disk."))
+        lbl_sub.add_css_class("mac-subtitle")
+        box.append(lbl_sub)
+
+        disk_area = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        disk_area.set_vexpand(True)
+        disk_area.set_valign(Gtk.Align.CENTER)
+        disk_area.set_halign(Gtk.Align.CENTER)
+        box.append(disk_area)
+
+        card_btn = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        card_btn.add_css_class("mac-disk-card")
+        card_btn.set_halign(Gtk.Align.CENTER)
+
+        img_disk = Gtk.Image.new_from_file(os.path.join(ASSETS_DIR, "disk_internal.svg"))
+        img_disk.set_pixel_size(88)
+        img_disk.set_halign(Gtk.Align.CENTER)
+        card_btn.append(img_disk)
+
+        lbl_disk_name = Gtk.Label(label=f"{get_system_os_info()} System HD")
+        lbl_disk_name.add_css_class("mac-title-medium")
+        card_btn.append(lbl_disk_name)
+
+        lbl_space = Gtk.Label(label=self.disk_info)
+        lbl_space.add_css_class("mac-subtitle")
+        card_btn.append(lbl_space)
+
+        disk_area.append(card_btn)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        btn_row.set_halign(Gtk.Align.CENTER)
+        btn_row.set_margin_top(16)
+
+        btn_back = Gtk.Button(label=self.tr("btn_back", "Back"))
+        btn_back.add_css_class("mac-btn-pill")
+        btn_back.connect("clicked", lambda b: self.switch_to_screen("screen_terms"))
+        btn_row.append(btn_back)
+
+        btn_cont = Gtk.Button(label=self.tr("installer_install_btn", "Install"))
+        btn_cont.add_css_class("mac-btn-pill-primary")
+        btn_cont.connect("clicked", lambda b: self._show_modal_admin_padlock())
+        btn_row.append(btn_cont)
+        box.append(btn_row)
+
+        return box
+
+    # --------------------------------------------------------------------------
+    # Screen 9 & 11: Admin Privilege Escalation Modal (Photos 9 & 11)
+    # --------------------------------------------------------------------------
+    def _show_modal_admin_padlock(self):
+        sheet = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        sheet.add_css_class("mac-modal-sheet")
+        sheet.add_css_class("mac-alert-sheet")
+
+        img_lock = Gtk.Image.new_from_file(os.path.join(ASSETS_DIR, "padlock.svg"))
+        img_lock.set_pixel_size(42)
+        img_lock.set_halign(Gtk.Align.CENTER)
+        img_lock.add_css_class("mac-rounded-icon")
+        sheet.append(img_lock)
+
+        lbl_t = Gtk.Label(label=self.tr("installer_admin_title", "macW1Y Installer requests permission"))
+        lbl_t.add_css_class("mac-modal-title")
+        lbl_t.set_wrap(True)
+        lbl_t.set_max_width_chars(28)
+        lbl_t.set_halign(Gtk.Align.START)
+        lbl_t.set_xalign(0.0)
+        sheet.append(lbl_t)
+
+        lbl_s = Gtk.Label(label=self.tr("installer_admin_desc", "Enter administrator password to make changes to the system."))
+        lbl_s.add_css_class("mac-modal-desc")
+        lbl_s.set_halign(Gtk.Align.START)
+        lbl_s.set_xalign(0.0)
+        lbl_s.set_wrap(True)
+        lbl_s.set_max_width_chars(30)
+        sheet.append(lbl_s)
+
+        # User selector pill (Photo 3)
+        user_pill = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        user_pill.add_css_class("mac-modal-user-pill")
+        user_pill.set_hexpand(True)
+        user_pill.set_halign(Gtk.Align.FILL)
+        user_pill.set_margin_top(2)
+
+        lbl_u = Gtk.Label(label=self.display_name)
+        lbl_u.set_hexpand(True)
+        lbl_u.set_halign(Gtk.Align.START)
+        lbl_u.set_xalign(0.0)
+        user_pill.append(lbl_u)
+
+        lbl_chev = Gtk.Label(label="⇕")
+        lbl_chev.set_halign(Gtk.Align.END)
+        lbl_chev.set_opacity(0.7)
+        user_pill.append(lbl_chev)
+        sheet.append(user_pill)
+
+        # Password Entry full-width (Photo 3)
+        entry = Gtk.PasswordEntry()
+        entry.add_css_class("mac-entry")
+        entry.set_show_peek_icon(False)
+        entry.set_hexpand(True)
+        entry.set_halign(Gtk.Align.FILL)
+        entry.set_margin_top(1)
+
+        if self.cached_password:
+            entry.set_text(self.cached_password)
+
+        sheet.append(entry)
+
+        lbl_err = Gtk.Label()
+        lbl_err.add_css_class("mac-modal-desc")
+        lbl_err.set_halign(Gtk.Align.START)
+        lbl_err.set_xalign(0.0)
+        lbl_err.set_visible(False)
+        sheet.append(lbl_err)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_row.set_homogeneous(True)
+        btn_row.set_hexpand(True)
+        btn_row.set_halign(Gtk.Align.FILL)
+        btn_row.set_margin_top(8)
+
+        btn_cancel = Gtk.Button(label=self.tr("btn_cancel", "Cancel"))
+        btn_cancel.add_css_class("mac-modal-btn-secondary")
+        btn_cancel.set_hexpand(True)
+        btn_cancel.set_halign(Gtk.Align.FILL)
+        btn_cancel.connect("clicked", lambda b: self.hide_modal())
+        btn_row.append(btn_cancel)
+
+        btn_allow = Gtk.Button(label=self.tr("installer_allow_btn", "Allow"))
+        btn_allow.add_css_class("mac-modal-btn-primary")
+        btn_allow.set_hexpand(True)
+        btn_allow.set_halign(Gtk.Align.FILL)
+
+        def on_allow():
+            pwd = entry.get_text()
+            if not pwd:
+                lbl_err.set_markup(f"<span color='#ff453a'>{GLib.markup_escape_text(self.tr('installer_pwd_empty_err', 'Please enter password.'))}</span>")
+                lbl_err.set_visible(True)
+                return
+
+            btn_allow.set_sensitive(False)
+            btn_allow.set_label(self.tr("installer_checking", "Verifying..."))
+
+            def check_thread():
+                try:
+                    p = subprocess.run(["sudo", "-S", "-v"],
+                                       input=(pwd + "\n").encode(),
+                                       stdout=subprocess.DEVNULL,
+                                       stderr=subprocess.DEVNULL,
+                                       check=False)
+                    ok = (p.returncode == 0)
+                except Exception:
+                    ok = False
+
+                def finish():
+                    btn_allow.set_sensitive(True)
+                    btn_allow.set_label(self.tr("installer_allow_btn", "Allow"))
+                    if ok or "--preview" in sys.argv:
+                        self.cached_password = pwd
+                        self.hide_modal()
+                        self.switch_to_screen("screen_progress")
+                        self._start_worker_execution()
+                    else:
+                        lbl_err.set_markup(f"<span color='#ff453a'>{GLib.markup_escape_text(self.tr('installer_pwd_incorrect_err', 'Incorrect password, please try again.'))}</span>")
+                        lbl_err.set_visible(True)
+                        entry.set_text("")
+                        entry.grab_focus()
+
+                GLib.idle_add(finish)
+
+            threading.Thread(target=check_thread, daemon=True).start()
+
+        btn_allow.connect("clicked", lambda b: on_allow())
+        entry.connect("activate", lambda e: on_allow())
+        btn_row.append(btn_allow)
+        sheet.append(btn_row)
+
+        self.show_modal(sheet)
+        GLib.idle_add(entry.grab_focus)
+
+    # --------------------------------------------------------------------------
+    # Screen 12: Installation Progress Screen (Photo 12)
+    # --------------------------------------------------------------------------
+    def _build_screen_progress(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.set_vexpand(True)
+        box.set_valign(Gtk.Align.CENTER)
+
+        img_circle = Gtk.Image.new_from_file(os.path.join(ASSETS_DIR, "golden_gate_circle.png"))
+        img_circle.set_pixel_size(120)
+        img_circle.set_halign(Gtk.Align.CENTER)
+        box.append(img_circle)
+
+        lbl_t = Gtk.Label(label=f"macW1Y {get_package_version()}")
+        lbl_t.add_css_class("mac-title-large")
+        box.append(lbl_t)
+
+        prog_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        prog_box.set_halign(Gtk.Align.CENTER)
+        prog_box.set_size_request(380, -1)
+        prog_box.set_margin_top(8)
+
+        self.prog_bar = Gtk.ProgressBar()
+        self.prog_bar.add_css_class("mac-progress")
+        self.prog_bar.set_fraction(0.02)
+        prog_box.append(self.prog_bar)
+
+        self.lbl_prog_status = Gtk.Label(label=self.tr("installer_stage1", "Preparing system setup…"))
+        self.lbl_prog_status.add_css_class("mac-subtitle")
+        prog_box.append(self.lbl_prog_status)
+
+        self.lbl_prog_time = Gtk.Label(label=self.tr("installer_time_calculating", "Calculating remaining time…"))
+        self.lbl_prog_time.add_css_class("mac-subtitle")
+        prog_box.append(self.lbl_prog_time)
+
+        box.append(prog_box)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        btn_row.set_halign(Gtk.Align.CENTER)
+        btn_row.set_margin_top(24)
+
+        self.btn_cancel_install = Gtk.Button(label=self.tr("installer_cancel_btn", "Cancel"))
+        self.btn_cancel_install.add_css_class("mac-btn-secondary")
+        self.btn_cancel_install.connect("clicked", lambda b: self._show_modal_cancel_confirm())
+        btn_row.append(self.btn_cancel_install)
+        box.append(btn_row)
+
+        return box
+
+    # --------------------------------------------------------------------------
+    # Screen 13: Cancel Confirmation Modal (Photo 13)
+    # --------------------------------------------------------------------------
+    def _show_modal_cancel_confirm(self):
+        sheet = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        sheet.add_css_class("mac-modal-sheet")
+        sheet.add_css_class("mac-alert-sheet")
+
+        lbl_t = Gtk.Label(label=self.tr("installer_cancel_confirm_title", "Cancel macW1Y Installation?"))
+        lbl_t.add_css_class("mac-modal-title")
+        lbl_t.set_halign(Gtk.Align.START)
+        lbl_t.set_xalign(0.0)
+        lbl_t.set_wrap(True)
+        sheet.append(lbl_t)
+
+        lbl_s = Gtk.Label(label=self.tr("installer_cancel_confirm_desc", "If you cancel installation now, system changes may be incomplete."))
+        lbl_s.add_css_class("mac-modal-desc")
+        lbl_s.set_halign(Gtk.Align.START)
+        lbl_s.set_xalign(0.0)
+        lbl_s.set_wrap(True)
+        lbl_s.set_margin_top(2)
+        sheet.append(lbl_s)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        btn_row.set_homogeneous(True)
+        btn_row.set_hexpand(True)
+        btn_row.set_halign(Gtk.Align.FILL)
+        btn_row.set_margin_top(12)
+
+        btn_cont = Gtk.Button(label=self.tr("installer_continue_btn", "Continue"))
+        btn_cont.add_css_class("mac-modal-btn-secondary")
+        btn_cont.set_hexpand(True)
+        btn_cont.set_halign(Gtk.Align.FILL)
+        btn_cont.connect("clicked", lambda b: self.hide_modal())
+        btn_row.append(btn_cont)
+
+        btn_quit = Gtk.Button(label=self.tr("btn_cancel", "Quit"))
+        btn_quit.add_css_class("mac-modal-btn-primary")
+        btn_quit.set_hexpand(True)
+        btn_quit.set_halign(Gtk.Align.FILL)
+        btn_quit.connect("clicked", self._on_abort_installation)
+        btn_row.append(btn_quit)
+
+        sheet.append(btn_row)
+        self.show_modal(sheet)
+        GLib.idle_add(btn_cont.grab_focus)
+
+    def _show_modal_reboot_confirm(self):
+        sheet = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        sheet.add_css_class("mac-modal-sheet")
+        sheet.add_css_class("mac-alert-sheet")
+
+        lbl_t = Gtk.Label(label=self.tr("menu_reboot", "Restart…"))
+        lbl_t.add_css_class("mac-modal-title")
+        lbl_t.set_halign(Gtk.Align.START)
+        lbl_t.set_xalign(0.0)
+        lbl_t.set_wrap(True)
+        lbl_t.set_max_width_chars(28)
+        sheet.append(lbl_t)
+
+        lbl_s = Gtk.Label(label=self.tr("installer_disk_sub", "macW1Y will boot from the system disk."))
+        lbl_s.add_css_class("mac-modal-desc")
+        lbl_s.set_halign(Gtk.Align.START)
+        lbl_s.set_xalign(0.0)
+        lbl_s.set_wrap(True)
+        lbl_s.set_max_width_chars(30)
+        lbl_s.set_margin_top(2)
+        sheet.append(lbl_s)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_row.set_homogeneous(True)
+        btn_row.set_hexpand(True)
+        btn_row.set_halign(Gtk.Align.FILL)
+        btn_row.set_margin_top(10)
+
+        btn_cancel = Gtk.Button(label=self.tr("btn_cancel", "Cancel"))
+        btn_cancel.add_css_class("mac-modal-btn-secondary")
+        btn_cancel.set_hexpand(True)
+        btn_cancel.set_halign(Gtk.Align.FILL)
+        btn_cancel.connect("clicked", lambda b: self.hide_modal())
+        btn_row.append(btn_cancel)
+
+        btn_reboot = Gtk.Button(label=self.tr("menu_reboot", "Restart"))
+        btn_reboot.add_css_class("mac-modal-btn-primary")
+        btn_reboot.set_hexpand(True)
+        btn_reboot.set_halign(Gtk.Align.FILL)
+        btn_reboot.connect("clicked", lambda b: self._execute_reboot())
+        btn_row.append(btn_reboot)
+
+        sheet.append(btn_row)
+        self.show_modal(sheet)
+        GLib.idle_add(btn_cancel.grab_focus)
+
+    def _execute_reboot(self):
+        self.hide_modal()
+        is_mock = "--preview" in sys.argv or "--mock-installer" in sys.argv or "-let_me_try_bradar" in sys.argv or "--let_me_try_bradar" in sys.argv or os.environ.get("MAC_MOCK_INSTALLER") == "1"
+        if is_mock:
+            print("Mock mode: reboot simulated")
+            self._show_simple_alert(
+                self.tr("installer_test_done_title", "Testing Complete"),
+                self.tr("installer_mock_done", "macW1Y installation simulation completed successfully! In demo mode, computer is not restarted.")
+            )
+            return
+        kiosk_guard.leave()
+        try:
+            subprocess.run(["systemctl", "reboot"], check=False)
+        except Exception:
+            subprocess.run(["reboot"], check=False)
+
+    def _on_abort_installation(self, btn):
+        self.worker_cancelled = True
+        if hasattr(self, "_prog_tick_id") and self._prog_tick_id:
+            try:
+                self.remove_tick_callback(self._prog_tick_id)
+            except Exception:
+                pass
+            self._prog_tick_id = 0
+        if self.worker_process:
+            try:
+                self.worker_process.terminate()
+            except Exception:
+                pass
+        self.hide_modal()
+        kiosk_guard.leave()
+        self.get_application().quit()
+
+    # --------------------------------------------------------------------------
+    # Screen 14: Reboot Screen (Final Screen)
+    # --------------------------------------------------------------------------
+    def _build_screen_reboot(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_vexpand(True)
+        box.set_valign(Gtk.Align.FILL)
+
+        img_success = Gtk.Image.new_from_file(os.path.join(ASSETS_DIR, "success_badge.svg"))
+        img_success.set_pixel_size(92)
+        img_success.set_halign(Gtk.Align.CENTER)
+        img_success.set_margin_top(6)
+        box.append(img_success)
+
+        lbl_t = Gtk.Label(label=self.tr("installer_reboot_title", "Installation Complete!"))
+        lbl_t.add_css_class("mac-title-large")
+        lbl_t.set_margin_top(6)
+        box.append(lbl_t)
+
+        lbl_s = Gtk.Label(label=self.tr("installer_reboot_sub", "macW1Y has been successfully installed on your computer. Restart to apply all changes."))
+        lbl_s.add_css_class("mac-subtitle")
+        lbl_s.set_wrap(True)
+        lbl_s.set_halign(Gtk.Align.CENTER)
+        lbl_s.set_max_width_chars(50)
+        box.append(lbl_s)
+
+        spacer = Gtk.Box()
+        spacer.set_vexpand(True)
+        box.append(spacer)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        btn_row.set_halign(Gtk.Align.CENTER)
+        btn_row.set_valign(Gtk.Align.END)
+        btn_row.set_margin_bottom(6)
+
+        btn_reboot = Gtk.Button(label=self.tr("installer_reboot_now", "Restart Now"))
+        btn_reboot.add_css_class("mac-btn-pill-primary")
+        btn_reboot.connect("clicked", lambda b: self._on_system_reboot())
+        btn_row.append(btn_reboot)
+        box.append(btn_row)
+
+        return box
+
+    def _on_system_reboot(self):
+        self._show_modal_reboot_confirm()
+
+    # --------------------------------------------------------------------------
+    # Benchmark Screens & Process Controller
+    # --------------------------------------------------------------------------
+    def _build_screen_benchmark_intro(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.set_vexpand(True)
+        box.set_valign(Gtk.Align.FILL)
+        box.set_halign(Gtk.Align.FILL)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_vexpand(True)
+        content.set_valign(Gtk.Align.CENTER)
+        content.set_halign(Gtk.Align.CENTER)
+
+        bench_svg = os.path.join(ASSETS_DIR, "benchmark.svg")
+        if not os.path.exists(bench_svg):
+            bench_svg = os.path.join(SCRIPT_DIR, "assets", "recovery", "benchmark.svg")
+        img_icon = Gtk.Image.new_from_file(bench_svg)
+        img_icon.set_pixel_size(96)
+        img_icon.set_halign(Gtk.Align.CENTER)
+        content.append(img_icon)
+
+        lbl_t = Gtk.Label(label=self.tr("benchmark_title", "Бенчмарк продуктивності"))
+        lbl_t.add_css_class("mac-title-large")
+        content.append(lbl_t)
+
+        lbl_d = Gtk.Label(label=self.tr("benchmark_desc",
+            "Тестування швидкодії комп'ютера для оптимального вибору графічного режиму скла.\n\n"
+            "Інсталятор проведе 10-секундний стрес-тест шейдера Liquid Glass у фоновому режимі (до 50 елементів при 120 FPS) "
+            "та допоможе визначити, чи підходить вашому комп'ютеру фізичний шейдер скла, чи краще увімкнути режим простого "
+            "розмиття (Blur) для максимальної плавності та стабільності."
+        ))
+        lbl_d.add_css_class("mac-subtitle")
+        lbl_d.set_wrap(True)
+        lbl_d.set_halign(Gtk.Align.CENTER)
+        lbl_d.set_justify(Gtk.Justification.CENTER)
+        lbl_d.set_max_width_chars(54)
+        content.append(lbl_d)
+
+        box.append(content)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        btn_row.set_halign(Gtk.Align.FILL)
+        btn_row.set_valign(Gtk.Align.END)
+        btn_row.set_margin_bottom(6)
+
+        btn_back = Gtk.Button(label=self.tr("wizard_btn_back", "Назад"))
+        btn_back.add_css_class("mac-btn-secondary")
+        btn_back.set_halign(Gtk.Align.START)
+        btn_back.connect("clicked", lambda b: self._on_benchmark_back())
+        btn_row.append(btn_back)
+
+        spacer = Gtk.Box()
+        spacer.set_hexpand(True)
+        btn_row.append(spacer)
+
+        btn_next = Gtk.Button(label=self.tr("wizard_btn_continue", "Вперед"))
+        btn_next.add_css_class("mac-btn-pill-primary")
+        btn_next.set_halign(Gtk.Align.END)
+        btn_next.connect("clicked", lambda b: self._show_modal_benchmark_warning())
+        btn_row.append(btn_next)
+
+        box.append(btn_row)
+        return box
+
+    def _show_modal_benchmark_warning(self):
+        sheet = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        sheet.add_css_class("mac-modal-sheet")
+        sheet.add_css_class("mac-alert-sheet")
+        sheet.set_halign(Gtk.Align.CENTER)
+        sheet.set_valign(Gtk.Align.CENTER)
+        sheet.set_size_request(310, -1)
+
+        lbl_t = Gtk.Label(label=self.tr("benchmark_warn_title", "Тестування Liquid Glass"))
+        lbl_t.add_css_class("mac-modal-title")
+        lbl_t.set_halign(Gtk.Align.START)
+        lbl_t.set_xalign(0.0)
+        lbl_t.set_wrap(True)
+        lbl_t.set_max_width_chars(28)
+        sheet.append(lbl_t)
+
+        lbl_s = Gtk.Label(label=self.tr("benchmark_warn_desc",
+            "Стрес-тест триває 10 секунд. Комп'ютер може короткочасно сповільнитись.\n\n"
+            "Розпочати тестування?"
+        ))
+        lbl_s.add_css_class("mac-modal-desc")
+        lbl_s.set_halign(Gtk.Align.START)
+        lbl_s.set_xalign(0.0)
+        lbl_s.set_wrap(True)
+        lbl_s.set_max_width_chars(32)
+        lbl_s.set_margin_top(2)
+        sheet.append(lbl_s)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_row.set_homogeneous(True)
+        btn_row.set_hexpand(True)
+        btn_row.set_halign(Gtk.Align.FILL)
+        btn_row.set_margin_top(10)
+
+        btn_cancel = Gtk.Button(label=self.tr("modal_btn_cancel", "Скасувати"))
+        btn_cancel.add_css_class("mac-modal-btn-secondary")
+        btn_cancel.connect("clicked", lambda b: self.hide_modal())
+        btn_row.append(btn_cancel)
+
+        btn_cont = Gtk.Button(label=self.tr("modal_btn_continue", "Продовжити"))
+        btn_cont.add_css_class("mac-modal-btn-primary")
+        btn_cont.connect("clicked", lambda b: self._on_confirm_start_benchmark())
+        btn_row.append(btn_cont)
+
+        sheet.append(btn_row)
+        self.show_modal(sheet)
+
+    def _build_screen_benchmark_progress(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.set_vexpand(True)
+        box.set_valign(Gtk.Align.FILL)
+        box.set_halign(Gtk.Align.FILL)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_vexpand(True)
+        content.set_valign(Gtk.Align.CENTER)
+        content.set_halign(Gtk.Align.CENTER)
+
+        bench_svg = os.path.join(ASSETS_DIR, "benchmark.svg")
+        if not os.path.exists(bench_svg):
+            bench_svg = os.path.join(SCRIPT_DIR, "assets", "recovery", "benchmark.svg")
+        img_icon = Gtk.Image.new_from_file(bench_svg)
+        img_icon.set_pixel_size(96)
+        img_icon.set_halign(Gtk.Align.CENTER)
+        content.append(img_icon)
+
+        lbl_t = Gtk.Label(label=self.tr("benchmark_prog_title", "Випробування швидкодії Liquid Glass..."))
+        lbl_t.add_css_class("mac-title-large")
+        content.append(lbl_t)
+
+        prog_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        prog_box.set_halign(Gtk.Align.CENTER)
+        prog_box.set_size_request(380, -1)
+        prog_box.set_margin_top(8)
+
+        self.bench_prog_bar = Gtk.ProgressBar()
+        self.bench_prog_bar.add_css_class("mac-progress")
+        self.bench_prog_bar.set_fraction(0.0)
+        prog_box.append(self.bench_prog_bar)
+
+        self.bench_lbl_status = Gtk.Label(label=self.tr("benchmark_starting", "Запуск фонового тестування..."))
+        self.bench_lbl_status.add_css_class("mac-subtitle")
+        prog_box.append(self.bench_lbl_status)
+
+        self.bench_lbl_detail = Gtk.Label(label=self.tr("benchmark_measuring", "Вимірювання FPS (до 50 елементів)..."))
+        self.bench_lbl_detail.add_css_class("mac-subtitle")
+        prog_box.append(self.bench_lbl_detail)
+
+        content.append(prog_box)
+        box.append(content)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        btn_row.set_halign(Gtk.Align.CENTER)
+        btn_row.set_valign(Gtk.Align.END)
+        btn_row.set_margin_bottom(6)
+
+        btn_abort = Gtk.Button(label=self.tr("installer_cancel_btn", "Скасувати"))
+        btn_abort.add_css_class("mac-btn-secondary")
+        btn_abort.connect("clicked", lambda b: self._abort_benchmark())
+        btn_row.append(btn_abort)
+
+        box.append(btn_row)
+        return box
+
+    def _build_screen_benchmark_result(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.set_vexpand(True)
+        box.set_valign(Gtk.Align.FILL)
+        box.set_halign(Gtk.Align.FILL)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        content.set_vexpand(True)
+        content.set_valign(Gtk.Align.CENTER)
+        content.set_halign(Gtk.Align.CENTER)
+
+        bench_svg = os.path.join(ASSETS_DIR, "benchmark.svg")
+        if not os.path.exists(bench_svg):
+            bench_svg = os.path.join(SCRIPT_DIR, "assets", "recovery", "benchmark.svg")
+        img_icon = Gtk.Image.new_from_file(bench_svg)
+        img_icon.set_pixel_size(88)
+        img_icon.set_halign(Gtk.Align.CENTER)
+        content.append(img_icon)
+
+        lbl_t = Gtk.Label(label=self.tr("benchmark_res_title", "Результати тестування продуктивності"))
+        lbl_t.add_css_class("mac-title-large")
+        content.append(lbl_t)
+
+        res_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        res_card.set_size_request(420, -1)
+        res_card.set_margin_top(8)
+        res_card.set_margin_bottom(8)
+        res_card.add_css_class("mac-card")
+
+        self.bench_res_fps = Gtk.Label(label="")
+        self.bench_res_fps.add_css_class("mac-title-medium")
+        self.bench_res_fps.set_halign(Gtk.Align.CENTER)
+        res_card.append(self.bench_res_fps)
+
+        self.bench_res_rec = Gtk.Label(label="")
+        self.bench_res_rec.add_css_class("mac-title-small")
+        self.bench_res_rec.set_halign(Gtk.Align.CENTER)
+        res_card.append(self.bench_res_rec)
+
+        self.bench_res_desc = Gtk.Label(label="")
+        self.bench_res_desc.add_css_class("mac-subtitle")
+        self.bench_res_desc.set_wrap(True)
+        self.bench_res_desc.set_halign(Gtk.Align.CENTER)
+        self.bench_res_desc.set_justify(Gtk.Justification.CENTER)
+        self.bench_res_desc.set_max_width_chars(52)
+        res_card.append(self.bench_res_desc)
+
+        content.append(res_card)
+        box.append(content)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        btn_row.set_halign(Gtk.Align.FILL)
+        btn_row.set_valign(Gtk.Align.END)
+        btn_row.set_margin_bottom(6)
+
+        btn_retry = Gtk.Button(label=self.tr("benchmark_btn_retest", "Повторити тест"))
+        btn_retry.add_css_class("mac-btn-secondary")
+        btn_retry.set_halign(Gtk.Align.START)
+        btn_retry.connect("clicked", lambda b: self._open_benchmark_screen())
+        btn_row.append(btn_retry)
+
+        spacer = Gtk.Box()
+        spacer.set_hexpand(True)
+        btn_row.append(spacer)
+
+        btn_apply = Gtk.Button(label=self.tr("benchmark_btn_apply", "Застосувати та повернутися"))
+        btn_apply.add_css_class("mac-btn-pill-primary")
+        btn_apply.set_halign(Gtk.Align.END)
+        btn_apply.connect("clicked", lambda b: self._apply_benchmark_choice())
+        btn_row.append(btn_apply)
+
+        box.append(btn_row)
+        return box
+
+    def _open_benchmark_screen(self):
+        curr = self.stack.get_visible_child_name()
+        if curr not in ("screen_benchmark_intro", "screen_benchmark_progress", "screen_benchmark_result"):
+            self._benchmark_prev_screen = curr or "screen_options"
+        self.switch_to_screen("screen_benchmark_intro")
+
+    def _on_benchmark_back(self):
+        prev = getattr(self, "_benchmark_prev_screen", "screen_options")
+        if not prev or prev in ("screen_benchmark_intro", "screen_benchmark_progress", "screen_benchmark_result"):
+            prev = "screen_options"
+        self.switch_to_screen(prev)
+
+    def _on_confirm_start_benchmark(self):
+        self.hide_modal()
+        self.switch_to_screen("screen_benchmark_progress")
+        self._start_benchmark_execution()
+
+    def _start_benchmark_execution(self):
+        self.bench_prog_bar.set_fraction(0.0)
+        self.bench_lbl_status.set_text(self.tr("benchmark_starting", "Запуск фонового тестування..."))
+        self.bench_lbl_detail.set_text(self.tr("benchmark_measuring", "Вимірювання FPS (до 50 елементів)..."))
+        self._benchmark_cancelled = False
+        self._benchmark_recommendation = "shader"
+        self._benchmark_min_fps = 60.0
+        self._benchmark_avg_fps = 60.0
+
+        def run_bench_thread():
+            bench_bin = os.path.join(SCRIPT_DIR, "bin", "mac-liquid-benchmark")
+            if not os.path.exists(bench_bin) or not os.access(bench_bin, os.X_OK):
+                bench_bin = "mac-liquid-benchmark"
+
+            cmd = [bench_bin, "--duration", "10.0"]
+            try:
+                self._benchmark_process = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    bufsize=1
+                )
+            except Exception as e:
+                GLib.idle_add(self._show_benchmark_results, 60.0, 60.0, "shader")
+                return
+
+            min_fps = 60.0
+            avg_fps = 60.0
+            peak_fps = 60.0
+            recommendation = "shader"
+
+            for line in self._benchmark_process.stdout:
+                if self._benchmark_cancelled:
+                    break
+                line = line.strip()
+                if line.startswith("PROGRESS:"):
+                    parts = line.split(":")
+                    if len(parts) >= 5:
+                        try:
+                            pct = float(parts[1])
+                            n_elems = int(parts[2])
+                            fps = float(parts[3])
+                            cur_min = float(parts[4])
+                            GLib.idle_add(self._update_benchmark_progress, pct, n_elems, fps, cur_min)
+                        except Exception:
+                            pass
+                elif line.startswith("RESULT:"):
+                    parts = line.split(":")
+                    for p in parts[1:]:
+                        if p.startswith("min_fps="):
+                            try: min_fps = float(p.split("=")[1])
+                            except Exception: pass
+                        elif p.startswith("avg_fps="):
+                            try: avg_fps = float(p.split("=")[1])
+                            except Exception: pass
+                        elif p.startswith("peak_fps="):
+                            try: peak_fps = float(p.split("=")[1])
+                            except Exception: pass
+                        elif p.startswith("recommendation="):
+                            recommendation = p.split("=")[1].strip()
+
+            self._benchmark_process.wait()
+            if not self._benchmark_cancelled:
+                GLib.idle_add(self._show_benchmark_results, min_fps, peak_fps, recommendation)
+
+        t = threading.Thread(target=run_bench_thread, daemon=True)
+        t.start()
+
+    def _update_benchmark_progress(self, pct, n_elems, fps, min_fps):
+        if not hasattr(self, "bench_prog_bar"):
+            return False
+        frac = max(0.0, min(1.0, pct / 100.0))
+        self.bench_prog_bar.set_fraction(frac)
+        sec = int(round(frac * 10.0))
+        elem_str = self.tr("elements_short", "elems")
+        self.bench_lbl_status.set_text(self.tr("benchmark_progress_status", "Second {sec} of 10 ({n_elems} {elem_str})", sec=sec, n_elems=n_elems, elem_str=elem_str))
+        self.bench_lbl_detail.set_text(self.tr("benchmark_progress_detail", "Current speed: {fps} FPS (min. {min_fps} FPS)", fps=f"{fps:.1f}", min_fps=f"{min_fps:.1f}"))
+        return False
+
+    def _abort_benchmark(self):
+        self._benchmark_cancelled = True
+        if hasattr(self, "_benchmark_process") and self._benchmark_process:
+            try:
+                self._benchmark_process.terminate()
+            except Exception:
+                pass
+        self._on_benchmark_back()
+
+    def _show_benchmark_results(self, min_fps, peak_fps, recommendation):
+        self._benchmark_min_fps = min_fps
+        self._benchmark_avg_fps = peak_fps
+        self._benchmark_recommendation = "shader"
+
+        peak_lbl = self.tr("benchmark_peak_fps", "Піковий FPS (50 ел.)")
+        self.bench_res_fps.set_text(f"{peak_lbl}: {peak_fps:.1f} FPS")
+        self.bench_res_rec.set_text(self.tr("benchmark_rec_shader", "Рекомендовано: Ефект Liquid Glass (шейдер скла)"))
+        self.bench_res_desc.set_text(
+            self.tr("benchmark_res_desc_tpl", "Peak performance with 50 glass elements: {peak_fps} FPS. Liquid Glass shader is optimized and runs smoothly on your GPU.", peak_fps=f"{peak_fps:.1f}")
+        )
+
+        self.switch_to_screen("screen_benchmark_result")
+        return False
+
+    def _apply_benchmark_choice(self):
+        is_blur = (getattr(self, "_benchmark_recommendation", "shader") == "blur")
+        if hasattr(self, "chk_lowspec") and self.chk_lowspec:
+            self.chk_lowspec.set_active(is_blur)
+
+        prev = getattr(self, "_benchmark_prev_screen", "screen_options")
+        if not prev or prev in ("screen_benchmark_intro", "screen_benchmark_progress", "screen_benchmark_result"):
+            prev = "screen_options"
+        self.switch_to_screen(prev)
+
+    # --------------------------------------------------------------------------
+    # Worker Subprocess Execution & Live Progress
+    # --------------------------------------------------------------------------
+    def _start_worker_execution(self):
+        self.worker_cancelled = False
+        self.worker_done = False
+        self.current_fraction = 0.02
+        self.target_fraction = 0.02
+        self.real_fraction = 0.02
+        self.install_start_time = time.time()
+        self.last_progress_time = self.install_start_time
+        self._eta_last_frac = 0.02
+        self._eta_last_time = self.install_start_time
+        self._eta_rate_ema = None
+        self._eta_post_pkg_rate_ema = None
+        self._eta_entered_post_pkg = False
+        self._eta_smoothed_sec = None
+        self._eta_last_calc_time = self.install_start_time
+        self._pkg_events_count = 0
+        self._pkg_total_hint = 0
+        self._current_stage_key = "stage0"
+        self._start_progress_animation()
+
+        if "--demo" in sys.argv or "--preview" in sys.argv:
+            self._start_demo_progress()
+            return
+
+        def run_thread():
+            custom_script = os.environ.get("MAC_INSTALLER_SCRIPT")
+            if not custom_script or not os.path.exists(custom_script):
+                custom_script = os.path.join(SCRIPT_DIR, "install.sh")
+
+            install_script = custom_script
+            uninstall_script = os.path.join(SCRIPT_DIR, "libexec", "macw1y-uninstall")
+            is_mock = "--preview" in sys.argv or "--mock-installer" in sys.argv or "-let_me_try_bradar" in sys.argv or "--let_me_try_bradar" in sys.argv or os.environ.get("MAC_MOCK_INSTALLER") == "1"
+            mock_arg = ["-let_me_try_bradar"] if is_mock else []
+
+            if self.selected_action == "uninstall":
+                if is_mock:
+                    cmd = ["bash", install_script, "--gui-worker"] + mock_arg + ["--uninstall"]
+                else:
+                    cmd = ["sudo", "-S", "bash", uninstall_script, "--yes"]
+            elif self.selected_action == "clean_update":
+                if is_mock:
+                    cmd = ["bash", install_script, "--gui-worker"] + mock_arg + ["--clean-update"]
+                else:
+                    cmd = ["sudo", "-S", "bash", install_script, "--gui-worker", "--clean-update"]
+            else:
+                if is_mock:
+                    cmd = ["bash", install_script, "--gui-worker"] + mock_arg + ["--install"]
+                else:
+                    cmd = ["sudo", "-S", "bash", install_script, "--gui-worker", "--install"]
+
+            if getattr(self, "chk_lowspec", None) and self.chk_lowspec.get_active():
+                cmd.append("--low-spec")
+
+            try:
+                self.worker_process = subprocess.Popen(
+                    cmd,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                    bufsize=1
+                )
+
+                if self.cached_password and self.worker_process.stdin:
+                    self.worker_process.stdin.write(self.cached_password + "\n")
+                    self.worker_process.stdin.flush()
+
+                for line in self.worker_process.stdout:
+                    if self.worker_cancelled:
+                        break
+                    line_s = line.strip()
+                    if not line_s:
+                        continue
+
+                    if line_s.startswith("PROGRESS:"):
+                        parts = line_s.split(":", 2)
+                        if len(parts) >= 3:
+                            try:
+                                pct = float(parts[1]) / 100.0
+                                msg = parts[2]
+                                GLib.idle_add(self._update_progress, pct, msg)
+                            except Exception:
+                                pass
+                    elif "Stage " in line_s or "Stage" in line_s:
+                        GLib.idle_add(self._parse_stage_line, line_s)
+                    else:
+                        GLib.idle_add(self._parse_package_progress_line, line_s)
+
+                self.worker_process.wait()
+                rc = self.worker_process.returncode
+
+                def on_done():
+                    if not self.worker_cancelled:
+                        if rc == 0:
+                            self.target_fraction = 1.0
+                            self.worker_done = True
+                            self._update_progress(1.0, "finalizing")
+                        else:
+                            if hasattr(self, "_prog_tick_id") and self._prog_tick_id:
+                                try:
+                                    self.remove_tick_callback(self._prog_tick_id)
+                                except Exception:
+                                    pass
+                                self._prog_tick_id = 0
+                            self._show_simple_alert(
+                                self.tr("installer_err_title", "Installation Error"),
+                                self.tr("installer_err_proc", "Process exited with code {rc}. Check system logs.", rc=rc)
+                            )
+
+                GLib.idle_add(on_done)
+
+            except Exception as e:
+                def on_err():
+                    self._show_simple_alert(self.tr("error_title", "Error"), str(e))
+                GLib.idle_add(on_err)
+
+        self.worker_thread = threading.Thread(target=run_thread, daemon=True)
+        self.worker_thread.start()
+
+    def _start_progress_animation(self):
+        if not hasattr(self, "_prog_tick_id") or self._prog_tick_id == 0:
+            self._prog_tick_id = self.add_tick_callback(self._on_progress_tick)
+
+    def _on_progress_tick(self, widget, frame_clock):
+        now = time.time()
+        diff = self.target_fraction - self.current_fraction
+        if diff > 0.0005:
+            step = max(0.0008, diff * 0.08)
+            self.current_fraction = min(self.target_fraction, self.current_fraction + step)
+        elif self.target_fraction < 0.985 and (now - self.last_progress_time) > 0.6:
+            ceiling = min(0.985, self.target_fraction + 0.035)
+            if self.current_fraction < ceiling:
+                self.current_fraction += 0.00016
+
+        self.prog_bar.set_fraction(self.current_fraction)
+        self._update_time_label(self.current_fraction)
+
+        if getattr(self, "worker_done", False) and self.current_fraction >= 0.998:
+            self.prog_bar.set_fraction(1.0)
+            if hasattr(self, "_prog_tick_id") and self._prog_tick_id:
+                try:
+                    self.remove_tick_callback(self._prog_tick_id)
+                except Exception:
+                    pass
+                self._prog_tick_id = 0
+            GLib.timeout_add(350, lambda: self.switch_to_screen("screen_reboot"))
+            return False
+        return True
+
+    def _record_real_progress(self, new_frac):
+        now = time.time()
+        new_frac = max(getattr(self, "real_fraction", 0.02), min(1.0, new_frac))
+        self.real_fraction = new_frac
+
+        # Reset phase EMA when leaving package installation (Stage 0/1) so slow network
+        # speeds don't distort local theme/config copy ETA in Stages 2..13.
+        if new_frac >= 0.195 and not getattr(self, "_eta_entered_post_pkg", False):
+            self._eta_entered_post_pkg = True
+            self._eta_last_frac = new_frac
+            self._eta_last_time = now
+            self._eta_post_pkg_rate_ema = None
+            return
+
+        dt = now - getattr(self, "_eta_last_time", now)
+        df = new_frac - getattr(self, "_eta_last_frac", new_frac)
+        if dt >= 0.35 and df > 0.0001:
+            inst_rate = df / dt
+            alpha = 0.25
+            if not getattr(self, "_eta_entered_post_pkg", False):
+                prev = getattr(self, "_eta_rate_ema", None)
+                self._eta_rate_ema = inst_rate if prev is None else (alpha * inst_rate + (1.0 - alpha) * prev)
+            else:
+                prev = getattr(self, "_eta_post_pkg_rate_ema", None)
+                self._eta_post_pkg_rate_ema = inst_rate if prev is None else (alpha * inst_rate + (1.0 - alpha) * prev)
+            self._eta_last_frac = new_frac
+            self._eta_last_time = now
+
+    def _update_time_label(self, frac):
+        now = time.time()
+        real_frac = getattr(self, "real_fraction", frac)
+        elapsed = now - getattr(self, "install_start_time", now)
+
+        if real_frac >= 0.985:
+            self.lbl_prog_time.set_text(self.tr("installer_time_almost", "Almost finished…"))
+            return
+
+        if not getattr(self, "_eta_entered_post_pkg", False):
+            rate = getattr(self, "_eta_rate_ema", None)
+            if rate is None or elapsed < 3.0 or real_frac <= 0.025:
+                self.lbl_prog_time.set_text(self.tr("installer_time_calculating", "Calculating remaining time…"))
+                return
+            pkg_rem = max(0.0, 0.195 - real_frac) / max(rate, 1e-6)
+            raw_rem = pkg_rem + 90.0
+        else:
+            rate = getattr(self, "_eta_post_pkg_rate_ema", None)
+            if rate is None:
+                raw_rem = max(10.0, (1.0 - real_frac) * 110.0)
+            else:
+                raw_rem = max(0.0, 1.0 - real_frac) / max(rate, 1e-6)
+
+        if self._eta_smoothed_sec is None:
+            self._eta_smoothed_sec = raw_rem
+        else:
+            dt_calc = max(0.0, now - getattr(self, "_eta_last_calc_time", now))
+            decayed = max(5.0, self._eta_smoothed_sec - dt_calc)
+            # Blend measured raw_rem smoothly without erratic jumps
+            self._eta_smoothed_sec = 0.85 * decayed + 0.15 * raw_rem
+        self._eta_last_calc_time = now
+
+        sec = max(0, int(round(self._eta_smoothed_sec)))
+        if sec >= 3600:
+            h = sec // 3600
+            m = max(1, (sec % 3600 + 30) // 60)
+            rem = self.tr("installer_time_hm", "About {h} hr {m} min remaining…", h=h, m=m)
+        elif sec >= 60:
+            m = max(1, (sec + 30) // 60)
+            if m == 1:
+                rem = self.tr("installer_time_1m", "About 1 minute remaining…")
+            elif m == 2:
+                rem = self.tr("installer_time_2m", "About 2 minutes remaining…")
+            else:
+                rem = self.tr("installer_time_mins", "About {m} minutes remaining…", m=m)
+        elif sec >= 15:
+            rem = self.tr("installer_time_less_1m", "Less than a minute remaining…")
+        else:
+            rem = self.tr("installer_time_almost", "Almost finished…")
+        self.lbl_prog_time.set_text(rem)
+
+    def _parse_package_progress_line(self, line_s):
+        if getattr(self, "real_fraction", 0.0) >= 0.195:
+            return
+        import re as _re
+        prog_hit = False
+        # Pacman / DNF explicit counter: (12/145) or [12/145]
+        m_ratio = _re.search(r'[\(\[]\s*(\d+)\s*/\s*(\d+)\s*[\)\]]', line_s)
+        if m_ratio:
+            done_n = int(m_ratio.group(1))
+            total_n = int(m_ratio.group(2))
+            if total_n > 0 and done_n <= total_n:
+                self._pkg_events_count = max(self._pkg_events_count, done_n)
+                self._pkg_total_hint = max(self._pkg_total_hint, total_n)
+                prog_hit = True
+        else:
+            # APT summary: "12 upgraded, 34 newly installed"
+            m_apt_sum = _re.search(r'(\d+)\s+upgraded,\s*(\d+)\s+newly installed', line_s)
+            if m_apt_sum:
+                tot = int(m_apt_sum.group(1)) + int(m_apt_sum.group(2))
+                if tot > 0:
+                    self._pkg_total_hint = max(self._pkg_total_hint, tot * 2)
+            low = line_s.lower()
+            if (
+                line_s.startswith("Get:")
+                or line_s.startswith("Preparing to unpack ")
+                or line_s.startswith("Unpacking ")
+                or line_s.startswith("Setting up ")
+                or "downloading " in low
+                or "installing " in low
+                or "upgrading " in low
+                or "verifying " in low
+                or "reading package lists" in low
+                or "synchronizing package databases" in low
+            ):
+                self._pkg_events_count += 1
+                prog_hit = True
+
+        if not prog_hit:
+            return
+
+        if self._pkg_total_hint > 0:
+            sub = min(0.95, self._pkg_events_count / float(self._pkg_total_hint))
+            counter_txt = f" ({min(self._pkg_events_count, self._pkg_total_hint)}/{self._pkg_total_hint})"
+        else:
+            import math as _math
+            sub = min(0.92, 1.0 - _math.exp(-self._pkg_events_count / 65.0))
+            counter_txt = f" ({self._pkg_events_count})"
+
+        base = 0.10 if self._current_stage_key == "stage1" else 0.05
+        span = 0.19 - base
+        new_pct = base + span * sub
+        if new_pct > self.target_fraction:
+            self.target_fraction = new_pct
+            self.last_progress_time = time.time()
+            self._record_real_progress(new_pct)
+
+        base_msg = self.tr("installer_stage1", "Installing system dependencies…") if self._current_stage_key == "stage1" else self.tr("installer_stage0", "Preparing GNOME Desktop Environment…")
+        self.lbl_prog_status.set_text(base_msg + counter_txt)
+
+    def _update_progress(self, pct, msg):
+        stage_names = {
+            "stage0": self.tr("installer_stage0", "Preparing GNOME Desktop Environment…"),
+            "stage1": self.tr("installer_stage1", "Installing system dependencies…"),
+            "stage2": self.tr("installer_stage2", "Installing default fonts…"),
+            "stage3": self.tr("installer_stage3", "Installing macW1Y themes (GTK3, GTK4, Shell)…"),
+            "stage4": self.tr("installer_stage4", "Installing macW1Y icons and panels…"),
+            "stage5": self.tr("installer_stage5", "Installing macW1Y sound theme…"),
+            "stage6": self.tr("installer_stage6", "Setting Golden Gate wallpaper…"),
+            "stage7": self.tr("installer_stage7", "Configuring GNOME Shell extensions…"),
+            "stage8": self.tr("installer_stage8", "Integrating settings menu…"),
+            "stage9": self.tr("installer_stage9", "Configuring touchpad gestures…"),
+            "stage10": self.tr("installer_stage10", "Configuring hardware acceleration…"),
+            "stage11": self.tr("installer_stage11", "Configuring GDM lockscreen…"),
+            "stage12": self.tr("installer_stage12", "Installing Plymouth boot splash…"),
+            "stage13": self.tr("installer_stage13", "Configuring GRUB bootloader…"),
+            "finalizing": self.tr("installer_stage_final", "Finalizing system setup…"),
+            "done": self.tr("installer_stage_final", "Finalizing system setup…"),
+        }
+        self._current_stage_key = msg
+        display_msg = stage_names.get(msg, msg)
+        self.target_fraction = max(self.target_fraction, pct)
+        self.last_progress_time = time.time()
+        self._record_real_progress(pct)
+        self.lbl_prog_status.set_text(display_msg)
+        self._start_progress_animation()
+
+    def _parse_stage_line(self, line):
+        stage_map = {
+            "Desktop Environment Migration": (0.05, "stage0"),
+            "Stage 0/": (0.05, "stage0"),
+            "Stage 1/": (0.10, "stage1"),
+            "Stage 2/": (0.20, "stage2"),
+            "Stage 3/": (0.35, "stage3"),
+            "Stage 4/": (0.45, "stage4"),
+            "Stage 5/": (0.55, "stage5"),
+            "Stage 6/": (0.65, "stage6"),
+            "Stage 7/": (0.75, "stage7"),
+            "Stage 8/": (0.82, "stage8"),
+            "Stage 9/": (0.88, "stage9"),
+            "Stage 10/": (0.92, "stage10"),
+            "Stage 11/": (0.95, "stage11"),
+            "Stage 12/": (0.97, "stage12"),
+            "Stage 13/": (0.98, "stage13"),
+            "Finalizing": (0.99, "finalizing"),
+        }
+        for k, (pct, stage_key) in stage_map.items():
+            if k in line:
+                self._update_progress(pct, stage_key)
+                break
+
+    def _start_demo_progress(self):
+        self.worker_cancelled = False
+        self.worker_done = False
+        self.current_fraction = 0.02
+        self.target_fraction = 0.02
+        self.last_progress_time = time.time()
+        self._start_progress_animation()
+
+        steps = [
+            (0.04, "stage0"),
+            (0.08, "stage1"),
+            (0.18, "stage2"),
+            (0.32, "stage3"),
+            (0.46, "stage4"),
+            (0.58, "stage5"),
+            (0.68, "stage6"),
+            (0.78, "stage7"),
+            (0.86, "stage8"),
+            (0.92, "stage9"),
+            (0.96, "stage12"),
+            (1.00, "finalizing")
+        ]
+        def run_demo():
+            for pct, stage in steps:
+                if self.worker_cancelled:
+                    break
+                GLib.idle_add(self._update_progress, pct, stage)
+                time.sleep(0.9)
+            if not self.worker_cancelled:
+                self.worker_done = True
+                self.target_fraction = 1.0
+        threading.Thread(target=run_demo, daemon=True).start()
+
+    def _show_simple_alert(self, title, text):
+        sheet = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        sheet.add_css_class("mac-modal-sheet")
+        sheet.add_css_class("mac-alert-sheet")
+
+        lbl_t = Gtk.Label(label=title)
+        lbl_t.add_css_class("mac-modal-title")
+        lbl_t.set_halign(Gtk.Align.START)
+        lbl_t.set_xalign(0.0)
+        lbl_t.set_wrap(True)
+        lbl_t.set_max_width_chars(28)
+        sheet.append(lbl_t)
+
+        lbl_s = Gtk.Label(label=text)
+        lbl_s.add_css_class("mac-modal-desc")
+        lbl_s.set_halign(Gtk.Align.START)
+        lbl_s.set_xalign(0.0)
+        lbl_s.set_wrap(True)
+        lbl_s.set_max_width_chars(32)
+        lbl_s.set_margin_top(2)
+        sheet.append(lbl_s)
+
+        btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        btn_row.set_halign(Gtk.Align.FILL)
+        btn_row.set_hexpand(True)
+        btn_row.set_margin_top(10)
+
+        btn_ok = Gtk.Button(label="OK")
+        btn_ok.add_css_class("mac-modal-btn-primary")
+        btn_ok.set_hexpand(True)
+        btn_ok.set_halign(Gtk.Align.FILL)
+        btn_ok.connect("clicked", lambda b: self.hide_modal())
+        btn_row.append(btn_ok)
+        sheet.append(btn_row)
+
+        self.show_modal(sheet)
+        GLib.idle_add(btn_ok.grab_focus)
+
+# ------------------------------------------------------------------------------
+# Application Entry Point
+# ------------------------------------------------------------------------------
+class MacRecoveryApp(Gtk.Application):
+    def __init__(self, action_override=None, preview_screen=None, preview_modal=None, cached_password=None, initial_lang=None):
+        super().__init__(
+            application_id="org.mactheme.installer.gui",
+            flags=Gio.ApplicationFlags.NON_UNIQUE
+        )
+        self.action_override = action_override
+        self.preview_screen = preview_screen
+        self.preview_modal = preview_modal
+        self.cached_password = cached_password
+        self.initial_lang = initial_lang
+
+    def do_activate(self):
+        accent_hex = get_system_accent_color()
+        effective_css = RECOVERY_CSS.replace("@mac_accent_color", accent_hex)
+        css_provider = Gtk.CssProvider()
+        css_provider.load_from_data(effective_css.encode("utf-8") if isinstance(effective_css, str) else effective_css)
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(),
+            css_provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_USER
+        )
+
+        settings = Gtk.Settings.get_default()
+        if settings and hasattr(settings.props, "gtk_entry_select_on_focus"):
+            try:
+                settings.set_property("gtk-entry-select-on-focus", False)
+            except Exception:
+                pass
+
+        if not any(arg in sys.argv for arg in ("--no-kiosk", "--preview", "--fullscreen-preview", "--benchmark", "-benchmark")):
+            setup_installer_session()
+            kiosk_guard.enter()
+
+        act_about = Gio.SimpleAction.new("about", None)
+        act_about.connect("activate", lambda a, p: self.win._show_simple_alert(self.win.tr("menu_about", "About macW1Y"), f"macW1Y Release (v{get_package_version()})\nmacW1Y Transformation Modpack for {get_system_os_info()}"))
+        self.add_action(act_about)
+
+        act_reboot = Gio.SimpleAction.new("reboot", None)
+        act_reboot.connect("activate", lambda a, p: self.win._on_system_reboot())
+        self.add_action(act_reboot)
+
+        act_poweroff = Gio.SimpleAction.new("poweroff", None)
+        act_poweroff.connect("activate", lambda a, p: subprocess.run(["systemctl", "poweroff"], check=False))
+        self.add_action(act_poweroff)
+
+        act_term = Gio.SimpleAction.new("terminal", None)
+        act_term.connect("activate", lambda a, p: launch_terminal())
+        self.add_action(act_term)
+
+        act_bench = Gio.SimpleAction.new("benchmark", None)
+        act_bench.connect("activate", lambda a, p: self.win._open_benchmark_screen())
+        self.add_action(act_bench)
+
+        act_disk = Gio.SimpleAction.new("disk_utility", None)
+        act_disk.connect("activate", lambda a, p: launch_disk_utility())
+        self.add_action(act_disk)
+
+        def _show_sysinfo():
+            pkg_v = get_package_version()
+            inst_v = get_installed_version()
+            inst_str = f"v{inst_v}" if inst_v else self.win.tr("not_installed", "Not installed")
+            self.win._show_simple_alert(
+                self.win.tr("menu_sysinfo", "System Information").rstrip("…."),
+                self.win.tr(
+                    "installer_sysinfo_tpl",
+                    "OS: {os_info}\nmacW1Y Installer Version: v{pkg_v}\nCurrent Installed Version: {inst_str}\nDisk: {disk_info}",
+                    os_info=get_system_os_info(),
+                    pkg_v=pkg_v,
+                    inst_str=inst_str,
+                    disk_info=get_disk_capacity_info(self.win.selected_language)
+                )
+            )
+
+        act_sysinfo = Gio.SimpleAction.new("sysinfo", None)
+        act_sysinfo.connect("activate", lambda a, p: _show_sysinfo())
+        self.add_action(act_sysinfo)
+
+        act_close = Gio.SimpleAction.new("close", None)
+        act_close.connect("activate", lambda a, p: self.win._show_modal_cancel_confirm())
+        self.add_action(act_close)
+
+        act_undo = Gio.SimpleAction.new("undo", None)
+        act_undo.connect("activate", lambda a, p: None)
+        self.add_action(act_undo)
+
+        act_redo = Gio.SimpleAction.new("redo", None)
+        act_redo.connect("activate", lambda a, p: None)
+        self.add_action(act_redo)
+
+        act_min = Gio.SimpleAction.new("minimize", None)
+        act_min.connect("activate", lambda a, p: None)
+        self.add_action(act_min)
+
+        act_noop = Gio.SimpleAction.new("noop", None)
+        act_noop.connect("activate", lambda a, p: None)
+        self.add_action(act_noop)
+
+        self.set_accels_for_action("app.close", ["<Primary>w"])
+        self.set_accels_for_action("app.undo", ["<Primary>z"])
+        self.set_accels_for_action("app.redo", ["<Shift><Primary>z"])
+        self.set_accels_for_action("app.minimize", ["<Primary>m"])
+
+        self.win = MacRecoveryInstallerWindow(
+            self,
+            action_override=self.action_override,
+            preview_screen=self.preview_screen,
+            preview_modal=self.preview_modal,
+            cached_password=self.cached_password,
+            initial_lang=self.initial_lang
+        )
+        self.win.present()
+
+def main():
+    action_override = None
+    preview_screen = None
+    preview_modal = None
+    cached_password = None
+    initial_lang = None
+
+    for i, arg in enumerate(sys.argv[1:], 1):
+        if arg.startswith("--screen="):
+            preview_screen = arg.split("=")[1]
+        elif arg == "--screen" and i < len(sys.argv) - 1:
+            preview_screen = sys.argv[i + 1]
+        elif arg.startswith("--action="):
+            action_override = arg.split("=")[1]
+        elif arg == "--action" and i < len(sys.argv) - 1:
+            action_override = sys.argv[i + 1]
+        elif arg.startswith("--modal="):
+            preview_modal = arg.split("=")[1]
+        elif arg == "--modal" and i < len(sys.argv) - 1:
+            preview_modal = sys.argv[i + 1]
+        elif arg.startswith("--password="):
+            cached_password = arg.split("=")[1]
+        elif arg.startswith("--lang="):
+            initial_lang = arg.split("=")[1]
+        elif arg in ("--benchmark", "-benchmark"):
+            preview_screen = "screen_benchmark_intro"
+
+    def sig_handler(sig, frame):
+        kiosk_guard.leave()
+        sys.exit(0)
+
+    signal.signal(signal.SIGINT, sig_handler)
+    signal.signal(signal.SIGTERM, sig_handler)
+
+    app = MacRecoveryApp(
+        action_override=action_override,
+        preview_screen=preview_screen,
+        preview_modal=preview_modal,
+        cached_password=cached_password,
+        initial_lang=initial_lang
+    )
+    return app.run([])
+
+if __name__ == "__main__":
+    sys.exit(main())

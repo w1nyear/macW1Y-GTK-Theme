@@ -1,0 +1,15 @@
+[Unit]
+Description=macW1Y ARSO Session & Shader Page-Cache Preloader
+After=local-fs.target
+Before=display-manager.service
+Wants=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/mac-session-preload
+Nice=0
+IOSchedulingClass=best-effort
+RemainAfterExit=no
+
+[Install]
+WantedBy=multi-user.target

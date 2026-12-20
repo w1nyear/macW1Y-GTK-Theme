@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""
+mac-fast-startup — Windows-style Hybrid Hibernation (Fast Startup) helper for macW1Y.
+Saves kernel + drivers to swap (HibernateMode=shutdown) when supported,
+falling back cleanly to standard poweroff when swap/resume is unavailable.
+"""
+import os
+import subprocess
+import sys
+
+
+def read_file(path):
+    try:
+        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def get_ram_kb():
+    for line in read_file("/proc/meminfo").splitlines():
+        if line.startswith("MemTotal:"):
+            parts = line.split()
+            if len(parts) >= 2 and parts[1].isdigit():
+                return int(parts[1])
+    return 0
+
+
+def get_disk_swap_kb():
+    total = 0
+    for line in read_file("/proc/swaps").splitlines()[1:]:
+        parts = line.split()
+        if len(parts) >= 3 and not parts[0].startswith("/dev/zram") and parts[2].isdigit():
+            total += int(parts[2])
+    return total
+
+
+def is_hibernate_ready():
+    states = read_file("/sys/power/state").split()
+    if "disk" not in states:
+        return False, "Kernel /sys/power/state does not support 'disk' hibernation"
+    cmdline = read_file("/proc/cmdline")
+    if "resume=" not in cmdline:
+        return False, "Kernel cmdline missing resume= parameter"
+    ram_kb = get_ram_kb()
+    swap_kb = get_disk_swap_kb()
+    if ram_kb > 0 and swap_kb < int(ram_kb * 0.45):
+        return False, f"Disk swap ({swap_kb // 1024} MB) too small for RAM ({ram_kb // 1024} MB)"
+    return True, "Hybrid hibernation (Fast Startup) ready"
+
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
+    ready, reason = is_hibernate_ready()
+    if cmd == "status":
+        print(f"mac-fast-startup: {'READY' if ready else 'FALLBACK'} ({reason})")
+        return 0
+    if cmd == "hibernate-shutdown":
+        if ready:
+            # Close user GUI apps gracefully before saving kernel+driver image
+            os.system("loginctl terminate-user \"$USER\" >/dev/null 2>&1 || true")
+            res = subprocess.run(["systemctl", "hibernate"])
+            if res.returncode == 0:
+                return 0
+        return subprocess.run(["systemctl", "poweroff"]).returncode
+    print("Usage: mac-fast-startup [status | hibernate-shutdown]", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

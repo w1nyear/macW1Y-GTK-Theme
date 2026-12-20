@@ -1,0 +1,13 @@
+{
+  "name": "Ydotool Trigger",
+  "description": "Emulates key presses via ydotool",
+  "uuid": "run-cmd@custom.extension",
+  "shell-version": [
+    "46",
+    "47",
+    "48",
+    "49",
+    "50",
+    "51"
+  ]
+}

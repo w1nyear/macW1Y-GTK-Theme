@@ -1,0 +1,867 @@
+/* macW1Y 0.8.1 — Master Unified Component Stylesheet for GTK 3 */
+/* DO NOT EDIT DIRECTLY: Generated from config/macw1y-tokens.json */
+
+/* Window Background */
+window:not(.desktopwindow),
+.background:not(.desktopwindow) {
+  background-color: #ebebf0;
+  color: rgba(0, 0, 0, 0.88);
+}
+
+window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen),
+window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > decoration,
+.window-frame:not(.maximized):not(.fullscreen) {
+  border-radius: 24px;
+}
+
+window.desktopwindow,
+window.desktopwindow.background,
+.desktopwindow,
+.desktopwindow.background,
+window.desktopwindow decoration {
+  background-color: transparent;
+  background: transparent;
+  background-image: none;
+  box-shadow: none;
+  border: none;
+}
+
+/* GTK 3 Switches */
+switch {
+  min-width: 40px;
+  min-height: 23px;
+  padding: 0;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.16);
+  border: none;
+  box-shadow: none;
+}
+
+switch:checked {
+  background-color: @accent_bg_color;
+}
+
+switch slider {
+  min-width: 19px;
+  min-height: 19px;
+  margin: 2px;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  border: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+/* GTK 3 Sliders (Scales) */
+scale trough {
+  min-height: 4px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.16);
+  border: none;
+}
+
+scale highlight {
+  min-height: 4px;
+  border-radius: 9999px;
+  background-color: @accent_bg_color;
+  border: none;
+}
+
+scale slider {
+  min-width: 20px;
+  min-height: 20px;
+  margin: -8px -10px;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.10);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+}
+
+/* GTK 3 Base Push Buttons (macW1Y Flat Push Buttons) */
+button,
+button.text-button {
+  min-height: 24px;
+  padding: 3px 12px;
+  border-radius: 6px;
+  background-color: alpha(currentColor, 0.08);
+  border: none;
+  border-style: none;
+  box-shadow: none;
+  color: @theme_fg_color;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+button:hover,
+button.text-button:hover {
+  background-color: alpha(currentColor, 0.14);
+  border: none;
+  border-style: none;
+  box-shadow: none;
+  color: @theme_fg_color;
+}
+
+button:active,
+button.text-button:active {
+  background-color: alpha(currentColor, 0.22);
+  border: none;
+  border-style: none;
+  box-shadow: none;
+  color: @theme_fg_color;
+}
+
+button.flat {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+
+button.flat:hover {
+  background-color: alpha(currentColor, 0.08);
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+
+button.flat:active {
+  background-color: alpha(currentColor, 0.16);
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+
+/* macW1Y Universal 1:1 Headerbar Liquid Glass Circles & Linked Back/Forward Capsules (GTK 3) */
+headerbar button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):not(.suggested-action):not(.destructive-action),
+window headerbar.titlebar > button.flat.image-button.toggle,
+window headerbar.titlebar > button.flat.image-button.toggle:dir(ltr),
+headerbar.titlebar > button.flat.image-button.toggle,
+headerbar.titlebar > button.flat.image-button.toggle:dir(ltr),
+window headerbar button.toggle:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button),
+window headerbar button.popup:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button),
+.titlebar button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):not(.suggested-action):not(.destructive-action),
+headerbar button.image-button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button),
+headerbar menubutton > button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button),
+headerbar button.popup:not(.text-button),
+headerbar button.toggle:not(.text-button),
+headerbar button.circular,
+.titlebar button.image-button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button),
+.titlebar menubutton > button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button),
+.titlebar button.popup:not(.text-button),
+.titlebar button.toggle:not(.text-button),
+.titlebar button.circular,
+toolbar button:not(.text-button),
+toolbar toolbutton > button:not(.text-button),
+toolbar button.image-button:not(.text-button),
+toolbar.inline-toolbar toolbutton > button:not(.text-button),
+toolbar.inline-toolbar button.image-button:not(.text-button),
+.inline-toolbar button:not(.text-button),
+.inline-toolbar button.image-button:not(.text-button),
+actionbar button:not(.text-button),
+actionbar button.image-button:not(.text-button),
+.actionbar button:not(.text-button),
+.actionbar button.image-button:not(.text-button),
+#devtab-grid-toolbar button,
+#devtab-grid-toolbar button:first-child,
+#devtab-grid-toolbar button:last-child,
+#devtab-grid-toolbar button.destructive-action,
+window box.inline-toolbar#devtab-grid-toolbar button,
+window box.inline-toolbar#devtab-grid-toolbar button:first-child,
+window box.inline-toolbar#devtab-grid-toolbar button:last-child,
+window box.inline-toolbar#devtab-grid-toolbar button.destructive-action,
+button.circular {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  margin: 4px 2px;
+  border-radius: 9999px;
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.90), rgba(242, 242, 246, 0.85));
+  background-color: transparent;
+  border: 1px solid rgba(0, 0, 0, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 4px rgba(0, 0, 0, 0.08);
+  color: rgba(0, 0, 0, 0.85);
+}
+
+/* GTK3 Linked Headerbar Capsule Groups (e.g. Back/Forward history controls) */
+headerbar .linked:not(.vertical),
+.titlebar .linked:not(.vertical) {
+  min-height: 32px;
+  padding: 0 2px;
+  margin: 4px 2px;
+  border-radius: 9999px;
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.90), rgba(242, 242, 246, 0.85));
+  border: 1px solid rgba(0, 0, 0, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+headerbar .linked:not(.vertical) > button,
+.titlebar .linked:not(.vertical) > button {
+  min-width: 26px;
+  min-height: 26px;
+  margin: 3px 2px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  background: transparent;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+
+headerbar .linked:not(.vertical) > button:hover,
+.titlebar .linked:not(.vertical) > button:hover {
+  background-color: rgba(0, 0, 0, 0.08);
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+
+/* GTK3 Global Left Sidebar & Context Menus matching Nautilus Tahoe style */
+.sidebar,
+placessidebar,
+placessidebar list,
+stacksidebar list,
+treeview.view.sidebar,
+leaflet scrolledwindow,
+leaflet treeview.view,
+paned.horizontal > box:first-child > scrolledwindow > treeview.view,
+paned.horizontal > scrolledwindow:first-child > treeview.view {
+  background-color: #f2f2f5;
+  background-image: none;
+  border-right: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+leaflet treeview.view:not(:selected):not(:hover),
+paned.horizontal > box:first-child > scrolledwindow > treeview.view:not(:selected):not(:hover),
+paned.horizontal > scrolledwindow:first-child > treeview.view:not(:selected):not(:hover) {
+  background-color: #f2f2f5;
+  color: rgba(0, 0, 0, 0.86);
+}
+
+leaflet treeview.view:hover:not(:selected),
+paned.horizontal > box:first-child > scrolledwindow > treeview.view:hover:not(:selected) {
+  background-color: #e6e6ea;
+}
+
+placessidebar row,
+stacksidebar row,
+.sidebar row {
+  min-height: 28px;
+  padding: 1px 10px;
+  margin: 1px 10px;
+  border-radius: 10px;
+  border: none;
+  box-shadow: none;
+  background-image: none;
+  background-color: transparent;
+  color: rgba(0, 0, 0, 0.86);
+}
+
+placessidebar row:hover,
+stacksidebar row:hover,
+.sidebar row:hover {
+  border-radius: 10px;
+  background-color: #e6e6ea;
+  border: none;
+  box-shadow: none;
+}
+
+placessidebar row:selected,
+placessidebar row:selected:backdrop,
+stacksidebar row:selected,
+stacksidebar row:selected:backdrop,
+.sidebar row:selected,
+.sidebar row:selected:backdrop,
+.sidebar treeview.view:selected,
+.sidebar treeview.view:selected:focus,
+treeview.view.sidebar:selected,
+treeview.view.sidebar:selected:focus,
+leaflet treeview.view:selected,
+leaflet treeview.view:selected:focus,
+leaflet treeview.view:selected:backdrop,
+leaflet treeview.view:selected:hover,
+leaflet treeview.view:selected:focus:hover,
+paned.horizontal > box:first-child > scrolledwindow > treeview.view:selected,
+paned.horizontal > box:first-child > scrolledwindow > treeview.view:selected:focus,
+paned.horizontal > box:first-child > scrolledwindow > treeview.view:selected:hover,
+paned.horizontal > scrolledwindow:first-child > treeview.view:selected,
+paned.horizontal > scrolledwindow:first-child > treeview.view:selected:hover {
+  border-radius: 10px;
+  background-color: #dcdce0;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  color: #000000;
+}
+
+placessidebar row:selected label,
+stacksidebar row:selected label,
+.sidebar row:selected label {
+  color: #000000;
+}
+
+popover,
+popover.background,
+menu {
+  border-radius: 19px;
+  padding: 7px;
+}
+
+popover modelbutton,
+menu menuitem {
+  min-height: 25px;
+  padding: 4px 12px;
+  margin: 1.5px 2px;
+  border-radius: 9999px;
+}
+
+popover modelbutton:hover,
+popover modelbutton:selected,
+menu menuitem:hover {
+  border-radius: 9999px;
+  background-color: @theme_selected_bg_color;
+  color: @theme_selected_fg_color;
+}
+
+/* GTK3 Sidebar headerbar: clean window controls, no redundant app title */
+paned.horizontal > headerbar:first-child .title,
+paned.horizontal > headerbar:first-child label.title,
+paned.horizontal > headerbar:first-child windowtitle,
+paned.horizontal > box > headerbar:first-child .title,
+paned.horizontal > box > headerbar:first-child label.title,
+paned.horizontal > box > headerbar:first-child windowtitle,
+paned.horizontal > box:first-child > headerbar .title,
+paned.horizontal > box:first-child > headerbar label.title,
+paned.horizontal > box:first-child > headerbar windowtitle,
+.sidebar headerbar .title,
+.sidebar headerbar label.title,
+.sidebar headerbar windowtitle,
+.navigation-sidebar headerbar .title,
+.navigation-sidebar headerbar label.title,
+.navigation-sidebar headerbar windowtitle,
+leaflet > headerbar:first-child .title,
+leaflet > headerbar:first-child label.title,
+leaflet > headerbar:first-child windowtitle,
+leaflet > box > headerbar:first-child .title,
+leaflet > box > headerbar:first-child label.title,
+leaflet > box > headerbar:first-child windowtitle,
+leaflet > box:first-child > headerbar .title,
+leaflet > box:first-child > headerbar label.title,
+leaflet > box:first-child > headerbar windowtitle,
+leaflet.unfolded > headerbar:first-child .title,
+leaflet.unfolded > headerbar:first-child label.title,
+leaflet.unfolded > headerbar:first-child windowtitle,
+leaflet.unfolded > box:first-child > headerbar .title,
+leaflet.unfolded > box:first-child > headerbar label.title,
+leaflet.unfolded > box:first-child > headerbar windowtitle,
+.unfolded > headerbar:first-child .title,
+.unfolded > headerbar:first-child label.title,
+.unfolded > headerbar:first-child windowtitle,
+.unfolded > box:first-child > headerbar .title,
+.unfolded > box:first-child > headerbar label.title,
+.unfolded > box:first-child > headerbar windowtitle,
+flap > headerbar:first-child .title,
+flap > headerbar:first-child label.title,
+flap > headerbar:first-child windowtitle,
+flap > box:first-child > headerbar .title,
+flap > box:first-child > headerbar label.title,
+flap > box:first-child > headerbar windowtitle,
+headerbar.titlebar.tweak-titlebar-left .title,
+headerbar.titlebar.tweak-titlebar-left label.title,
+headerbar.titlebar.tweak-titlebar-left windowtitle,
+#disks-side-headerbar .title,
+#disks-side-headerbar label.title,
+#disks-side-headerbar windowtitle,
+#disks-side-headerbar box > label.title,
+#disks-side-headerbar label {
+  opacity: 0;
+  min-width: 0;
+  min-height: 0;
+  font-size: 0px;
+  margin: 0;
+  padding: 0;
+}
+
+/* =========================================================================
+ * 1.1.1 TRULY GLOBAL (GTK3): default window titles hidden in EVERY GTK3 app
+ *   headerbar (main & split). Dialogs render titles in plain box.titlebar,
+ *   which is NOT a headerbar node, so their titles stay intact.
+ * ========================================================================= */
+headerbar label.title,
+headerbar .title {
+  opacity: 0;
+  min-width: 0;
+  min-height: 0;
+  font-size: 0px;
+  margin: 0;
+  padding: 0;
+}
+
+/* 1.1.2 (GTK3) restore inside dialogs that expose a real headerbar node */
+dialog headerbar label.title,
+dialog headerbar .title,
+window dialog headerbar label.title,
+window dialog headerbar .title {
+  opacity: 1;
+  font-size: inherit;
+}
+
+headerbar button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):hover,
+window headerbar.titlebar > button.flat.image-button.toggle:hover,
+window headerbar.titlebar > button.flat.image-button.toggle:dir(ltr):hover,
+headerbar.titlebar > button.flat.image-button.toggle:hover,
+headerbar.titlebar > button.flat.image-button.toggle:dir(ltr):hover,
+window headerbar button.toggle:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):hover,
+window headerbar button.popup:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):hover,
+.titlebar button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):hover,
+headerbar button.image-button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):hover,
+headerbar menubutton > button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):hover,
+headerbar button.popup:not(.text-button):hover,
+headerbar button.toggle:not(.text-button):hover,
+headerbar button.circular:hover,
+.titlebar button.image-button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):hover,
+.titlebar menubutton > button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):hover,
+.titlebar button.popup:not(.text-button):hover,
+.titlebar button.toggle:not(.text-button):hover,
+.titlebar button.circular:hover,
+toolbar button:not(.text-button):hover,
+toolbar toolbutton > button:not(.text-button):hover,
+toolbar button.image-button:not(.text-button):hover,
+toolbar.inline-toolbar toolbutton > button:not(.text-button):hover,
+toolbar.inline-toolbar button.image-button:not(.text-button):hover,
+.inline-toolbar button:not(.text-button):hover,
+.inline-toolbar button.image-button:not(.text-button):hover,
+actionbar button:not(.text-button):hover,
+actionbar button.image-button:not(.text-button):hover,
+.actionbar button:not(.text-button):hover,
+.actionbar button.image-button:not(.text-button):hover,
+#devtab-grid-toolbar button:hover,
+#devtab-grid-toolbar button:first-child:hover,
+#devtab-grid-toolbar button:last-child:hover,
+#devtab-grid-toolbar button.destructive-action:hover,
+window box.inline-toolbar#devtab-grid-toolbar button:hover,
+window box.inline-toolbar#devtab-grid-toolbar button:first-child:hover,
+window box.inline-toolbar#devtab-grid-toolbar button:last-child:hover,
+window box.inline-toolbar#devtab-grid-toolbar button.destructive-action:hover,
+button.circular:hover {
+  background-color: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: @theme_text_color;
+  border-radius: 9999px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+headerbar button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):active,
+headerbar button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):checked,
+window headerbar.titlebar > button.flat.image-button.toggle:active,
+window headerbar.titlebar > button.flat.image-button.toggle:checked,
+window headerbar.titlebar > button.flat.image-button.toggle:dir(ltr):active,
+window headerbar.titlebar > button.flat.image-button.toggle:dir(ltr):checked,
+headerbar.titlebar > button.flat.image-button.toggle:active,
+headerbar.titlebar > button.flat.image-button.toggle:checked,
+headerbar.titlebar > button.flat.image-button.toggle:dir(ltr):active,
+headerbar.titlebar > button.flat.image-button.toggle:dir(ltr):checked,
+window headerbar button.toggle:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):active,
+window headerbar button.toggle:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):checked,
+window headerbar button.popup:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):active,
+window headerbar button.popup:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):checked,
+.titlebar button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):active,
+.titlebar button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):checked,
+headerbar button.image-button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):active,
+headerbar button.image-button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):checked,
+headerbar menubutton > button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):active,
+headerbar menubutton > button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):checked,
+headerbar button.popup:not(.text-button):active,
+headerbar button.popup:not(.text-button):checked,
+headerbar button.toggle:not(.text-button):active,
+headerbar button.toggle:not(.text-button):checked,
+headerbar button.circular:active,
+headerbar button.circular:checked,
+.titlebar button.image-button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):active,
+.titlebar button.image-button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):checked,
+.titlebar menubutton > button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):active,
+.titlebar menubutton > button:not(.titlebutton):not(.close):not(.minimize):not(.maximize):not(.text-button):checked,
+.titlebar button.popup:not(.text-button):active,
+.titlebar button.popup:not(.text-button):checked,
+.titlebar button.toggle:not(.text-button):active,
+.titlebar button.toggle:not(.text-button):checked,
+.titlebar button.circular:active,
+.titlebar button.circular:checked,
+toolbar button:not(.text-button):active,
+toolbar button:not(.text-button):checked,
+toolbar toolbutton > button:not(.text-button):active,
+toolbar toolbutton > button:not(.text-button):checked,
+toolbar button.image-button:not(.text-button):active,
+toolbar button.image-button:not(.text-button):checked,
+toolbar.inline-toolbar toolbutton > button:not(.text-button):active,
+toolbar.inline-toolbar toolbutton > button:not(.text-button):checked,
+toolbar.inline-toolbar button.image-button:not(.text-button):active,
+toolbar.inline-toolbar button.image-button:not(.text-button):checked,
+.inline-toolbar button:not(.text-button):active,
+.inline-toolbar button:not(.text-button):checked,
+.inline-toolbar button.image-button:not(.text-button):active,
+.inline-toolbar button.image-button:not(.text-button):checked,
+actionbar button:not(.text-button):active,
+actionbar button:not(.text-button):checked,
+actionbar button.image-button:not(.text-button):active,
+actionbar button.image-button:not(.text-button):checked,
+.actionbar button:not(.text-button):active,
+.actionbar button:not(.text-button):checked,
+.actionbar button.image-button:not(.text-button):active,
+.actionbar button.image-button:not(.text-button):checked,
+#devtab-grid-toolbar button:active,
+#devtab-grid-toolbar button:checked,
+#devtab-grid-toolbar button:first-child:active,
+#devtab-grid-toolbar button:first-child:checked,
+#devtab-grid-toolbar button:last-child:active,
+#devtab-grid-toolbar button:last-child:checked,
+#devtab-grid-toolbar button.destructive-action:active,
+#devtab-grid-toolbar button.destructive-action:checked,
+window box.inline-toolbar#devtab-grid-toolbar button:active,
+window box.inline-toolbar#devtab-grid-toolbar button:checked,
+window box.inline-toolbar#devtab-grid-toolbar button:first-child:active,
+window box.inline-toolbar#devtab-grid-toolbar button:first-child:checked,
+window box.inline-toolbar#devtab-grid-toolbar button:last-child:active,
+window box.inline-toolbar#devtab-grid-toolbar button:last-child:checked,
+window box.inline-toolbar#devtab-grid-toolbar button.destructive-action:active,
+window box.inline-toolbar#devtab-grid-toolbar button.destructive-action:checked,
+button.circular:active,
+button.circular:checked {
+  background-color: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: @theme_text_color;
+  border-radius: 9999px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.20);
+}
+
+headerbar button.image-button image,
+headerbar menubutton > button image,
+headerbar button.popup image,
+headerbar button.toggle image,
+headerbar button:not(.text-button) image,
+.titlebar button.image-button image,
+.titlebar menubutton > button image,
+.titlebar button.popup image,
+.titlebar button.toggle image,
+.titlebar button:not(.text-button) image,
+toolbar button image,
+toolbar.inline-toolbar button image,
+toolbar.inline-toolbar toolbutton image,
+.inline-toolbar button image,
+#devtab-grid-toolbar button image,
+button.image-button image,
+button.circular image {
+  padding: 0;
+  margin: 0;
+  min-width: 16px;
+  min-height: 16px;
+}
+
+/* GTK 3 Window Controls (macW1Y Traffic Lights) */
+headerbar button.titlebutton,
+.titlebar button.titlebutton,
+windowcontrols button,
+windowcontrols button.close,
+windowcontrols button.minimize,
+windowcontrols button.maximize {
+  min-width: 16px;
+  min-height: 16px;
+  padding: 0;
+  margin: 0 2px;
+  border-radius: 9999px;
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  background-position: center center;
+  background-repeat: no-repeat;
+  background-size: 16px 16px;
+}
+
+headerbar button.titlebutton:hover,
+.titlebar button.titlebutton:hover,
+windowcontrols button:hover,
+headerbar button.titlebutton:active,
+.titlebar button.titlebutton:active,
+windowcontrols button:active {
+  background-color: transparent;
+  border: none;
+  box-shadow: none;
+  outline: none;
+  background-position: center center;
+  background-repeat: no-repeat;
+  background-size: 16px 16px;
+}
+
+button.suggested-action {
+  background-color: @accent_bg_color;
+  border-color: @accent_bg_color;
+  color: @accent_fg_color;
+}
+
+/* GTK 3 Entries */
+entry {
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: 8px;
+  background-color: #e8e8e8;
+  border: 1px solid #b6b6b6;
+  color: @theme_text_color;
+}
+
+entry:focus {
+  background-color: #e0e0e0;
+  border-color: @theme_selected_bg_color;
+  box-shadow: 0 0 0 2px alpha(@theme_selected_bg_color, 0.35);
+}
+
+/* GTK 3 Scrollbars */
+scrollbar slider {
+  min-width: 6px;
+  min-height: 6px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.25);
+  border: none;
+}
+
+scrollbar slider:hover {
+  background-color: rgba(255, 255, 255, 0.40);
+}
+
+/* GTK 3 Scrolled Lists & Undershoot Clean Transparency */
+undershoot,
+undershoot.top,
+undershoot.bottom,
+scrolledwindow undershoot,
+scrolledwindow > undershoot,
+scrolledwindow > undershoot.top,
+scrolledwindow > undershoot.bottom {
+  min-height: 0px;
+  background: none;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+
+/* =========================================================================
+ * 99. FINAL REASSERTIONS (GTK3) — діалоги з реальним headerbar-вузлом
+ *  зберігають свої заголовки після всіх інших правил.
+ * ========================================================================= */
+dialog headerbar label.title,
+dialog headerbar .title,
+window dialog headerbar label.title,
+window dialog headerbar .title {
+  opacity: 1;
+  font-size: inherit;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* =========================================================================
+ * 100. Nautilus & File Thumbnails Clean Transparency (macW1Y Finder style)
+ * ========================================================================= */
+window.nautilus-window .view .thumbnail,
+window.nautilus-window .nautilus-properties .thumbnail,
+window.nautilus-window .nautilus-grid-view .thumbnail,
+window.nautilus-window .nautilus-list-view .thumbnail,
+window.nautilus-window gridview > child .thumbnail,
+window.nautilus-window columnview > listview > row .thumbnail,
+.view .thumbnail,
+.nautilus-properties .thumbnail,
+.nautilus-grid-view .thumbnail,
+.nautilus-list-view .thumbnail,
+.thumbnail,
+.icon .thumbnail,
+.grid-view .thumbnail,
+picture.thumbnail,
+image.thumbnail,
+widget.thumbnail {
+  background: none;
+  background-image: none;
+  background-color: transparent;
+  box-shadow: none;
+  border-width: 0px;
+  border-style: none;
+  border-radius: 0px;
+}
+
+/* =========================================================================
+ * Dropdowns & Selection Controls (macW1Y Circular Badge Dropdowns)
+ * ========================================================================= */
+combobox,
+combobox > box.linked > button,
+combobox button.combo,
+combobox > box > button {
+  min-height: 24px;
+  padding: 2px 2px 2px 8px;
+  border-radius: 6px;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-style: none;
+  box-shadow: none;
+  color: @theme_fg_color;
+  font-size: 13px;
+  transition: background-color 150ms ease-out;
+}
+
+combobox:hover,
+combobox:hover > box.linked > button {
+  background-color: alpha(currentColor, 0.04);
+  border: none;
+  box-shadow: none;
+  color: @theme_fg_color;
+}
+
+combobox arrow,
+combobox button arrow,
+combobox > box.linked > button arrow,
+combobox > box > button arrow {
+  min-width: 22px;
+  min-height: 22px;
+  margin: 0 0 0 6px;
+  padding: 0;
+  border-radius: 9999px;
+  border: none;
+  border-style: none;
+  box-shadow: none;
+  background-color: alpha(currentColor, 0.09);
+  color: @theme_fg_color;
+  -gtk-icon-source: -gtk-scaled(url("assets/scalable/combobox-arrow-symbolic.svg"), url("assets/scalable/combobox-arrow-symbolic@2.svg"));
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+
+combobox:hover arrow,
+combobox button:hover arrow,
+combobox > box.linked > button:hover arrow {
+  background-color: alpha(currentColor, 0.16);
+  color: @theme_fg_color;
+}
+
+combobox:checked arrow,
+combobox button:checked arrow,
+combobox > box.linked > button:checked arrow {
+  background-color: alpha(currentColor, 0.24);
+}
+
+/* =========================================================================
+ * Checkboxes & Radio Buttons (macW1Y Solid Circle + Accent Dot)
+ * ========================================================================= */
+checkbutton check {
+  min-width: 18px;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background-color: rgba(255, 255, 255, 0.06);
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+checkbutton check:checked,
+checkbutton check:indeterminate {
+  background-color: @theme_selected_bg_color;
+  border-color: @theme_selected_bg_color;
+  color: @theme_selected_fg_color;
+}
+
+/* macW1Y Radio Button: Solid filled circle when unselected, Accent with white dot when selected */
+checkbutton radio,
+radio {
+  min-width: 18px;
+  min-height: 18px;
+  margin: 0;
+  padding: 0;
+  border-radius: 9999px;
+  border: none;
+  border-style: none;
+  box-shadow: none;
+  background-color: alpha(currentColor, 0.18);
+  background-image: none;
+  -gtk-icon-source: none;
+  transition: background-color 150ms ease-out;
+}
+
+checkbutton radio:hover,
+radio:hover {
+  background-color: alpha(currentColor, 0.25);
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  -gtk-icon-source: none;
+}
+
+checkbutton radio:active,
+radio:active {
+  background-color: alpha(currentColor, 0.32);
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  -gtk-icon-source: none;
+}
+
+checkbutton radio:checked,
+radio:checked,
+checkbutton radio:indeterminate,
+radio:indeterminate {
+  min-width: 18px;
+  min-height: 18px;
+  border-radius: 9999px;
+  border: none;
+  box-shadow: none;
+  background-color: @theme_selected_bg_color;
+  background-image: radial-gradient(circle, #ffffff 0%, #ffffff 28%, transparent 30%);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+  color: #ffffff;
+  -gtk-icon-source: none;
+}
+
+checkbutton radio:checked:hover,
+radio:checked:hover {
+  background-color: mix(#ffffff, @theme_selected_bg_color, 0.85);
+  background-image: radial-gradient(circle, #ffffff 0%, #ffffff 28%, transparent 30%);
+  border: none;
+  box-shadow: none;
+}
+
+checkbutton radio:checked:active,
+radio:checked:active {
+  background-color: mix(#000000, @theme_selected_bg_color, 0.90);
+  background-image: radial-gradient(circle, #ffffff 0%, #ffffff 28%, transparent 30%);
+  border: none;
+  box-shadow: none;
+}
+
+checkbutton radio:disabled,
+radio:disabled {
+  background-color: alpha(currentColor, 0.08);
+  border: none;
+  box-shadow: none;
+  background-image: none;
+  -gtk-icon-source: none;
+}
+
+checkbutton radio:checked:disabled,
+radio:checked:disabled {
+  background-color: alpha(@theme_selected_bg_color, 0.40);
+  background-image: radial-gradient(circle, #ffffff 0%, #ffffff 28%, transparent 30%);
+  border: none;
+  box-shadow: none;
+}
+
+/* macW1Y keyboard accessibility */
+button:focus,
+entry:focus,
+switch:focus,
+scale:focus,
+checkbutton:focus,
+radiobutton:focus,
+row:focus,
+expander:focus {
+  outline: 2px solid #1c71d8;
+  outline-offset: -2px;
+}

@@ -1,0 +1,1634 @@
+
+.login-dialog .login-dialog-button.login-dialog-auth-menu-button,
+.login-dialog .login-dialog-auth-menu-button,
+.login-dialog-auth-menu-button {
+    display: none !important;
+    width: 0px !important;
+    height: 0px !important;
+    opacity: 0 !important;
+    margin: 0px !important;
+    padding: 0px !important;
+}
+/* ── GDM Display Manager Stylesheet ───────────────────────────────────────
+   Exclusively used in GDM session mode (WACK Sonoma Lockscreen PRO).       */
+
+/* ── Password Prompts ─────────────────────────────────────────────────── */
+
+.login-dialog .login-dialog-prompt-entry {
+    border-radius: 999px !important;
+    background-color: rgba(236, 236, 236, 0.12);
+    color: rgba(255, 255, 255, 0.85);
+    border: none !important;
+    box-shadow: 0 2px 24px rgba(0, 0, 0, 0.05) !important;
+}
+
+.login-dialog .login-dialog-prompt-entry:hover {
+    background-color: rgba(236, 236, 236, 0.18);
+    color: #ffffff;
+    border: none !important;
+}
+
+.login-dialog .login-dialog-prompt-entry:focus {
+    background-color: rgba(236, 236, 236, 0.18);
+    color: #ffffff;
+    border: none !important;
+}
+
+.login-dialog .login-dialog-prompt-entry:insensitive {
+    background-color: rgba(236, 236, 236, 0.12);
+    color: rgba(255, 255, 255, 0.5);
+    border: none !important;
+}
+
+.login-dialog .login-dialog-prompt-entry StLabel.hint-text {
+    color: rgba(255, 255, 255, 0.55);
+    font-weight: bold;
+}
+
+.login-dialog .user-widget .user-widget-label {
+    font-weight: 600;
+    font-size: 16px;
+    color: #ffffff !important;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95), 0 1px 4px rgba(0, 0, 0, 0.8) !important;
+}
+
+/* Legacy GDM keeps the Cupertino picker, but its selected-account prompt uses
+ * GNOME's native avatar/name presentation rather than the compact WACK label. */
+.login-dialog .wack-gdm-legacy-prompt .user-widget-label {
+    font-size: 20pt !important;
+    margin-bottom: 0.75em !important;
+}
+
+/* ── Not Listed Button ────────────────────────────────────────────────── */
+
+.login-dialog-not-listed-button {
+    border: none !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.login-dialog-not-listed-button .login-dialog-not-listed-label {
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.275);
+    color: rgba(255, 255, 255, 0.75) !important;
+    transition-duration: 150ms;
+}
+
+.login-dialog-not-listed-button:hover,
+.login-dialog-not-listed-button:focus,
+.login-dialog-not-listed-button:active {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.login-dialog-not-listed-button:hover .login-dialog-not-listed-label,
+.login-dialog-not-listed-button:focus .login-dialog-not-listed-label,
+.login-dialog-not-listed-button:active .login-dialog-not-listed-label {
+    color: rgba(255, 255, 255, 1.0) !important;
+}
+
+.login-dialog-not-listed-button:focus {
+    background-color: none !important;
+}
+
+.login-dialog-not-listed-button .login-dialog-not-listed-label:focus {
+    background-color: none !important;
+    color: rgba(255, 255, 255, 0.95) !important;
+}
+
+/* ── User List ────────────────────────────────────────────────────────── */
+
+.login-dialog-user-list {
+    spacing: 0 !important;
+}
+
+.login-dialog-user-list-view {
+    width: auto !important;
+    -st-vfade-offset: 2em !important;
+}
+
+.login-dialog-user-list-view StScrollBar {
+    min-width: 0 !important;
+    min-height: 0 !important;
+    width: 0 !important;
+    height: 0 !important;
+    opacity: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+}
+
+.login-dialog-user-list-view StScrollBar StBin#trough,
+.login-dialog-user-list-view StScrollBar .vhandle,
+.login-dialog-user-list-view StScrollBar .hhandle {
+    min-width: 0 !important;
+    min-height: 0 !important;
+    width: 0 !important;
+    height: 0 !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.login-dialog-user-list-item {
+    height: 56px;
+    padding: 6px;
+}
+
+.login-dialog-user-list-item .user-widget {
+    spacing: 8px;
+}
+
+.login-dialog-user-list-item .user-icon {
+    icon-size: 58px !important;
+    width: 58px !important;
+    height: 58px !important;
+}
+
+/* ── Cupertino GDM Prompt States ──────────────────────────────────────── */
+
+.login-dialog .wack-cupertino-prompt .user-widget.vertical .user-icon {
+    icon-size: 58px !important;
+    opacity: 1 !important;
+}
+
+.login-dialog .wack-cupertino-prompt .login-dialog-prompt-entry {
+    font-size: 14px !important;
+    padding: 0px 9px !important;
+    border-radius: 9999px !important;
+    border: none !important;
+}
+
+/* Sync GDM Cupertino cancel button styling with the prompt entry */
+.login-dialog .wack-cupertino-prompt .login-dialog-button.cancel-button {
+    opacity: 1 !important;
+    background-color: rgba(236, 236, 236, 0.175);
+    color: rgba(255, 255, 255, 0.85) !important;
+    padding: 0.5px !important;
+    height: 34px !important;
+    width: 34px !important;
+    border-radius: 9999px !important;
+    border: 1px solid transparent !important;
+}
+
+.login-dialog .wack-cupertino-prompt .login-dialog-button.cancel-button:hover {
+    box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.26) !important;
+    color: #ffffff !important;
+}
+
+.login-dialog .wack-cupertino-prompt .login-dialog-button.cancel-button:focus {
+    box-shadow: none !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.8) !important;
+    outline: none !important;
+}
+
+.login-dialog .wack-cupertino-prompt .login-dialog-button.cancel-button:active {
+    box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.22) !important;
+}
+
+/* ── GDM Action Buttons (Cancel, A11y, Session, Auth) ─────────────────── */
+
+.login-dialog .login-dialog-button.cancel-button {
+    opacity: 1 !important;
+    background-color: rgba(236, 236, 236, 0.175);
+    color: rgba(255, 255, 255, 0.85) !important;
+    padding: 0.5px !important;
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 9999px !important;
+    border: 1px solid transparent !important;
+    box-shadow: none;
+}
+
+/* Equalised 38px footprint and 9px padding matching the CSA power buttons (.wack-gdm-power-icon: 20px icon + 9px padding) */
+.login-dialog .login-dialog-button.a11y-button,
+.login-dialog .login-dialog-button.login-dialog-session-list-button,
+.login-dialog .login-dialog-button.login-dialog-auth-menu-button {
+    opacity: 1 !important;
+    background-color: rgba(236, 236, 236, 0.175);
+    color: rgba(255, 255, 255, 0.85) !important;
+    border-radius: 9999px !important;
+    border: 1px solid transparent !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
+    padding: 9px !important;
+}
+
+.login-dialog .login-dialog-button.a11y-button StIcon,
+.login-dialog .login-dialog-button.login-dialog-session-list-button StIcon,
+.login-dialog .login-dialog-button.login-dialog-auth-menu-button StIcon {
+    icon-size: 24px;
+    icon-shadow: 0 1px 4px rgba(0, 0, 0, 0.35) !important;
+}
+
+.login-dialog .login-dialog-button.a11y-button:hover,
+.login-dialog .login-dialog-button.login-dialog-session-list-button:hover,
+.login-dialog .login-dialog-button.login-dialog-auth-menu-button:hover,
+.login-dialog .login-dialog-button.cancel-button:hover {
+    box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.188) !important;
+    color: #ffffff !important;
+}
+
+.login-dialog .login-dialog-button.a11y-button:focus,
+.login-dialog .login-dialog-button.login-dialog-session-list-button:focus,
+.login-dialog .login-dialog-button.login-dialog-auth-menu-button:focus,
+.login-dialog .login-dialog-button.cancel-button:focus {
+    box-shadow: none !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.8) !important;
+    outline: none !important;
+}
+
+.login-dialog .login-dialog-button.a11y-button:active,
+.login-dialog .login-dialog-button.login-dialog-session-list-button:active,
+.login-dialog .login-dialog-button.login-dialog-auth-menu-button:active,
+.login-dialog .login-dialog-button.cancel-button:active,
+.login-dialog .login-dialog-button.a11y-button:checked,
+.login-dialog .login-dialog-button.login-dialog-session-list-button:checked,
+.login-dialog .login-dialog-button.login-dialog-auth-menu-button:checked,
+.login-dialog .login-dialog-button.cancel-button:checked {
+    box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.088) !important;
+}
+
+.login-dialog .wack-cupertino-prompt .login-dialog-button.cancel-button:focus:active,
+.login-dialog .wack-cupertino-prompt .login-dialog-button.cancel-button:focus:checked,
+.login-dialog .login-dialog-button.a11y-button:focus:active,
+.login-dialog .login-dialog-button.login-dialog-session-list-button:focus:active,
+.login-dialog .login-dialog-button.login-dialog-auth-menu-button:focus:active,
+.login-dialog .login-dialog-button.cancel-button:focus:active,
+.login-dialog .login-dialog-button.a11y-button:focus:checked,
+.login-dialog .login-dialog-button.login-dialog-session-list-button:focus:checked,
+.login-dialog .login-dialog-button.login-dialog-auth-menu-button:focus:checked,
+.login-dialog .login-dialog-button.cancel-button:focus:checked {
+    box-shadow: inset 0 0 8px rgba(255, 255, 255, 0.088) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.8) !important;
+}
+
+/* ── GDM Messages & Warnings ─────────────────────────────────────────── */
+
+.login-dialog .login-dialog-message,
+.login-dialog .login-dialog-message-hint,
+.login-dialog .login-dialog-message-warning {
+    color: rgba(255, 255, 255, 0.625);
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    padding-top: 0 !important;
+    margin-bottom: -1px !important;
+    spacing: 0 !important;
+    text-align: center !important;
+    text-wrap: wrap !important;
+    text-shadow: 0 1px 7px rgba(0, 0, 0, 0.225);
+}
+
+/* ── GDM User Selection Box & Items ───────────────────────────────────── */
+
+.login-dialog-user-selection-box,
+.login-dialog-user-list-box,
+.login-dialog-user-list {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.login-dialog-user-list-item {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.login-dialog-user-list-item:hover,
+.login-dialog-user-list-item:selected,
+.login-dialog-user-list-item:focus {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.login-dialog-user-list-item .user-widget-label {
+    color: #ffffff !important;
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.95), 0 1px 4px rgba(0, 0, 0, 0.8) !important;
+    transition-duration: 150ms;
+}
+
+.login-dialog-user-list-item:hover .user-widget-label,
+.login-dialog-user-list-item:selected .user-widget-label,
+.login-dialog-user-list-item:focus .user-widget-label {
+    color: rgba(255, 255, 255, 1.0) !important;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95) !important;
+}
+
+.login-dialog-user-list-item .user-icon {
+    transition-duration: 150ms;
+    border-radius: 999px !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.8) !important;
+}
+
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item:logged-in .user-icon StIcon,
+.login-dialog-user-list-view .login-dialog-user-list .login-dialog-user-list-item .user-icon StIcon,
+.login-dialog-user-list-item:logged-in .user-icon StIcon,
+.login-dialog-user-list-item .user-icon StIcon {
+    background-color: transparent !important;
+    border-radius: 999px !important;
+}
+
+.login-dialog-user-list-item:hover .user-icon,
+.login-dialog-user-list-item:selected .user-icon,
+.login-dialog-user-list-item:focus .user-icon {
+    opacity: 0.9 !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.85), inset 0 0 15px 3px rgba(255, 255, 255, 0.275) !important;
+}
+
+.login-dialog-user-list-item:active .user-icon {
+    opacity: 0.75 !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.85), inset 0 0 0px 99px rgba(255, 255, 255, 0.175) !important;
+}
+
+/* Base transparent border to match box models between prompt and list */
+.login-dialog-user-list-item .user-icon,
+.login-dialog .wack-cupertino-prompt .user-widget.vertical .user-icon {
+    border: 2px solid transparent !important;
+    box-sizing: border-box !important;
+}
+
+/* Highlight logged-in users with the system accent color */
+.login-dialog-user-list-item:logged-in .user-icon {
+    border-color: -st-accent-color !important;
+}
+
+.login-dialog-user-list-item {
+    height: 56px;
+    padding: 6px;
+    padding-right: 0 !important;
+}
+
+.login-dialog-user-list-item .user-widget {
+    spacing: 8px;
+}
+
+.login-dialog-user-list-item .user-icon {
+    margin-left: 0 !important;
+    min-width: 58px !important;
+    max-width: 58px !important;
+}
+
+.login-dialog-user-list-item .user-widget-label {
+    x-align: left;
+}
+
+/* ── GDM Big Clock Wrapper & Glow Overlay ─────────────────────────────── */
+
+/* Big clock DateMenu trigger: no hover states */
+.wack-gdm-clock-wrapper {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.wack-gdm-clock-wrapper:hover {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+
+/* macW1Y-style Sleep / Restart / Shut Down under the user list - disabled */
+.wack-gdm-power-buttons {
+    display: none !important;
+}
+
+.wack-gdm-power-button {
+    border-radius: 999px;
+    padding: 6px 12px;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: rgba(255, 255, 255, 0.88);
+}
+
+.wack-gdm-power-button:hover,
+.wack-gdm-power-button:focus,
+.wack-gdm-power-button:active {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.wack-gdm-power-button:hover .wack-gdm-power-label,
+.wack-gdm-power-button:focus .wack-gdm-power-label {
+    color: #ffffff !important;
+}
+
+.wack-gdm-power-icon {
+    icon-size: 20px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    width: 44px !important;
+    height: 44px !important;
+    padding: 12px !important;
+    border-radius: 999px !important;
+    background-color: rgba(236, 236, 236, 0.22) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+    margin-bottom: 6px !important;
+}
+
+.wack-gdm-power-button:hover .wack-gdm-power-icon {
+    background-color: rgba(255, 255, 255, 0.32) !important;
+    box-shadow: 0 2px 12px rgba(255, 255, 255, 0.25) !important;
+    color: #ffffff !important;
+}
+
+.wack-gdm-power-button:focus .wack-gdm-power-icon {
+    border: 1px solid rgba(255, 255, 255, 0.8) !important;
+    color: #ffffff !important;
+}
+
+.wack-gdm-power-button:active .wack-gdm-power-icon {
+    background-color: rgba(255, 255, 255, 0.4) !important;
+}
+
+.wack-gdm-power-label {
+    font-family: 'Default', default, system-ui, sans-serif, sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    color: rgba(255, 255, 255, 0.88) !important;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5) !important;
+}
+/* ── macW1Y Sonoma Transparent GDM & Centered User Layout ── */
+#lockDialogGroup {
+    background-color: transparent !important;
+    background: transparent !important;
+}
+
+.login-dialog-not-listed-button,
+.login-dialog-not-listed-label {
+    display: none !important;
+    opacity: 0 !important;
+    height: 0px !important;
+    width: 0px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
+
+.login-dialog-user-list-item {
+    height: auto !important;
+    padding: 8px !important;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.login-dialog-user-list-item .user-widget.vertical {
+    spacing: 10px !important;
+    x-align: center !important;
+}
+
+.login-dialog-user-list-item .user-widget.vertical .user-icon {
+    min-width: 64px !important;
+    max-width: 64px !important;
+    min-height: 64px !important;
+    max-height: 64px !important;
+    margin: 0px !important;
+    border-radius: 999px !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.8) !important;
+}
+
+.login-dialog-user-list-item .user-widget.vertical .user-widget-label {
+    x-align: center !important;
+    text-align: center !important;
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    color: rgba(255, 255, 255, 0.95) !important;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85) !important;
+}
+
+/* ── macW1Y Top Menu Bar in GDM ── */
+#panel {
+    height: 34px !important;
+    padding-left: 12px !important;
+    padding-right: 12px !important;
+    font-size: 14px !important;
+    font-weight: 500 !important;
+    color: rgba(255, 255, 255, 0.95) !important;
+    background-color: transparent !important;
+    background-gradient-direction: vertical !important;
+    background-gradient-start: rgba(0, 0, 0, 0.65) !important;
+    background-gradient-end: rgba(0, 0, 0, 0.0) !important;
+    box-shadow: none !important;
+    border: none !important;
+}
+
+#panel .panel-button {
+    font-family: 'Default', default, system-ui, sans-serif, sans-serif !important;
+    font-weight: 500 !important;
+    color: rgba(255, 255, 255, 0.92) !important;
+    padding: 0 10px !important;
+    height: 34px !important;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+}
+
+#panel .panel-button StIcon,
+#panel .panel-button .system-status-icon {
+    icon-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+}
+
+#panel .panel-button:hover {
+    color: #ffffff !important;
+    background-color: rgba(255, 255, 255, 0.12) !important;
+    border-radius: 6px !important;
+}
+
+.wack-lockscreen-battery {
+    margin: 0 !important;
+    padding: 0 6px !important;
+    height: 34px !important;
+}
+
+.wack-battery-box {
+    spacing: 6px;
+    padding: 0 4px;
+}
+
+.wack-battery-label {
+    font-family: 'Default', default, system-ui, sans-serif, sans-serif !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    color: rgba(255, 255, 255, 0.95) !important;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45) !important;
+}
+
+.wack-battery-icon {
+    width: 27px !important;
+    height: 16px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.wack-cc-icon {
+    icon-size: 18px !important;
+}
+
+/* ── Authentic macW1Y Sonoma Clock (WACK) ── */
+.wack-date {
+    font-family: 'Default Display', default, system-ui, sans-serif, sans-serif !important;
+    font-size: 28px !important;
+    font-weight: 600 !important;
+    color: #ffffff !important;
+    line-height: 1.25 !important;
+    letter-spacing: 0px !important;
+    text-align: center !important;
+    margin: 0 !important;
+    margin-bottom: 0px !important;
+    padding: 4px 8px !important;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.42) !important;
+}
+
+.wack-time,
+.unlock-dialog-clock-time.wack-time {
+    font-family: 'Default Rounded', sans-serif !important;
+    font-size: 128px !important;
+    font-weight: 600 !important;
+    letter-spacing: -4px !important;
+    padding: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    margin: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    color: #ffffff !important;
+    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.42) !important;
+}
+
+/* ── Cupertino Auth Prompt Widget Alignment ── */
+.login-dialog .wack-cupertino-prompt .user-widget.vertical {
+    spacing: 4px !important;
+    x-align: center !important;
+    margin-bottom: 2px !important;
+}
+
+.login-dialog .wack-cupertino-prompt .user-widget.vertical .user-icon,
+.login-dialog-user-list-item .user-widget.vertical .user-icon,
+.login-dialog .user-avatar,
+.login-dialog .user-icon,
+.login-dialog .wack-avatar-well .user-icon,
+.login-dialog-user-list-item .user-avatar,
+.login-dialog .wack-cupertino-prompt .user-avatar {
+    min-width: 64px !important;
+    max-width: 64px !important;
+    min-height: 64px !important;
+    max-height: 64px !important;
+    margin: 0px !important;
+    border-radius: 999px !important;
+    icon-size: 64px !important;
+    opacity: 1 !important;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.8) !important;
+}
+
+.login-dialog .wack-cupertino-prompt .user-widget.vertical .user-widget-label,
+.login-dialog-user-list-item .user-widget.vertical .user-widget-label,
+.login-dialog .user-widget .user-widget-label {
+    font-family: 'Default Display', default, system-ui, sans-serif, sans-serif !important;
+    x-align: center !important;
+    text-align: center !important;
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    color: rgba(255, 255, 255, 0.95) !important;
+    text-shadow: 0 1px 5px rgba(0, 0, 0, 0.5) !important;
+    margin-top: 4px !important;
+    margin-bottom: 0px !important;
+}
+
+.login-dialog .wack-cupertino-prompt.login-dialog-prompt-layout,
+.login-dialog .wack-cupertino-prompt .login-dialog-prompt-layout {
+    padding-top: 0px !important;
+    padding-bottom: 0px !important;
+    spacing: 2px !important;
+}
+
+.wack-gdm-auth-subtitle {
+    font-family: 'Default', default, system-ui, sans-serif, sans-serif !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    color: rgba(255, 255, 255, 0.85) !important;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5) !important;
+    margin-top: 2px !important;
+    margin-bottom: 2px !important;
+    text-align: center !important;
+    x-align: center !important;
+}
+
+.login-dialog .wack-cupertino-prompt .login-dialog-prompt-entry {
+    font-family: 'Default', default, system-ui, sans-serif, sans-serif !important;
+    font-size: 14px !important;
+    padding: 4px 14px !important;
+    border-radius: 9999px !important;
+    border: none !important;
+    background-color: rgba(236, 236, 236, 0.22) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55) !important;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6) !important;
+    min-width: 180px !important;
+    max-width: 210px !important;
+    width: 210px !important;
+    margin-right: 42px !important;
+    height: 32px !important;
+    margin-top: 4px !important;
+    margin-bottom: 0px !important;
+}
+
+.login-dialog .wack-cupertino-prompt .login-dialog-prompt-entry StLabel.hint-text {
+    color: rgba(255, 255, 255, 0.70) !important;
+    font-weight: 500 !important;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6) !important;
+}
+
+.login-dialog .wack-cupertino-prompt .wack-gdm-auth-subtitle {
+    font-family: 'Default', default, system-ui, sans-serif, sans-serif !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    color: rgba(255, 255, 255, 0.85) !important;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5) !important;
+    margin-top: 3px !important;
+    margin-bottom: 0px !important;
+    text-align: center !important;
+    x-align: center !important;
+}
+
+.wack-gdm-auth-subtitle.wack-gdm-auth-subtitle-warning,
+.login-dialog .wack-cupertino-prompt .wack-gdm-auth-subtitle.wack-gdm-auth-subtitle-warning {
+    color: #ff6961 !important;
+    font-weight: 600 !important;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7) !important;
+}
+
+
+/* Cleanly hide accessibility and session buttons at bottom of GDM */
+.login-dialog-bottom-button-group,
+.login-dialog .login-dialog-bottom-button-group,
+.login-dialog .login-dialog-button.a11y-button,
+.login-dialog .login-dialog-session-list-button,
+.login-dialog .a11y-button,
+#loginDialogBottomButtonGroup {
+    display: none !important;
+    opacity: 0 !important;
+    height: 0px !important;
+    width: 0px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    visibility: hidden !important;
+}
+
+/* ── Tahoe Control Center (GDM & Lockscreen) ── */
+.tahoe-qs-panel {
+    spacing: 12px;
+    padding: 14px;
+    background-color: transparent;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+}
+/* no plate — just the ambient shadow of the whole floating panel */
+.tahoe-qs-panelbg {
+    border-radius: 24px;
+    background-color: transparent;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    /* one shadow for both themes: tight core + wide soft diffusion */
+    box-shadow: 0 4px 22px rgba(0, 0, 0, 0.15),
+        0 12px 70px rgba(0, 0, 0, 0.10);
+}
+.tahoe-qs-dark.tahoe-qs-panelbg,
+.tahoe-qs-dark .tahoe-qs-panelbg,
+.tahoe-qs-panelbg.tahoe-qs-dark {
+    background-color: transparent;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+}
+.tahoe-qs-cols { spacing: 18px; }
+.tahoe-qs-col { spacing: 12px; }
+.tahoe-qs-row { spacing: 6px; }
+.tahoe-qs-rowd { spacing: 18px; }
+
+/* macW1Y-style topbar status indicators (Focus moon, Airplane): plain bins,
+   never clickable (reactive=false, no handlers) */
+.kiwi-topbar-statusicon { padding: 0 4px; margin: 0 4px; }
+
+/* macW1Y-style battery in the top bar: "87%" + horizontal battery glyph.
+   Inherits panel foreground via tahoeInk, same as other topbar buttons. */
+.kiwi-battery-box { spacing: 0px; padding: 0 2px; }
+.kiwi-battery-label { font-weight: 600; font-size: 0.95em; margin-right: 6px; }
+.kiwi-battery-icon { width: 27px; height: 16px; margin: 0; padding: 0; }
+
+/* stock screen-sharing indicator: compact pill, unified with the bar.
+   Visible only while sharing, so this is the active state: purple.
+   #panel prefix: stock theme addresses it with an id selector. */
+#panel .screen-sharing-indicator,
+#panel .panel-button.screen-sharing-indicator {
+    height: 20px;
+    border-radius: 10px;
+    padding: 0 8px;
+    background-color: rgba(191, 90, 242, 0.9);
+}
+#panel .screen-sharing-indicator StIcon,
+#panel .panel-button.screen-sharing-indicator StIcon { color: #ffffff; }
+
+/* Tahoe volume/brightness OSD: macW1Y Sequoia / Tahoe style glass pill */
+.tahoe-osd-shadow {
+    border-radius: 9999px !important;
+    background-color: transparent;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    box-shadow: none;
+}
+.tahoe-osd {
+    background-color: transparent;
+    border-radius: 9999px !important;
+    border: 1px solid rgba(255, 255, 255, 0.18) !important;
+    padding: 14px 32px 14px 20px !important;
+    spacing: 0px !important;
+    box-shadow: none !important;
+}
+.tahoe-osd-icon {
+    color: #ffffff;
+    icon-size: 28px;
+    margin-right: 14px !important;
+}
+.tahoe-osd-head {
+    spacing: 0;
+    margin-left: 2px;
+    max-width: 268px;
+}
+.tahoe-osd-title {
+    font-family: "Default Display", default, system-ui, sans-serif, system-ui, sans-serif;
+    font-size: 1.05em;
+    font-weight: 700;
+    color: #ffffff;
+    max-width: 268px;
+}
+.tahoe-osd-bar {
+    spacing: 10px;
+}
+.tahoe-osd-endicon {
+    color: rgba(255, 255, 255, 0.9);
+}
+.tahoe-osd-endicon-big {
+    color: #ffffff;
+}
+/* segmented bar draws itself (TahoeSegSlider); no theme needed */
+
+/* Tahoe Notification Center */
+.tahoe-nc-panel { spacing: 10px; padding: 14px; background-color: transparent; }
+
+.tahoe-nc-head { spacing: 10px; }
+.tahoe-nc-clear {
+    border-radius: 9999px;
+    padding: 4px 14px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.tahoe-qs-dark .tahoe-nc-clear { background-color: rgba(255, 255, 255, 0.14); }
+.tahoe-nc-title-big {
+    font-family: "Default Display";
+    font-size: 1.35em;
+    font-weight: 800;
+    color: #1d1d1f;
+}
+.tahoe-qs-dark .tahoe-nc-title-big { color: #ffffff; }
+.tahoe-nc-scroll {
+    -st-vfade-offset: 0px;
+}
+.tahoe-nc-scroll StScrollBar {
+    width: 0px !important;
+    height: 0px !important;
+    min-width: 0px !important;
+    min-height: 0px !important;
+    opacity: 0 !important;
+}
+.kiwi-notification-scroll { -st-vfade-offset: 36px; }
+.tahoe-nc-list { spacing: 10px; padding: 12px 14px 28px 14px; }
+.tahoe-nc-empty {
+    font-family: "Default Display";
+    font-size: 0.95em;
+    color: rgba(120, 120, 128, 0.9);
+    padding: 28px 0;
+}
+.tahoe-nc-card {
+    background-color: transparent;
+    border-radius: 20px;
+    padding: 10px 12px;
+    box-shadow: none;
+}
+.tahoe-nc-cardrow { spacing: 10px; }
+.tahoe-nc-texts { spacing: 2px; }
+.tahoe-nc-title {
+    font-family: "Default Display";
+    font-size: 0.95em;
+    font-weight: 700;
+    color: #1d1d1f;
+}
+.tahoe-qs-dark .tahoe-nc-title { color: #ffffff; }
+.tahoe-nc-sub {
+    font-family: "Default Display";
+    font-size: 0.85em;
+    font-weight: 400;
+    color: rgba(60, 60, 67, 0.85);
+}
+.tahoe-qs-dark .tahoe-nc-sub { color: rgba(235, 235, 245, 0.7); }
+
+/* Authentic macW1Y Notification Center Cards — новий вигляд (MacShell): іконка 44×44,
+   час дружнім відліком, кругла ✕ при наведенні; розміри та динамічний тінт/розмиття задає інлайн у білдері */
+.mac-notification-banner {
+  min-height: 74px !important;
+  padding: 0 !important;
+  border-radius: 18px !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: none;
+  color: white !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.40) !important;
+  transition-duration: 150ms;
+}
+
+.tahoe-nc-list .mac-notification-banner,
+.tahoe-nc-panel .mac-notification-banner {
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: none !important;
+}
+
+.tahoe-nc-list .mac-notification-banner:hover,
+.tahoe-nc-panel .mac-notification-banner:hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.30) !important;
+  box-shadow: none !important;
+}
+
+.mac-notification-banner:hover {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  border-top: 1px solid rgba(255, 255, 255, 0.30) !important;
+  box-shadow: none;
+}
+
+.mac-notification-icon-bin {
+  padding-right: 0 !important;
+  margin-top: 2px !important;
+  border-radius: 10px !important;
+}
+
+.mac-notification-app-icon {
+  icon-size: 44px !important;
+  border-radius: 10px !important;
+}
+
+.mac-notification-close-btn {
+  border-radius: 9999px !important;
+}
+
+.mac-notification-urgent {
+  font-family: "Default", Cantarell, sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.6px !important;
+  color: rgba(255, 255, 255, 0.66) !important;
+}
+
+.mac-notification-content-box {
+  spacing: 2px !important;
+}
+
+.mac-notification-app-name {
+  font-family: "Default", Cantarell, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  margin-bottom: 0px !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+}
+
+.mac-notification-count-badge {
+  font-family: "Default", Cantarell, sans-serif !important;
+  background-color: #ffffff !important;
+  color: #000000 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  border-radius: 9999px !important;
+  text-align: center !important;
+}
+
+.mac-notification-title {
+  font-family: "Default", Cantarell, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  color: #ffffff !important;
+  margin-top: 1px !important;
+  margin-bottom: 1px !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+}
+
+.mac-notification-body {
+  font-family: "Default", Cantarell, sans-serif !important;
+  font-size: 13px !important;
+  font-weight: 400 !important;
+  color: rgba(255, 255, 255, 0.80) !important;
+  line-height: 1.30 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+}
+
+.mac-notification-time {
+  font-family: "Default", Cantarell, sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  color: rgba(255, 255, 255, 0.55) !important;
+  margin-top: 1px !important;
+  margin-right: 0px !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.40) !important;
+}
+
+.mac-notification-actions-box {
+  margin-top: 4px !important;
+  margin-bottom: 2px !important;
+  spacing: 6px !important;
+  transition-duration: 150ms !important;
+}
+
+.mac-notification-action-btn {
+  min-height: 14px !important;
+  height: 16px !important;
+  padding: 1px 10px !important;
+  border-radius: 9999px !important;
+  background-color: rgba(255, 255, 255, 0.16) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15) !important;
+  color: #ffffff !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.1px !important;
+  transition-duration: 100ms;
+}
+
+.mac-notification-action-btn:hover {
+  background-color: rgba(255, 255, 255, 0.26) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+}
+
+.mac-notification-action-btn:active {
+  background-color: rgba(255, 255, 255, 0.34) !important;
+  border-color: rgba(255, 255, 255, 0.30) !important;
+  color: #ffffff !important;
+}
+
+/* adaptive topbar ink (toggled by luminance, not by theme - tahoeInk.js).
+   !important: must win over panelStyling's explicit colors. Every state
+   covered - adaptive means ALL text, no theme-driven leftovers on hover,
+   clock included. */
+#panel.tahoe-ink-light .panel-button,
+#panel.tahoe-ink-light .panel-button:hover,
+#panel.tahoe-ink-light .panel-button:active,
+#panel.tahoe-ink-light .panel-button:focus,
+#panel.tahoe-ink-light .panel-button:checked,
+#panel.tahoe-ink-light .panel-button StLabel,
+#panel.tahoe-ink-light .panel-button StIcon,
+#panel.tahoe-ink-light .panel-button .clock { color: #ffffff !important; }
+#panel.tahoe-ink-light .panel-button.clock-display:focus .clock,
+#panel.tahoe-ink-light .panel-button.clock-display:hover .clock,
+#panel.tahoe-ink-light .panel-button.clock-display:active .clock,
+#panel.tahoe-ink-light .panel-button.clock-display:checked .clock { color: #ffffff !important; }
+#panel.tahoe-ink-dark .panel-button,
+#panel.tahoe-ink-dark .panel-button:hover,
+#panel.tahoe-ink-dark .panel-button:active,
+#panel.tahoe-ink-dark .panel-button:focus,
+#panel.tahoe-ink-dark .panel-button:checked,
+#panel.tahoe-ink-dark .panel-button StLabel,
+#panel.tahoe-ink-dark .panel-button StIcon,
+#panel.tahoe-ink-dark .panel-button .clock { color: #1d1d1f !important; }
+#panel.tahoe-ink-dark .panel-button.clock-display:focus .clock,
+#panel.tahoe-ink-dark .panel-button.clock-display:hover .clock,
+#panel.tahoe-ink-dark .panel-button.clock-display:active .clock,
+#panel.tahoe-ink-dark .panel-button.clock-display:checked .clock { color: #1d1d1f !important; }
+
+/* Tahoe type: Default Display Bold for titles, Medium for subtitles */
+.tahoe-qs-title, .tahoe-qs-music-title, .tahoe-qs-card-label, .tahoe-qs-edit {
+    font-family: "Default Display";
+    font-weight: 700;
+}
+.tahoe-qs-subtitle, .tahoe-qs-music-artist {
+    font-family: "Default Display";
+    font-weight: 500;
+}
+
+/* capsule pill (Wi-Fi, Bluetooth, Airplane, Focus) — glass r32 */
+.tahoe-qs-pill {
+    background-color: transparent !important;
+    background: transparent !important;
+    border-radius: 999px;
+    padding: 8px 10px 8px 8px;
+    box-shadow: none !important;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+}
+.tahoe-qs-dark .tahoe-qs-pill,
+.tahoe-qs-inklight .tahoe-qs-pill {
+    background-color: transparent !important;
+    background: transparent !important;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    box-shadow: none !important;
+}
+.tahoe-qs-pill:hover {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+}
+.tahoe-qs-dark .tahoe-qs-pill:hover,
+.tahoe-qs-inklight .tahoe-qs-pill:hover {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+}
+.tahoe-qs-pill-circle {
+    width: 32px; height: 32px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.25);
+    margin-right: 8px;
+}
+.tahoe-qs-pill-glyph { icon-size: 16px; color: #1d1d1f; }
+/* Bluetooth rune inside circle */
+.tahoe-qs-pill-bt .tahoe-qs-pill-glyph { icon-size: 16px; }
+/* Focus shares the exact Wi-Fi pill geometry (same circle, same padding,
+   single title line, no subtitle) */
+.tahoe-qs-pill.tahoe-qs-pill-focus { }
+.tahoe-qs-pill.tahoe-qs-on .tahoe-qs-pill-circle {
+    background-color: #007aff !important;
+}
+.tahoe-qs-pill.tahoe-qs-on .tahoe-qs-pill-glyph { color: #ffffff !important; }
+.tahoe-qs-title { font-size: 0.95em; font-weight: 700; color: #1d1d1f; }
+.tahoe-qs-subtitle { font-size: 0.8em; color: rgba(0, 0, 0, 0.6); }
+/* privacy pill dot: camera green, mic orange, share blue (macW1Y) */
+.tahoe-qs-priv-green { background-color: #30d158; }
+.tahoe-qs-priv-orange { background-color: #ff9f0a; }
+.tahoe-qs-priv-blue { background-color: #0a84ff; }
+/* privacy pill is slim (lower than regular pills) */
+.tahoe-qs-pill.tahoe-qs-pill-priv {
+    background-color: transparent !important;
+    background: transparent !important;
+    padding: 4px 10px;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    box-shadow: none !important;
+}
+.tahoe-qs-dark .tahoe-qs-pill.tahoe-qs-pill-priv,
+.tahoe-qs-inklight .tahoe-qs-pill.tahoe-qs-pill-priv {
+    background-color: transparent !important;
+    background: transparent !important;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    box-shadow: none !important;
+}
+.tahoe-qs-pill-priv .tahoe-qs-pill-circle { width: 20px; height: 20px; }
+.tahoe-qs-pill-priv .tahoe-qs-pill-glyph { icon-size: 12px; }
+.tahoe-qs-pill-priv .tahoe-qs-title { font-size: 0.8em; }
+.tahoe-qs-pill-priv .tahoe-qs-privdot { margin-right: 8px; }
+
+/* circles 60x60 — glass r32 */
+.tahoe-qs-circle {
+    background-color: transparent !important;
+    background: transparent !important;
+    border-radius: 999px;
+    box-shadow: none !important;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+}
+.tahoe-qs-dark .tahoe-qs-circle,
+.tahoe-qs-inklight .tahoe-qs-circle {
+    background-color: transparent !important;
+    background: transparent !important;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    box-shadow: none !important;
+}
+.tahoe-qs-circle:hover {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+}
+.tahoe-qs-dark .tahoe-qs-circle:hover,
+.tahoe-qs-inklight .tahoe-qs-circle:hover {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+}
+.tahoe-qs-circle-icon { icon-size: 24px; color: #1d1d1f; }
+/* logout glyph is wide-short: bump it so it doesn't read small */
+.tahoe-qs-circle-logout .tahoe-qs-circle-icon { icon-size: 32px; }
+/* lock glyph: bump it too */
+.tahoe-qs-circle-lock .tahoe-qs-circle-icon { icon-size: 30px; }
+.tahoe-qs-circle.tahoe-qs-on .tahoe-qs-circle-icon { color: #0a84ff; }
+/* ON state: white wash OVER the dark glass (not instead of it) */
+/* ON state: white wash is painted in-shader (region mask), not here -
+   a CSS background would end at the actor rect and read smaller than glass */
+.tahoe-qs-circle.tahoe-qs-on {
+    background-color: transparent !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+/* music card — glass r26 */
+.tahoe-qs-music {
+    background-color: transparent !important;
+    background: transparent !important;
+    border-radius: 28px;
+    padding: 10px 8px;
+    box-shadow: none !important;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+}
+.tahoe-qs-dark .tahoe-qs-music,
+.tahoe-qs-inklight .tahoe-qs-music {
+    background-color: transparent !important;
+    background: transparent !important;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    box-shadow: none !important;
+}
+.tahoe-qs-music-box { spacing: 1px; }
+.tahoe-qs-music-art {
+    width: 46px;
+    min-width: 46px;
+    max-width: 46px;
+    height: 46px;
+    min-height: 46px;
+    max-height: 46px;
+    border-radius: 10px;
+    background-color: rgba(255, 255, 255, 0.18);
+    margin-bottom: 6px;
+}
+.tahoe-qs-music-articon { icon-size: 22px; color: rgba(0, 0, 0, 0.7); }
+.tahoe-qs-music-title { font-size: 1em; font-weight: 700; color: #1d1d1f; }
+.tahoe-qs-music-artist { font-size: 0.75em; color: rgba(0, 0, 0, 0.6); }
+.tahoe-qs-music-ctl { spacing: 3px; }
+.tahoe-qs-glyphbtn { width: 38px; height: 38px; }
+.tahoe-qs-glyphicon { icon-size: 24px; color: #1d1d1f; }
+
+/* slider cards — glass r22 matching OSD 1:1 */
+.tahoe-qs-card {
+    background-color: transparent !important;
+    background: transparent !important;
+    border-radius: 22px !important;
+    padding: 8px 14px 10px 14px;
+    spacing: 5px;
+    box-shadow: none !important;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+}
+.tahoe-qs-dark .tahoe-qs-card,
+.tahoe-qs-inklight .tahoe-qs-card {
+    background-color: transparent !important;
+    background: transparent !important;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    box-shadow: none !important;
+}
+.tahoe-qs-card-head {
+    spacing: 0;
+    margin-left: 2px;
+}
+.tahoe-qs-card-label {
+    font-family: "Default Display", default, system-ui, sans-serif, system-ui, sans-serif;
+    font-size: 0.95em;
+    font-weight: 700;
+    color: #1d1d1f;
+}
+.tahoe-qs-dark .tahoe-qs-card-label,
+.tahoe-qs-inklight .tahoe-qs-card-label,
+.tahoe-qs-dark .tahoe-osd-title,
+.tahoe-qs-inklight .tahoe-osd-title {
+    color: #ffffff;
+}
+.tahoe-qs-card-row { spacing: 10px; }
+.tahoe-qs-endicon-small { icon-size: 15px; opacity: 0.9; color: #1d1d1f; }
+.tahoe-qs-endicon { icon-size: 20px; color: #1d1d1f; }
+.tahoe-qs-dark .tahoe-osd-endicon,
+.tahoe-qs-inklight .tahoe-osd-endicon {
+    color: rgba(255, 255, 255, 0.9);
+}
+.tahoe-qs-dark .tahoe-osd-endicon-big,
+.tahoe-qs-inklight .tahoe-osd-endicon-big {
+    color: #ffffff;
+}
+.tahoe-qs-endbtn {
+    width: 22px; height: 22px;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.18);
+    padding: 0;
+    margin: 0;
+}
+.tahoe-qs-endbtn:hover {
+    background-color: rgba(255, 255, 255, 0.30);
+}
+.tahoe-qs-endbtn-icon { icon-size: 13px; color: #1d1d1f; }
+
+/* slider: macW1Y Tahoe / Sequoia OSD segmented bar */
+.tahoe-qs-slider {
+    color: #fff;
+    -slider-height: 5px;
+    -slider-background-color: transparent;
+    -slider-border-color: transparent;
+    -slider-active-background-color: transparent;
+    -slider-active-border-color: transparent;
+    -slider-border-width: 0px;
+    -slider-handle-radius: 0px;
+    -slider-handle-border-width: 0px;
+    -barlevel-height: 5px;
+    -barlevel-background-color: transparent;
+    -barlevel-active-background-color: transparent;
+    -barlevel-overdrive-color: transparent;
+    -barlevel-overdrive-border-color: transparent;
+    -barlevel-border-width: 0px;
+    height: 20px;
+    min-width: 90px;
+}
+.tahoe-qs-dark .tahoe-qs-slider {
+    -slider-background-color: transparent;
+    -barlevel-background-color: transparent;
+    -slider-active-background-color: transparent;
+    -barlevel-active-background-color: transparent;
+}
+
+/* bottom centered pill ("Edit Controls") — same geometry as privacy pill */
+.tahoe-qs-edit {
+    background-color: transparent !important;
+    background: transparent !important;
+    border-radius: 15px;
+    padding: 0 10px;
+    font-size: 0.85em;
+    font-weight: 700;
+    color: #1d1d1f;
+    box-shadow: none !important;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+}
+.tahoe-qs-dark .tahoe-qs-edit,
+.tahoe-qs-inklight .tahoe-qs-edit {
+    background-color: transparent !important;
+    background: transparent !important;
+    border: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    box-shadow: none !important;
+}
+.tahoe-qs-edit:hover {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+}
+.tahoe-qs-dark .tahoe-qs-edit:hover,
+.tahoe-qs-inklight .tahoe-qs-edit:hover {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+/* dark theme: white text and glyphs (base above is near-black) */
+/* adaptive ink: white text/glyphs when the background behind is dark
+   (toggled by luminance, not by theme - see tahoeInk.js) */
+.tahoe-qs-inklight .tahoe-qs-pill-glyph { color: #ffffff; }
+.tahoe-qs-inklight .tahoe-qs-title { color: #ffffff; }
+.tahoe-qs-inklight .tahoe-qs-subtitle { color: rgba(255, 255, 255, 0.65); }
+.tahoe-qs-inklight .tahoe-qs-circle-icon { color: #ffffff; }
+.tahoe-qs-inklight .tahoe-qs-music-articon { color: rgba(255, 255, 255, 0.9); }
+.tahoe-qs-inklight .tahoe-qs-music-title { color: #ffffff; }
+.tahoe-qs-inklight .tahoe-qs-music-artist { color: rgba(255, 255, 255, 0.65); }
+.tahoe-qs-inklight .tahoe-qs-glyphicon { color: #ffffff; }
+.tahoe-qs-inklight .tahoe-qs-card-label { color: #ffffff; }
+.tahoe-qs-inklight .tahoe-qs-endicon-small { color: #ffffff; }
+.tahoe-qs-inklight .tahoe-qs-endicon { color: #ffffff; }
+.tahoe-qs-inklight .tahoe-qs-endbtn-icon { color: #ffffff; }
+.tahoe-qs-inklight .tahoe-qs-edit { color: #ffffff; }
+
+
+/* ===================== Tahoe Edit Controls menu ===================== */
+.tahoe-qse-win {
+  background-color: rgba(242, 242, 247, 0.97);
+  border-radius: 14px;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.35), 0 2px 8px rgba(0, 0, 0, 0.18);
+  padding: 0;
+}
+.tahoe-qse-sidebar {
+  background-color: rgba(229, 229, 234, 0.95);
+  border-top-left-radius: 14px;
+  border-bottom-left-radius: 14px;
+  padding: 10px 0 10px 0;
+}
+.tahoe-qse-search-box {
+  margin: 4px 10px 8px 10px;
+  padding: 6px 8px;
+  background-color: rgba(118, 118, 128, 0.12);
+  border-radius: 8px;
+}
+.tahoe-qse-search-icon { color: #8e8e93; }
+.tahoe-qse-search-entry {
+  background-color: transparent;
+  color: #1d1d1f;
+  font-size: 13px;
+  border: none;
+  padding: 0;
+  margin-left: 6px;
+}
+.tahoe-qse-search-entry StEntry:cursor { background-color: #0a84ff; }
+.tahoe-qse-cat-row {
+  padding: 5px 10px 5px 12px;
+  border-radius: 7px;
+  margin: 0 6px;
+}
+.tahoe-qse-cat-row:hover { background-color: rgba(0, 0, 0, 0.06); }
+.tahoe-qse-cat-row.selected { background-color: rgba(0, 0, 0, 0.11); }
+.tahoe-qse-cat-sq { margin-right: 9px; }
+.tahoe-qse-cat-icon { color: #ffffff; -st-icon-shadow: none; }
+.tahoe-qse-cat-label { color: #1d1d1f; font-size: 13px; font-weight: 500; }
+
+.tahoe-qse-scroll { background-color: rgba(255, 255, 255, 0.55); }
+.tahoe-qse-content { padding: 14px 18px 14px 18px; spacing: 4px; }
+.tahoe-qse-section { spacing: 10px; margin-bottom: 16px; }
+.tahoe-qse-sect-title { color: #1d1d1f; font-size: 13px; font-weight: 700; }
+.tahoe-qse-grid { spacing: 12px; }
+.tahoe-qse-grid-row { spacing: 16px; padding-bottom: 6px; }
+.tahoe-qse-tile-wrap {
+  width: 150px;
+  spacing: 6px;
+  padding-top: 4px;
+}
+.tahoe-qse-tile-wrap:hover .tahoe-qse-tile-circle {
+  background-color: rgba(118, 118, 128, 0.28);
+}
+.tahoe-qse-tile-circle {
+  background-color: rgba(118, 118, 128, 0.16);
+  border-radius: 31px;
+}
+.tahoe-qse-tile-label {
+  color: #1d1d1f;
+  font-size: 11px;
+  text-align: center;
+}
+
+.tahoe-qse-footer {
+  background-color: rgba(242, 242, 247, 0.98);
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 14px;
+  padding: 0 16px;
+  spacing: 12px;
+}
+.tahoe-qse-hint { color: #6e6e73; font-size: 12px; }
+.tahoe-qse-done {
+  background-color: #0a84ff;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 8px;
+  padding: 6px 18px;
+  margin: 8px 0;
+}
+.tahoe-qse-done:hover { background-color: #2691ff; }
+.tahoe-qse-done:active { background-color: #0070dd; }
+
+.tahoe-qse-ghost {
+  background-color: rgba(118, 118, 128, 0.35);
+  border-radius: 31px;
+  opacity: 0.85;
+}
+
+/* ---------- CC edit mode badges (remove / resize) ---------- */
+.tahoe-qs-editbadge {
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background-color: rgba(250, 250, 252, 0.96);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+  color: #1d1d1f;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+  padding: 0;
+  z-index: 5;
+}
+.tahoe-qs-editbadge:hover { background-color: #ffffff; }
+.tahoe-qs-editbadge:active { background-color: #e5e5ea; }
+.tahoe-qs-editbadge-resize { color: #0a84ff; font-size: 15px; }
+
+/* =========================================================================
+   macW1Y Screen Recording & Screen Sharing Menubar Indicator & Menu
+   ========================================================================= */
+.mac-screencast-button {
+  padding: 0 5px;
+  border-radius: 999px;
+}
+.mac-screencast-menu {
+  min-width: 150px;
+  padding: 4px 6px;
+}
+.mac-screencast-header {
+  spacing: 8px;
+  padding: 4px 2px 8px 2px;
+}
+.mac-screencast-title-row {
+  spacing: 8px;
+}
+.mac-screencast-red-dot {
+  color: #ff3b30;
+}
+.mac-screencast-head-title {
+  font-family: "Default Display", default, system-ui, sans-serif, system-ui, sans-serif;
+  font-size: 1.05em;
+  font-weight: 700;
+  color: #ffffff;
+}
+.mac-screencast-head-timer {
+  font-family: "Default", default, system-ui, sans-serif, system-ui, sans-serif;
+  font-size: 0.9em;
+  color: #ff453a;
+  font-weight: 600;
+}
+.mac-screencast-card {
+  background-color: rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 10px 12px;
+  spacing: 6px;
+  margin: 4px 0 8px 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.mac-screencast-info-row {
+  spacing: 12px;
+}
+.mac-screencast-info-label {
+  font-size: 0.82em;
+  color: rgba(255, 255, 255, 0.65);
+}
+.mac-screencast-info-val {
+  font-size: 0.82em;
+  color: #ffffff;
+  font-weight: 500;
+}
+.mac-screencast-stop-menu-item {
+  padding: 4px 0;
+}
+.mac-screencast-stop-btn {
+  background-color: #ff3b30;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 8px 16px;
+  spacing: 8px;
+  font-weight: 600;
+  font-size: 0.9em;
+  margin: 2px 0;
+  box-shadow: 0 2px 6px rgba(255, 59, 48, 0.35);
+}
+.mac-screencast-stop-btn:hover {
+  background-color: #ff453a;
+}
+.mac-screencast-stop-btn:active {
+  background-color: #d7281f;
+}
+.mac-screencast-stop-row {
+  spacing: 8px;
+}
+.mac-screencast-stop-row StIcon {
+  color: #ffffff;
+}
+.mac-screencast-stop-row StLabel {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Tahoe Control Center Glass Submenus (macW1Y Sequoia / Tahoe style) */
+.tahoe-submenu-glass-popup,
+.tahoe-submenu-glass-popup.popup-menu-boxpointer,
+.tahoe-submenu-glass-popup .popup-menu-content {
+  background-color: transparent !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border: none !important;
+  -arrow-border-radius: 28px !important;
+  -arrow-background-color: transparent !important;
+  -arrow-border-color: transparent !important;
+  -arrow-border-width: 0px !important;
+  -arrow-rise: 0px !important;
+}
+
+.tahoe-submenu-glass-box {
+  background-color: transparent !important;
+  background: transparent !important;
+  border-radius: 28px !important;
+  border: none !important;
+  border-top: none !important;
+  border-bottom: none !important;
+  border-left: none !important;
+  border-right: none !important;
+  box-shadow: none !important;
+}
+
+.tahoe-submenu-glass-box .popup-menu-item:hover,
+.tahoe-submenu-glass-box .popup-menu-item:focus,
+.tahoe-submenu-glass-box .popup-menu-item:selected,
+.tahoe-submenu-glass-box .popup-menu-item:selected:hover,
+.tahoe-submenu-glass-box .mac-menu-item-row:hover,
+.tahoe-submenu-glass-box .mac-menu-item-row:focus,
+.tahoe-submenu-glass-box .mac-menu-item-row:selected,
+.tahoe-submenu-glass-box .mac-menu-item-row:selected:hover {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+}
+
+.tahoe-submenu-glass-box .popup-menu-item.mac-menu-item-active,
+.tahoe-submenu-glass-box .mac-menu-item-active {
+  background-color: transparent !important;
+  background: transparent !important;
+}
+
+.tahoe-qs-dark .tahoe-qs-endbtn-icon,
+.tahoe-qs-endbtn-icon {
+  color: #ffffff !important;
+}
+

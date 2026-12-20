@@ -1,0 +1,9 @@
+/* stylesheet.css — cupertino-dock-lite */
+/* Deconflicted for macW1Y: Dock shadows and styling are managed by dash2dock-motion and liquid-glass. */
+
+#dashtodockContainer.bottom #dash .dash-item-container .app-well-app.running .overview-icon,
+#dashtodockContainer.bottom.shrink #dash .dash-item-container .app-well-app.running .overview-icon,
+#dashtodockContainer.bottom #dash .dash-item-container .overview-tile.running .overview-icon,
+#dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-tile.running .overview-icon {
+  background-image: none;
+}

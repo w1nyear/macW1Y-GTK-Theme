@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.gnome.TextEditor
+Exec=/usr/local/bin/gnome-text-editor --gapplication-service

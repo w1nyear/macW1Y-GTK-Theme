@@ -1,0 +1,567 @@
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Preflight Checks (compatibility, dependencies, privileges, disk space)[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:50:Preflight Checks (compatibility, dependencies, privileges, disk space)
+Static metadata check passed for GNOME 50. Note: extension metadata alone does not guarantee runtime compatibility on your distribution.
+ [1;32m[вњ”][0m Core runtime tools present (python3, gsettings, glib-compile-schemas).
+ [1;32m[вњ”][0m Disk space check passed: 80849 MB free in /home/w1nyear.
+ [1;36m[i][0m [1mSelected system components require root (sudo) privileges.[0m
+ [1;36m[i][0m [1mDesktop Environment: GNOME detected. No desktop environment migration needed.[0m
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 1/13: Installing system dependencies[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:10:stage1
+ [1;36m[i][0m [1mDetected OS: Ubuntu 26.04.1 LTS (debian family, libdir: /usr/lib/x86_64-linux-gnu)[0m
+Get:1 http://security.ubuntu.com/ubuntu resolute-security InRelease [137 kB]
+Hit:2 http://ua.archive.ubuntu.com/ubuntu resolute InRelease
+Hit:3 http://ua.archive.ubuntu.com/ubuntu resolute-updates InRelease
+Hit:4 http://ua.archive.ubuntu.com/ubuntu resolute-backports InRelease
+Get:5 http://security.ubuntu.com/ubuntu resolute-security/main amd64 Packages [862 kB]
+Get:6 http://security.ubuntu.com/ubuntu resolute-security/main Translation-en [188 kB]
+Get:7 http://security.ubuntu.com/ubuntu resolute-security/universe amd64 Packages [627 kB]
+Get:8 http://security.ubuntu.com/ubuntu resolute-security/universe Translation-en [127 kB]
+Fetched 1942 kB in 1s (3119 kB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+gcc is already the newest version (4:15.2.0-5ubuntu1).
+make is already the newest version (4.4.1-3).
+pkg-config is already the newest version (2.5.1-4).
+libglib2.0-dev is already the newest version (2.88.0-1ubuntu0.1).
+libjson-glib-dev is already the newest version (1.10.8+ds-2).
+libjson-glib-1.0-0 is already the newest version (1.10.8+ds-2).
+libadwaita-1-dev is already the newest version (1.9.1-0ubuntu0.2).
+libgtk-4-dev is already the newest version (4.22.4+ds-0ubuntu0.2).
+libinput-tools is already the newest version (1.31.1-1ubuntu1.2).
+evemu-tools is already the newest version (2.7.0-4build2).
+gamemode is already the newest version (1.8.2-2build1).
+plymouth is already the newest version (24.004.60+git20250831.4a3c171d-0ubuntu8).
+plymouth-themes is already the newest version (24.004.60+git20250831.4a3c171d-0ubuntu8).
+grub2-common is already the newest version (2.14-2ubuntu2.1).
+os-prober is already the newest version (1.84ubuntu1).
+dconf-cli is already the newest version (0.49.0-4).
+gnome-tweaks is already the newest version (49.0-1).
+gnome-shell-extensions is already the newest version (50.0-1).
+gir1.2-adw-1 is already the newest version (1.9.1-0ubuntu0.2).
+mesa-utils is already the newest version (9.0.0-2build1).
+python3-pip is already the newest version (25.1.1+dfsg-1ubuntu2).
+python3-zeroconf is already the newest version (0.148.0-2).
+libarchive-dev is already the newest version (3.8.5-1ubuntu2.4).
+git is already the newest version (1:2.53.0-1ubuntu1.2).
+curl is already the newest version (8.18.0-1ubuntu2.8).
+meson is already the newest version (1.10.1-1ubuntu2).
+ninja-build is already the newest version (1.13.2-1).
+patch is already the newest version (2.8-2ubuntu0.26.04.2).
+gobject-introspection is already the newest version (1.86.0-6build1).
+vulkan-tools is already the newest version (1.4.341.0+dfsg1-1).
+libvulkan1 is already the newest version (1.4.341.0-1).
+icoutils is already the newest version (0.32.3-6build1).
+ffmpeg is already the newest version (7:8.0.1-3ubuntu2).
+python3-gi is already the newest version (3.56.2-1).
+python3-gi-cairo is already the newest version (3.56.2-1).
+gir1.2-gtk-4.0 is already the newest version (4.22.4+ds-0ubuntu0.2).
+libnautilus-extension-dev is already the newest version (1:50.2.2-0ubuntu0.2).
+gir1.2-dbusmenu-glib-0.4 is already the newest version (18.10.20180917~bzr492+repack1-4build1).
+gjs is already the newest version (1.88.0-1).
+gir1.2-gtk-3.0 is already the newest version (3.24.52-0ubuntu1).
+gir1.2-gnomedesktop-3.0 is already the newest version (44.5-1ubuntu1).
+gnome-shell is already the newest version (50.1-0ubuntu1.5).
+gnome-session is already the newest version (50.1-0ubuntu0.2).
+gdm3 is already the newest version (50.3-0ubuntu0.2).
+gettext is already the newest version (0.23.2-1).
+dbus-x11 is already the newest version (1.16.2-2ubuntu4.1).
+xdg-utils is already the newest version (1.2.1-2ubuntu2).
+libnotify-bin is already the newest version (0.8.8-1).
+zenity is already the newest version (4.2.1-1).
+python3-pil is already the newest version (12.1.1-2ubuntu1.6).
+Solving dependencies...
+The following packages were automatically installed and are no longer required:
+  libflashrom1 libftdi1-2 libjcat1 linux-headers-7.0.0-30
+  linux-headers-7.0.0-30-generic linux-image-unsigned-7.0.0-30-generic
+  linux-main-modules-zfs-7.0.0-30-generic linux-modules-7.0.0-30-generic
+  linux-tools-7.0.0-30 linux-tools-7.0.0-30-generic
+Use 'sudo apt autoremove' to remove them.
+0 upgraded, 0 newly installed, 0 to remove and 55 not upgraded.
+Reading package lists...
+Building dependency tree...
+Reading state information...
+ptyxis is already the newest version (50.1-1ubuntu2).
+Solving dependencies...
+The following packages were automatically installed and are no longer required:
+  libflashrom1 libftdi1-2 libjcat1 linux-headers-7.0.0-30
+  linux-headers-7.0.0-30-generic linux-image-unsigned-7.0.0-30-generic
+  linux-main-modules-zfs-7.0.0-30-generic linux-modules-7.0.0-30-generic
+  linux-tools-7.0.0-30 linux-tools-7.0.0-30-generic
+Use 'sudo apt autoremove' to remove them.
+0 upgraded, 0 newly installed, 0 to remove and 55 not upgraded.
+Reading package lists...
+Building dependency tree...
+Reading state information...
+fastfetch is already the newest version (2.57.1+dfsg-1ubuntu1).
+Solving dependencies...
+The following packages were automatically installed and are no longer required:
+  libflashrom1 libftdi1-2 libjcat1 linux-headers-7.0.0-30
+  linux-headers-7.0.0-30-generic linux-image-unsigned-7.0.0-30-generic
+  linux-main-modules-zfs-7.0.0-30-generic linux-modules-7.0.0-30-generic
+  linux-tools-7.0.0-30 linux-tools-7.0.0-30-generic
+Use 'sudo apt autoremove' to remove them.
+0 upgraded, 0 newly installed, 0 to remove and 55 not upgraded.
+Обов’язкові залежності встановлено.
+ [1;36m[i][0m [1mBuilding and installing gnome-rounded-blur library for hardware-accelerated rounded blur...[0m
+The Meson build system
+Version: 1.10.1
+Source dir: /tmp/gnome-rounded-blur.h1Gvwa
+Build dir: /tmp/gnome-rounded-blur.h1Gvwa/build
+Build type: native build
+Project name: gnome-rounded-blur
+Project version: 1.0.2
+C compiler for the host machine: cc (gcc 15.2.0 "cc (Ubuntu 15.2.0-16ubuntu1) 15.2.0")
+C linker for the host machine: cc ld.bfd 2.46
+Host machine cpu family: x86_64
+Host machine cpu: x86_64
+Program pkg-config found: YES (/usr/bin/pkg-config)
+
+meson.build:36:2: ERROR: Problem encountered: No libmutter-*.pc found, is mutter installed with its development files?
+
+A full log can be found at /tmp/gnome-rounded-blur.h1Gvwa/build/meson-logs/meson-log.txt
+
+ERROR: Current directory is not a meson build directory: `/tmp/gnome-rounded-blur.h1Gvwa/build`.
+Please specify a valid build dir or change the working directory to it.
+It is also possible that the build directory was generated with an old
+meson version. Please regenerate it in this case.
+ [1;32m[вњ”][0m gnome-rounded-blur library installed successfully!
+Static metadata check passed for GNOME 50. Note: extension metadata alone does not guarantee runtime compatibility on your distribution.
+/mnt/hgfs/macW1Y-0.8/src/mac_terminal.c: In function ‘apply_mac_terminal_styling’:
+/mnt/hgfs/macW1Y-0.8/src/mac_terminal.c:513:17: warning: ‘gdk_texture_new_for_pixbuf’ is deprecated [-Wdeprecated-declarations]
+  513 |                 GdkTexture *tex = gdk_texture_new_for_pixbuf(pb);
+      |                 ^~~~~~~~~~
+In file included from /usr/include/gtk-4.0/gdk/gdkdmabuftexture.h:26,
+                 from /usr/include/gtk-4.0/gdk/gdk.h:48,
+                 from /usr/include/gtk-4.0/gtk/gtk.h:30,
+                 from /mnt/hgfs/macW1Y-0.8/src/mac_terminal.c:9:
+/usr/include/gtk-4.0/gdk/gdktexture.h:66:25: note: declared here
+   66 | GdkTexture *            gdk_texture_new_for_pixbuf             (GdkPixbuf       *pixbuf);
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 2/13: Installing Default typography and Open Runde fonts[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:20:stage2
+ [1;32m[вњ”][0m Default typography deployed and font cache updated successfully!
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 3/13: Installing macW1Y themes (GTK3, GTK4, Shell)[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:35:stage3
+ [1;32m[вњ”][0m Themes copied to ~/.themes/ and /usr/share/themes/
+===================================================================
+       macW1Y 0.8.1 — Master UI Theme Compiler (mac-build-theme)     
+===================================================================
+✓ Loaded SSOT tokens from config/macw1y-tokens.json
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/gtk-4.0/macw1y-tokens.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/gtk-4.0/macw1y-components.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/gtk-3.0/macw1y-tokens.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/gtk-3.0/macw1y-components.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Dark/gtk-4.0/macw1y-tokens.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Dark/gtk-4.0/macw1y-components.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Dark/gtk-3.0/macw1y-tokens.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Dark/gtk-3.0/macw1y-components.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Light/gtk-4.0/macw1y-tokens.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Light/gtk-4.0/macw1y-components.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Light/gtk-3.0/macw1y-tokens.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Light/gtk-3.0/macw1y-components.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Dark-solid/gtk-4.0/macw1y-tokens.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Dark-solid/gtk-4.0/macw1y-components.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Dark-solid/gtk-3.0/macw1y-tokens.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Dark-solid/gtk-3.0/macw1y-components.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Light-solid/gtk-4.0/macw1y-tokens.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Light-solid/gtk-4.0/macw1y-components.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Light-solid/gtk-3.0/macw1y-tokens.css
+  ✓ Written: /mnt/hgfs/macW1Y-0.8/macW1Y-Light-solid/gtk-3.0/macw1y-components.css
+  ✓ Configured SSOT imports in /mnt/hgfs/macW1Y-0.8/gtk-4.0/gtk.css
+Traceback (most recent call last):
+  File "/mnt/hgfs/macW1Y-0.8/bin/mac-build-theme", line 4346, in <module>
+    build_all()
+    ~~~~~~~~~^^
+  File "/mnt/hgfs/macW1Y-0.8/bin/mac-build-theme", line 4271, in build_all
+    place_master_imports(os.path.join(REPO_DIR, "gtk-4.0/gtk-Dark.css"))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/hgfs/macW1Y-0.8/bin/mac-build-theme", line 4217, in place_master_imports
+    with open(file_path, "r", encoding="utf-8") as f:
+         ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 5] Input/output error: '/mnt/hgfs/macW1Y-0.8/gtk-4.0/gtk-Dark.css'
+   [1;36m[~] Updated file:[0m /home/w1nyear/.config/gtk-4.0/gtk.css
+ [1;36m[i][0m [1mInstalling macW1Y Nautilus Finder Sidebar and extensions...[0m
+Set mac-app-launcher.desktop as the default for application/x-desktop
+Set wine.desktop as the default for application/x-ms-dos-executable
+Set wine.desktop as the default for application/x-msdownload
+Set wine.desktop as the default for application/x-msi
+Set wine.desktop as the default for application/x-bat
+Set wine.desktop as the default for application/vnd.microsoft.portable-executable
+ [1;32m[вњ”][0m UI themes activated successfully!
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 4/13: Installing macW1Y and Control Center icons[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:45:stage4
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/actions@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/animations@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/categories@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/devices@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/emblems@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/emotes@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/mimes@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/places@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/preferences@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/status@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/AirVPN.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Alacritty-simple.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Alacritty.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Anydesk.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Babe.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Cemu.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/DBeaver.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Dictionary.app.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Dictionary.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/DictionaryReader.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Dropbox.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Etermutilities-terminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/JMeter.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/LinSSID.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Mindustry.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Mt.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Musescore.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Nextcloud.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Notion.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/PlayOnLinux.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Terminal-tango.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Terminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Thunar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Todoist.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Tweetdeck-tweetdeck.twitter.com.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Tweetdeck.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/VBox.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/Ventoy.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/XMind.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/angular-console.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/appimagekit-mscore-portable.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/appointment.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/artha.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/aterm.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/bash.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/brave-bgjohebimpjdhhocbknplfelpmdhifhd-Default.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/brave-cnmnfnkedfekfidgojcdmndbcipagogc-Default.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/brave-hbdpomandigafcibbmofojjchbcdagbl-Default.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/btrbkgui.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/caja-dropbox.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/calendar-red-31.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/calendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/california.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/calindori.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/chrome-bgjohebimpjdhhocbknplfelpmdhifhd-Default.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/chrome-cnmnfnkedfekfidgojcdmndbcipagogc-Default.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/chrome-hbdpomandigafcibbmofojjchbcdagbl-Default.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/chrome-ioekoebejdcmnlefjiknokhhafglcjdl-Default.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/chrome-kogcfmeennoidocadkgjhnbancebmlbf-Default.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.alacritty.Alacritty.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.anydesk.Anydesk.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.deepin.Calendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.dropbox.Client.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.fyralabs.Accelerator.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.fyralabs.Fermion.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.github.Anuken.Mindustry.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.github.lainsce.palaura.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.gitlab.miridyan.Mt.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.koldbyte.kde.termoid.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.nextcloud.desktopclient.nextcloud.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.playonlinux.PlayOnLinux4.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.raggesilver.BlackBox.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.todoist.Todoist.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/com.vicr123.theterminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/coypu.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/cr3.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/crqt.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/date.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/dates.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/dayfolder.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/dbeaver-ce.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/dbeaver-ee.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/dde-calendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/deepin-calendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/deepin-terminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/dict.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/evolution-calendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/filled-xterm_32x32.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/filled-xterm_48x48.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/foot.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/funterm.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/gksu-debian.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/gnome-console.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/gnome-eterm.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/gnome-mime-text-x-vcalendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/gnome-term.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/gnome-terminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/gnome-xterm.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/goa-account-todoist.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/goldendict.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/gtkterm.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/hotwire.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/hterm.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/info.cemu.Cemu.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/io.dbeaver.DBeaverCommunity.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/io.elementary.calendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/io.elementary.terminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/io.github.gnome_terminator.terminator.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/io.github.lainsce.Palaura.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/io.github.xiayifang.goldendict_ng.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/io.gitlab.coolreader_ng.crqt-ng.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/kconsole.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/kdepim-dropbox.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/kfilebox.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/konsole-linux32.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/konsole.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/konsole_tux.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/konsolekalendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/kterm.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/luckyBackup.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/lutris_mindustry.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/lxterminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/maui-station.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/mini.xterm_32x32.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/mini.xterm_48x48.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/mscore-portable.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/mscore.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/mscore3.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/multilingual-terminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/net.sourceforge.artha.Artha.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/net.tenshu.Terminator2.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/net.xmind.XMind.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/net.xmind.XMind8.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/net.xmind.ZEN.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/notion-app-enhanced.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/nxterm.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/office-calendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/office-date.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/openterm.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.apache.jmeter.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.codeberg.dnkl.foot.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.deepin.flatdeb.deepin-calendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.gnome.Console.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.gnome.Prompt.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.gnome.Terminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.gnome.calendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.gnome.zbrown.KingsCross.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.gnome_terminator.Terminator2.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.goldendict.GoldenDict.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.goldendict.desktop.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.kde.babe.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.kde.calindori.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.kde.contrib.dayofmonth.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.kde.contrib.dayofweek.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.kde.konsole.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.kde.korganizer.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.kde.mobile.calindori.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.kde.phone.calindori.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.kde.plasma.calendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.kde.plasma.date.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.kde.plasma.eventcalendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.kde.plasma.konsoleprofiles.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.kde.qmlkonsole.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.kde.station.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.musescore.MuseScore.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.nextcloud.Nextcloud.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.phoenicis.playonlinux.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.xfce.terminal-settings.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.xfce.terminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.xfce.terminalemulator.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/org.xfce.thunar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/palaura.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/phoenicis.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/playonlinux32.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/playonlinux4.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/preferences-calendar-and-tasks.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/qterminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/roxterm-gtk3.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/roxterm.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/solstice-microsoft-outlook-calendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/starcal2.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/stardict_16x16.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/stardict_32x32.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/station.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/steam_icon_1127400.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/stock_calendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/system-config-date.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/terminator-128.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/terminator.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/terminology.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/terra.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/theterminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/thunar-filemanager.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/tild.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/tilda.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/utilities-dictionary.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/utilities-terminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/utilities_terminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/vala-terminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/vcalendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/ventoygui.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/virtualbox-bin.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/x-terminal-emulator.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/xconsole.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/xfcalendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/xfce-dict.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/xfce-terminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/xfce4-terminal.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/ximian-evolution-calendar.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/xterm_32x32.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/xterm_48x48.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/apps/scalable/xterminator.svg": Input/output error (5)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/00000000000000020006000e7e9ffc3f": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/00008160000006810000408080010102": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/03b6e0fcb3499374a867c041f52298f0": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/08e8e1c95fe2fc01f976f1e063a24ccd": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/1081e37283d90000800003c07f3ef6bf": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/3085a0e285430894940527032f8b26df": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/3ecb610c1bf2410f44200f48c40d3599": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/4498f0e0c1937ffe01fd06f973665830": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/5c6cd98b3f3ebcb1f9c7f1c204630408": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/6407b0e94181790501fd1e167b474872": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/640fb0e74195791501fd1ed57b41487f": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/9081237383d90e509aa00f00170e968f": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/9d800788f1b08800ae810202380a0822": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/a2a266d0498c3104214a47bd64ab0fc8": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/arrow": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/b66166c04f8c3109214a4fbd64a50fc8": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/circle": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/closedhand": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/cross": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/crossed_circle": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/d9ce0ab605698f320427677b458ad60b": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/dnd-copy": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/dnd-none": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/e-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/e29285e634086352946a0e7090d73106": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/ew-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/fcf21c00b30f7e3f83fe0dfd12e71cff": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/forbidden": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/grab": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/grabbing": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/h_double_arrow": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/half-busy": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/hand1": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/hand2": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/ibeam": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/left_ptr": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/left_ptr_help": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/left_ptr_watch": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/link": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/move": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/n-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/ne-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/nesw-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/ns-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/nw-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/nwse-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/plus": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/pointing_hand": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/question_arrow": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/s-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/sb_h_double_arrow": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/sb_v_double_arrow": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/se-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/size-bdiag": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/size-fdiag": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/size-hor": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/size-ver": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/size_all": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/split_h": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/split_v": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/sw-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/tcross": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/top_left_arrow": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/v_double_arrow": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/w-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/watch": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/whats_this": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/xterm": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/00000000000000020006000e7e9ffc3f": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/00008160000006810000408080010102": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/03b6e0fcb3499374a867c041f52298f0": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/08e8e1c95fe2fc01f976f1e063a24ccd": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/1081e37283d90000800003c07f3ef6bf": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/3085a0e285430894940527032f8b26df": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/3ecb610c1bf2410f44200f48c40d3599": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/4498f0e0c1937ffe01fd06f973665830": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/5c6cd98b3f3ebcb1f9c7f1c204630408": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/6407b0e94181790501fd1e167b474872": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/640fb0e74195791501fd1ed57b41487f": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/9081237383d90e509aa00f00170e968f": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/9d800788f1b08800ae810202380a0822": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/a2a266d0498c3104214a47bd64ab0fc8": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/arrow": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/b66166c04f8c3109214a4fbd64a50fc8": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/circle": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/closedhand": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/cross": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/crossed_circle": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/d9ce0ab605698f320427677b458ad60b": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/dnd-copy": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/dnd-none": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/e-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/e29285e634086352946a0e7090d73106": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/ew-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/fcf21c00b30f7e3f83fe0dfd12e71cff": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/forbidden": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/grab": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/grabbing": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/h_double_arrow": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/half-busy": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/hand1": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/hand2": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/ibeam": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/left_ptr": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/left_ptr_help": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/left_ptr_watch": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/link": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/move": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/n-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/ne-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/nesw-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/ns-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/nw-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/nwse-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/plus": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/pointing_hand": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/question_arrow": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/s-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/sb_h_double_arrow": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/sb_v_double_arrow": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/se-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/size-bdiag": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/size-fdiag": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/size-hor": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/size-ver": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/size_all": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/split_h": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/split_v": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/sw-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/tcross": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/top_left_arrow": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/v_double_arrow": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/w-resize": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/watch": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/whats_this": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y/cursors_scalable/scalable/xterm": Permission denied (13)
+rsync error: some files/attrs were not transferred (see previous errors) (code 23) at main.c(1416) [sender=3.5.2]
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y-dark/actions@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y-dark/apps@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y-dark/categories@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y-dark/devices@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y-dark/emblems@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y-dark/mimes@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y-dark/places@2x": Permission denied (13)
+rsync: [sender] send_files failed to open "/mnt/hgfs/macW1Y-0.8/icons/macW1Y-dark/status@2x": Permission denied (13)

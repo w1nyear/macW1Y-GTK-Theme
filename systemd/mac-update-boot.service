@@ -1,0 +1,14 @@
+[Unit]
+Description=macW1Y Silent Update Installer on Boot (Plymouth)
+ConditionPathExists=/var/lib/macw1y/pending-update.json
+DefaultDependencies=no
+After=local-fs.target systemd-udevd.service plymouth-start.service
+Before=display-manager.service gdm.service gdm3.service plymouth-quit.service plymouth-quit-wait.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/mac-update-checker --boot-apply
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=macW1Y Clear Boot Splash Framebuffer After GDM Start
+After=gdm.service plymouth-quit.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/bin/sleep 2
+ExecStart=/bin/sh -c 'printf "\033[2J\033[H\033[?25l" > /dev/tty1 2>/dev/null || true; if [ -e /dev/fb0 ]; then head -c 67108864 /dev/zero > /dev/fb0 2>/dev/null || true; fi'
+
+[Install]
+WantedBy=graphical.target

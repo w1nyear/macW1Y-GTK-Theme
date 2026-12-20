@@ -1,0 +1,564 @@
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Preflight Checks (compatibility, dependencies, privileges, disk space)[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:50:Preflight Checks (compatibility, dependencies, privileges, disk space)
+Static metadata check passed for GNOME 50. Note: extension metadata alone does not guarantee runtime compatibility on your distribution.
+ [1;32m[вњ”][0m Core runtime tools present (python3, gsettings, glib-compile-schemas).
+ [1;32m[вњ”][0m Disk space check passed: 81192 MB free in /home/w1nyear.
+ [1;36m[i][0m [1mSelected system components require root (sudo) privileges.[0m
+ [1;36m[i][0m [1mDesktop Environment: GNOME detected. No desktop environment migration needed.[0m
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 1/13: Installing system dependencies[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:10:stage1
+ [1;36m[i][0m [1mDetected OS: Ubuntu 26.04.1 LTS (debian family, libdir: /usr/lib/x86_64-linux-gnu)[0m
+Hit:1 http://ua.archive.ubuntu.com/ubuntu resolute InRelease
+Hit:2 http://ua.archive.ubuntu.com/ubuntu resolute-updates InRelease
+Hit:3 http://ua.archive.ubuntu.com/ubuntu resolute-backports InRelease
+Hit:4 http://security.ubuntu.com/ubuntu resolute-security InRelease
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+gcc is already the newest version (4:15.2.0-5ubuntu1).
+make is already the newest version (4.4.1-3).
+pkg-config is already the newest version (2.5.1-4).
+libglib2.0-dev is already the newest version (2.88.0-1ubuntu0.1).
+libjson-glib-dev is already the newest version (1.10.8+ds-2).
+libjson-glib-1.0-0 is already the newest version (1.10.8+ds-2).
+libadwaita-1-dev is already the newest version (1.9.1-0ubuntu0.2).
+libgtk-4-dev is already the newest version (4.22.4+ds-0ubuntu0.2).
+libinput-tools is already the newest version (1.31.1-1ubuntu1.2).
+evemu-tools is already the newest version (2.7.0-4build2).
+gamemode is already the newest version (1.8.2-2build1).
+plymouth is already the newest version (24.004.60+git20250831.4a3c171d-0ubuntu8).
+plymouth-themes is already the newest version (24.004.60+git20250831.4a3c171d-0ubuntu8).
+grub2-common is already the newest version (2.14-2ubuntu2.1).
+os-prober is already the newest version (1.84ubuntu1).
+dconf-cli is already the newest version (0.49.0-4).
+gnome-tweaks is already the newest version (49.0-1).
+gnome-shell-extensions is already the newest version (50.0-1).
+gir1.2-adw-1 is already the newest version (1.9.1-0ubuntu0.2).
+mesa-utils is already the newest version (9.0.0-2build1).
+python3-pip is already the newest version (25.1.1+dfsg-1ubuntu2).
+python3-zeroconf is already the newest version (0.148.0-2).
+libarchive-dev is already the newest version (3.8.5-1ubuntu2.4).
+git is already the newest version (1:2.53.0-1ubuntu1.2).
+curl is already the newest version (8.18.0-1ubuntu2.8).
+meson is already the newest version (1.10.1-1ubuntu2).
+ninja-build is already the newest version (1.13.2-1).
+patch is already the newest version (2.8-2ubuntu0.26.04.2).
+gobject-introspection is already the newest version (1.86.0-6build1).
+vulkan-tools is already the newest version (1.4.341.0+dfsg1-1).
+libvulkan1 is already the newest version (1.4.341.0-1).
+icoutils is already the newest version (0.32.3-6build1).
+ffmpeg is already the newest version (7:8.0.1-3ubuntu2).
+python3-gi is already the newest version (3.56.2-1).
+python3-gi-cairo is already the newest version (3.56.2-1).
+gir1.2-gtk-4.0 is already the newest version (4.22.4+ds-0ubuntu0.2).
+libnautilus-extension-dev is already the newest version (1:50.2.2-0ubuntu0.2).
+gir1.2-dbusmenu-glib-0.4 is already the newest version (18.10.20180917~bzr492+repack1-4build1).
+gjs is already the newest version (1.88.0-1).
+gir1.2-gtk-3.0 is already the newest version (3.24.52-0ubuntu1).
+gir1.2-gnomedesktop-3.0 is already the newest version (44.5-1ubuntu1).
+gnome-shell is already the newest version (50.1-0ubuntu1.5).
+gnome-session is already the newest version (50.1-0ubuntu0.2).
+gdm3 is already the newest version (50.3-0ubuntu0.2).
+gettext is already the newest version (0.23.2-1).
+dbus-x11 is already the newest version (1.16.2-2ubuntu4.1).
+xdg-utils is already the newest version (1.2.1-2ubuntu2).
+libnotify-bin is already the newest version (0.8.8-1).
+zenity is already the newest version (4.2.1-1).
+python3-pil is already the newest version (12.1.1-2ubuntu1.6).
+Solving dependencies...
+The following packages were automatically installed and are no longer required:
+  libflashrom1 libftdi1-2 libjcat1
+Use 'sudo apt autoremove' to remove them.
+0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.
+Reading package lists...
+Building dependency tree...
+Reading state information...
+ptyxis is already the newest version (50.1-1ubuntu2).
+Solving dependencies...
+The following packages were automatically installed and are no longer required:
+  libflashrom1 libftdi1-2 libjcat1
+Use 'sudo apt autoremove' to remove them.
+0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.
+Reading package lists...
+Building dependency tree...
+Reading state information...
+fastfetch is already the newest version (2.57.1+dfsg-1ubuntu1).
+Solving dependencies...
+The following packages were automatically installed and are no longer required:
+  libflashrom1 libftdi1-2 libjcat1
+Use 'sudo apt autoremove' to remove them.
+0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.
+Обов’язкові залежності встановлено.
+ [1;36m[i][0m [1mBuilding and installing gnome-rounded-blur library for hardware-accelerated rounded blur...[0m
+Static metadata check passed for GNOME 50. Note: extension metadata alone does not guarantee runtime compatibility on your distribution.
+/mnt/share/macW1Y-0.8/src/mac_terminal.c: In function ‘apply_mac_terminal_styling’:
+/mnt/share/macW1Y-0.8/src/mac_terminal.c:513:17: warning: ‘gdk_texture_new_for_pixbuf’ is deprecated [-Wdeprecated-declarations]
+  513 |                 GdkTexture *tex = gdk_texture_new_for_pixbuf(pb);
+      |                 ^~~~~~~~~~
+In file included from /usr/include/gtk-4.0/gdk/gdkdmabuftexture.h:26,
+                 from /usr/include/gtk-4.0/gdk/gdk.h:48,
+                 from /usr/include/gtk-4.0/gtk/gtk.h:30,
+                 from /mnt/share/macW1Y-0.8/src/mac_terminal.c:9:
+/usr/include/gtk-4.0/gdk/gdktexture.h:66:25: note: declared here
+   66 | GdkTexture *            gdk_texture_new_for_pixbuf             (GdkPixbuf       *pixbuf);
+      |                         ^~~~~~~~~~~~~~~~~~~~~~~~~~
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 2/13: Installing Default typography and Open Runde fonts[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:20:stage2
+ [1;32m[вњ”][0m Default typography deployed and font cache updated successfully!
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 3/13: Installing macW1Y themes (GTK3, GTK4, Shell)[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:35:stage3
+ [1;32m[вњ”][0m Themes copied to ~/.themes/ and /usr/share/themes/
+===================================================================
+       macW1Y 0.8.1 — Master UI Theme Compiler (mac-build-theme)     
+===================================================================
+✓ Loaded SSOT tokens from config/macw1y-tokens.json
+  ✓ Written: /mnt/share/macW1Y-0.8/gtk-4.0/macw1y-tokens.css
+  ✓ Written: /mnt/share/macW1Y-0.8/gtk-4.0/macw1y-components.css
+  ✓ Written: /mnt/share/macW1Y-0.8/gtk-3.0/macw1y-tokens.css
+  ✓ Written: /mnt/share/macW1Y-0.8/gtk-3.0/macw1y-components.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Dark/gtk-4.0/macw1y-tokens.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Dark/gtk-4.0/macw1y-components.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Dark/gtk-3.0/macw1y-tokens.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Dark/gtk-3.0/macw1y-components.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Light/gtk-4.0/macw1y-tokens.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Light/gtk-4.0/macw1y-components.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Light/gtk-3.0/macw1y-tokens.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Light/gtk-3.0/macw1y-components.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Dark-solid/gtk-4.0/macw1y-tokens.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Dark-solid/gtk-4.0/macw1y-components.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Dark-solid/gtk-3.0/macw1y-tokens.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Dark-solid/gtk-3.0/macw1y-components.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Light-solid/gtk-4.0/macw1y-tokens.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Light-solid/gtk-4.0/macw1y-components.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Light-solid/gtk-3.0/macw1y-tokens.css
+  ✓ Written: /mnt/share/macW1Y-0.8/macW1Y-Light-solid/gtk-3.0/macw1y-components.css
+  ✓ Configured SSOT imports in /mnt/share/macW1Y-0.8/gtk-4.0/gtk.css
+Traceback (most recent call last):
+  File "/mnt/share/macW1Y-0.8/bin/mac-build-theme", line 4346, in <module>
+    build_all()
+    ~~~~~~~~~^^
+  File "/mnt/share/macW1Y-0.8/bin/mac-build-theme", line 4271, in build_all
+    place_master_imports(os.path.join(REPO_DIR, "gtk-4.0/gtk-Dark.css"))
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/share/macW1Y-0.8/bin/mac-build-theme", line 4217, in place_master_imports
+    with open(file_path, "r", encoding="utf-8") as f:
+         ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 5] Input/output error: '/mnt/share/macW1Y-0.8/gtk-4.0/gtk-Dark.css'
+   [1;36m[~] Updated file:[0m /home/w1nyear/.config/gtk-4.0/gtk.css
+ [1;36m[i][0m [1mInstalling macW1Y Nautilus Finder Sidebar and extensions...[0m
+Set mac-app-launcher.desktop as the default for application/x-desktop
+Set wine.desktop as the default for application/x-ms-dos-executable
+Set wine.desktop as the default for application/x-msdownload
+Set wine.desktop as the default for application/x-msi
+Set wine.desktop as the default for application/x-bat
+Set wine.desktop as the default for application/vnd.microsoft.portable-executable
+ [1;32m[вњ”][0m UI themes activated successfully!
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 4/13: Installing macW1Y and Control Center icons[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:45:stage4
+ [1;32m[вњ”][0m macW1Y icon theme activated!
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 5/13: Installing macW1Y sound theme[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:55:stage5
+ [1;32m[вњ”][0m macW1Y sound theme installed and activated successfully!
+ [1;32m[вњ”][0m macW1Y startup chime autostart entry added!
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 6/13: Installing original macW1Y wallpaper and Live Wallpaper assets[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:65:stage6
+ [1;32m[вњ”][0m Wallpaper installed and activated successfully!
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 7/13: Installing and configuring GNOME Shell extensions[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:75:stage7
+ [1;36m[i][0m [1mInstalling extension: Rounded_Corners@lennart-k[0m
+ [1;36m[i][0m [1mInstalling extension: appmenu@ChathurangaBW.github.io[0m
+ [1;36m[i][0m [1mInstalling extension: blur-my-shell@aunetx[0m
+ [1;36m[i][0m [1mInstalling extension: compiz-alike-magic-lamp-effect@hermes83.github.com[0m
+ [1;36m[i][0m [1mInstalling extension: cupertino-dock-lite@rinzler69-wastaken.github.com[0m
+ [1;36m[i][0m [1mInstalling extension: custom-command-toggle@storageb.github.com[0m
+ [1;36m[i][0m [1mInstalling extension: dash-to-dock@micxgx.gmail.com[0m
+ [1;36m[i][0m [1mInstalling extension: dash2dock-motion@unmade.space[0m
+ [1;36m[i][0m [1mInstalling extension: desktop-widgets@r3nhick[0m
+ [1;36m[i][0m [1mInstalling extension: ding@rastersoft.com[0m
+ [1;36m[i][0m [1mInstalling extension: display-brightness-ddcutil@themightydeity.github.com[0m
+ [1;36m[i][0m [1mInstalling extension: eval-helper@mactheme[0m
+ [1;36m[i][0m [1mInstalling extension: kiwi@kemma[0m
+ [1;36m[i][0m [1mInstalling extension: liquid-glass@thinkingcoding1231.gmail.com[0m
+ [1;36m[i][0m [1mInstalling extension: macw1y-touchpad-gestures@mactheme[0m
+ [1;36m[i][0m [1mInstalling extension: quick-settings-scroll@diskmth.fr[0m
+ [1;36m[i][0m [1mInstalling extension: run-cmd@custom.extension[0m
+ [1;36m[i][0m [1mInstalling extension: stage-manager@gnome-stage-manager[0m
+ [1;36m[i][0m [1mInstalling extension: top-bar-organizer@julian.gse.jsts.xyz[0m
+ [1;36m[i][0m [1mInstalling extension: ubuntu-appindicators@ubuntu.com[0m
+ [1;36m[i][0m [1mInstalling extension: ubuntu-dock@ubuntu.com[0m
+ [1;36m[i][0m [1mInstalling extension: user-theme@gnome-shell-extensions.gcampax.github.com[0m
+ [1;36m[i][0m [1mInstalling extension: volume-percentage-quick-settings@imdarktom[0m
+ [1;36m[i][0m [1mInstalling extension: wack-lockscreen-clock@rinzler69-wastaken.github.com[0m
+ [1;36m[i][0m [1mInstalling extension: wifi-hotspot-quick-settings@aryan10.github.io[0m
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/LICENSE
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/crossSessionManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/extension.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/metadata.json
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/org.gnome.shell.extensions.wack-lockscreen-clock.gschema.xml
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/passwordField.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/prefs.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/stylesheet.css
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/ar/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/da/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/de/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/el/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/es/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/fi/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/fr/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/he/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/hi/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/id/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/it/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/ja/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/ko/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/nl/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/no/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/pl/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/pt/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/ru/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/sv/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/th/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/tr/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/vi/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/locale/zh/LC_MESSAGES/wack-lockscreen-clock@rinzler69-wastaken.github.com.mo
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro/gdm.css
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro/gdmAnimationController.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro/gdmAvatarManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro/gdmClockManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro/gdmGlassClock.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro/gdmMessageManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro/gdmPowerButtons.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro/gdmPromptStyling.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro/gdmThemePipeline.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro/gdmUserListManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro/gdmUtils.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro/gdmWallpaperManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/pro/pro.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/schemas/gschemas.compiled
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/schemas/org.gnome.shell.extensions.wack-lockscreen-clock.gschema.xml
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/actors.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/animation.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/applicationManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/blurMyShell.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/contrastSampler.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/diagnostics.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/dockManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/imaging.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/launcherManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/logger.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/notificationManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/osdManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/panelMenuManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/quickSettingsManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/quickSettingsToggles.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/shellVersion.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/topBarManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/uiManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/windowListService.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/desktop/clock.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/desktop/desktopLayer.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/desktop/fonts.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/desktop/glassText.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/desktop/placement.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/desktop/widgets.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/iconStyle/iconAnalysis.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/iconStyle/iconStyler.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/iconStyle/styleColors.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/iconStyle/styleMap.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/rendering/backdropGlass.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/rendering/glassRenderer.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/rendering/pipelines.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/workers/digitsWorker.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/workers/iconWorker.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/dist/workers/workerProcess.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/Antonio-Bold.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/Antonio-Light.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/Antonio-OFL.txt
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/Antonio-Regular.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/Antonio-SemiBold.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/BarlowCondensed-Bold.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/BarlowCondensed-Light.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/BarlowCondensed-OFL.txt
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/BarlowCondensed-Regular.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/BarlowCondensed-SemiBold.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/SairaExtraCondensed-Bold.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/SairaExtraCondensed-Light.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/SairaExtraCondensed-OFL.txt
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/SairaExtraCondensed-Regular.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/SairaExtraCondensed-SemiBold.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/SofiaSansExtraCondensed-Bold.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/SofiaSansExtraCondensed-Light.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/SofiaSansExtraCondensed-OFL.txt
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/SofiaSansExtraCondensed-Regular.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/fonts/SofiaSansExtraCondensed-SemiBold.ttf
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/schemas/gschemas.compiled
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/schemas/org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com.gschema.xml
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/shaders/downsample.frag
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/shaders/glass.frag
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/shaders/icon-style.frag
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/glass/shaders/upsample.frag
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/alphaCache.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/alphaManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/anims.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/avatarManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/cacheIdentity.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/clockLayoutManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/colorUtils.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/constants.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/cupertinoPrompt.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/cupertinoPromptManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/curtainManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/layoutManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/lockscreenMenuBar.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/lockscreenMessageManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/mainUtils.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/notificationManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/passwordField.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/promptStyling.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/themeManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/unblank.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/unlockDialogController.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/wackClock.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/wallpaperManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/wallpaperSampler.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/main/wallpaperUtils.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/prefs/configPage.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/prefs/homePage.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/prefs/prefsUtils.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/prefs/groups/displayPowerGroup.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/prefs/groups/extrasGroup.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/prefs/groups/generalGroup.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/prefs/groups/modeGroup.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/pro/gdm.css
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/pro/gdmAnimationController.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/pro/gdmAvatarManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/pro/gdmClockManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/pro/gdmGlassClock.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/pro/gdmMessageManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/pro/gdmPowerButtons.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/pro/gdmPromptStyling.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/pro/gdmThemePipeline.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/pro/gdmUserListManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/pro/gdmUtils.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/pro/gdmWallpaperManager.js
+   [1;32m[+] Added new file:[0m /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/src/pro/pro.js
+ [1;36m[i][0m [1mInstalling wack-lockscreen-clock for GDM lock screen...[0m
+ [1;36m[i][0m [1mSyncing DING system extension for Ubuntu/session-mode compatibility...[0m
+ [1;36m[i][0m [1mImporting Dconf configurations...[0m
+mac-sanitize-favorites: Updating favorite-apps from 12 to 7 items:
+  Old: ['org.gnome.Nautilus.desktop', 'launchpad.desktop', 'google-chrome.desktop', 'antigravity_antigravity.desktop', 'chatgpt.desktop', 'org.gnome.Ptyxis.desktop', 'telegram-desktop_telegram-desktop.desktop', 'steam_steam.desktop', 'org.gnome.Boxes.desktop', 'spotify_spotify.desktop', 'discord.desktop', 'org.gnome.Settings.desktop']
+  New: ['org.gnome.Nautilus.desktop', 'launchpad.desktop', 'org.gnome.Ptyxis.desktop', 'firefox_firefox.desktop', 'snap-store_snap-store.desktop', 'org.gnome.Yelp.desktop', 'org.gnome.Settings.desktop']
+ [1;36m[i][0m [1mEnabling extensions in GNOME Shell...[0m
+ [1;32m[вњ”][0m GNOME Shell extensions configured successfully!
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 8/13: Integrating Mac Styling and preferences into Settings[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:82:stage8
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/cc-background-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/cc-mac-styling-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/cc-mouse-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/cc-power-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/cc-power-profile-row.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/cc-screenshot-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/cc-system-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/cc-widgets-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/cc-window.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/libmac_settings.c
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/libmac_settings.so
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/mac_i18n.h
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/preview.css
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/de/cc-mac-styling-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/de/cc-mouse-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/de/cc-power-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/de/cc-power-profile-row.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/de/cc-screenshot-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/de/cc-system-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/de/cc-widgets-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/de/cc-window.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/en/cc-background-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/en/cc-mac-styling-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/en/cc-mouse-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/en/cc-power-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/en/cc-power-profile-row.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/en/cc-screenshot-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/en/cc-system-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/en/cc-widgets-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/en/cc-window.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/es/cc-mac-styling-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/es/cc-mouse-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/es/cc-power-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/es/cc-power-profile-row.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/es/cc-screenshot-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/es/cc-system-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/es/cc-widgets-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/es/cc-window.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/fr/cc-mac-styling-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/fr/cc-mouse-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/fr/cc-power-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/fr/cc-power-profile-row.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/fr/cc-screenshot-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/fr/cc-system-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/fr/cc-widgets-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/fr/cc-window.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/it/cc-mac-styling-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/it/cc-mouse-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/it/cc-power-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/it/cc-power-profile-row.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/it/cc-screenshot-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/it/cc-system-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/it/cc-widgets-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/it/cc-window.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/pl/cc-mac-styling-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/pl/cc-mouse-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/pl/cc-power-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/pl/cc-power-profile-row.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/pl/cc-screenshot-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/pl/cc-system-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/pl/cc-widgets-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/pl/cc-window.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/uk/cc-background-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/uk/cc-mac-styling-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/uk/cc-mouse-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/uk/cc-power-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/uk/cc-power-profile-row.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/uk/cc-screenshot-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/uk/cc-system-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/uk/cc-widgets-panel.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/share/gnome-control-center-overlay/locales/uk/cc-window.ui
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/bin/gnome-control-center
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/bin/mac-styling-settings
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/bin/mac-gdm-bypass
+cp: cannot open '/mnt/share/macW1Y-0.8/bin/mac-gdm-bypass' for reading: Input/output error
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/bin/mac-about
+   [1;32m[+] Added new file:[0m /home/w1nyear/.local/bin/mac-hwinfo
+   [1;36m[~] Updated modified file:[0m /home/w1nyear/.local/bin/mac-icon-normalizer
+   [1;32m[+] Added new file:[0m /usr/lib/x86_64-linux-gnu/libmac_settings.so
+   [1;32m[+] Added new file:[0m /usr/local/lib/libmac_settings.so
+   [1;32m[+] Added new file:[0m /usr/lib/libmac_settings.so
+   [1;32m[+] Added new file:[0m /usr/lib64/libmac_settings.so
+ [1;36m[i][0m [1mCompiling libmac_extension_manager.so dynamic library...[0m
+ [1;32m[вњ”][0m Settings successfully enhanced with Mac Styling, Bootloader, and Game Mode panels!
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 9/13: Installing macW1Y touchpad daemon and gestures[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:88:stage9
+ [1;36m[i][0m [1mCompiling mac-touchpad-daemon...[0m
+Created symlink '/etc/systemd/system/multi-user.target.wants/mac-touchpad-daemon.service' → '/etc/systemd/system/mac-touchpad-daemon.service'.
+ [1;32m[вњ”][0m Touchpad gesture daemon started and enabled in autostart!
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 10/13: Installing hardware GPU drivers, Game Mode, and application acceleration[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:92:stage10
+vm.max_map_count = 16777216
+fs.file-max = 2097152
+vm.swappiness = 100
+vm.vfs_cache_pressure = 50
+vm.dirty_ratio = 10
+vm.dirty_background_ratio = 5
+vm.watermark_scale_factor = 125
+vm.watermark_boost_factor = 0
+vm.compaction_proactiveness = 0
+vm.page_lock_unfairness = 1
+kernel.sched_autogroup_enabled = 1
+fs.inotify.max_user_watches = 524288
+fs.inotify.max_user_instances = 1024
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
+ [1;36m[i][0m [1mExisting GPU drivers, firmware and power limits are preserved.[0m
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 11/13: Configuring smooth GDM transition and macW1Y lock screen[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:95:stage11
+ [1;36m[i][0m [1mCompiling macW1Y system gresource for GDM...[0m
+ [1;36m[i][0m [1mInstalling GNOME Shell Desktop Transition Overlay with Safety Watchdog...[0m
+Static metadata check passed for GNOME 50. Note: extension metadata alone does not guarantee runtime compatibility on your distribution.
+ [1;36m[i][0m [1mCreating backup of upstream GNOME Shell layout.js...[0m
+ [1;32m[вњ”][0m Deployed version-matched layout.js overlay to /usr/share/mactheme/gnome-shell-overlay/ui/layout.js
+ [1;32m[вњ”][0m macW1Y GDM lock screen configured successfully!
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 12/13: Installing macW1Y Plymouth boot splash[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:97:stage12
+PROGRESS:96:stage12
+ [1;36m[i][0m [1mUpdating initramfs...[0m
+update-initramfs: Generating /boot/initrd.img-7.0.0-48-generic
+ [1;32m[вњ”][0m macW1Y Boot Splash activated successfully!
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Stage 13/13: Installing macW1Y horizontal GRUB boot menu[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:98:stage13
+ [1;36m[i][0m [1mApplying binary key navigation patches for GRUB...[0m
+Skipping /boot/grub/x86_64-efi/normal.mod (not found)
+Skipping /usr/lib/grub/x86_64-efi/normal.mod (not found)
+Skipping /boot/efi/EFI/ubuntu/grubx64.efi (not found)
+Skipping /usr/lib/grub/x86_64-emu/normal.mod (not found)
+All key navigation patches applied successfully: Left/Right navigate, Enter boots!
+ [1;36m[i][0m [1mGenerating transparent macW1Y icons and GRUB status widgets...[0m
+Generating macW1Y GRUB theme assets (cross-distro layout)...
+1. Rendering 3-card layout screens (OS='Ubuntu')...
+Detected external labels: ext1='VTOYEFI', ext2='MACW1Y'
+2. Rendering slide animation frames...
+3. Rendering 4-card layout screens (USB connected: VTOYEFI)...
+4. Rendering 5-card layout screens (Dual boot: VTOYEFI, MACW1Y)...
+All theme assets generated successfully!
+PROGRESS:98:stage13
+ [1;36m[i][0m [1mUpdating GRUB configuration...[0m
+ [1;32m[вњ”][0m macW1Y boot manager menu installed successfully!
+
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;35mв–¶ Finalizing and applying changes[0m
+[1;34mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+PROGRESS:99:finalizing
+ [1;36m[i][0m [1mRestarting shell components...[0m
+mac-sanitize-favorites: favorite-apps already optimal (7 items).
+ [1;36m[i][0m [1mApplying targeted memory arena thresholds (preserving existing /etc/environment)...[0m
+ [1;36m[i][0m [1mVerifying system file security and root permissions...[0m
+PROGRESS:100:finalizing
+
+[1;32mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1m[1;32mвњ” macW1Y v0.8.1 INSTALLATION / UPDATE COMPLETED SUCCESSFULLY![0m
+[1;32mв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ[0m
+ [1;36mAll macW1Y Modpack components successfully deployed:[0m
+   вЂў macW1Y-Dark UI theme and icons
+   вЂў Default Pro fonts
+   вЂў Liquid Glass menu bar with 8px margins and macW1Y Menu
+   вЂў Control Center and system Settings with Mac Styling panel
+   вЂў Multi-touch macW1Y touchpad gestures (3-finger drag, pinch copy/paste)
+   вЂў Game Mode and GPU graphics management
+   вЂў macW1Y GRUB boot menu and Plymouth boot splash
+   вЂў Smooth GDM transition with seamless wallpaper alignment
+
+ [1;33mIt is recommended to log out and log back in (or restart your PC),[0m
+ [1;33mfor all environment variables and overlays to take full effect.[0m
+

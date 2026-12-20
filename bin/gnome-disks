@@ -1,0 +1,11 @@
+#!/bin/sh
+if [ -x /usr/local/bin/mac-diskutility ]; then
+    exec /usr/local/bin/mac-diskutility "$@"
+fi
+for candidate in /usr/bin/gnome-disks /usr/bin/gnome-disks.orig; do
+    [ -x "$candidate" ] || continue
+    [ "$(readlink -f "$candidate")" != "$(readlink -f "$0")" ] || continue
+    exec "$candidate" "$@"
+done
+printf '%s\n' 'macW1Y: Disk Utility binary not found.' >&2
+exit 127

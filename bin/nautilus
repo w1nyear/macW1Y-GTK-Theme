@@ -1,0 +1,32 @@
+#!/bin/sh
+find_mac_lib() {
+    for d in /usr/local/lib "$HOME/.local/lib" /usr/lib/*-linux-gnu /usr/lib64 /usr/lib; do
+        if [ -f "$d/$1" ]; then
+            eval "$2=\$d/\$1"
+            return 0
+        fi
+    done
+    return 1
+}
+
+NAUTILUS_LIB=""
+POPOVER_LIB=""
+find_mac_lib libmac_nautilus.so NAUTILUS_LIB
+find_mac_lib libmacpopover.so POPOVER_LIB
+PRELOAD_LIBS=""
+[ -n "$NAUTILUS_LIB" ] && PRELOAD_LIBS="$NAUTILUS_LIB"
+[ -n "$POPOVER_LIB" ] && PRELOAD_LIBS="${PRELOAD_LIBS:+$PRELOAD_LIBS:}$POPOVER_LIB"
+[ -n "$PRELOAD_LIBS" ] && export LD_PRELOAD="$PRELOAD_LIBS${LD_PRELOAD:+:$LD_PRELOAD}"
+
+for candidate in /usr/bin/nautilus /usr/bin/nautilus.orig; do
+    [ -x "$candidate" ] || continue
+    IFS= read -r _hdr < "$candidate" 2>/dev/null || _hdr=""
+    case "$_hdr" in
+        '#!'*)
+            grep -q 'find_mac_lib()' "$candidate" && continue
+            ;;
+    esac
+    exec "$candidate" "$@"
+done
+printf '%s\n' 'macW1Y: original nautilus binary not found.' >&2
+exit 127

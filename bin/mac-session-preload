@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""
+mac-session-preload — ARSO-style background page-cache & shader preloader for macW1Y.
+Warms GNOME Shell, GTK4, libadwaita, macW1Y overlays, and theme/shader files into
+RAM page cache during GDM display-manager startup so login reveal is instant.
+"""
+import glob
+import os
+import pwd
+
+PRELOAD_GLOBS = [
+    "/usr/bin/gnome-shell",
+    "/usr/bin/gnome-shell.real",
+    "/usr/lib*/libgtk-4.so*",
+    "/usr/lib*/libadwaita-1.so*",
+    "/usr/lib/*/libgtk-4.so*",
+    "/usr/lib/*/libadwaita-1.so*",
+    "/usr/local/lib/libmac*.so",
+    "/usr/share/mactheme/gnome-shell-overlay/ui/layout.js",
+    "/usr/share/gnome-shell/gnome-shell-theme.gresource",
+    "/usr/share/themes/macW1Y-Dark/gtk-4.0/*.css",
+]
+
+MAX_TOTAL_BYTES = 256 * 1024 * 1024  # Cap at 256 MB page cache warmup
+
+
+def warm_file(path, budget):
+    try:
+        st = os.stat(path)
+        if not os.path.isfile(path) or st.st_size <= 0 or st.st_size > budget:
+            return 0
+        with open(path, "rb") as f:
+            while f.read(1024 * 1024):
+                pass
+        return st.st_size
+    except OSError:
+        return 0
+
+
+def main():
+    budget = MAX_TOTAL_BYTES
+    for pattern in PRELOAD_GLOBS:
+        for path in sorted(glob.glob(pattern)):
+            if budget <= 0:
+                return 0
+            budget -= warm_file(path, budget)
+
+    # Warm primary desktop user's shader & theme caches dynamically (no hardcoded username)
+    for pw in pwd.getpwall():
+        if pw.pw_uid >= 1000 and pw.pw_uid < 65000 and os.path.isdir(pw.pw_dir):
+            user_globs = [
+                os.path.join(pw.pw_dir, ".cache/mesa_shader_cache*/*"),
+                os.path.join(pw.pw_dir, ".nv/GLCache/*/*"),
+                os.path.join(pw.pw_dir, ".config/gtk-4.0/*.css"),
+            ]
+            for pattern in user_globs:
+                for path in glob.glob(pattern)[:64]:
+                    if budget <= 0:
+                        return 0
+                    budget -= warm_file(path, budget)
+            break
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

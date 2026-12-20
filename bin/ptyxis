@@ -1,0 +1,60 @@
+#!/bin/bash
+find_mac_lib() {
+    for d in /usr/local/lib "$HOME/.local/lib" /usr/lib/*-linux-gnu /usr/lib64 /usr/lib; do
+        if [ -f "$d/$1" ]; then
+            eval "$2=\$d/\$1"
+            return 0
+        fi
+    done
+    return 1
+}
+
+TERM_LIB=""
+POPOVER_LIB=""
+find_mac_lib libmac_terminal.so TERM_LIB
+find_mac_lib libmacpopover.so POPOVER_LIB
+
+PRELOAD_LIBS=""
+[ -n "$TERM_LIB" ] && PRELOAD_LIBS="$TERM_LIB"
+if [ -n "$POPOVER_LIB" ]; then
+    PRELOAD_LIBS="${PRELOAD_LIBS:+$PRELOAD_LIBS:}$POPOVER_LIB"
+fi
+[ -n "$PRELOAD_LIBS" ] && export LD_PRELOAD="$PRELOAD_LIBS${LD_PRELOAD:+:$LD_PRELOAD}"
+
+# Always open new terminal as a standalone window so LD_PRELOAD (libmac_terminal.so) is always active
+NEW_ARGS=()
+HAS_ACTION=0
+
+for arg in "$@"; do
+    case "$arg" in
+        --tab|--tab-with-profile*)
+            NEW_ARGS+=("--new-window")
+            HAS_ACTION=1
+            ;;
+        --gapplication-service|--new-window|-s|--standalone|--preferences|-h|--help|--help-all|--help-gapplication)
+            NEW_ARGS+=("$arg")
+            HAS_ACTION=1
+            ;;
+        *)
+            NEW_ARGS+=("$arg")
+            ;;
+    esac
+done
+
+if [ "$HAS_ACTION" -eq 0 ]; then
+    NEW_ARGS=("--standalone" "--new-window" "${NEW_ARGS[@]}")
+fi
+
+# Пакетний виконуваний файл має пріоритет перед старою резервною копією.
+for candidate in /usr/bin/ptyxis /usr/bin/ptyxis.orig; do
+    [ -x "$candidate" ] || continue
+    IFS= read -r _hdr < "$candidate" 2>/dev/null || _hdr=""
+    case "$_hdr" in
+        '#!'*)
+            grep -q 'find_mac_lib()' "$candidate" && continue
+            ;;
+    esac
+    exec "$candidate" "${NEW_ARGS[@]}"
+done
+printf '%s\n' 'macW1Y: original ptyxis binary not found.' >&2
+exit 127

@@ -1,0 +1,88 @@
+[1;36m
+  
+                                                                              
+           m a c O S   S e q u o i a  /  T a h o e   M o d p a c k           
+                  Transformation & Maintenance System                         
+                           Release: macW1Y (v0.10)                            
+                                                                              
+  
+[0m
+
+[1;34m[0m
+ [1m[1;35m Preflight Checks (compatibility, dependencies, privileges, disk space)[0m
+[1;34m[0m
+Static metadata check passed for GNOME 50. Note: extension metadata alone does not guarantee runtime compatibility on your distribution.
+ [1;32m[][0m Core runtime tools present (python3, gsettings, glib-compile-schemas).
+ [1;32m[][0m Disk space check passed: 7827 MB free in /tmp/tmp9o5zw0i2.
+ [1;32m[][0m Selected components are user-scoped; no root privileges required for core install.
+
+[1;34m[0m
+ [1m[1;35m Dry-Run Installation Plan (no files or settings will be modified)[0m
+[1;34m[0m
+  Target user: vitaliy (/tmp/tmp9o5zw0i2)
+  State manifest: /tmp/tmp9o5zw0i2/.local/state/macw1y/install-manifest.json
+
+  Core components:
+    - GTK / Shell theme : true
+    - Shell extensions  : false
+    - Icons & cursors   : true
+    - Fonts             : false
+    - Wallpapers        : false
+    - Sounds            : false
+
+  System & integration components:
+    - GDM theme         : false
+    - Shell overlay     : false
+    - GRUB theme        : false
+    - Plymouth splash   : false
+    - Touchpad gestures : false
+    - Native LD_PRELOAD : false
+    - App wrappers      : false
+    - Perf tweaks       : false (low-spec: false)
+    - Sudoers rules     : false
+
+  Privilege requirement : unprivileged user mode (no system files modified)
+[1;36m
+  
+                                                                              
+           m a c O S   S e q u o i a  /  T a h o e   M o d p a c k           
+                  Transformation & Maintenance System                         
+                           Release: macW1Y (v0.10)                            
+                                                                              
+  
+[0m
+
+[1;34m[0m
+ [1m[1;35m Preflight Checks (compatibility, dependencies, privileges, disk space)[0m
+[1;34m[0m
+Static metadata check passed for GNOME 50. Note: extension metadata alone does not guarantee runtime compatibility on your distribution.
+ [1;32m[][0m Core runtime tools present (python3, gsettings, glib-compile-schemas).
+ [1;32m[][0m Disk space check passed: 7827 MB free in /tmp/tmp9o5zw0i2.
+ [1;36m[i][0m [1mSelected system components require root (sudo) privileges.[0m
+
+[1;34m[0m
+ [1m[1;35m Dry-Run Installation Plan (no files or settings will be modified)[0m
+[1;34m[0m
+  Target user: vitaliy (/tmp/tmp9o5zw0i2)
+  State manifest: /tmp/tmp9o5zw0i2/.local/state/macw1y/install-manifest.json
+
+  Core components:
+    - GTK / Shell theme : true
+    - Shell extensions  : true
+    - Icons & cursors   : true
+    - Fonts             : true
+    - Wallpapers        : true
+    - Sounds            : true
+
+  System & integration components:
+    - GDM theme         : true
+    - Shell overlay     : true
+    - GRUB theme        : true
+    - Plymouth splash   : true
+    - Touchpad gestures : true
+    - Native LD_PRELOAD : true
+    - App wrappers      : true
+    - Perf tweaks       : true (low-spec: false)
+    - Sudoers rules     : true
+
+  Privilege requirement : sudo/root REQUIRED (system components enabled)

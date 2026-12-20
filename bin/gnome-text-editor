@@ -1,0 +1,27 @@
+#!/bin/sh
+find_mac_lib() {
+    for d in /usr/local/lib "$HOME/.local/lib" /usr/lib/*-linux-gnu /usr/lib64 /usr/lib; do
+        if [ -f "$d/$1" ]; then
+            eval "$2=\$d/\$1"
+            return 0
+        fi
+    done
+    return 1
+}
+
+TEXTEDIT_LIB=""
+find_mac_lib libmac_textedit.so TEXTEDIT_LIB
+[ -n "$TEXTEDIT_LIB" ] && export LD_PRELOAD="$TEXTEDIT_LIB${LD_PRELOAD:+:$LD_PRELOAD}"
+
+for candidate in /usr/bin/gnome-text-editor /usr/bin/gnome-text-editor.orig; do
+    [ -x "$candidate" ] || continue
+    IFS= read -r _hdr < "$candidate" 2>/dev/null || _hdr=""
+    case "$_hdr" in
+        '#!'*)
+            grep -q 'find_mac_lib()' "$candidate" && continue
+            ;;
+    esac
+    exec "$candidate" "$@"
+done
+printf '%s\n' 'macW1Y: original gnome-text-editor binary not found.' >&2
+exit 127

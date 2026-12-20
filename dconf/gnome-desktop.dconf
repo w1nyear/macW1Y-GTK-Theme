@@ -1,0 +1,5 @@
+[ibus/general/hotkey]
+trigger=['Zenkaku_Hankaku', 'Alt+Kanji', 'Alt+grave', 'Hangul', 'Alt+Release+Alt_R']
+
+[ibus/panel/emoji]
+favorites=['🎃']

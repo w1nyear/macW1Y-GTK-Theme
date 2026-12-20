@@ -1,0 +1,30 @@
+#!/bin/sh
+exec tail -n +3 $0
+# This file provides an easy way to add custom menu entries.  Simply type the
+# menu entries you want to add after this comment.  Be careful not to change
+# the 'exec tail' line above.
+
+# macW1Y Startup Manager — Power Controls & Hotkey Helpers
+menuentry 'Shut Down' --class shutdown --class halt $menuentry_id_option 'macw1y-shutdown' {
+	halt
+}
+menuentry 'Restart' --class reboot --class restart $menuentry_id_option 'macw1y-restart' {
+	reboot
+}
+menuentry 'Rescan' --class rescan --hotkey=r --hotkey=R --hotkey=tab $menuentry_id_option 'macw1y-rescan' {
+	set mac_play_anim=1
+	insmod part_gpt
+	insmod part_msdos
+	insmod fat
+	insmod ext2
+	insmod chain
+	if [ -f (\$root)/boot/grub/grub.cfg ]; then
+		configfile (\$root)/boot/grub/grub.cfg
+	elif [ -f (\$root)/boot/grub2/grub.cfg ]; then
+		configfile (\$root)/boot/grub2/grub.cfg
+	elif [ -f (\$root)/grub2/grub.cfg ]; then
+		configfile (\$root)/grub2/grub.cfg
+	elif [ -f (\$root)/grub/grub.cfg ]; then
+		configfile (\$root)/grub/grub.cfg
+	fi
+}

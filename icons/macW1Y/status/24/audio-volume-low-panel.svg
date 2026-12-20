@@ -1,0 +1,12 @@
+<svg width="24" height="24" enable-background="new" version="1.1" xmlns="http://www.w3.org/2000/svg">
+ <title>Paper Symbolic Icon Theme</title>
+ <g transform="translate(3.9998 3.9996)" enable-background="new" fill="#f2f2f2">
+  <rect y="6" width="5" height="4" ry="1" fill-rule="evenodd" style="paint-order:normal"/>
+  <path d="m6 3-3 3v4l3 3z"/>
+  <g fill-rule="evenodd">
+   <path d="m8.4102 4.3496c-0.52095-0.49369-1.1551 0.22003-0.68359 0.73047 0.81045 0.75501 1.2715 1.8123 1.2734 2.9199-0.00128 1.1103-0.46396 2.1701-1.2773 2.9258-0.47259 0.42993 0.13957 1.1522 0.67969 0.73047 1.0168-0.94425 1.5955-2.2686 1.5977-3.6562-0.00172-1.3844-0.57738-2.7062-1.5898-3.6504z" style="paint-order:normal"/>
+  </g>
+ </g>
+</svg>
+
+<!-- macw1y-asset-id: default-vector -->

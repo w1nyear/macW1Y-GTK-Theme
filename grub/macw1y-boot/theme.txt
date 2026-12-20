@@ -1,0 +1,28 @@
+# macW1Y Startup Manager Theme for GRUB 2
+# Designed for 1920x1080 display
+
+title-text: ""
+desktop-image: "background.png"
+desktop-color: "#000000"
+terminal-font: "sfpro-16"
+terminal-width: "100%"
+terminal-height: "100%"
+terminal-border: "0"
+
++ boot_menu {
+  left = 50%-960
+  top = 50%-540
+  width = 1920
+  height = 1080
+  item_font = "sfpro-16"
+  item_color = "#000000"
+  selected_item_font = "sfpro-16"
+  selected_item_color = "#000000"
+  selected_item_pixmap_style = "select_*.png"
+  icon_width = 1920
+  icon_height = 1080
+  item_icon_space = 0
+  item_height = 1080
+  item_padding = 0
+  item_spacing = 0
+}

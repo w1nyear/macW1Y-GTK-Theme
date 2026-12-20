@@ -1,0 +1,186 @@
+/* Stage Manager — theme-aware styles.
+ * GNOME Shell auto-loads this file from the extension root.
+ *
+ * Defaults are dark (matches Adwaita-dark). The .light style class is
+ * applied from JS when St.Settings.color_scheme reports PREFER_LIGHT
+ * to swap to a light surface treatment.
+ */
+
+/* ─── Scrollbar ─────────────────────────────────────────────────── */
+
+StScrollBar StButton#vhandle {
+    background-color: rgba(255, 255, 255, 0.15);
+    border-radius: 4px;
+    min-width: 4px;
+}
+
+StScrollBar StButton#vhandle:hover {
+    background-color: rgba(255, 255, 255, 0.25);
+}
+
+/* ─── Card pill ─────────────────────────────────────────────────── */
+
+.stage-card {
+    padding: 0px !important;
+    border-radius: 12px;
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.stage-card-hover {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+/* ─── Thumbnail layers ──────────────────────────────────────────── */
+
+.stage-thumb-layer {
+    border-radius: 10px;
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.stage-thumb-layer-back {
+    border-radius: 8px;
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.stage-thumb-layer-front-hover {
+    border-radius: 10px;
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.stage-app-icon-badge {
+    border-radius: 8px;
+}
+
+/* ─── Preview popup ─────────────────────────────────────────────── */
+
+.stage-preview {
+    background-color: rgba(22, 22, 26, 0.94);
+    border-radius: 14px;
+    box-shadow: 0 5px 21px rgba(0, 0, 0, 0.37);
+}
+
+.stage-preview-title {
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.stage-preview-meta {
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 10px;
+}
+
+/* ─── Misc card chrome ──────────────────────────────────────────── */
+
+.stage-badge {
+    background-color: rgba(100, 120, 220, 0.85);
+    color: white;
+    border-radius: 9px;
+    padding: 1px 7px;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+.stage-ws-label {
+    margin-top: 6px;
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 11px;
+}
+
+.stage-ws-label-current {
+    margin-top: 6px;
+    color: rgba(140, 180, 255, 0.9);
+    font-size: 11px;
+    font-weight: bold;
+}
+
+.stage-ws-meta {
+    color: rgba(255, 255, 255, 0.35);
+    font-size: 10px;
+}
+
+/* Workspace heading above each group of cards in all-windows mode. */
+.stage-ws-header {
+    margin-top: 10px;
+    margin-bottom: 2px;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 10px;
+    font-weight: bold;
+}
+
+/* Shown when more stages exist than the sidebar draws. */
+.stage-overflow {
+    margin-top: 4px;
+    color: rgba(255, 255, 255, 0.45);
+    font-size: 11px;
+    font-weight: bold;
+}
+
+/* ─── Light theme overrides ─────────────────────────────────────── */
+
+.stage-card.light {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    color: rgba(20, 20, 25, 0.92);
+}
+
+.stage-card.light.stage-card-hover {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.stage-thumb-layer.light {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.stage-thumb-layer-back.light {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.stage-thumb-layer-front-hover.light {
+    background-color: transparent !important;
+    box-shadow: none !important;
+}
+
+.stage-preview.light {
+    background-color: rgba(250, 250, 252, 0.96);
+    box-shadow: 0 5px 21px rgba(0, 0, 0, 0.12);
+}
+
+.stage-preview-title.light {
+    color: rgba(20, 20, 25, 0.92);
+}
+
+.stage-preview-meta.light {
+    color: rgba(20, 20, 25, 0.5);
+}
+
+.stage-ws-label.light {
+    color: rgba(20, 20, 25, 0.7);
+}
+
+.stage-ws-header.light {
+    color: rgba(20, 20, 25, 0.55);
+}
+
+.stage-ws-label-current.light {
+    color: rgba(40, 80, 200, 0.95);
+}
+
+.stage-ws-meta.light {
+    color: rgba(20, 20, 25, 0.45);
+}
+
+.stage-overflow.light {
+    color: rgba(20, 20, 25, 0.55);
+}

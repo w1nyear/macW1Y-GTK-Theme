@@ -1,0 +1,18 @@
+{
+  "uuid": "appmenu@ChathurangaBW.github.io",
+  "name": "AppMenu",
+  "description": "A zero-dependency macW1Y-style global menu bar for GNOME Shell with app-aware menus, shortcuts, recent items, workspaces, and fast user switching.",
+  "shell-version": [
+    "45",
+    "46",
+    "47",
+    "48",
+    "49",
+    "50",
+    "51"
+  ],
+  "url": "https://github.com/ChathurangaBW/AppMenu",
+  "settings-schema": "org.gnome.shell.extensions.appmenu",
+  "gettext-domain": "appmenu",
+  "version": 15
+}

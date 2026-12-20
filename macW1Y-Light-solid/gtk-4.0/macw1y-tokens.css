@@ -1,0 +1,65 @@
+/* macW1Y 0.8.1 — Generated Master Design Tokens for GTK 4 / Libadwaita */
+/* DO NOT EDIT DIRECTLY: Generated from config/macw1y-tokens.json */
+
+@define-color accent_bg_color #ff6a00;
+@define-color accent_fg_color #ffffff;
+@define-color accent_color #ff6a00;
+@define-color window_bg_color #ebebf0;
+@define-color window_fg_color rgba(0, 0, 0, 0.88);
+@define-color view_bg_color #ebebf0;
+@define-color view_fg_color rgba(0, 0, 0, 0.88);
+@define-color headerbar_bg_color transparent;
+@define-color headerbar_fg_color rgba(0, 0, 0, 0.88);
+@define-color headerbar_shade_color transparent;
+@define-color headerbar_darker_shade_color transparent;
+@define-color headerbar_border_color transparent;
+@define-color card_bg_color #ffffff;
+@define-color card_fg_color rgba(0, 0, 0, 0.88);
+@define-color popover_bg_color rgba(255, 255, 255, 0.95);
+@define-color popover_fg_color rgba(0, 0, 0, 0.88);
+@define-color dialog_bg_color #ffffff;
+@define-color dialog_fg_color rgba(0, 0, 0, 0.88);
+@define-color destructive_bg_color #e01b24;
+@define-color destructive_fg_color #ffffff;
+@define-color success_bg_color #2ec27e;
+@define-color warning_bg_color #f5c211;
+
+:root {
+  --mac-window-bg: #ebebf0;
+  --mac-window-fg: rgba(0, 0, 0, 0.88);
+  --mac-sidebar-bg: #ffffff;
+  --mac-sidebar-bg-translucent: rgba(255, 255, 255, 0.85);
+  --mac-card-bg: #ffffff;
+  --mac-card-border: rgba(0, 0, 0, 0.08);
+  --mac-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.04);
+  --mac-card-sep: rgba(0, 0, 0, 0.06);
+  --mac-row-hover: rgba(0, 0, 0, 0.04);
+  --mac-row-active: rgba(0, 0, 0, 0.08);
+  --mac-accent-bg: #ff6a00;
+  --mac-accent-fg: #ffffff;
+  --mac-text-primary: rgba(0, 0, 0, 0.88);
+  --mac-text-secondary: rgba(0, 0, 0, 0.55);
+  --mac-text-disabled: rgba(0, 0, 0, 0.28);
+  --mac-input-bg: rgba(0, 0, 0, 0.04);
+  --mac-input-border: rgba(0, 0, 0, 0.12);
+  --mac-input-focus-bg: #ffffff;
+  --mac-input-focus-border: rgba(255, 106, 0, 0.50);
+  --mac-popover-bg: rgba(255, 255, 255, 0.95);
+  --mac-popover-border: rgba(0, 0, 0, 0.12);
+
+  --mac-window-radius: 24px;
+  --mac-card-radius: 14px;
+  --mac-button-radius: 9999px;
+  --mac-button-action-radius: 6px;
+  --mac-input-radius: 8px;
+  --mac-menu-radius: 20px;
+  --mac-popover-radius: 20px;
+
+  --mac-row-min-height: 35px;
+  --mac-row-padding-x: 14px;
+  --mac-switch-w: 40px;
+  --mac-switch-h: 23px;
+  --mac-slider-thumb: 20px;
+  --mac-traffic-light-size: 16px;
+  --mac-traffic-light-spacing: 6px;
+}

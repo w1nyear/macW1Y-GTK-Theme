@@ -1,0 +1,645 @@
+#!/usr/bin/env python3
+import hashlib
+import json
+import locale
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+
+VERSION_RAW_URL = "https://raw.githubusercontent.com/w1nyear/macW1Y-GTK-Theme/main/version"
+ICON_RAW_URL = "https://raw.githubusercontent.com/w1nyear/macW1Y-GTK-Theme/main/assets/recovery/golden_gate_circle.png"
+RELEASES_API_URL = "https://api.github.com/repos/w1nyear/macW1Y-GTK-Theme/releases?per_page=100"
+
+CACHE_DIR = Path.home() / ".cache" / "macw1y"
+STATUS_FILE = CACHE_DIR / "update-status.json"
+DETAILS_FILE = CACHE_DIR / "update-details.json"
+PROGRESS_FILE = CACHE_DIR / "update-progress.json"
+CANCEL_FLAG = CACHE_DIR / "cancel-update"
+FAKE_USER_FILE = CACHE_DIR / "fake-update.json"
+NOTIFIED_FILE = CACHE_DIR / "last-notified-version"
+ICON_CACHE = CACHE_DIR / "macw1y-update-icon.png"
+OPEN_FLAG = CACHE_DIR / "open-update-page"
+WORK_DIR = CACHE_DIR / "update-work"
+
+SYS_DIR = Path("/var/lib/macw1y")
+FAKE_SYS_FILE = SYS_DIR / "fake-update.json"
+PENDING_SYS_FILE = SYS_DIR / "pending-update.json"
+STAGED_DIR = SYS_DIR / "staged-update"
+
+LOCAL_VERSION_CANDIDATES = [
+    Path("/usr/share/mactheme/version"),
+    Path.home() / "Десктоп" / "macW1Y" / "version",
+    Path.home() / "Desktop" / "macW1Y" / "version",
+]
+LOCAL_ICON_FALLBACK = Path("/usr/share/mactheme/assets/golden_gate_circle.png")
+
+
+def parse_ver(s: str) -> tuple:
+    if not s:
+        return (0,)
+    nums = re.findall(r"\d+", s.strip())
+    if not nums:
+        return (0,)
+    return tuple(int(x) for x in nums)
+
+
+def bump_patch_version(ver: str) -> str:
+    parts = [int(x) for x in re.findall(r"\d+", ver.strip())]
+    if not parts:
+        return "0.10.1"
+    if len(parts) < 3:
+        parts.append(1)
+    else:
+        parts[-1] += 1
+    return ".".join(str(x) for x in parts)
+
+
+def get_installed_version() -> str:
+    for p in LOCAL_VERSION_CANDIDATES:
+        if p.is_file():
+            txt = p.read_text(encoding="utf-8").strip()
+            if txt:
+                return txt
+    return "0.10"
+
+
+def get_lang() -> str:
+    for k in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        v = os.environ.get(k, "")
+        if v.lower().startswith("uk"):
+            return "uk"
+        if v.lower().startswith("en"):
+            return "en"
+    try:
+        loc = (locale.getdefaultlocale()[0] or "").lower()
+        if loc.startswith("uk"):
+            return "uk"
+    except Exception:
+        pass
+    try:
+        p = Path("/etc/default/locale")
+        if p.is_file() and "uk_" in p.read_text(encoding="utf-8", errors="ignore"):
+            return "uk"
+    except Exception:
+        pass
+    return "uk"
+
+
+def read_fake_update() -> dict | None:
+    for p in (FAKE_USER_FILE, FAKE_SYS_FILE):
+        if p.is_file():
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                if data.get("enabled"):
+                    return data
+            except Exception:
+                pass
+    return None
+
+
+def clear_fake_update() -> None:
+    for p in (FAKE_USER_FILE, FAKE_SYS_FILE):
+        try:
+            if p.is_file():
+                p.unlink()
+        except Exception:
+            pass
+    # Also remove from any user homes when running as root during boot-apply
+    if os.geteuid() == 0:
+        for h in Path("/home").iterdir():
+            fp = h / ".cache" / "macw1y" / "fake-update.json"
+            if fp.is_file():
+                try:
+                    fp.unlink()
+                except Exception:
+                    pass
+            for cache_f in ("update-status.json", "update-details.json", "update-progress.json", "last-notified-version"):
+                cf = h / ".cache" / "macw1y" / cache_f
+                if cf.is_file():
+                    try:
+                        cf.unlink()
+                    except Exception:
+                        pass
+
+
+def http_get(url: str, timeout: int = 12, accept: str | None = None) -> bytes:
+    headers = {"User-Agent": "macW1Y-Updater/1.0"}
+    if accept:
+        headers["Accept"] = accept
+    req = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def format_bytes(sz: int) -> str:
+    if sz <= 0:
+        return ""
+    if sz >= 1024 ** 3:
+        return f"{sz / (1024 ** 3):.2f} ГБ"
+    if sz >= 1024 ** 2:
+        return f"{sz / (1024 ** 2):.1f} МБ"
+    if sz >= 1024:
+        return f"{sz / 1024:.0f} КБ"
+    return f"{sz} Б"
+
+
+def format_eta(seconds: float) -> str:
+    sec = max(1, int(round(seconds)))
+    if sec >= 90:
+        mins = max(1, int(round(sec / 60)))
+        return f"Залишилось приблизно {mins} хв..."
+    if sec >= 60:
+        return "Залишилось приблизно 1 хв..."
+    if sec < 5:
+        return "Залишилось кілька секунд..."
+    return f"Залишилось приблизно {sec} с..."
+
+
+def write_progress(phase: str, progress: float, title: str, eta: str, error: str = "") -> None:
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    p = max(0.0, min(1.0, float(progress)))
+    data = {
+        "phase": phase,
+        "progress": p,
+        "title": title,
+        "eta": eta,
+        "error": error,
+        "updated_at": int(time.time()),
+    }
+    tmp = PROGRESS_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(PROGRESS_FILE)
+
+
+def check_version_only(retries: int = 1) -> dict:
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    installed = get_installed_version()
+    fake = read_fake_update()
+    if fake:
+        latest = str(fake.get("version") or bump_patch_version(installed)).strip()
+        status = {
+            "installed": installed,
+            "latest": latest,
+            "has_update": True,
+            "fake": True,
+            "checked_at": int(time.time()),
+            "error": "",
+        }
+        STATUS_FILE.write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
+        return status
+
+    latest = installed
+    error = ""
+    delays = [0, 5, 12]
+    for i in range(max(1, retries)):
+        if i > 0:
+            time.sleep(delays[min(i, len(delays) - 1)])
+        try:
+            txt = http_get(VERSION_RAW_URL, timeout=10).decode("utf-8", errors="ignore").strip()
+            if re.search(r"\d", txt):
+                latest = txt
+                error = ""
+                break
+        except Exception as exc:
+            error = str(exc)
+
+    has_update = parse_ver(latest) > parse_ver(installed)
+    status = {
+        "installed": installed,
+        "latest": latest,
+        "has_update": has_update,
+        "fake": False,
+        "checked_at": int(time.time()),
+        "error": error,
+    }
+    STATUS_FILE.write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
+    return status
+
+
+def download_md_images(md_text: str) -> dict:
+    images = {}
+    if not md_text:
+        return images
+    for m in re.finditer(r"!\[[^\]]*\]\(([^)\s]+)\)", md_text):
+        url = m.group(1).strip()
+        if url in images or not url.startswith(("http://", "https://")):
+            continue
+        h = hashlib.sha1(url.encode("utf-8")).hexdigest()[:16]
+        dst = CACHE_DIR / f"img_{h}.png"
+        if not dst.is_file():
+            try:
+                data = http_get(url, timeout=10)
+                if data:
+                    dst.write_bytes(data)
+            except Exception:
+                continue
+        if dst.is_file():
+            images[url] = str(dst)
+    return images
+
+
+def fetch_full_details() -> dict:
+    status = check_version_only(retries=2)
+    installed = status["installed"]
+    latest = status["latest"]
+    has_update = status["has_update"]
+    is_fake = bool(status.get("fake"))
+
+    details = {
+        "installed": installed,
+        "latest": latest,
+        "has_update": has_update,
+        "fake": is_fake,
+        "checked_at": status["checked_at"],
+        "error": status.get("error", ""),
+        "icon_path": str(LOCAL_ICON_FALLBACK) if LOCAL_ICON_FALLBACK.is_file() else "",
+        "archive_size": "",
+        "archive_url": "",
+        "latest_body": "",
+        "older_releases": [],
+        "images": {},
+    }
+
+    if is_fake:
+        fake = read_fake_update() or {}
+        details["archive_size"] = str(fake.get("size") or "148.4 МБ")
+        details["latest_body"] = (
+            f"### Що нового у macW1Y {latest} (Демо-оновлення)\n"
+            "- Покращено плавність анімацій інтерфейсу та Liquid Glass шейдерів.\n"
+            "- Оновлено системні компоненти, меню та іконки.\n"
+            "- Це **тестове (одноразове)** оновлення, запущене командою `macW1Y fakeUpdate`.\n"
+            "- Після перезавантаження система відобразить 30-секундний екран оновлення та повернеться до реальної версії."
+        )
+        DETAILS_FILE.write_text(json.dumps(details, ensure_ascii=False, indent=2), encoding="utf-8")
+        return details
+
+    if has_update:
+        try:
+            icon_bytes = http_get(ICON_RAW_URL, timeout=10)
+            if icon_bytes:
+                ICON_CACHE.write_bytes(icon_bytes)
+                details["icon_path"] = str(ICON_CACHE)
+        except Exception:
+            if ICON_CACHE.is_file():
+                details["icon_path"] = str(ICON_CACHE)
+
+        try:
+            raw_rel = http_get(RELEASES_API_URL, timeout=15, accept="application/vnd.github+json")
+            releases = json.loads(raw_rel.decode("utf-8"))
+            v_inst = parse_ver(installed)
+            v_lat = parse_ver(latest)
+            matched = []
+            for rel in releases:
+                if rel.get("draft") or rel.get("prerelease"):
+                    continue
+                tag = str(rel.get("tag_name") or "").strip()
+                if not re.fullmatch(r"\d+(?:\.\d+)*", tag):
+                    continue
+                vt = parse_ver(tag)
+                if v_inst < vt <= v_lat:
+                    matched.append((vt, tag, rel))
+            matched.sort(key=lambda x: x[0])
+
+            all_images = {}
+            if matched:
+                _, top_tag, top_rel = matched[-1]
+                details["latest"] = top_tag if parse_ver(top_tag) >= v_lat else latest
+                body = str(top_rel.get("body") or "").strip()
+                details["latest_body"] = body
+                all_images.update(download_md_images(body))
+
+                assets = top_rel.get("assets") or []
+                if assets:
+                    details["archive_size"] = format_bytes(int(assets[0].get("size") or 0))
+                    details["archive_url"] = str(assets[0].get("browser_download_url") or "")
+
+                for _, old_tag, old_rel in matched[:-1]:
+                    old_body = str(old_rel.get("body") or "").strip()
+                    all_images.update(download_md_images(old_body))
+                    details["older_releases"].append({
+                        "tag": old_tag,
+                        "body": old_body,
+                    })
+            details["images"] = all_images
+        except Exception as exc:
+            details["error"] = str(exc)
+
+    DETAILS_FILE.write_text(json.dumps(details, ensure_ascii=False, indent=2), encoding="utf-8")
+    return details
+
+
+def send_update_notification(latest: str, force: bool = False) -> None:
+    if not force and NOTIFIED_FILE.is_file():
+        try:
+            prev = NOTIFIED_FILE.read_text(encoding="utf-8").strip()
+            if prev == latest:
+                return
+        except Exception:
+            pass
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    NOTIFIED_FILE.write_text(latest, encoding="utf-8")
+
+    # Fork a detached child so systemd oneshot exits immediately without waiting 300s
+    icon = str(LOCAL_ICON_FALLBACK) if LOCAL_ICON_FALLBACK.is_file() else "software-update-available-symbolic"
+    helper_code = f"""
+import subprocess, pathlib
+res = subprocess.run([
+    "notify-send", "--app-name=macW1Y", "--icon={icon}", "--wait",
+    "--action=default=Відкрити",
+    "Доступне оновлення macW1Y {latest}",
+    "Вийшла нова версія macW1Y. Натисніть, щоб відкрити оновлення у Параметрах."
+], capture_output=True, text=True, timeout=300)
+if res.stdout.strip() == "default":
+    p = pathlib.Path({str(OPEN_FLAG)!r})
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("mac-update", encoding="utf-8")
+    subprocess.Popen(["gnome-control-center"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+"""
+    try:
+        subprocess.Popen(
+            [sys.executable, "-c", helper_code],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except Exception:
+        pass
+
+
+def download_and_prepare() -> int:
+    if CANCEL_FLAG.is_file():
+        try:
+            CANCEL_FLAG.unlink()
+        except Exception:
+            pass
+
+    if not DETAILS_FILE.is_file():
+        fetch_full_details()
+
+    details = {}
+    if DETAILS_FILE.is_file():
+        try:
+            details = json.loads(DETAILS_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+
+    latest = str(details.get("latest") or "0.10")
+    is_fake = bool(details.get("fake")) or (read_fake_update() is not None)
+
+    if is_fake:
+        # 4/5 downloading (~4.0s), 1/5 extracting (~1.6s)
+        total_dl = 40
+        for i in range(1, total_dl + 1):
+            if CANCEL_FLAG.is_file():
+                CANCEL_FLAG.unlink(missing_ok=True)
+                write_progress("cancelled", 0.0, "", "")
+                return 0
+            frac = i / total_dl
+            prog = frac * 0.80
+            eta_s = max(1.0, (total_dl - i) * 0.12 + 2.0)
+            write_progress("downloading", prog, f"Завантаження macW1Y {latest}...", format_eta(eta_s))
+            time.sleep(0.10)
+
+        total_ex = 16
+        for i in range(1, total_ex + 1):
+            if CANCEL_FLAG.is_file():
+                CANCEL_FLAG.unlink(missing_ok=True)
+                write_progress("cancelled", 0.0, "", "")
+                return 0
+            frac = i / total_ex
+            prog = 0.80 + frac * 0.20
+            eta_s = max(1.0, (total_ex - i) * 0.10)
+            write_progress("extracting", prog, f"Підготовка macW1Y {latest}...", format_eta(eta_s))
+            time.sleep(0.10)
+
+        write_progress("ready", 1.0, f"macW1Y {latest} готовий до встановлення", "Натисніть «Перезапустити», щоб почати оновлення.")
+        return 0
+
+    url = str(details.get("archive_url") or "").strip()
+    if not url:
+        write_progress("error", 0.0, f"macW1Y {latest}", "Не знайдено архів релізу на GitHub.", error="missing archive_url")
+        return 1
+
+    try:
+        if WORK_DIR.exists():
+            shutil.rmtree(WORK_DIR, ignore_errors=True)
+        WORK_DIR.mkdir(parents=True, exist_ok=True)
+        ext = ".zip" if url.lower().endswith(".zip") else ".tar.gz"
+        archive_path = WORK_DIR / f"macW1Y-{latest}{ext}"
+        extract_dir = WORK_DIR / "extracted"
+        extract_dir.mkdir(parents=True, exist_ok=True)
+
+        req = urllib.request.Request(url, headers={"User-Agent": "macW1Y-Updater/1.0"})
+        t0 = time.monotonic()
+        downloaded = 0
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            total = int(resp.headers.get("Content-Length") or 0)
+            with archive_path.open("wb") as out:
+                while True:
+                    if CANCEL_FLAG.is_file():
+                        CANCEL_FLAG.unlink(missing_ok=True)
+                        write_progress("cancelled", 0.0, "", "")
+                        return 0
+                    chunk = resp.read(131072)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+                    downloaded += len(chunk)
+                    elapsed = max(0.05, time.monotonic() - t0)
+                    speed = downloaded / elapsed
+                    if total > 0:
+                        frac = min(1.0, downloaded / total)
+                        rem = max(0.0, (total - downloaded) / max(1.0, speed))
+                        eta = format_eta(rem + 5.0)
+                    else:
+                        frac = min(0.75, downloaded / (100 * 1024 * 1024))
+                        eta = f"Завантажено {format_bytes(downloaded)}..."
+                    write_progress("downloading", frac * 0.80, f"Завантаження macW1Y {latest}...", eta)
+
+        write_progress("extracting", 0.82, f"Підготовка macW1Y {latest}...", "Розпакування файлів оновлення...")
+        if ext == ".zip":
+            with zipfile.ZipFile(archive_path, "r") as zf:
+                members = zf.infolist()
+                n = max(1, len(members))
+                for idx, m in enumerate(members, 1):
+                    if CANCEL_FLAG.is_file():
+                        CANCEL_FLAG.unlink(missing_ok=True)
+                        write_progress("cancelled", 0.0, "", "")
+                        return 0
+                    zf.extract(m, extract_dir)
+                    if idx % 20 == 0 or idx == n:
+                        prog = 0.80 + (idx / n) * 0.20
+                        write_progress("extracting", prog, f"Підготовка macW1Y {latest}...", "Розпакування файлів оновлення...")
+        else:
+            with tarfile.open(archive_path, "r:*") as tf:
+                members = tf.getmembers()
+                n = max(1, len(members))
+                for idx, m in enumerate(members, 1):
+                    if CANCEL_FLAG.is_file():
+                        CANCEL_FLAG.unlink(missing_ok=True)
+                        write_progress("cancelled", 0.0, "", "")
+                        return 0
+                    tf.extract(m, extract_dir)
+                    if idx % 20 == 0 or idx == n:
+                        prog = 0.80 + (idx / n) * 0.20
+                        write_progress("extracting", prog, f"Підготовка macW1Y {latest}...", "Розпакування файлів оновлення...")
+
+        write_progress("ready", 1.0, f"macW1Y {latest} готовий до встановлення", "Натисніть «Перезапустити», щоб почати оновлення.")
+        return 0
+    except Exception as exc:
+        write_progress("error", 0.0, f"Помилка оновлення macW1Y {latest}", str(exc), error=str(exc))
+        return 1
+
+
+def reboot_and_install() -> int:
+    details = {}
+    if DETAILS_FILE.is_file():
+        try:
+            details = json.loads(DETAILS_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    is_fake = bool(details.get("fake")) or (read_fake_update() is not None)
+    latest = str(details.get("latest") or "0.10")
+    lang = get_lang()
+    payload = {
+        "fake": is_fake,
+        "version": latest,
+        "lang": lang,
+        "source_dir": str(WORK_DIR / "extracted"),
+        "created_at": int(time.time()),
+    }
+    stage_script = f"""
+set -e
+mkdir -p {SYS_DIR}
+cat > {PENDING_SYS_FILE} << 'EOF'
+{json.dumps(payload, ensure_ascii=False, indent=2)}
+EOF
+chmod 644 {PENDING_SYS_FILE}
+if [ "{1 if not is_fake else 0}" = "1" ] && [ -d "{WORK_DIR / 'extracted'}" ]; then
+    rm -rf {STAGED_DIR}
+    cp -a "{WORK_DIR / 'extracted'}" {STAGED_DIR}
+fi
+systemctl reboot
+"""
+    cmd = ["bash", "-c", stage_script] if os.geteuid() == 0 else ["pkexec", "bash", "-c", stage_script]
+    res = subprocess.run(cmd)
+    return res.returncode
+
+
+def plymouth_msg(msg: str) -> None:
+    try:
+        subprocess.run(["plymouth", "display-message", f"--text={msg}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+    except Exception:
+        pass
+
+
+def boot_apply() -> int:
+    if not PENDING_SYS_FILE.is_file():
+        return 0
+    try:
+        pending = json.loads(PENDING_SYS_FILE.read_text(encoding="utf-8"))
+    except Exception:
+        PENDING_SYS_FILE.unlink(missing_ok=True)
+        return 0
+
+    is_fake = bool(pending.get("fake"))
+    lang = str(pending.get("lang") or get_lang())
+    line2 = "Не вимикайте цей ПК." if lang == "uk" else "Do not turn off this PC."
+
+    def msg_for(sec_left: int, frac: float) -> str:
+        if lang == "uk":
+            l1 = f"Залишилось {sec_left} секунд..." if sec_left > 1 else "Завершення оновлення..."
+        else:
+            l1 = f"About {sec_left} seconds remaining..." if sec_left > 1 else "Finishing update..."
+        permille = max(0, min(1000, int(round(frac * 1000))))
+        return f"MACW1Y_UPD|{permille}|{l1}|{line2}"
+
+    # Ensure Plymouth stays visible and reset bar to 0
+    try:
+        subprocess.run(["plymouth", "show-splash"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+    except Exception:
+        pass
+
+    plymouth_msg(msg_for(30, 0.0))
+
+    if is_fake:
+        total_secs = 30
+        steps = 60
+        for i in range(1, steps + 1):
+            frac = i / steps
+            left = max(1, int(round(total_secs * (1.0 - frac))))
+            plymouth_msg(msg_for(left, frac))
+            time.sleep(total_secs / steps)
+        # One-shot: clear pending + fake flags before rebooting!
+        PENDING_SYS_FILE.unlink(missing_ok=True)
+        clear_fake_update()
+        plymouth_msg("MACW1Y_UPD|1000|Перезапуск...|")
+        time.sleep(0.5)
+        subprocess.run(["systemctl", "reboot"])
+        return 0
+
+    # Real update: locate install.sh inside staged directory
+    install_sh = None
+    if STAGED_DIR.is_dir():
+        for cand in sorted(STAGED_DIR.rglob("install.sh")):
+            if cand.is_file() and not cand.is_symlink():
+                install_sh = cand
+                break
+
+    if install_sh:
+        os.chmod(install_sh, 0o755)
+        plymouth_msg(msg_for(45, 0.05))
+        proc = subprocess.Popen(
+            ["bash", str(install_sh), "--mac-update"],
+            cwd=str(install_sh.parent),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        t0 = time.monotonic()
+        while proc.poll() is None:
+            elapsed = time.monotonic() - t0
+            frac = min(0.95, 0.05 + (elapsed / 60.0) * 0.90)
+            left = max(5, int(round(60 - elapsed))) if elapsed < 55 else 5
+            plymouth_msg(msg_for(left, frac))
+            time.sleep(0.5)
+
+    plymouth_msg(msg_for(1, 1.0))
+    PENDING_SYS_FILE.unlink(missing_ok=True)
+    clear_fake_update()
+    if STAGED_DIR.exists():
+        shutil.rmtree(STAGED_DIR, ignore_errors=True)
+    time.sleep(0.5)
+    subprocess.run(["systemctl", "reboot"])
+    return 0
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    if "--fetch-details" in args:
+        fetch_full_details()
+        return 0
+    if "--download-prepare" in args:
+        return download_and_prepare()
+    if "--cancel" in args:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        CANCEL_FLAG.write_text("1", encoding="utf-8")
+        return 0
+    if "--reboot-install" in args:
+        return reboot_and_install()
+    if "--boot-apply" in args:
+        return boot_apply()
+    status = check_version_only(retries=3 if "--notify" in args else 1)
+    if "--notify" in args and status.get("has_update"):
+        send_update_notification(status["latest"], force=bool(status.get("fake")))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,54 @@
+#!/bin/sh
+# mac-login-sound - macW1Y Boot Chime synchronized with GNOME sound settings
+#
+# Ubuntu exposes a GNOME-shell-specific startup-sound key. Other distributions do not,
+# so use the standard desktop sound setting as the portable fallback.
+
+# 1. Check if startup sound is enabled in Settings
+STARTUP_SOUND=""
+if gsettings list-schemas 2>/dev/null | grep -qx 'org.gnome.shell.ubuntu'; then
+    STARTUP_SOUND=$(gsettings get org.gnome.shell.ubuntu startup-sound 2>/dev/null | tr -d "'\"")
+else
+    STARTUP_SOUND=$(gsettings get org.gnome.desktop.sound event-sounds 2>/dev/null | tr -d "'\"")
+fi
+
+# If the setting is explicitly disabled, do not play. Missing schemas are treated as enabled
+# so the feature remains available on Fedora, Arch, Debian and Kali.
+if [ "$STARTUP_SOUND" = "false" ] || [ "$STARTUP_SOUND" = "0" ]; then
+    exit 0
+fi
+
+# 2. Prevent duplicate chime only when Ubuntu GNOME Shell owns the native sound.
+if gsettings list-schemas 2>/dev/null | grep -qx 'org.gnome.shell.ubuntu' && \
+   pgrep -u "$(id -u)" -x gnome-shell >/dev/null 2>&1; then
+    exit 0
+fi
+
+# 3. Fallback for non-GNOME-shell sessions or manual invocation:
+# Prevent double chime within 15 seconds using debounce lock
+LOCK_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+LOCK_FILE="${LOCK_DIR}/mac-startup-sound.lock"
+
+if [ -f "$LOCK_FILE" ]; then
+    NOW=$(date +%s)
+    MTIME=$(stat -c %Y "$LOCK_FILE" 2>/dev/null || echo 0)
+    DIFF=$((NOW - MTIME))
+    if [ "$DIFF" -ge 0 ] && [ "$DIFF" -lt 15 ]; then
+        exit 0
+    fi
+fi
+
+[ -d "$LOCK_DIR" ] && touch "$LOCK_FILE" 2>/dev/null || true
+
+# Play macW1Y boot chime when the installed asset exists
+SOUND_FILE="/usr/share/sounds/macW1Y/stereo/desktop-login.ogg"
+if [ ! -f "$SOUND_FILE" ]; then
+    exit 0
+fi
+if command -v canberra-gtk-play >/dev/null 2>&1; then
+    canberra-gtk-play -i desktop-login 2>/dev/null || \
+    canberra-gtk-play -f "$SOUND_FILE" 2>/dev/null || \
+    paplay "$SOUND_FILE" 2>/dev/null
+elif command -v paplay >/dev/null 2>&1; then
+    paplay "$SOUND_FILE" 2>/dev/null
+fi

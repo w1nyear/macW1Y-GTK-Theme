@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+import sys
+import os
+import subprocess
+import pwd
+import json
+
+STATE_FILE = '/etc/mac-gpu.state'
+TARGETS_FILE = '/etc/mac-gpu-targets.json'
+ENV_FILE = '/etc/environment.d/99-mac-gpu.conf'
+UDEV_POWER_RULE = '/etc/udev/rules.d/99-mac-nvidia-power.rules'
+
+MODES = ['hybrid', 'apps_nvidia', 'nvidia', 'intel']
+
+MODE_DESCRIPTIONS = {
+    'hybrid': 'Hybrid (Intel — system • NVIDIA — games)',
+    'apps_nvidia': 'Apps & HDMI on NVIDIA (NVIDIA always active • HDMI output)',
+    'nvidia': 'Full Performance (Everything on NVIDIA GPU)',
+    'intel': 'Power Saving (Intel UHD Graphics only)'
+}
+
+def get_mode_desc(mode):
+    fallback = MODE_DESCRIPTIONS.get(mode, 'Unknown')
+    try:
+        sys.path.insert(0, '/usr/local/bin')
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import mac_i18n
+        return mac_i18n.t(f"gpu_mode_{mode}", fallback)
+    except Exception:
+        return fallback
+
+NVIDIA_ENV_VARS = {
+    '__NV_PRIME_RENDER_OFFLOAD': '1',
+    '__GLX_VENDOR_LIBRARY_NAME': 'nvidia',
+    'PROTON_ENABLE_NVAPI': '1',
+    'DXVK_ENABLE_NVAPI': '1',
+    'PROTON_HIDE_NVIDIA_GPU': '0',
+    '__GL_SYNC_TO_VBLANK': '0',
+    'vblank_mode': '0',
+    'DXVK_FRAME_RATE': '0',
+    'DXVK_ASYNC': '1'
+}
+
+def run_cmd(cmd):
+    try:
+        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False)
+        return res.stdout.strip()
+    except Exception:
+        return ''
+
+def get_current_boot_id():
+    try:
+        with open('/proc/sys/kernel/random/boot_id', 'r') as f:
+            return f.read().strip()
+    except Exception:
+        return ''
+
+def is_pending_reboot():
+    if not os.path.exists(TARGETS_FILE):
+        return False
+    try:
+        with open(TARGETS_FILE, 'r') as f:
+            data = json.load(f)
+            pending_id = data.get('pending_boot_id', '')
+            cur_id = get_current_boot_id()
+            return bool(pending_id and cur_id and pending_id == cur_id)
+    except Exception:
+        return False
+
+def get_current_prime():
+    return run_cmd(['prime-select', 'query']).lower()
+
+def get_current_mode():
+    if os.path.exists(STATE_FILE):
+        try:
+            with open(STATE_FILE, 'r') as f:
+                val = f.read().strip()
+                if val in MODES:
+                    return val
+        except Exception:
+            pass
+
+    prime = get_current_prime()
+    has_env = os.path.exists(ENV_FILE)
+
+    if prime == 'intel':
+        return 'intel'
+    elif prime == 'nvidia':
+        return 'nvidia'
+    elif has_env:
+        return 'apps_nvidia'
+    else:
+        return 'hybrid'
+
+def get_targets():
+    defaults = {"system": 0, "apps": 0, "games": 1}
+    cur_mode = get_current_mode()
+    if cur_mode == 'nvidia':
+        defaults = {"system": 1, "apps": 1, "games": 1}
+    elif cur_mode == 'apps_nvidia':
+        defaults = {"system": 0, "apps": 1, "games": 1}
+    elif cur_mode == 'intel':
+        defaults = {"system": 0, "apps": 0, "games": 0}
+
+    if os.path.exists(TARGETS_FILE):
+        try:
+            with open(TARGETS_FILE, 'r') as f:
+                data = json.load(f)
+                sys_val = int(data.get('system', defaults['system']))
+                apps_val = int(data.get('apps', defaults['apps']))
+                games_val = int(data.get('games', defaults['games']))
+                pending = is_pending_reboot()
+                return {
+                    "system": sys_val,
+                    "apps": apps_val,
+                    "games": games_val,
+                    "pending_reboot": pending
+                }
+        except Exception:
+            pass
+
+    defaults["pending_reboot"] = False
+    return defaults
+
+def apply_user_systemd_env(enable=True):
+    for u in pwd.getpwall():
+        if u.pw_uid >= 1000 and u.pw_uid < 60000:
+            uid = str(u.pw_uid)
+            user_env = os.environ.copy()
+            user_env['XDG_RUNTIME_DIR'] = f'/run/user/{uid}'
+            user_env['DBUS_SESSION_BUS_ADDRESS'] = f'unix:path=/run/user/{uid}/bus'
+            if enable:
+                for k, v in NVIDIA_ENV_VARS.items():
+                    cmd = ['sudo', '-u', u.pw_name, 'env', f'XDG_RUNTIME_DIR=/run/user/{uid}', 'systemctl', '--user', 'set-environment', f'{k}={v}']
+                    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            else:
+                var_names = list(NVIDIA_ENV_VARS.keys())
+                cmd = ['sudo', '-u', u.pw_name, 'env', f'XDG_RUNTIME_DIR=/run/user/{uid}', 'systemctl', '--user', 'unset-environment'] + var_names
+                subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+def disable_nvidia_sleep():
+    """Keep NVIDIA GPU continuously powered so that HDMI hotplug and display stream work without sleeping."""
+    # 1. Remove runtimepm configs that set NVreg_DynamicPowerManagement=0x02
+    for p in ['/etc/modprobe.d/nvidia-runtimepm.conf', '/lib/modprobe.d/nvidia-runtimepm.conf']:
+        if os.path.exists(p):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+
+    # 2. Add udev rule to prevent PCI runtime power suspension
+    os.makedirs('/etc/udev/rules.d', exist_ok=True)
+    rule_content = '# Prevent NVIDIA GPU and HDMI audio from entering RTD3 sleep\nACTION=="add", SUBSYSTEM=="pci", ATTRS{vendor}=="0x10de", ATTR{power/control}="on"\n'
+    try:
+        with open(UDEV_POWER_RULE, 'w') as f:
+            f.write(rule_content)
+        subprocess.run(['udevadm', 'control', '--reload'], check=False)
+    except Exception:
+        pass
+
+    # 3. Ensure modeset=1 and fbdev=1 in kms config
+    kms_conf = '/etc/modprobe.d/nvidia-graphics-drivers-kms.conf'
+    if os.path.exists(kms_conf):
+        try:
+            with open(kms_conf, 'r') as f:
+                content = f.read()
+            if 'fbdev=1' not in content:
+                with open(kms_conf, 'a') as f:
+                    f.write('options nvidia_drm fbdev=1\n')
+        except Exception:
+            pass
+
+    # 4. Immediately wake up and lock PCI power control in live system
+    for pci_path in ['/sys/bus/pci/devices/0000:01:00.0/power/control',
+                     '/sys/bus/pci/devices/0000:01:00.1/power/control']:
+        if os.path.exists(pci_path):
+            try:
+                with open(pci_path, 'w') as f:
+                    f.write('on\n')
+            except Exception:
+                pass
+
+    # 5. Enable nvidia-persistenced service
+    subprocess.run(['systemctl', 'enable', '--now', 'nvidia-persistenced'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+def enable_nvidia_sleep():
+    """Allow NVIDIA to sleep in hybrid on-demand mode when no games are running."""
+    if os.path.exists(UDEV_POWER_RULE):
+        try:
+            os.remove(UDEV_POWER_RULE)
+            subprocess.run(['udevadm', 'control', '--reload'], check=False)
+        except OSError:
+            pass
+
+    for pci_path in ['/sys/bus/pci/devices/0000:01:00.0/power/control',
+                     '/sys/bus/pci/devices/0000:01:00.1/power/control']:
+        if os.path.exists(pci_path):
+            try:
+                with open(pci_path, 'w') as f:
+                    f.write('auto\n')
+            except Exception:
+                pass
+
+def set_mode(mode):
+    os.makedirs('/etc/environment.d', exist_ok=True)
+    enable_nvidia_sleep()
+    if get_current_prime() != 'on-demand':
+        subprocess.run(['prime-select', 'on-demand'], check=False)
+    for p in (ENV_FILE, TARGETS_FILE, os.path.expanduser('~/.config/mac-gpu-targets.json')):
+        if os.path.exists(p):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+    try:
+        with open('/etc/udev/rules.d/61-mutter-primary-gpu.rules', 'w') as f:
+            f.write('SUBSYSTEM=="drm", ATTRS{vendor}=="0x8086", TAG+="mutter-device-preferred-primary"\n')
+        os.chmod('/etc/udev/rules.d/61-mutter-primary-gpu.rules', 0o644)
+    except OSError:
+        pass
+    apply_user_systemd_env(enable=False)
+    try:
+        subprocess.run(['mac-sync-applications'], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
+    with open(STATE_FILE, 'w') as f:
+        f.write("hybrid\n")
+    print("Mode set to: hybrid (Standard Ubuntu/Windows Intel UHD + On-Demand Discrete GPU)")
+
+def set_targets(sys_idx, apps_idx, games_idx):
+    # Custom per-category GPU splitting deprecated: enforce standard Ubuntu/Windows hybrid policy
+    set_mode('hybrid')
+
+def print_status():
+    mode = get_current_mode()
+    prime = get_current_prime()
+    targets = get_targets()
+    print("=" * 50)
+    print("  macW1Y Style GPU Manager for Hybrid Laptops")
+    print("=" * 50)
+    print(f"Active Mode        : {mode} ({get_mode_desc(mode)})")
+    print(f"prime-select state : {prime}")
+    print(f"Global NVIDIA Env  : {'Enabled (/etc/environment.d/99-mac-gpu.conf)' if os.path.exists(ENV_FILE) else 'Disabled (Default to Intel UHD)'}")
+    print(f"Targets            : System={targets['system']}, Apps={targets['apps']}, Games={targets['games']}")
+    print(f"Pending Reboot     : {'YES' if targets['pending_reboot'] else 'NO'}")
+    print("=" * 50)
+
+def main():
+    if len(sys.argv) < 2:
+        print_status()
+        sys.exit(0)
+
+    action = sys.argv[1].lower()
+
+    if action in ('get', 'query', 'current'):
+        mode = get_current_mode()
+        print(mode)
+        try:
+            sys.exit(MODES.index(mode))
+        except ValueError:
+            sys.exit(0)
+
+    elif action in ('get-index', 'index'):
+        mode = get_current_mode()
+        try:
+            print(MODES.index(mode))
+        except ValueError:
+            print(0)
+        sys.exit(0)
+
+    elif action in ('get-targets', 'targets'):
+        targets = get_targets()
+        print(json.dumps(targets, indent=2))
+        sys.exit(0)
+
+    elif action in ('set-targets', 'target'):
+        if len(sys.argv) < 5:
+            print("Usage: mac-gpu-manager set-targets <system_idx> <apps_idx> <games_idx>", file=sys.stderr)
+            sys.exit(1)
+        set_targets(sys.argv[2], sys.argv[3], sys.argv[4])
+        sys.exit(0)
+
+    elif action in ('is-pending-reboot', 'pending-reboot'):
+        if is_pending_reboot():
+            print("yes")
+            sys.exit(0)
+        else:
+            print("no")
+            sys.exit(1)
+
+    elif action == 'set':
+        if len(sys.argv) < 3:
+            print("Usage: mac-gpu-manager set <hybrid|apps_nvidia|nvidia|intel>", file=sys.stderr)
+            sys.exit(1)
+        target = sys.argv[2].lower()
+        if target.isdigit():
+            idx = int(target)
+            if 0 <= idx < len(MODES):
+                target = MODES[idx]
+        set_mode(target)
+
+    elif action in ('status', 'info'):
+        print_status()
+
+    else:
+        print("Usage: mac-gpu-manager {get|get-index|get-targets|set <mode>|set-targets <s> <a> <g>|is-pending-reboot|status}", file=sys.stderr)
+        sys.exit(1)
+
+if __name__ == '__main__':
+    main()
