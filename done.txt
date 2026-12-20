@@ -7686,3 +7686,7 @@ Task #938:
 1127. [20.12.2026] Очищення stale-помилки архіву в ручній перевірці:
    - `bin/mac-update-checker --force-check` тепер додатково очищає `update-progress.json` і `cancel-update`, щоб старий error-state не залишався в UI після успішного пошуку релізу.
    - Перевірено реальний GitHub Release `0.10`: власний asset `macW1Y-0.10.tar.gz` доступний, updater отримує розмір `254.1 МБ`, URL і changelog.
+1128. [20.12.2026] Безпечне розпакування архівів macW1Y:
+   - `bin/mac-update-checker`: додано `safe_tar_filter`, який блокує absolute/path-traversal entries і пропускає host-specific absolute symlink-посилання з архіву теми.
+   - Відносні symlink та звичайні файли всередині staging залишаються доступними для встановлення; захист не дозволяє вихід за межі staging.
+   - **Перевірка**: на реальному `macW1Y-0.10.tar.gz` відфільтровано 5 абсолютних symlink, 56 196 safe entries пройшли, updater syntax PASS.

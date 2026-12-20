@@ -3,6 +3,7 @@ import hashlib
 import json
 import locale
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -12,6 +13,7 @@ import time
 import urllib.request
 import zipfile
 from pathlib import Path
+from pathlib import PurePosixPath
 
 VERSION_RAW_URL = "https://raw.githubusercontent.com/w1nyear/macW1Y-GTK-Theme/main/version"
 ICON_RAW_URL = "https://raw.githubusercontent.com/w1nyear/macW1Y-GTK-Theme/main/assets/recovery/golden_gate_circle.png"
@@ -171,6 +173,26 @@ def format_eta(seconds: float) -> str:
     if sec < 5:
         return "Залишилось кілька секунд..."
     return f"Залишилось приблизно {sec} с..."
+
+
+def safe_tar_filter(member: tarfile.TarInfo, destination: str):
+    """Keep tar extraction inside staging and skip host-specific symlinks."""
+    name = str(member.name or "").replace("\\", "/")
+    path = PurePosixPath(name)
+    if path.is_absolute() or ".." in path.parts:
+        return None
+
+    if member.issym() or member.islnk():
+        link = str(member.linkname or "").replace("\\", "/")
+        if not link or posixpath.isabs(link):
+            # Some theme files point to the developer's personal GTK config.
+            # They are intentionally omitted; install.sh creates portable
+            # links for the target user later.
+            return None
+        resolved = posixpath.normpath(posixpath.join(posixpath.dirname(name), link))
+        if resolved == ".." or resolved.startswith("../"):
+            return None
+    return member
 
 
 def write_progress(phase: str, progress: float, title: str, eta: str, error: str = "") -> None:
@@ -519,7 +541,11 @@ def download_and_prepare() -> int:
                         CANCEL_FLAG.unlink(missing_ok=True)
                         write_progress("cancelled", 0.0, "", "")
                         return 0
-                    tf.extract(m, extract_dir)
+                    if safe_tar_filter(m, str(extract_dir)) is not None:
+                        try:
+                            tf.extract(m, extract_dir, filter=safe_tar_filter)
+                        except TypeError:
+                            tf.extract(m, extract_dir)
                     if idx % 20 == 0 or idx == n:
                         prog = 0.80 + (idx / n) * 0.20
                         write_progress("extracting", prog, f"Підготовка macW1Y {latest}...", "Розпакування файлів оновлення...")
