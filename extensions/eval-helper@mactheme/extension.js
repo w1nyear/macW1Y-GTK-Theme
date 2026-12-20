@@ -4625,167 +4625,8 @@ void main() {
                         lm.uiGroup.set_pivot_point(0, 0);
                         lm.uiGroup.opacity = 255;
 
-                        const STARTUP_TIMEOUT_MS = 1200;
-
-                        const checkExtensions = async () => {
-                            const em = Main.extensionManager;
-                            if (!em || !em._enabledExtensions || em._enabledExtensions.length === 0)
-                                return;
-                            const isExtEnabled = (uuid) => {
-                                const ext = em.lookup(uuid);
-                                return Boolean(ext && (ext.state === 1 || ext.state === 2 || ext.state === 3));
-                            };
-                            const isPanelVisualReady = () => {
-                                const kiwiExt = em.lookup('kiwi@kemma');
-                                if (kiwiExt && (kiwiExt.state === 1 || em._enabledExtensions.includes('kiwi@kemma')) && !globalThis._macKiwiReady)
-                                    return false;
-                                const bmsExt = em.lookup('blur-my-shell@aunetx');
-                                if (bmsExt && (bmsExt.state === 1 || em._enabledExtensions.includes('blur-my-shell@aunetx'))) {
-                                    const qs = Main.panel?.statusArea?.quickSettings;
-                                    if (!globalThis._macMenuBarReady || (qs && !qs.has_style_class_name?.('mac-control-center-button')))
-                                        return false;
-                                }
-                                return true;
-                            };
-                            const isReady = () => em._enabledExtensions.every(isExtEnabled) && isPanelVisualReady();
-                            if (isReady()) return;
-
-                            await new Promise(resolve => {
-                                let pollId = 0;
-                                let sigId = 0;
-                                const finish = () => {
-                                    if (pollId) { GLib.source_remove(pollId); pollId = 0; }
-                                    if (sigId) { try { em.disconnect(sigId); } catch (_) {} sigId = 0; }
-                                    resolve();
-                                };
-                                sigId = em.connect('extension-state-changed', () => {
-                                    if (isReady()) finish();
-                                });
-                                pollId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
-                                    if (isReady()) {
-                                        pollId = 0;
-                                        finish();
-                                        return GLib.SOURCE_REMOVE;
-                                    }
-                                    return GLib.SOURCE_CONTINUE;
-                                });
-                            });
-                        };
-
-                        const checkDock = async () => {
-                            const isDockReady = () => {
-                                const dc = lm.uiGroup.get_children().find(c => c.name === 'dashtodockContainer');
-                                const dash = dc?.dash || dc?._dock?.dash;
-                                return Boolean(dc && dash && dash._macHasItems && dash._macTrashReady);
-                            };
-                            if (isDockReady()) return;
-                            await new Promise(resolve => {
-                                let attempts = 0;
-                                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
-                                    attempts++;
-                                    if (isDockReady() || attempts > 250) {
-                                        resolve();
-                                        return GLib.SOURCE_REMOVE;
-                                    }
-                                    return GLib.SOURCE_CONTINUE;
-                                });
-                            });
-                        };
-
-                        const checkLiquidGlass = async () => {
-                            const isGlassReady = () => {
-                                const lg = Main.extensionManager?.lookup('liquid-glass@thinkingcoding1231.gmail.com');
-                                if (!lg || lg.state === 3 || lg.state === 2) return true;
-                                const docks = lg?.stateObj?._dashDocks;
-                                return Boolean(docks && docks.length > 0 && docks[0].manager?.bgActor && docks[0].manager?.effect?._shadersLoaded);
-                            };
-                            if (isGlassReady()) return;
-                            await new Promise(resolve => {
-                                let attempts = 0;
-                                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
-                                    attempts++;
-                                    if (isGlassReady() || attempts > 250) {
-                                        resolve();
-                                        return GLib.SOURCE_REMOVE;
-                                    }
-                                    return GLib.SOURCE_CONTINUE;
-                                });
-                            });
-                        };
-
-                        const checkWidgets = async () => {
-                            const isWidgetsReady = () => {
-                                const dw = Main.extensionManager?.lookup('desktop-widgets@r3nhick');
-                                if (!dw || dw.state === 3 || dw.state === 2) return true;
-                                const layer = dw?.stateObj?._controller?._layer ||
-                                    lm._backgroundGroup?.get_children().find(c => c.has_style_class_name?.('widget-layer') || c.name === 'widget-layer');
-                                return Boolean(layer && layer.get_children().length > 0);
-                            };
-                            if (isWidgetsReady()) return;
-                            await new Promise(resolve => {
-                                let attempts = 0;
-                                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
-                                    attempts++;
-                                    if (isWidgetsReady() || attempts > 250) {
-                                        resolve();
-                                        return GLib.SOURCE_REMOVE;
-                                    }
-                                    return GLib.SOURCE_CONTINUE;
-                                });
-                            });
-                        };
-
-                        const checkDing = async () => {
-                            const dingExt = Main.extensionManager?.lookup('ding@rastersoft.com');
-                            if (!dingExt || dingExt.state === 2 || dingExt.state === 3) return;
-                            const isDingReady = () => {
-                                const actors = global.get_window_actors?.() || [];
-                                return actors.some(a => {
-                                    const mw = a.meta_window || a.get_meta_window?.();
-                                    return mw && (mw.get_gtk_application_id?.() === 'com.rastersoft.ding' ||
-                                        mw.get_title?.()?.startsWith('Desktop Icons'));
-                                });
-                            };
-                            if (isDingReady()) return;
-                            await new Promise(resolve => {
-                                let attempts = 0;
-                                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
-                                    attempts++;
-                                    if (isDingReady() || attempts > 200) {
-                                        resolve();
-                                        return GLib.SOURCE_REMOVE;
-                                    }
-                                    return GLib.SOURCE_CONTINUE;
-                                });
-                            });
-                        };
-
-                        const timeoutBarrier = new Promise(resolve => {
-                            GLib.timeout_add(GLib.PRIORITY_DEFAULT, STARTUP_TIMEOUT_MS, () => {
-                                resolve();
-                                return GLib.SOURCE_REMOVE;
-                            });
-                        });
-
-                        checkLiquidGlass().catch(() => {});
-                        checkWidgets().catch(() => {});
-                        checkDing().catch(() => {});
-
-                        await Promise.race([
-                            Promise.all([checkExtensions(), checkDock()]),
-                            timeoutBarrier,
-                        ]);
-
-                        suppressStartupOverview();
-
-                        try {
-                            lm._macDockRevealActive = true;
-                            global._liquidGlassDockSync?.();
-                        } catch (_) {}
-                        await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
-                            resolve();
-                            return GLib.SOURCE_REMOVE;
-                        }));
+                        // Optional dock, glass and widget readiness must not delay login.
+                        lm._macDockRevealActive = true;
 
                         if (lm._macDockChildAddedId) {
                             try { lm.uiGroup.disconnect(lm._macDockChildAddedId); } catch (_) {}
@@ -4796,7 +4637,7 @@ void main() {
                             lm._macBgChildAddedId = null;
                         }
 
-                        const DURATION = 560;
+                        const DURATION = 0;
                         const MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
 
                         if (lm.panelBox) {
@@ -4955,7 +4796,7 @@ void main() {
                             cover.remove_all_transitions();
                             cover.ease({
                                 opacity: 0,
-                                duration: 140,
+                                duration: 0,
                                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                                 onComplete: () => {
                                     try { cover.destroy(); } catch (_) {}

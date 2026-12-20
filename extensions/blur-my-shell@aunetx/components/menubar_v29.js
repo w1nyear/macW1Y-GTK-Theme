@@ -924,11 +924,14 @@ const BatteryWidget = GObject.registerClass({
         } catch (_e) {}
 
         this.menu.connectObject('open-state-changed', (_m, open) => {
-            if (open)
+            if (open) {
                 this._populateMenu();
+                this._refreshPowerProfile();
+            }
         }, this);
 
         this.connect('destroy', () => {
+            this._macPowerProfileCancelled?.cancel();
             if (this._pollTimerId) {
                 GLib.source_remove(this._pollTimerId);
                 this._pollTimerId = 0;
@@ -936,7 +939,29 @@ const BatteryWidget = GObject.registerClass({
         });
 
         this._sync();
-        try { this._populateMenu(); } catch (_) {}
+    }
+
+    _refreshPowerProfile() {
+        if (this._macPowerProfileCancelled)
+            return;
+        try {
+            const proc = Gio.Subprocess.new(['powerprofilesctl', 'get'],
+                Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+            const cancellable = new Gio.Cancellable();
+            this._macPowerProfileCancelled = cancellable;
+            proc.communicate_utf8_async(null, cancellable, (p, result) => {
+                this._macPowerProfileCancelled = null;
+                try {
+                    const [, stdout] = p.communicate_utf8_finish(result);
+                    const profile = stdout?.trim();
+                    if (profile !== this._macPowerProfile) {
+                        this._macPowerProfile = profile;
+                        if (this.menu.isOpen)
+                            this._populateMenu();
+                    }
+                } catch (_) {}
+            });
+        } catch (_) {}
     }
 
     _onRepaint() {
@@ -1219,12 +1244,7 @@ const BatteryWidget = GObject.registerClass({
         this.menu.addMenuItem(pwrModeHeader);
 
 
-        let isPowerSaver = false;
-        try {
-            const [, stdout] = GLib.spawn_command_line_sync('powerprofilesctl get');
-            const prof = new TextDecoder('utf-8').decode(stdout).trim();
-            isPowerSaver = (prof === 'power-saver');
-        } catch (_) {}
+        const isPowerSaver = this._macPowerProfile === 'power-saver';
 
         const saverItem = new PopupMenu.PopupBaseMenuItem({
             reactive: true,

@@ -1214,14 +1214,6 @@ export const LayoutManager = GObject.registerClass({
                     }
                 },
             });
-            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
-                if (this.panelBox) {
-                    this.panelBox.translation_y = 0;
-                    this.panelBox.opacity = 255;
-                    this.panelBox.visible = true;
-                }
-                return GLib.SOURCE_REMOVE;
-            });
         }
     }
 
@@ -1233,181 +1225,9 @@ export const LayoutManager = GObject.registerClass({
 
 
 
-        const STARTUP_TIMEOUT_MS = 1200;
-
-        const checkExtensions = async () => {
-            const em = Main.extensionManager;
-            if (!em) return;
-            const isExtEnabled = (uuid) => {
-                const ext = em.lookup(uuid);
-                // Missing or failed optional extensions must never keep the
-                // whole desktop behind the startup cover.
-                return !ext || ext.state === 0 || ext.state === 1 || ext.state === 2 || ext.state === 3 || ext.state === 4;
-            };
-            const isPanelVisualReady = () => {
-                const kiwiExt = em.lookup('kiwi@kemma');
-                if (kiwiExt && (kiwiExt.state === 1 || em._enabledExtensions?.includes('kiwi@kemma')) && !globalThis._macKiwiReady)
-                    return false;
-                const bmsExt = em.lookup('blur-my-shell@aunetx');
-                if (bmsExt && (bmsExt.state === 1 || em._enabledExtensions?.includes('blur-my-shell@aunetx'))) {
-                    const qs = Main.panel?.statusArea?.quickSettings;
-                    if (!globalThis._macMenuBarReady || (qs && !qs.has_style_class_name?.('mac-control-center-button')))
-                        return false;
-                }
-                return true;
-            };
-            const isReady = () => (em._enabledExtensions || []).every(isExtEnabled) && isPanelVisualReady();
-            if (isReady()) return;
-            return new Promise(resolve => {
-                let pollId = 0;
-                let sigId = 0;
-                const finish = () => {
-                    if (pollId) { GLib.source_remove(pollId); pollId = 0; }
-                    if (sigId) { try { em.disconnect(sigId); } catch (_) {} sigId = 0; }
-                    resolve();
-                };
-                sigId = em.connect('extension-state-changed', () => {
-                    if (isReady()) finish();
-                });
-                pollId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
-                    if (isReady()) {
-                        pollId = 0;
-                        finish();
-                        return GLib.SOURCE_REMOVE;
-                    }
-                    return GLib.SOURCE_CONTINUE;
-                });
-            });
-        };
-
-        const checkDock = async () => {
-            const isDockReady = () => {
-                const dc = this.uiGroup.get_children().find(c => c.name === 'dashtodockContainer');
-                const dash = dc?.dash || dc?._dock?.dash;
-                // The dock can render before its asynchronous Trash provider
-                // settles.  Waiting for Trash made the entire desktop appear
-                // stuck on CachyOS/Arch.  The provider is allowed to fill in
-                // after the reveal.
-                return Boolean(dc && dash && (dash._macHasItems || dash.get_children?.().length >= 0));
-            };
-            if (isDockReady()) return;
-            return new Promise(resolve => {
-                let attempts = 0;
-                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
-                    attempts++;
-                    if (isDockReady() || attempts > 75) {
-                        resolve();
-                        return GLib.SOURCE_REMOVE;
-                    }
-                    return GLib.SOURCE_CONTINUE;
-                });
-            });
-        };
-
-        const checkLiquidGlass = async () => {
-            const isGlassReady = () => {
-                const lg = Main.extensionManager?.lookup('liquid-glass@thinkingcoding1231.gmail.com');
-                if (!lg || lg.state === 3 || lg.state === 2) return true;
-                const docks = lg?.stateObj?._dashDocks;
-                return Boolean(docks && docks.length > 0 && docks[0].manager?.bgActor && docks[0].manager?.effect?._shadersLoaded);
-            };
-            if (isGlassReady()) return;
-            return new Promise(resolve => {
-                let attempts = 0;
-                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
-                    attempts++;
-                    if (isGlassReady() || attempts > 75) {
-                        resolve();
-                        return GLib.SOURCE_REMOVE;
-                    }
-                    return GLib.SOURCE_CONTINUE;
-                });
-            });
-        };
-
-        const checkWidgets = async () => {
-            const isWidgetsReady = () => {
-                const dw = Main.extensionManager?.lookup('desktop-widgets@r3nhick');
-                if (!dw || dw.state === 3 || dw.state === 2) return true;
-                const layer = dw?.stateObj?._controller?._layer ||
-                    this._backgroundGroup?.get_children().find(c => c.has_style_class_name?.('widget-layer') || c.name === 'widget-layer');
-                return Boolean(layer && layer.get_children().length > 0);
-            };
-            if (isWidgetsReady()) return;
-            return new Promise(resolve => {
-                let attempts = 0;
-                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
-                    attempts++;
-                    if (isWidgetsReady() || attempts > 75) {
-                        resolve();
-                        return GLib.SOURCE_REMOVE;
-                    }
-                    return GLib.SOURCE_CONTINUE;
-                });
-            });
-        };
-
-        const checkDing = async () => {
-            const dingExt = Main.extensionManager?.lookup('ding@rastersoft.com');
-            if (!dingExt || dingExt.state === 2 || dingExt.state === 3) return;
-            const isDingReady = () => {
-                const actors = global.get_window_actors?.() || [];
-                return actors.some(a => {
-                    const mw = a.meta_window || a.get_meta_window?.();
-                    return mw && (mw.get_gtk_application_id?.() === 'com.rastersoft.ding' ||
-                        mw.get_title?.()?.startsWith('Desktop Icons'));
-                });
-            };
-            if (isDingReady()) return;
-            return new Promise(resolve => {
-                let attempts = 0;
-                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
-                    attempts++;
-                    if (isDingReady() || attempts > 60) {
-                        resolve();
-                        return GLib.SOURCE_REMOVE;
-                    }
-                    return GLib.SOURCE_CONTINUE;
-                });
-            });
-        };
-
-        const timeoutBarrier = new Promise(resolve => {
-            GLib.timeout_add(GLib.PRIORITY_DEFAULT, STARTUP_TIMEOUT_MS, () => {
-                resolve();
-                return GLib.SOURCE_REMOVE;
-            });
-        });
-
-
-        try {
-            if (typeof globalThis._macPrewarmSpotlight === 'function') {
-                globalThis._macPrewarmSpotlight();
-            }
-        } catch (_) {}
-
-
-        // Priority 1: Reveal desktop immediately once core panel & dock are ready;
-        // Widgets, DING, and Liquid Glass fade in lazily in the background.
-        checkLiquidGlass().catch(() => {});
-        checkWidgets().catch(() => {});
-        checkDing().catch(() => {});
-
-        await Promise.race([
-            Promise.all([checkExtensions(), checkDock()]),
-            timeoutBarrier
-        ]);
-
-        // Settle one frame so Top Bar Organizer and Liquid Glass geometry sync cleanly before synchronized slide-in
-        try {
-            Main.layoutManager._macDockRevealActive = true;
-            global._liquidGlassDockSync?.();
-        } catch (_) {}
-        await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
-            resolve();
-            return GLib.SOURCE_REMOVE;
-        }));
-
+        // Reveal as soon as the desktop is prepared. Optional extensions and
+        // their glass surfaces finish independently without a startup barrier.
+        this._macDockRevealActive = true;
 
         if (this._macBgChildAddedId && this._backgroundGroup) {
             try { this._backgroundGroup.disconnect(this._macBgChildAddedId); } catch (_) {}
@@ -1419,7 +1239,7 @@ export const LayoutManager = GObject.registerClass({
         }
 
 
-        const DURATION = 380;
+        const DURATION = 0;
         const MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
 
 
@@ -1602,7 +1422,7 @@ export const LayoutManager = GObject.registerClass({
             cover.remove_all_transitions();
             cover.ease({
                 opacity: 0,
-                duration: 140,
+                duration: 0,
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 onComplete: () => {
                     try { cover.destroy(); } catch (_) {}
@@ -1611,6 +1431,7 @@ export const LayoutManager = GObject.registerClass({
         }
 
 
+        this._macDockRevealActive = false;
         this._startingUp = false;
 
 
@@ -1635,10 +1456,6 @@ export const LayoutManager = GObject.registerClass({
         }
 
 
-        await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, DURATION, () => {
-            resolve();
-            return GLib.SOURCE_REMOVE;
-        }));
     }
 
     _startupAnimationComplete() {

@@ -46,7 +46,7 @@
         "50",
         "51"
       ],
-      "sha256": "b75899e117a027a0ff55d8c69501864cc5d014f375ec9d019dab56ffa0f2a3a7",
+      "sha256": "5091b0f39d8a47c4c143e678b18f7bb15b2e60b86d135812e908790358a2e0b7",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -58,9 +58,9 @@
       "has_custom_patches": true,
       "patch_description": "Full frosted blur on net.nokyan.Resources, removal of 345px clip, custom pipeline; macW1Y horizontal Cairo battery indicator",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "0776e63d4969593505275aad2624dd31d0b7ab4efbcfc595bce859ff34c42884",
-      "dir_hash": "0776e63d4969593505275aad2624dd31d0b7ab4efbcfc595bce859ff34c42884",
-      "hash": "0776e63d4969593505275aad2624dd31d0b7ab4efbcfc595bce859ff34c42884"
+      "pinned_sha256": "5091b0f39d8a47c4c143e678b18f7bb15b2e60b86d135812e908790358a2e0b7",
+      "dir_hash": "5091b0f39d8a47c4c143e678b18f7bb15b2e60b86d135812e908790358a2e0b7",
+      "hash": "5091b0f39d8a47c4c143e678b18f7bb15b2e60b86d135812e908790358a2e0b7"
     },
     "compiz-alike-magic-lamp-effect@hermes83.github.com": {
       "uuid": "compiz-alike-magic-lamp-effect@hermes83.github.com",
@@ -248,7 +248,7 @@
         "50",
         "51"
       ],
-      "sha256": "98f0aecb0d926a4f571ea3364110897ddcc78b9e7fbf5f476100def1dd3646d2",
+      "sha256": "3a23e19dfb80d5e607ad5484f84aa94d9e4448c5080811e91fbdb6456cc8b87b",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -259,7 +259,7 @@
       "has_custom_patches": true,
       "patch_description": "Local D-Bus EvalHelper service and macW1Y Alt+Tab switcher enhancements",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "98f0aecb0d926a4f571ea3364110897ddcc78b9e7fbf5f476100def1dd3646d2",
+      "pinned_sha256": "3a23e19dfb80d5e607ad5484f84aa94d9e4448c5080811e91fbdb6456cc8b87b",
       "integrity": "f5219cbdadcf16d4e5f75d8d3754abe7d184d9ea3fef62fcf5fb2ec510cd91b7"
     },
     "kiwi@kemma": {
