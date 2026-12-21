@@ -7959,3 +7959,8 @@ Task #938:
    - extensions/eval-helper@mactheme/macAirPods.js (_syncBackend, _setPods) — локальний AACP backend більше не вимикається через LinuxPods; `SetSpatialMode` завжди надсилається до macW1Y backend, який підтримує HRTF і SensorDataWX.
    - Виправлено повторний запуск backend після втрати транспорту незалежно від наявності LinuxPods.
    - Перевірено синтаксис JavaScript і оновлено контрольну суму розширення; користувацькі файли синхронізовано.
+
+1173. 2026-12-20 — Усунуто перше миготіння високого modalDialog:
+   - extensions/eval-helper@mactheme/extension.js (2547–2569) — фінальна геометрія dialogBox, scale 1.12 та opacity 0 задаються до виклику стандартного GNOME fadeOpen, щоб перший кадр не показував початкову висоту.
+   - Додано queue_relayout перед анімацією та збережено повторну синхронізацію після стандартного відкриття.
+   - Перевірено синтаксис JavaScript і оновлено контрольну суму; користувацьку копію розширення синхронізовано.

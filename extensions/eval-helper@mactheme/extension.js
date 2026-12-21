@@ -2545,6 +2545,28 @@ export default class EvalHelper extends Extension {
                     if (!ModalDialog.prototype._macOrigFadeOpen)
                         ModalDialog.prototype._macOrigFadeOpen = ModalDialog.prototype.fadeOpen || ModalDialog.prototype._fadeOpen;
                     ModalDialog.prototype._fadeOpen = function (...args) {
+                        // Prepare the final geometry before GNOME's fadeOpen can
+                        // paint its first frame. Without this, the first dialog
+                        // frame briefly uses the unconstrained natural height.
+                        const preContent = this.dialogLayout;
+                        const preDialogBox = preContent?._dialog;
+                        const preIsPrompt = this.has_style_class_name?.('prompt-dialog') ||
+                            preDialogBox?.has_style_class_name?.('prompt-dialog');
+                        if (preDialogBox) {
+                            try {
+                                preDialogBox.set_style(preIsPrompt
+                                    ? 'min-width: 360px !important; max-width: 440px !important; padding: 18px 20px 16px 20px !important;'
+                                    : 'width: 260px !important; min-width: 260px !important; max-width: 260px !important; padding: 15px 18px 14px 18px !important;');
+                                preDialogBox.queue_relayout();
+                            } catch (_) {}
+                        }
+                        if (preContent) {
+                            preContent.remove_all_transitions();
+                            preContent.set_pivot_point(0.5, 0.5);
+                            preContent.scale_x = 1.12;
+                            preContent.scale_y = 1.12;
+                            preContent.opacity = 0;
+                        }
                         const result = ModalDialog.prototype._macOrigFadeOpen.call(this, ...args);
                         const content = this.dialogLayout;
                         const glass = this.backgroundStack?.get_children?.().find(c => c.name === 'liquid-glass-dialog-actor');
