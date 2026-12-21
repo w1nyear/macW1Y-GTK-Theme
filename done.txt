@@ -8020,3 +8020,10 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods-spatial-profile.json — додано базовий профіль сцени без еквалайзера.
    - docs/airpods.md — зафіксовано clean-room обмеження: профіль macW1Y не є вилученим Apple HRTF і не видає KEMAR за персональний профіль Apple.
    - Користувацьку копію синхронізовано; lock hash оновлено.
+
+1184. 2026-12-21 — Прибрано тональну обробку Spatial Audio:
+   - extensions/eval-helper@mactheme/airpods_spatial.py — повністю видалено SOFA-HRTF, профіль сцени, spatial gain та всі залежності libmysofa; залишено unity-gain stereo passthrough.
+   - extensions/eval-helper@mactheme/airpods_backend.py — дозволено лише режими 0 і 2; після недоступності датчика повернення відбувається у вимкнений режим.
+   - extensions/eval-helper@mactheme/macAirPods.js — кнопку «Фіксоване» видалено; у меню залишено «Вимкнено» та «Відстеження голови».
+   - docs/airpods.md — описано прозорий звук без зміни тембру та HRTF.
+   - Користувацьку копію синхронізовано; профіль HRTF видалено; lock hash оновлено.

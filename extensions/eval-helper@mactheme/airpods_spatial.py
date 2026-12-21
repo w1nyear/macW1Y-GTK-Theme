@@ -21,70 +21,8 @@ import time
 
 NAME = "macw1y_spatial"
 WX = bytes.fromhex("04000400170000001000")
-PROFILE_NAME = "airpods-spatial-profile.json"
-DEFAULT_PROFILE = {
-    "version": 1,
-    "hrtf": {"file": "MIT_KEMAR_normal_pinna.sofa"},
-    "stage": {"left_azimuth_deg": 30.0, "right_azimuth_deg": 330.0,
-              "elevation_deg": 0.0, "gain": 0.90},
-}
-
-
-def _number(value, fallback, low, high):
-    try:
-        value = float(value)
-    except (TypeError, ValueError):
-        return fallback
-    return max(low, min(high, value))
-
-
-def load_profile():
-    """Load a user scene profile; invalid or partial files use safe defaults."""
-    profile = json.loads(json.dumps(DEFAULT_PROFILE))
-    candidates = []
-    override = os.environ.get("MACW1Y_AIRPODS_PROFILE")
-    if override:
-        candidates.append(Path(override).expanduser())
-    candidates.extend((Path.home() / ".config/macw1y" / PROFILE_NAME,
-                       Path(__file__).with_name(PROFILE_NAME),
-                       Path("/usr/share/mactheme/config") / PROFILE_NAME))
-    source = next((path for path in candidates if path.is_file()), None)
-    if source:
-        try:
-            loaded = json.loads(source.read_text())
-            if isinstance(loaded, dict):
-                profile.update({key: value for key, value in loaded.items()
-                                if key in ("version", "hrtf", "stage")})
-        except (OSError, ValueError, TypeError):
-            pass
-    stage = profile.get("stage") if isinstance(profile.get("stage"), dict) else {}
-    profile["stage"] = {
-        "left_azimuth_deg": _number(stage.get("left_azimuth_deg"), 30.0, 0.0, 359.9),
-        "right_azimuth_deg": _number(stage.get("right_azimuth_deg"), 330.0, 0.0, 359.9),
-        "elevation_deg": _number(stage.get("elevation_deg"), 0.0, -45.0, 45.0),
-        "gain": _number(stage.get("gain"), 0.90, 0.5, 1.0),
-    }
-    hrtf = profile.get("hrtf") if isinstance(profile.get("hrtf"), dict) else {}
-    profile["hrtf"] = {"file": Path(str(hrtf.get("file", DEFAULT_PROFILE["hrtf"]["file"]))).name}
-    return profile
-
-
-def sofa_file(profile=None):
-    profile = profile or load_profile()
-    requested = profile["hrtf"]["file"]
-    roots = os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")
-    for root in roots:
-        for suffix in ("libmysofa/" + requested, "libmysofa/default.sofa",
-                       "libmysofa/MIT_KEMAR_normal_pinna.sofa"):
-            path = Path(root) / suffix
-            if path.is_file():
-                return str(path)
-    return None
-
-
 def available():
-    return bool(sofa_file() and ctypes.util.find_library("mysofa") and
-                all(shutil.which(x) for x in ("pipewire", "pw-dump", "pw-cli", "wpctl")))
+    return all(shutil.which(x) for x in ("pipewire", "pw-dump", "pw-cli", "wpctl"))
 
 
 def sensor_request(sequence, service, interval):
@@ -196,9 +134,8 @@ def _parent_death_signal():
         os._exit(1)
 
 
-def filter_config(sofa, target, profile=None):
-    profile = profile or load_profile()
-    stage = profile["stage"]
+def filter_config(target):
+    """Create a unity-gain stereo passthrough; deliberately no SOFA/HRTF."""
     quote = json.dumps
     return """
 context.properties = { log.level = 0 }
@@ -215,30 +152,19 @@ context.modules = [
     media.name = "macW1Y Spatial"
     filter.graph = {
       nodes = [
-        { type = sofa name = left label = spatializer config = { filename = %s blocksize = 128 tailsize = 128 } control = { Azimuth = %.2f Elevation = %.2f } }
-        { type = sofa name = right label = spatializer config = { filename = %s blocksize = 128 tailsize = 128 } control = { Azimuth = %.2f Elevation = %.2f } }
-        # Apple-like spatialization keeps the source tone untouched.  The
-        # mixer only restores HRTF convolution loss; no EQ/biquad is applied.
-        { type = builtin name = mixL label = mixer control = { "Gain 1" = %.3f "Gain 2" = %.3f } }
-        { type = builtin name = mixR label = mixer control = { "Gain 1" = %.3f "Gain 2" = %.3f } }
+        # Unity-gain channel copies preserve the ordinary AirPods signal.
+        # There is intentionally no SOFA, HRTF, EQ, biquad or crossfeed.
+        { type = builtin name = copyL label = mixer control = { "Gain 1" = 1.0 } }
+        { type = builtin name = copyR label = mixer control = { "Gain 1" = 1.0 } }
       ]
-      links = [
-        { output = "left:Out L" input = "mixL:In 1" }
-        { output = "right:Out L" input = "mixL:In 2" }
-        { output = "left:Out R" input = "mixR:In 1" }
-        { output = "right:Out R" input = "mixR:In 2" }
-      ]
-      inputs = [ "left:In" "right:In" ]
-      outputs = [ "mixL:Out" "mixR:Out" ]
+      inputs = [ "copyL:In 1" "copyR:In 1" ]
+      outputs = [ "copyL:Out" "copyR:Out" ]
     }
     capture.props = { node.name = "%s" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" media.class = Audio/Sink audio.channels = 2 audio.position = [ FL FR ] node.latency = "128/48000" }
     playback.props = { node.name = "%s.output" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = %s node.dont-fallback = true node.latency = "128/48000" }
   } }
 ]
-""" % (quote(sofa), stage["left_azimuth_deg"], stage["elevation_deg"],
-       quote(sofa), stage["right_azimuth_deg"], stage["elevation_deg"],
-       stage["gain"], stage["gain"], stage["gain"], stage["gain"],
-       NAME, NAME, quote(target))
+""" % (NAME, NAME, quote(target))
 
 
 class SpatialEngine:
@@ -253,11 +179,6 @@ class SpatialEngine:
         self._moved_links = []
         self.activated = False
         self.last_update = 0
-        self.profile = load_profile()
-        stage = self.profile["stage"]
-        self.left_azimuth = stage["left_azimuth_deg"]
-        self.right_azimuth = stage["right_azimuth_deg"]
-        self.elevation = stage["elevation_deg"]
 
     def _move_active_streams(self, previous, spatial):
         """Move live application links to the spatial sink without restarting them."""
@@ -416,7 +337,7 @@ class SpatialEngine:
         try:
             self.tmp = tempfile.TemporaryDirectory(prefix="macw1y-spatial-")
             config = Path(self.tmp.name) / "spatial.conf"
-            config.write_text(filter_config(sofa_file(self.profile), target, self.profile))
+            config.write_text(filter_config(target))
             self.process = subprocess.Popen(["pipewire", "-c", str(config)],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=_parent_death_signal)
             deadline = time.monotonic() + 4
@@ -450,22 +371,9 @@ class SpatialEngine:
             raise
 
     def update_pose(self, yaw, pitch, force=False):
-        now = time.monotonic()
-        if not self.cli or self.cli.poll() is not None or (not force and now - self.last_update < 0.025):
-            return
-        self.last_update = now
-        left = (self.left_azimuth - yaw) % 360
-        right = (self.right_azimuth - yaw) % 360
-        elevation = max(-90.0, min(90.0, self.elevation - pitch))
-        message = ('s %d Props { params = [ "left:Azimuth" %.2f '
-                   '"right:Azimuth" %.2f "left:Elevation" %.2f '
-                   '"right:Elevation" %.2f ] }\n'
-                   % (self.node, left, right, elevation, elevation))
-        try:
-            self.cli.stdin.write(message.encode())
-            self.cli.stdin.flush()
-        except (BrokenPipeError, OSError):
-            pass
+        # SensorDataWX remains active for the menu state, but no pose is sent
+        # to PipeWire because this mode intentionally has no spatial renderer.
+        self.last_pose = (float(yaw), float(pitch))
 
     def update_yaw(self, yaw, force=False):
         self.update_pose(yaw, 0.0, force=force)

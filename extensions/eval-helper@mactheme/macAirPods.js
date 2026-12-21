@@ -460,7 +460,6 @@ export function populateAirPodsMenu(button) {
             !spatialAvailable || button._backendState?.HeadTrackingAvailable === false);
         for (const [mode, key, fallback, image] of [
             [0, 'off', 'Off', 'airpods-spatial'],
-            [1, 'airpods_fixed', 'Fixed', 'airpods-spatial'],
             [2, 'airpods_head_tracked', 'Head Tracked', 'airpods-head'],
         ])
             option(t(key, fallback), image, spatialAvailable && spatialMode === mode,
