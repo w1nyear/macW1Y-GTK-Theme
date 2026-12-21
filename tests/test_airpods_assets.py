@@ -32,3 +32,9 @@ class AirPodsAssetsTests(unittest.TestCase):
         css = (EXT / "stylesheet.css").read_text()
         self.assertIn(".mac-airpods-menu .mac-airpods-content.popup-menu-content", css)
         self.assertIn("background:", css)
+
+    def test_airpods_section_rules_cannot_expand_into_empty_rows(self):
+        css = (EXT / "stylesheet.css").read_text()
+        self.assertRegex(css, r"\.mac-airpods-content \.mac-airpods-rule\s*\{[\s\S]*?height: 1px !important")
+        self.assertRegex(css, r"\.mac-airpods-content \.mac-airpods-rule\s*\{[\s\S]*?max-height: 1px !important")
+        self.assertIn("background-color: rgba(255, 255, 255, 0.14) !important", css)
