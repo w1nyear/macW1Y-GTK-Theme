@@ -8050,3 +8050,9 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods_spatial.py — інтервал оновлення HRTF зменшено з 25 до 8 мс; згладжування не додається.
    - docs/airpods.md — задокументовано low-latency обробку без smoothing.
    - Користувацьку копію синхронізовано; lock hash оновлено.
+
+1189. 2026-12-21 — Видалено залишкове накопичення поз head-tracking:
+   - extensions/eval-helper@mactheme/airpods_backend.py — із кожного SensorDataWX-пакета використовується лише останній кватерніон; історія старих поз не відправляється в PipeWire.
+   - extensions/eval-helper@mactheme/airpods_spatial.py — прибрано часовий throttle оновлень HRTF; interpolation, smoothing та easing відсутні.
+   - docs/airpods.md — уточнено low-latency поведінку без згладжування.
+   - Користувацьку копію синхронізовано; lock hash оновлено.

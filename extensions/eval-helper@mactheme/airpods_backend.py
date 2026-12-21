@@ -102,7 +102,13 @@ def main(address):
                 elif packet.startswith(bytes.fromhex("040004002b00")):
                     transport.sendall(NOTIFICATIONS)
                 if mode == 2:
-                    for quaternion in spatial.motion_quaternions(packet):
+                    # A single Bluetooth frame may contain a history of
+                    # quaternions. Render only the newest pose; sending the
+                    # whole history to PipeWire makes a fast turn visibly
+                    # catch up instead of following the head immediately.
+                    quaternions = spatial.motion_quaternions(packet)
+                    if quaternions:
+                        quaternion = quaternions[-1]
                         if origin is None:
                             origin = quaternion
                             tracking_deadline = None

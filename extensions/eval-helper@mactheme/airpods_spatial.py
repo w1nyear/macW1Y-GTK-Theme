@@ -452,7 +452,7 @@ class SpatialEngine:
 
     def update_pose(self, yaw, pitch, force=False):
         now = time.monotonic()
-        if not self.cli or self.cli.poll() is not None or (not force and now - self.last_update < 0.008):
+        if not self.cli or self.cli.poll() is not None:
             return
         self.last_update = now
         left = (self.left_azimuth - yaw) % 360
