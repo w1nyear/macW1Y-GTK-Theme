@@ -147,10 +147,12 @@ def main(address):
                                     engine.close()
                                 mode = value
                                 if mode == 2:
-                                    sensor(0x0e, 40000)
-                                    time.sleep(0.25)
+                                    # 0x10 is AirPods devmotion6, the actual
+                                    # IMU stream used for head tracking.
+                                    # 0x0e is only the activity classifier;
+                                    # starting/stopping it here can cancel or
+                                    # disturb the motion stream on some firmware.
                                     sensor(0x10, 10000)
-                                    sensor(0x0e, 0)
                                     tracking_deadline = time.monotonic() + 5
                                 emit({"SpatialMode": mode, "SpatialError": False})
                             except (OSError, RuntimeError, subprocess.SubprocessError, ValueError):

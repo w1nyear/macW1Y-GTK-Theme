@@ -23,3 +23,9 @@ class AirPodsBackendTests(unittest.TestCase):
         for packet in (b"", backend.CONTROL, backend.command(0x0D, 9),
                        backend.command(0x25, 1)):
             self.assertEqual(backend.parse_state(packet), {})
+
+    def test_head_tracking_uses_devmotion6_only(self):
+        source = PATH.read_text()
+        self.assertIn("sensor(0x10, 10000)", source)
+        self.assertNotIn("sensor(0x0e, 40000)", source)
+        self.assertNotIn("sensor(0x0e, 0)", source)

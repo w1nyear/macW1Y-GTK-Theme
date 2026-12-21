@@ -8117,3 +8117,8 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods-spatial-profile.json — додано elevation_step_deg зі значенням 2° для дискретного руху вгору/вниз.
    - docs/airpods.md, tests/test_airpods_assets.py — задокументовано та перевірено вертикальну вісь Y.
    - Користувацьку копію синхронізовано; lock hash буде оновлено після перевірки.
+
+1201. 2026-12-21 — Виправлено запуск потоку head-tracking AirPods:
+   - extensions/eval-helper@mactheme/airpods_backend.py — прибрано конфліктний запуск і зупинку activity classifier 0x0e; залишено лише devmotion6 0x10 з інтервалом 10 мс.
+   - tests/test_airpods_backend.py, docs/airpods.md — додано перевірку та опис правильного SensorDataWX-сервісу.
+   - Користувацьку копію синхронізовано; lock hash буде оновлено після перевірки.
