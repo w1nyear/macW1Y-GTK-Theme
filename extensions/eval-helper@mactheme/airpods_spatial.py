@@ -166,17 +166,33 @@ context.modules = [
       nodes = [
         { type = sofa name = left label = spatializer config = { filename = %s blocksize = 128 tailsize = 128 } control = { Azimuth = 30.0 } }
         { type = sofa name = right label = spatializer config = { filename = %s blocksize = 128 tailsize = 128 } control = { Azimuth = 330.0 } }
-        { type = builtin name = mixL label = mixer control = { "Gain 1" = 0.5 "Gain 2" = 0.5 } }
-        { type = builtin name = mixR label = mixer control = { "Gain 1" = 0.5 "Gain 2" = 0.5 } }
+        # HRTF convolution attenuates the summed signal.  0.72 restores
+        # near-unity loudness while retaining headroom for the EQ below.
+        { type = builtin name = mixL label = mixer control = { "Gain 1" = 0.72 "Gain 2" = 0.72 } }
+        { type = builtin name = mixR label = mixer control = { "Gain 1" = 0.72 "Gain 2" = 0.72 } }
+        # Gentle compensation for SOFA coloration: fuller lows, clear
+        # presence, and restrained air on the high end.
+        { type = builtin name = eqL_low label = bq_lowshelf control = { "Freq" = 110.0 "Q" = 0.7 "Gain" = 1.5 } }
+        { type = builtin name = eqL_presence label = bq_peaking control = { "Freq" = 2800.0 "Q" = 0.8 "Gain" = 1.0 } }
+        { type = builtin name = eqL_air label = bq_highshelf control = { "Freq" = 8000.0 "Q" = 0.7 "Gain" = 1.0 } }
+        { type = builtin name = eqR_low label = bq_lowshelf control = { "Freq" = 110.0 "Q" = 0.7 "Gain" = 1.5 } }
+        { type = builtin name = eqR_presence label = bq_peaking control = { "Freq" = 2800.0 "Q" = 0.8 "Gain" = 1.0 } }
+        { type = builtin name = eqR_air label = bq_highshelf control = { "Freq" = 8000.0 "Q" = 0.7 "Gain" = 1.0 } }
       ]
       links = [
         { output = "left:Out L" input = "mixL:In 1" }
         { output = "right:Out L" input = "mixL:In 2" }
         { output = "left:Out R" input = "mixR:In 1" }
         { output = "right:Out R" input = "mixR:In 2" }
+        { output = "mixL:Out" input = "eqL_low:In" }
+        { output = "eqL_low:Out" input = "eqL_presence:In" }
+        { output = "eqL_presence:Out" input = "eqL_air:In" }
+        { output = "mixR:Out" input = "eqR_low:In" }
+        { output = "eqR_low:Out" input = "eqR_presence:In" }
+        { output = "eqR_presence:Out" input = "eqR_air:In" }
       ]
       inputs = [ "left:In" "right:In" ]
-      outputs = [ "mixL:Out" "mixR:Out" ]
+      outputs = [ "eqL_air:Out" "eqR_air:Out" ]
     }
     capture.props = { node.name = "%s" media.class = Audio/Sink audio.channels = 2 audio.position = [ FL FR ] node.latency = "128/48000" }
     playback.props = { node.name = "%s.output" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = %s node.dont-fallback = true node.latency = "128/48000" }

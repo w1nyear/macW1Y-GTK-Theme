@@ -7994,3 +7994,8 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods_spatial.py (233–245) — власні вузли `macw1y_spatial` і `macw1y_spatial.output` виключено з пошуку застосункових потоків; вихід HRTF більше не перепід’єднується назад у власний вхід.
    - PipeWire-граф перевірено на реальному AirPods sink: у spatial-режимі `pw-play → macw1y_spatial → macw1y_spatial.output → AirPods`, без зворотного посилання; після вимкнення маршрут повністю відновлюється, програвач залишається живим.
    - Користувацьку копію синхронізовано, контрольну суму оновлено.
+
+1179. 2026-12-21 — Вирівняно гучність і тональний баланс просторового AirPods-аудіо:
+   - extensions/eval-helper@mactheme/airpods_spatial.py (167–197) — мікшер HRTF піднято з 0.5 до 0.72 із запасом від кліпінгу; додано симетричні low-shelf 110 Hz +1.5 dB, presence 2.8 kHz +1 dB і high-shelf 8 kHz +1 dB для фіксованого та head-tracked режимів.
+   - docs/airpods.md — задокументовано компенсацію SOFA-ослаблення без зміни звичайного режиму AirPods.
+   - Перевірено запуск реального PipeWire filter-chain, створення `macw1y_spatial` і повернення прямого AirPods-маршруту після вимкнення; targeted-тести backend: 2/2 OK.
