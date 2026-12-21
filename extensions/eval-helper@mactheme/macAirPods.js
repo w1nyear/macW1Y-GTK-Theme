@@ -128,7 +128,10 @@ class MacW1YAirPodsButton extends PanelMenu.Button {
 
     _syncBackend() {
         const device = this._devices[0];
-        const address = this._pods ? null : device?.address ||
+        // Keep the local transport alive even when LinuxPods is present:
+        // LinuxPods handles ANC/conversation state, while spatial HRTF and
+        // SensorDataWX are implemented by macW1Y's backend.
+        const address = device?.address ||
             device?.path?.split('/dev_').at(-1)?.replaceAll('_', ':');
         if (this._backend && this._backendAddress === address) return;
         this._stopBackend();
@@ -169,7 +172,7 @@ class MacW1YAirPodsButton extends PanelMenu.Button {
                 } catch (error) {
                     this._stopBackend();
                     if (this.menu.isOpen) this._populate();
-                    if (!this._destroyed && (this._devices[0]?.address || this._devices[0]?.path?.split('/dev_').at(-1)?.replaceAll('_', ':')) === address && !this._pods) {
+                    if (!this._destroyed && (this._devices[0]?.address || this._devices[0]?.path?.split('/dev_').at(-1)?.replaceAll('_', ':')) === address) {
                         this._backendRetry = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 30, () => {
                             this._backendRetry = 0;
                             this._syncBackend();
@@ -196,7 +199,8 @@ class MacW1YAirPodsButton extends PanelMenu.Button {
     }
 
     _setPods(method, value, type) {
-        if (!this._pods && this._backendState?.Connected) {
+        const localOnly = method === 'SetSpatialMode';
+        if ((localOnly || !this._pods) && this._backendState?.Connected) {
             try {
                 const bytes = new TextEncoder().encode(JSON.stringify({method, value}) + '\n');
                 this._backend.get_stdin_pipe().write_all(bytes, null);
