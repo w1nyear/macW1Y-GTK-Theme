@@ -393,8 +393,14 @@ export function populateAirPodsMenu(button) {
         const selectedOutput = stream.get_id() === sink?.get_id() || (isPods && spatialMode > 0);
         if (!isPods && /HDMI|DisplayPort/i.test(name) && stream.get_id() !== sink?.get_id()) continue;
         const item = row('mac-airpods-device', true);
-        const outputIcon = icon(isPods ? 'airpods-color' : 'airpods-computer', 27);
-        if (selectedOutput) outputIcon.add_style_class_name('mac-airpods-output-current');
+        const outputIcon = new St.Bin({
+            style_class: selectedOutput ? 'mac-airpods-output-current' : null,
+            width: 27,
+            height: 27,
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        outputIcon.set_child(icon(isPods ? 'airpods-color' : 'airpods-computer', 21));
         item.add_child(outputIcon);
         const text = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         const nameLabel = label(name);

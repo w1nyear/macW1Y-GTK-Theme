@@ -104,5 +104,9 @@
 .mac-airpods-content StIcon.mac-airpods-output-current {
   background-color: -st-accent-color;
   border-radius: 9999px;
-  padding: 4px;
+}
+.mac-airpods-content .mac-airpods-output-current {
+  background-color: -st-accent-color;
+  border-radius: 9999px;
+  padding: 3px;
 }

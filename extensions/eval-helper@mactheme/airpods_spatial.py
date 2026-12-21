@@ -126,6 +126,18 @@ def _default_id():
     return int(match.group(1)) if match else None
 
 
+def _volume(node_id):
+    if node_id is None:
+        return None
+    try:
+        match = re.search(r"Volume:\s*([0-9]+(?:\.[0-9]+)?)",
+                          _run(["wpctl", "get-volume", str(node_id)]))
+        value = float(match.group(1)) if match else None
+        return max(0.0, min(1.0, value)) if value is not None else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+
+
 def _parent_death_signal():
     # Prevent an orphaned filter if GNOME Shell exits unexpectedly.
     parent = os.getppid()
@@ -181,6 +193,7 @@ class SpatialEngine:
         self.node = None
         self.previous = None
         self.previous_name = None
+        self.previous_volume = None
         self._moved_links = []
         self.activated = False
         self.last_update = 0
@@ -249,6 +262,46 @@ class SpatialEngine:
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self._moved_links = []
 
+    def _connect_filter_output(self, target_id, target_name):
+        """Ensure both HRTF output channels reach the real Bluetooth sink."""
+        objects = _nodes()
+        nodes, ports, links = {}, {}, []
+        for obj in objects:
+            props = obj.get("info", {}).get("props", {})
+            obj_id = obj.get("id")
+            if obj_id is not None and obj.get("type", "").endswith("Node"):
+                nodes[obj_id] = props
+            elif obj_id is not None and obj.get("type", "").endswith("Port"):
+                ports[obj_id] = props
+            if "link.output.node" in props and "link.input.node" in props:
+                links.append(props)
+        output_id = next((node_id for node_id, props in nodes.items()
+                          if props.get("node.name") == NAME + ".output"), None)
+        if output_id is None:
+            raise RuntimeError("PipeWire spatial output unavailable")
+        linked = {(p.get("link.output.node"), p.get("link.output.port"),
+                   p.get("link.input.node"), p.get("link.input.port")) for p in links}
+        for port_id, props in ports.items():
+            if props.get("node.id") != output_id or props.get("port.direction") != "out":
+                continue
+            port_name = props.get("port.name", "")
+            channel = "FR" if port_name.endswith("FR") else "FL"
+            target_port = next((pid for pid, p in ports.items()
+                                if p.get("node.id") == target_id and
+                                p.get("port.direction") == "in" and
+                                p.get("port.name") == "playback_" + channel), None)
+            if target_port is None:
+                raise RuntimeError("AirPods playback port unavailable")
+            if (output_id, port_id, target_id, target_port) in linked:
+                continue
+            output_name = "%s:%s" % (NAME + ".output", port_name)
+            input_name = "%s:%s" % (target_name, "playback_" + channel)
+            result = subprocess.run(["pw-link", output_name, input_name],
+                                    stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.DEVNULL)
+            if result.returncode != 0:
+                raise RuntimeError("Could not connect spatial output to AirPods")
+
     def start(self, address, activate=True):
         if self.process:
             return
@@ -268,9 +321,14 @@ class SpatialEngine:
         if not target:
             raise RuntimeError("AirPods audio sink unavailable")
         self.previous = _default_id()
+        node_by_id = {obj.get("id"): obj.get("info", {}).get("props", {}) for obj in nodes}
+        if self.previous not in node_by_id:
+            self.previous = next((obj.get("id") for obj in nodes
+                                  if obj.get("info", {}).get("props", {}).get("node.name") == target), None)
         for obj in nodes:
             if obj.get("id") == self.previous:
                 self.previous_name = obj.get("info", {}).get("props", {}).get("node.name")
+        self.previous_volume = _volume(self.previous)
         try:
             self.tmp = tempfile.TemporaryDirectory(prefix="macw1y-spatial-")
             config = Path(self.tmp.name) / "spatial.conf"
@@ -289,8 +347,12 @@ class SpatialEngine:
             if self.node is None:
                 raise RuntimeError("PipeWire spatial filter could not start")
             if activate:
-                _run(["wpctl", "set-default", str(self.node)])
                 self._move_active_streams(self.previous, self.node)
+                self._connect_filter_output(self.previous, target)
+                if self.previous_volume is not None:
+                    _run(["wpctl", "set-volume", str(self.node),
+                          "%.3f" % self.previous_volume])
+                _run(["wpctl", "set-default", str(self.node)])
                 self.activated = True
             self.cli = subprocess.Popen(["pw-cli"], stdin=subprocess.PIPE,
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, preexec_fn=_parent_death_signal)
@@ -341,6 +403,7 @@ class SpatialEngine:
         self.cli = self.process = None
         self.node = self.previous = None
         self.previous_name = None
+        self.previous_volume = None
         self.activated = False
         if self.tmp:
             self.tmp.cleanup()

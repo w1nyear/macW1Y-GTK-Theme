@@ -7940,3 +7940,10 @@ Task #938:
    - extensions/eval-helper@mactheme/stylesheet.css (18–111) — текст та іконки зроблено білими, hover отримав круглу акцентну підсвітку, selected/focus не фарбують увесь рядок.
    - docs/airpods.md — описано вертикальне відстеження, звичайний тональний баланс і безперервне перемикання потоків.
    - Перевірено синтаксис Python і JavaScript. Користувацькі файли синхронізовано; системні root-копії потребують sudo.
+
+1170. 2026-12-20 — Відновлено звук після перемикання spatial AirPods і виправлено іконки:
+   - extensions/eval-helper@mactheme/airpods_spatial.py (54–75, 185–350) — додано явне з’єднання виходів FL/FR HRTF із Bluetooth sink, збереження гучності попереднього sink і відновлення маршруту без стрибка до 100%.
+   - extensions/eval-helper@mactheme/macAirPods.js (395–405) — зменшено іконки виходів до 21px у 27px-кружку без зовнішньої обводки.
+   - extensions/eval-helper@mactheme/icons/airpods-*.svg — іконки виходу, гучності, режимів, просторовості, голови, мови та службові піктограми переведено на білий fill/stroke.
+   - extensions/eval-helper@mactheme/stylesheet.css — активний круглий індикатор виходу залишено компактним і без focus-обводки.
+   - Перевірено реальним AirPods Pro: `pw-play → macw1y_spatial → bluez_output` для FL/FR і повернення обох каналів після вимкнення режиму.
