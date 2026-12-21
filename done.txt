@@ -8004,3 +8004,8 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods_spatial.py (379–383) — virtual spatial sink тепер завжди має unity gain 1.0; рівень гучності застосовується лише фізичним Bluetooth sink AirPods, а не повторно на virtual sink.
    - docs/airpods.md — уточнено модель гучності просторового маршруту.
    - Користувацьку копію синхронізовано; targeted-тести backend і контроль маршруту PipeWire пройдено.
+
+1181. 2026-12-21 — Виправлено іконку виходу spatial AirPods в OSD:
+   - extensions/eval-helper@mactheme/airpods_spatial.py (185–186) — capture і playback вузли spatial filter-chain отримали `node.icon` та `device.icon-name = audio-headphones-bluetooth`, щоб GNOME не показував їх як динамік.
+   - docs/airpods.md — описано передачу Bluetooth-headphones metadata для OSD.
+   - Користувацьку копію синхронізовано.

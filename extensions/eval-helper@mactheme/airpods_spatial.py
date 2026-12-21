@@ -194,8 +194,8 @@ context.modules = [
       inputs = [ "left:In" "right:In" ]
       outputs = [ "eqL_air:Out" "eqR_air:Out" ]
     }
-    capture.props = { node.name = "%s" media.class = Audio/Sink audio.channels = 2 audio.position = [ FL FR ] node.latency = "128/48000" }
-    playback.props = { node.name = "%s.output" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = %s node.dont-fallback = true node.latency = "128/48000" }
+    capture.props = { node.name = "%s" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" media.class = Audio/Sink audio.channels = 2 audio.position = [ FL FR ] node.latency = "128/48000" }
+    playback.props = { node.name = "%s.output" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = %s node.dont-fallback = true node.latency = "128/48000" }
   } }
 ]
 """ % (quote(sofa), quote(sofa), NAME, NAME, quote(target))
