@@ -8032,3 +8032,9 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods_spatial.py — додано unity stereo panner з динамічними Gain 1 для лівого та правого каналів; SOFA, HRTF, EQ, biquad і crossfeed не використовуються.
    - docs/airpods.md — уточнено, що head-tracking змінює лише баланс каналів, а центрований поворот зберігає звичайний stereo.
    - Користувацьку копію синхронізовано.
+
+1186. 2026-12-21 — Повністю повернуто SOFA-HRTF для head-tracking:
+   - extensions/eval-helper@mactheme/airpods_spatial.py — відновлено SOFA HRTF-вузли, профіль сцени, азимут і вертикальне керування за SensorDataWX; EQ та biquad не додавалися.
+   - extensions/eval-helper@mactheme/airpods-spatial-profile.json — відновлено базовий профіль для подальшого налаштування звуку.
+   - docs/airpods.md — описано HRTF-рендерер і clean-room профіль macW1Y.
+   - Користувацьку копію синхронізовано; lock hash оновлено.
