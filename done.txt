@@ -8009,3 +8009,8 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods_spatial.py (185–186) — capture і playback вузли spatial filter-chain отримали `node.icon` та `device.icon-name = audio-headphones-bluetooth`, щоб GNOME не показував їх як динамік.
    - docs/airpods.md — описано передачу Bluetooth-headphones metadata для OSD.
    - Користувацьку копію синхронізовано.
+
+1182. 2026-12-21 — Прибрано lo-fi тональне забарвлення просторового AirPods-аудіо:
+   - extensions/eval-helper@mactheme/airpods_spatial.py (167–186) — видалено всі `bq_lowshelf`, `bq_peaking` і `bq_highshelf` вузли; залишено лише SOFA HRTF, стереомікшер з нейтральним gain 0.90 і head-tracking ориєнтацію.
+   - docs/airpods.md — зафіксовано Apple-подібну модель: без EQ, Fixed як нерухома сцена та Head Tracked як оновлення орієнтації сцени за IMU.
+   - Користувацьку копію синхронізовано.
