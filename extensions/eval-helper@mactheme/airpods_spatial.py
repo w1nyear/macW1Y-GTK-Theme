@@ -391,9 +391,10 @@ class SpatialEngine:
                 # output for a short interval; PipeWire-Pulse may then reset
                 # the stream, which appears as a restart followed by silence.
                 self._connect_filter_output(target_id, target)
-                if self.previous_volume is not None:
-                    _run(["wpctl", "set-volume", str(self.node),
-                          "%.3f" % self.previous_volume])
+                # The physical AirPods sink already owns the user's volume.
+                # Keeping the virtual sink at unity avoids applying that
+                # volume twice after the stream is moved through HRTF.
+                _run(["wpctl", "set-volume", str(self.node), "1.0"])
                 self._move_active_streams(self.previous, self.node)
                 _run(["wpctl", "set-default", str(self.node)])
                 self.activated = True

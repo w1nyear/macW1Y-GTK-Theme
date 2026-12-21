@@ -7999,3 +7999,8 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods_spatial.py (167–197) — мікшер HRTF піднято з 0.5 до 0.72 із запасом від кліпінгу; додано симетричні low-shelf 110 Hz +1.5 dB, presence 2.8 kHz +1 dB і high-shelf 8 kHz +1 dB для фіксованого та head-tracked режимів.
    - docs/airpods.md — задокументовано компенсацію SOFA-ослаблення без зміни звичайного режиму AirPods.
    - Перевірено запуск реального PipeWire filter-chain, створення `macw1y_spatial` і повернення прямого AirPods-маршруту після вимкнення; targeted-тести backend: 2/2 OK.
+
+1180. 2026-12-21 — Усунуто подвійне ослаблення гучності у spatial AirPods:
+   - extensions/eval-helper@mactheme/airpods_spatial.py (379–383) — virtual spatial sink тепер завжди має unity gain 1.0; рівень гучності застосовується лише фізичним Bluetooth sink AirPods, а не повторно на virtual sink.
+   - docs/airpods.md — уточнено модель гучності просторового маршруту.
+   - Користувацьку копію синхронізовано; targeted-тести backend і контроль маршруту PipeWire пройдено.
