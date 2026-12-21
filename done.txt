@@ -8014,3 +8014,9 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods_spatial.py (167–186) — видалено всі `bq_lowshelf`, `bq_peaking` і `bq_highshelf` вузли; залишено лише SOFA HRTF, стереомікшер з нейтральним gain 0.90 і head-tracking ориєнтацію.
    - docs/airpods.md — зафіксовано Apple-подібну модель: без EQ, Fixed як нерухома сцена та Head Tracked як оновлення орієнтації сцени за IMU.
    - Користувацьку копію синхронізовано.
+
+1183. 2026-12-21 — Додано clean-room профіль Apple-подібного Spatial Audio:
+   - extensions/eval-helper@mactheme/airpods_spatial.py — додано безпечне завантаження профілю macW1Y, налаштування SOFA-файла, азимутів, висоти сцени та нейтрального gain; head-tracking тепер обертає профільовану сцену.
+   - extensions/eval-helper@mactheme/airpods-spatial-profile.json — додано базовий профіль сцени без еквалайзера.
+   - docs/airpods.md — зафіксовано clean-room обмеження: профіль macW1Y не є вилученим Apple HRTF і не видає KEMAR за персональний профіль Apple.
+   - Користувацьку копію синхронізовано; lock hash оновлено.
