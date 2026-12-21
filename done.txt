@@ -8090,3 +8090,7 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods_spatial.py — додано Mid/Side-розкладання, центральний HRTF-вузол для голосу, бічні HRTF-вузли для Side та симетричний low-pass Mid до 120 Гц без HRTF.
    - extensions/eval-helper@mactheme/airpods_spatial.py — прибрано чотиривузловий SOFA crossfade та interpolation_step; head-tracking тепер миттєво оновлює center/sideLeft/sideRight без easing і smoothing.
    - extensions/eval-helper@mactheme/airpods-spatial-profile.json, docs/airpods.md — оновлено профіль і опис нової маршрутизації сигналу.
+
+1196. 2026-12-21 — Виправлено запуск Mid/Side spatial-графа:
+   - extensions/eval-helper@mactheme/airpods_spatial.py — замінено несумісні `param_eq`-вузли на нативні PipeWire `bq_lowpass`/`bq_highpass`; усунуто помилку `unknown input port midLow:In`.
+   - Реальний запуск filter-chain перевіряється з PipeWire debug-логом перед синхронізацією.

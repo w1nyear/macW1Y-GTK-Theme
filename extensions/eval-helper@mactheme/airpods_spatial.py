@@ -262,9 +262,9 @@ context.modules = [
         { type = builtin name = copyR label = copy }
         { type = builtin name = mid label = mixer control = { "Gain 1" = 0.5 "Gain 2" = 0.5 } }
         { type = builtin name = side label = mixer control = { "Gain 1" = 0.5 "Gain 2" = -0.5 } }
-        { type = builtin name = midLow label = param_eq config = { filters = [ { type = bq_lowpass freq = 120 } ] } }
-        { type = builtin name = midHigh label = param_eq config = { filters = [ { type = bq_highpass freq = 120 } ] } }
-        { type = builtin name = sideHigh label = param_eq config = { filters = [ { type = bq_highpass freq = 120 } ] } }
+        { type = builtin name = midLow label = bq_lowpass control = { "Freq" = 120.0 } }
+        { type = builtin name = midHigh label = bq_highpass control = { "Freq" = 120.0 } }
+        { type = builtin name = sideHigh label = bq_highpass control = { "Freq" = 120.0 } }
         { type = builtin name = sideLeftFeed label = mixer control = { "Gain 1" = 1.0 } }
         { type = builtin name = sideRightFeed label = mixer control = { "Gain 1" = -1.0 } }
         { type = sofa name = center label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = 0.00 Elevation = %.2f } }
