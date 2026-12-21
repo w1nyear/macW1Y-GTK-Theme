@@ -5,11 +5,15 @@
   -arrow-border-width: 0px;
   -arrow-background-color: transparent;
   background-color: transparent;
-}
-.mac-airpods-menu .mac-airpods-content.popup-menu-content {
+  width: 310px !important;
   min-width: 310px !important;
   max-width: 310px !important;
-  padding: 10px 12px;
+}
+.mac-airpods-menu .mac-airpods-content.popup-menu-content {
+  width: 310px !important;
+  min-width: 310px !important;
+  max-width: 310px !important;
+  padding: 6px 8px;
   spacing: 0px;
   border: none !important;
   border-radius: 18px !important;
@@ -27,7 +31,7 @@
   font-size: 13px;
 }
 .mac-airpods-content .mac-airpods-heading {
-  min-height: 28px;
+  min-height: 22px;
   padding: 0px 3px;
 }
 .mac-airpods-content .mac-airpods-title {
@@ -53,7 +57,7 @@
   border-radius: 0px;
 }
 .mac-airpods-content .mac-airpods-slider-row {
-  min-height: 29px;
+  min-height: 26px;
   padding: 0px 3px;
 }
 .mac-airpods-content .mac-airpods-slider {
@@ -65,15 +69,15 @@
   -barlevel-overdrive-color: #087fff;
 }
 .mac-airpods-content .mac-airpods-device {
-  min-height: 34px;
-  padding: 2px 4px;
+  min-height: 30px;
+  padding: 1px 4px;
 }
 .mac-airpods-content .mac-airpods-option {
-  min-height: 30px;
-  padding: 2px 5px;
+  min-height: 25px;
+  padding: 0px 5px;
 }
 .mac-airpods-content .mac-airpods-footer {
-  min-height: 25px;
+  min-height: 23px;
   padding: 0px 4px;
 }
 .mac-airpods-content .mac-airpods-option:insensitive {
@@ -108,5 +112,5 @@
 .mac-airpods-content .mac-airpods-output-current {
   background-color: -st-accent-color;
   border-radius: 9999px;
-  padding: 3px;
+  padding: 0px;
 }
