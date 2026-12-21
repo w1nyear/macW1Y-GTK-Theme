@@ -38,3 +38,14 @@ class AirPodsAssetsTests(unittest.TestCase):
         self.assertRegex(css, r"\.mac-airpods-content \.mac-airpods-rule\s*\{[\s\S]*?height: 1px !important")
         self.assertRegex(css, r"\.mac-airpods-content \.mac-airpods-rule\s*\{[\s\S]*?max-height: 1px !important")
         self.assertIn("background-color: rgba(255, 255, 255, 0.14) !important", css)
+
+    def test_spatial_audio_keeps_full_band_inside_symmetric_hrtf(self):
+        source = (EXT / "airpods_spatial.py").read_text()
+        self.assertIn("name = leftSpeaker", source)
+        self.assertIn("name = rightSpeaker", source)
+        self.assertIn('"leftSpeaker:In"', source)
+        self.assertIn('"rightSpeaker:In"', source)
+        self.assertNotIn("name = bassLow", source)
+        self.assertNotIn("name = center", source)
+        self.assertNotIn("name = sideLeft", source)
+        self.assertIn('"tracking_step_deg": 10.0', source)

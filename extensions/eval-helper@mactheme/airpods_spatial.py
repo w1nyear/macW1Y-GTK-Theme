@@ -34,6 +34,7 @@ DEFAULT_PROFILE = {
     "volume": 1.0,
     "gain_multiplier": 1.0,
     "effect_mix": 1.0,
+    "tracking_step_deg": 10.0,
     "hrtf": {"file": "HRIR_L2702.sofa"},
     "quality": {"blocksize": 64, "tailsize": 512},
     "stage": {"left_azimuth_deg": 30.0, "right_azimuth_deg": 330.0,
@@ -69,7 +70,7 @@ def load_profile():
                                            "is_spatial_enabled", "speaker_angle_deg",
                                            "distance_m", "reverb_blend", "volume",
                                            "gain_multiplier", "effect_mix", "hrtf",
-                                           "quality", "stage")})
+                                           "quality", "stage", "tracking_step_deg")})
         except (OSError, ValueError, TypeError):
             pass
     profile["name"] = str(profile.get("name", "Default"))[:80] or "Default"
@@ -81,6 +82,7 @@ def load_profile():
     profile["volume"] = _number(profile.get("volume"), 1.0, 0.0, 1.0)
     profile["gain_multiplier"] = _number(profile.get("gain_multiplier"), 1.0, 0.25, 2.0)
     profile["effect_mix"] = _number(profile.get("effect_mix"), 1.0, 0.0, 1.0)
+    profile["tracking_step_deg"] = _number(profile.get("tracking_step_deg"), 10.0, 5.0, 30.0)
     quality = profile.get("quality") if isinstance(profile.get("quality"), dict) else {}
     profile["quality"] = {
         "blocksize": int(_number(quality.get("blocksize"), 64, 32, 256)),
@@ -122,13 +124,8 @@ def _output_gain(profile):
                    0.55, 0.0, 1.0)
 
 
-def _bass_gain(profile):
-    """Restore direct low-end energy without feeding it through HRTF."""
-    return min(0.90, max(0.75, _output_gain(profile) * 1.5))
-
-
-def _snap_angle(angle, step=2.0):
-    """Use measured SOFA grid points; do not interpolate scene movement."""
+def _snap_angle(angle, step=10.0):
+    """Switch between discrete HRTF sectors without interpolating movement."""
     snapped = round((float(angle) % 360.0) / step) * step
     return snapped % 360.0
 
@@ -248,12 +245,11 @@ def _parent_death_signal():
 
 
 def filter_config(sofa, target, profile=None):
-    """Create a direct-bass Mid/Side SOFA renderer without scene crossfade."""
+    """Create a symmetric full-band two-speaker SOFA renderer."""
     profile = profile or load_profile()
     stage = profile["stage"]
     quality = profile["quality"]
     gain = _output_gain(profile)
-    bass_gain = _bass_gain(profile)
     quote = json.dumps
     return """
 context.properties = { log.level = 0 }
@@ -272,43 +268,18 @@ context.modules = [
       nodes = [
         { type = builtin name = copyL label = copy }
         { type = builtin name = copyR label = copy }
-        { type = builtin name = mid label = mixer control = { "Gain 1" = 0.5 "Gain 2" = 0.5 } }
-        { type = builtin name = side label = mixer control = { "Gain 1" = 0.5 "Gain 2" = -0.5 } }
-        { type = builtin name = bassMix label = mixer control = { "Gain 1" = 0.707 "Gain 2" = 0.707 } }
-        { type = builtin name = bassLow label = bq_lowpass control = { "Freq" = 180.0 } }
-        { type = builtin name = midHigh label = bq_highpass control = { "Freq" = 120.0 } }
-        { type = builtin name = sideHigh label = bq_highpass control = { "Freq" = 120.0 } }
-        { type = builtin name = sideLeftFeed label = mixer control = { "Gain 1" = 1.0 } }
-        { type = builtin name = sideRightFeed label = mixer control = { "Gain 1" = -1.0 } }
-        { type = sofa name = center label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = 0.00 Elevation = %.2f } }
-        { type = sofa name = sideLeft label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
-        { type = sofa name = sideRight label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
-        { type = builtin name = mixL label = mixer control = { "Gain 1" = %.3f "Gain 2" = %.3f "Gain 3" = %.3f "Gain 4" = %.3f } }
-        { type = builtin name = mixR label = mixer control = { "Gain 1" = %.3f "Gain 2" = %.3f "Gain 3" = %.3f "Gain 4" = %.3f } }
+        { type = sofa name = leftSpeaker label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
+        { type = sofa name = rightSpeaker label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
+        { type = builtin name = mixL label = mixer control = { "Gain 1" = %.3f "Gain 2" = %.3f } }
+        { type = builtin name = mixR label = mixer control = { "Gain 1" = %.3f "Gain 2" = %.3f } }
       ]
       links = [
-        { output = "copyL:Out" input = "mid:In 1" }
-        { output = "copyR:Out" input = "mid:In 2" }
-        { output = "copyL:Out" input = "side:In 1" }
-        { output = "copyR:Out" input = "side:In 2" }
-        { output = "copyL:Out" input = "bassMix:In 1" }
-        { output = "copyR:Out" input = "bassMix:In 2" }
-        { output = "bassMix:Out" input = "bassLow:In" }
-        { output = "mid:Out" input = "midHigh:In" }
-        { output = "side:Out" input = "sideHigh:In" }
-        { output = "sideHigh:Out" input = "sideLeftFeed:In 1" }
-        { output = "sideHigh:Out" input = "sideRightFeed:In 1" }
-        { output = "midHigh:Out" input = "center:In" }
-        { output = "sideLeftFeed:Out" input = "sideLeft:In" }
-        { output = "sideRightFeed:Out" input = "sideRight:In" }
-        { output = "center:Out L" input = "mixL:In 1" }
-        { output = "sideLeft:Out L" input = "mixL:In 2" }
-        { output = "sideRight:Out L" input = "mixL:In 3" }
-        { output = "bassLow:Out" input = "mixL:In 4" }
-        { output = "center:Out R" input = "mixR:In 1" }
-        { output = "sideLeft:Out R" input = "mixR:In 2" }
-        { output = "sideRight:Out R" input = "mixR:In 3" }
-        { output = "bassLow:Out" input = "mixR:In 4" }
+        { output = "copyL:Out" input = "leftSpeaker:In" }
+        { output = "copyR:Out" input = "rightSpeaker:In" }
+        { output = "leftSpeaker:Out L" input = "mixL:In 1" }
+        { output = "rightSpeaker:Out L" input = "mixL:In 2" }
+        { output = "leftSpeaker:Out R" input = "mixR:In 1" }
+        { output = "rightSpeaker:Out R" input = "mixR:In 2" }
       ]
       inputs = [ "copyL:In" "copyR:In" ]
       outputs = [ "mixL:Out" "mixR:Out" ]
@@ -317,10 +288,9 @@ context.modules = [
     playback.props = { node.name = "%s.output" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = %s node.dont-fallback = true node.latency = "128/48000" }
   } }
 ]
-""" % (quote(sofa), quality["blocksize"], quality["tailsize"], stage["elevation_deg"],
-       quote(sofa), quality["blocksize"], quality["tailsize"], _snap_angle(stage["left_azimuth_deg"]), stage["elevation_deg"],
+""" % (quote(sofa), quality["blocksize"], quality["tailsize"], _snap_angle(stage["left_azimuth_deg"]), stage["elevation_deg"],
        quote(sofa), quality["blocksize"], quality["tailsize"], _snap_angle(stage["right_azimuth_deg"]), stage["elevation_deg"],
-       gain, gain, gain, bass_gain, gain, gain, gain, bass_gain,
+       gain, gain, gain, gain,
        NAME, NAME, quote(target))
 
 
@@ -341,6 +311,7 @@ class SpatialEngine:
         self.left_azimuth = stage["left_azimuth_deg"]
         self.right_azimuth = stage["right_azimuth_deg"]
         self.elevation = stage["elevation_deg"]
+        self.tracking_step = self.profile["tracking_step_deg"]
         self.output_gain = _output_gain(self.profile)
         self._last_pose = None
 
@@ -547,19 +518,17 @@ class SpatialEngine:
         self.last_update = now
         left = (self.left_azimuth - yaw) % 360
         right = (self.right_azimuth - yaw) % 360
-        center = (-yaw) % 360
         elevation = max(-90.0, min(90.0, self.elevation - pitch))
-        pose = (_snap_angle(center), _snap_angle(left), _snap_angle(right),
+        pose = (_snap_angle(left, self.tracking_step), _snap_angle(right, self.tracking_step),
                 round(elevation / 2.0) * 2.0)
         if not force and pose == self._last_pose:
             return
         self._last_pose = pose
-        message = ('s %d Props { params = [ "center:Azimuth" %.2f '
-                   '"sideLeft:Azimuth" %.2f "sideRight:Azimuth" %.2f '
-                   '"center:Elevation" %.2f "sideLeft:Elevation" %.2f '
-                   '"sideRight:Elevation" %.2f ] }\n'
-                   % (self.node, pose[0], pose[1], pose[2],
-                      pose[3], pose[3], pose[3]))
+        message = ('s %d Props { params = [ "leftSpeaker:Azimuth" %.2f '
+                   '"rightSpeaker:Azimuth" %.2f '
+                   '"leftSpeaker:Elevation" %.2f '
+                   '"rightSpeaker:Elevation" %.2f ] }\n'
+                   % (self.node, pose[0], pose[1], pose[2], pose[2]))
         try:
             self.cli.stdin.write(message.encode())
             self.cli.stdin.flush()

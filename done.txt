@@ -8104,3 +8104,10 @@ Task #938:
    - extensions/eval-helper@mactheme/stylesheet.css (рядки 52-70) — PopupBaseMenuItem-сепаратори обмежено до 1 px, прибрано їхнє порожнє заокруглене тло, внутрішні відступи та тінь.
    - tests/test_airpods_assets.py (рядки 31-36) — додано перевірку, що секційні сепаратори не розширюються у порожні елементи.
    - Перевірено локалізацію, захист розширення та синхронізовано користувацьку копію.
+
+1199. 2026-12-21 — Перебудовано просторовий HRTF-шлях і дискретне відстеження:
+   - extensions/eval-helper@mactheme/airpods_spatial.py (рядки 250-290, 515-542) — Mid/Side-сцену замінено симетричними повнодіапазонними HRTF-вузлами лівого та правого віртуальних гучномовців; бас більше не обходить HRTF прямим мікшером.
+   - extensions/eval-helper@mactheme/airpods_spatial.py — перемикання азимутів виконується секторами по 10° без interpolation, crossfade, easing і smoothing.
+   - extensions/eval-helper@mactheme/airpods-spatial-profile.json, docs/airpods.md — додано та описано параметр tracking_step_deg і нову маршрутизацію.
+   - tests/test_airpods_assets.py — додано перевірку повнодіапазонного симетричного HRTF-графа.
+   - Користувацьку копію синхронізовано; lock hash буде оновлено після перевірки.
