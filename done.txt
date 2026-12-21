@@ -8094,3 +8094,8 @@ Task #938:
 1196. 2026-12-21 — Виправлено запуск Mid/Side spatial-графа:
    - extensions/eval-helper@mactheme/airpods_spatial.py — замінено несумісні `param_eq`-вузли на нативні PipeWire `bq_lowpass`/`bq_highpass`; усунуто помилку `unknown input port midLow:In`.
    - Реальний запуск filter-chain перевіряється з PipeWire debug-логом перед синхронізацією.
+
+1197. 2026-12-21 — Повернуто низькі частоти та прибрано плавний head-tracking:
+   - extensions/eval-helper@mactheme/airpods_spatial.py — бас тепер формується з прямого L/R-суматора, проходить low-pass 180 Гц і подається симетрично в обидва навушники з окремим рівнем.
+   - extensions/eval-helper@mactheme/airpods_spatial.py — азимути center/sideLeft/sideRight квантизуються до 2°; однакові позиції не надсилаються повторно, а переходи між позиціями не crossfade-яться.
+   - docs/airpods.md — оновлено опис басового шляху та дискретного head-tracking.

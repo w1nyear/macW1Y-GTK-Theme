@@ -122,6 +122,17 @@ def _output_gain(profile):
                    0.55, 0.0, 1.0)
 
 
+def _bass_gain(profile):
+    """Restore direct low-end energy without feeding it through HRTF."""
+    return min(0.90, max(0.75, _output_gain(profile) * 1.5))
+
+
+def _snap_angle(angle, step=2.0):
+    """Use measured SOFA grid points; do not interpolate scene movement."""
+    snapped = round((float(angle) % 360.0) / step) * step
+    return snapped % 360.0
+
+
 def available():
     return bool(sofa_file() and ctypes.util.find_library("mysofa") and
                 all(shutil.which(x) for x in ("pipewire", "pw-dump", "pw-cli", "wpctl")))
@@ -242,6 +253,7 @@ def filter_config(sofa, target, profile=None):
     stage = profile["stage"]
     quality = profile["quality"]
     gain = _output_gain(profile)
+    bass_gain = _bass_gain(profile)
     quote = json.dumps
     return """
 context.properties = { log.level = 0 }
@@ -262,7 +274,8 @@ context.modules = [
         { type = builtin name = copyR label = copy }
         { type = builtin name = mid label = mixer control = { "Gain 1" = 0.5 "Gain 2" = 0.5 } }
         { type = builtin name = side label = mixer control = { "Gain 1" = 0.5 "Gain 2" = -0.5 } }
-        { type = builtin name = midLow label = bq_lowpass control = { "Freq" = 120.0 } }
+        { type = builtin name = bassMix label = mixer control = { "Gain 1" = 0.707 "Gain 2" = 0.707 } }
+        { type = builtin name = bassLow label = bq_lowpass control = { "Freq" = 180.0 } }
         { type = builtin name = midHigh label = bq_highpass control = { "Freq" = 120.0 } }
         { type = builtin name = sideHigh label = bq_highpass control = { "Freq" = 120.0 } }
         { type = builtin name = sideLeftFeed label = mixer control = { "Gain 1" = 1.0 } }
@@ -278,7 +291,9 @@ context.modules = [
         { output = "copyR:Out" input = "mid:In 2" }
         { output = "copyL:Out" input = "side:In 1" }
         { output = "copyR:Out" input = "side:In 2" }
-        { output = "mid:Out" input = "midLow:In" }
+        { output = "copyL:Out" input = "bassMix:In 1" }
+        { output = "copyR:Out" input = "bassMix:In 2" }
+        { output = "bassMix:Out" input = "bassLow:In" }
         { output = "mid:Out" input = "midHigh:In" }
         { output = "side:Out" input = "sideHigh:In" }
         { output = "sideHigh:Out" input = "sideLeftFeed:In 1" }
@@ -289,11 +304,11 @@ context.modules = [
         { output = "center:Out L" input = "mixL:In 1" }
         { output = "sideLeft:Out L" input = "mixL:In 2" }
         { output = "sideRight:Out L" input = "mixL:In 3" }
-        { output = "midLow:Out" input = "mixL:In 4" }
+        { output = "bassLow:Out" input = "mixL:In 4" }
         { output = "center:Out R" input = "mixR:In 1" }
         { output = "sideLeft:Out R" input = "mixR:In 2" }
         { output = "sideRight:Out R" input = "mixR:In 3" }
-        { output = "midLow:Out" input = "mixR:In 4" }
+        { output = "bassLow:Out" input = "mixR:In 4" }
       ]
       inputs = [ "copyL:In" "copyR:In" ]
       outputs = [ "mixL:Out" "mixR:Out" ]
@@ -303,9 +318,9 @@ context.modules = [
   } }
 ]
 """ % (quote(sofa), quality["blocksize"], quality["tailsize"], stage["elevation_deg"],
-       quote(sofa), quality["blocksize"], quality["tailsize"], stage["left_azimuth_deg"], stage["elevation_deg"],
-       quote(sofa), quality["blocksize"], quality["tailsize"], stage["right_azimuth_deg"], stage["elevation_deg"],
-       gain, gain, gain, gain, gain, gain, gain, gain,
+       quote(sofa), quality["blocksize"], quality["tailsize"], _snap_angle(stage["left_azimuth_deg"]), stage["elevation_deg"],
+       quote(sofa), quality["blocksize"], quality["tailsize"], _snap_angle(stage["right_azimuth_deg"]), stage["elevation_deg"],
+       gain, gain, gain, bass_gain, gain, gain, gain, bass_gain,
        NAME, NAME, quote(target))
 
 
@@ -327,6 +342,7 @@ class SpatialEngine:
         self.right_azimuth = stage["right_azimuth_deg"]
         self.elevation = stage["elevation_deg"]
         self.output_gain = _output_gain(self.profile)
+        self._last_pose = None
 
     def _move_active_streams(self, previous, spatial):
         """Move live application links to the spatial sink without restarting them."""
@@ -533,12 +549,17 @@ class SpatialEngine:
         right = (self.right_azimuth - yaw) % 360
         center = (-yaw) % 360
         elevation = max(-90.0, min(90.0, self.elevation - pitch))
+        pose = (_snap_angle(center), _snap_angle(left), _snap_angle(right),
+                round(elevation / 2.0) * 2.0)
+        if not force and pose == self._last_pose:
+            return
+        self._last_pose = pose
         message = ('s %d Props { params = [ "center:Azimuth" %.2f '
                    '"sideLeft:Azimuth" %.2f "sideRight:Azimuth" %.2f '
                    '"center:Elevation" %.2f "sideLeft:Elevation" %.2f '
                    '"sideRight:Elevation" %.2f ] }\n'
-                   % (self.node, center, left, right,
-                      elevation, elevation, elevation))
+                   % (self.node, pose[0], pose[1], pose[2],
+                      pose[3], pose[3], pose[3]))
         try:
             self.cli.stdin.write(message.encode())
             self.cli.stdin.flush()
