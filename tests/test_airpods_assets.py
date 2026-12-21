@@ -49,3 +49,6 @@ class AirPodsAssetsTests(unittest.TestCase):
         self.assertNotIn("name = center", source)
         self.assertNotIn("name = sideLeft", source)
         self.assertIn('"tracking_step_deg": 10.0', source)
+        self.assertIn('"elevation_step_deg": 2.0', source)
+        self.assertIn('"leftSpeaker:Elevation"', source)
+        self.assertIn('"rightSpeaker:Elevation"', source)

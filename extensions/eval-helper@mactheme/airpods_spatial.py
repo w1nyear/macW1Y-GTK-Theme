@@ -35,6 +35,7 @@ DEFAULT_PROFILE = {
     "gain_multiplier": 1.0,
     "effect_mix": 1.0,
     "tracking_step_deg": 10.0,
+    "elevation_step_deg": 2.0,
     "hrtf": {"file": "HRIR_L2702.sofa"},
     "quality": {"blocksize": 64, "tailsize": 512},
     "stage": {"left_azimuth_deg": 30.0, "right_azimuth_deg": 330.0,
@@ -70,7 +71,8 @@ def load_profile():
                                            "is_spatial_enabled", "speaker_angle_deg",
                                            "distance_m", "reverb_blend", "volume",
                                            "gain_multiplier", "effect_mix", "hrtf",
-                                           "quality", "stage", "tracking_step_deg")})
+                                           "quality", "stage", "tracking_step_deg",
+                                           "elevation_step_deg")})
         except (OSError, ValueError, TypeError):
             pass
     profile["name"] = str(profile.get("name", "Default"))[:80] or "Default"
@@ -83,6 +85,7 @@ def load_profile():
     profile["gain_multiplier"] = _number(profile.get("gain_multiplier"), 1.0, 0.25, 2.0)
     profile["effect_mix"] = _number(profile.get("effect_mix"), 1.0, 0.0, 1.0)
     profile["tracking_step_deg"] = _number(profile.get("tracking_step_deg"), 10.0, 5.0, 30.0)
+    profile["elevation_step_deg"] = _number(profile.get("elevation_step_deg"), 2.0, 1.0, 10.0)
     quality = profile.get("quality") if isinstance(profile.get("quality"), dict) else {}
     profile["quality"] = {
         "blocksize": int(_number(quality.get("blocksize"), 64, 32, 256)),
@@ -198,7 +201,7 @@ def motion_quaternions(packet):
 
 
 def relative_pose(q, origin):
-    """Return head yaw and pitch relative to the centered starting pose."""
+    """Return independent horizontal yaw and vertical Y-axis pitch."""
     w, x, y, z = q
     a, b, c, d = origin
     rw = w*a + x*b + y*c + z*d
@@ -206,7 +209,8 @@ def relative_pose(q, origin):
     ry = -w*c + x*d + y*a - z*b
     rz = -w*d - x*c + y*b + z*a
     yaw = math.degrees(math.atan2(2*(rw*rz + rx*ry), 1-2*(ry*ry + rz*rz)))
-    pitch = math.degrees(math.asin(max(-1.0, min(1.0, 2*(rw*ry - rz*rx)))))
+    pitch = math.degrees(math.atan2(2*(rw*ry - rz*rx),
+                                    1 - 2*(rx*rx + ry*ry)))
     return yaw, pitch
 
 
@@ -312,6 +316,7 @@ class SpatialEngine:
         self.right_azimuth = stage["right_azimuth_deg"]
         self.elevation = stage["elevation_deg"]
         self.tracking_step = self.profile["tracking_step_deg"]
+        self.elevation_step = self.profile["elevation_step_deg"]
         self.output_gain = _output_gain(self.profile)
         self._last_pose = None
 
@@ -520,7 +525,7 @@ class SpatialEngine:
         right = (self.right_azimuth - yaw) % 360
         elevation = max(-90.0, min(90.0, self.elevation - pitch))
         pose = (_snap_angle(left, self.tracking_step), _snap_angle(right, self.tracking_step),
-                round(elevation / 2.0) * 2.0)
+                round(elevation / self.elevation_step) * self.elevation_step)
         if not force and pose == self._last_pose:
             return
         self._last_pose = pose

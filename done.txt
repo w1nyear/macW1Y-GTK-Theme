@@ -8111,3 +8111,9 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods-spatial-profile.json, docs/airpods.md — додано та описано параметр tracking_step_deg і нову маршрутизацію.
    - tests/test_airpods_assets.py — додано перевірку повнодіапазонного симетричного HRTF-графа.
    - Користувацьку копію синхронізовано; lock hash буде оновлено після перевірки.
+
+1200. 2026-12-21 — Додано незалежне вертикальне відстеження голови:
+   - extensions/eval-helper@mactheme/airpods_spatial.py — pitch із кватерніона тепер обчислюється окремо через Y-вісь, перетворюється на elevation і передається обом HRTF-вузлам.
+   - extensions/eval-helper@mactheme/airpods-spatial-profile.json — додано elevation_step_deg зі значенням 2° для дискретного руху вгору/вниз.
+   - docs/airpods.md, tests/test_airpods_assets.py — задокументовано та перевірено вертикальну вісь Y.
+   - Користувацьку копію синхронізовано; lock hash буде оновлено після перевірки.
