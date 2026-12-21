@@ -231,6 +231,12 @@ class SpatialEngine:
             output_props = nodes.get(output_node, {})
             if not output_props.get("media.class", "").startswith("Stream/Output/Audio"):
                 continue
+            # Do not move the spatial filter's own playback adapter.  It is
+            # already connected to the real AirPods sink; treating it as an
+            # application stream creates macw1y_spatial.output ->
+            # macw1y_spatial feedback and results in silence.
+            if output_props.get("node.name") in (NAME, NAME + ".output"):
+                continue
             output_port = ports.get(props.get("link.output.port"), {})
             input_port = ports.get(props.get("link.input.port"), {})
             output_name = "%s:%s" % (output_props.get("node.name", ""),
@@ -364,11 +370,15 @@ class SpatialEngine:
             if self.node is None:
                 raise RuntimeError("PipeWire spatial filter could not start")
             if activate:
-                self._move_active_streams(self.previous, self.node)
+                # Build the complete downstream route before moving a live
+                # player.  Moving first leaves the new sink without an
+                # output for a short interval; PipeWire-Pulse may then reset
+                # the stream, which appears as a restart followed by silence.
                 self._connect_filter_output(target_id, target)
                 if self.previous_volume is not None:
                     _run(["wpctl", "set-volume", str(self.node),
                           "%.3f" % self.previous_volume])
+                self._move_active_streams(self.previous, self.node)
                 _run(["wpctl", "set-default", str(self.node)])
                 self.activated = True
             self.cli = subprocess.Popen(["pw-cli"], stdin=subprocess.PIPE,

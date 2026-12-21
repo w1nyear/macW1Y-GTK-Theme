@@ -7984,3 +7984,13 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods_spatial.py (333–368) — вихід HRTF під’єднується до фактичного node ID AirPods, а не до ID попереднього default sink.
    - Контрольний PipeWire-тест із реальним Bluetooth sink підтвердив перемикання FL/FR до macw1y_spatial і повне повернення FL/FR до AirPods без завершення процесу програвача.
    - config/extensions.lock.json — оновлено контрольну суму після правки; користувацька копія розширення збігається з проєктом.
+
+1177. 2026-12-21 — Усунуто розрив аудіопотоку під час увімкнення spatial AirPods:
+   - extensions/eval-helper@mactheme/airpods_spatial.py (365–378) — HRTF-вихід до фізичного sink AirPods і його гучність готуються до переміщення живого програвача; після цього потік переноситься на spatial sink і тільки потім змінюється default sink.
+   - Усунуто коротке вікно без виходу, через яке PipeWire-Pulse скидав потік, запускав трек із початку та залишав тишу у режимах «Фіксоване» і «Відстеження голови».
+   - Користувацьку копію airpods_spatial.py синхронізовано; targeted-тести backend AirPods: 2/2 OK.
+
+1178. 2026-12-21 — Усунуто feedback-loop, що залишав тишу в spatial AirPods:
+   - extensions/eval-helper@mactheme/airpods_spatial.py (233–245) — власні вузли `macw1y_spatial` і `macw1y_spatial.output` виключено з пошуку застосункових потоків; вихід HRTF більше не перепід’єднується назад у власний вхід.
+   - PipeWire-граф перевірено на реальному AirPods sink: у spatial-режимі `pw-play → macw1y_spatial → macw1y_spatial.output → AirPods`, без зворотного посилання; після вимкнення маршрут повністю відновлюється, програвач залишається живим.
+   - Користувацьку копію синхронізовано, контрольну суму оновлено.
