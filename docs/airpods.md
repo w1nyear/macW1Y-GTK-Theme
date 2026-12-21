@@ -51,3 +51,21 @@ SOFA, libmysofa і файл HRTF SOFA. Без цих залежностей пр
 Параметр `renderer: "hrtfhq-compatible-sofa"` означає high-quality SOFA
 рендерер macW1Y. Він не є викликом Apple `AVAudio3DMixingRenderingAlgorithm.HRTFHQ`,
 який доступний лише в macOS CoreAudio.
+
+Для кількох профілів файл може мати контейнер:
+
+```json
+{
+  "version": 1,
+  "active_profile": "Default",
+  "devices": { "AA_BB_CC_DD_EE_FF": "AirPods Room" },
+  "profiles": [
+    { "name": "Default", "speaker_angle_deg": 30.0 },
+    { "name": "AirPods Room", "speaker_angle_deg": 45.0 }
+  ]
+}
+```
+
+Вибір також можна примусово задати через `MACW1Y_AIRPODS_PROFILE_NAME`.
+Прив’язка пристрою використовує Bluetooth-адресу у форматі з підкресленнями.
+Старий формат одного профілю залишається сумісним.

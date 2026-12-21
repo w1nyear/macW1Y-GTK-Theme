@@ -8062,3 +8062,8 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods-spatial-profile.json — розширено базовий Linux-профіль для подальшого калібрування.
    - docs/airpods.md — описано відповідність полів macOS-профілю та Linux-обмеження; Apple CoreAudio HRTFHQ не підміняється вигаданим API.
    - Користувацьку копію синхронізовано.
+
+1191. 2026-12-21 — Додано multi-profile та device binding для Linux Spatial Audio:
+   - extensions/eval-helper@mactheme/airpods_spatial.py — підтримано контейнер profiles, active_profile, MAC-адресні devices і змінну MACW1Y_AIRPODS_PROFILE_NAME; старий single-profile формат збережено.
+   - docs/airpods.md — додано JSON-схему кількох профілів і прив’язки до AirPods.
+   - Користувацьку копію синхронізовано.
