@@ -16,7 +16,7 @@
     "left_azimuth_deg": 30.0,
     "right_azimuth_deg": 330.0,
     "elevation_deg": 0.0,
-    "gain": 0.9
+    "gain": 0.55
   },
   "quality": {
     "blocksize": 64,

@@ -38,7 +38,7 @@ DEFAULT_PROFILE = {
     "quality": {"blocksize": 64, "tailsize": 512,
                 "interpolation_step_deg": 2.0},
     "stage": {"left_azimuth_deg": 30.0, "right_azimuth_deg": 330.0,
-              "elevation_deg": 0.0, "gain": 0.90},
+              "elevation_deg": 0.0, "gain": 0.55},
 }
 
 
@@ -95,7 +95,7 @@ def load_profile():
         "left_azimuth_deg": _number(stage.get("left_azimuth_deg"), angle, 0.0, 359.9),
         "right_azimuth_deg": _number(stage.get("right_azimuth_deg"), 360.0 - angle, 0.0, 359.9),
         "elevation_deg": _number(stage.get("elevation_deg"), 0.0, -45.0, 45.0),
-        "gain": _number(stage.get("gain"), 0.90, 0.5, 1.0) * profile["gain_multiplier"],
+        "gain": _number(stage.get("gain"), 0.55, 0.25, 1.0) * profile["gain_multiplier"],
     }
     hrtf = profile.get("hrtf") if isinstance(profile.get("hrtf"), dict) else {}
     profile["hrtf"] = {"file": Path(str(hrtf.get("file", DEFAULT_PROFILE["hrtf"]["file"]))).name}
@@ -128,6 +128,13 @@ def _angle_bracket(angle, step):
         upper = 0.0
     weight = (angle - lower) / step
     return lower, upper, max(0.0, min(1.0, weight))
+
+
+def _output_gain(profile):
+    """Keep two-speaker HRTF summing below digital full scale."""
+    stage = profile.get("stage", {})
+    return _number(stage.get("gain", 0.55) * profile.get("volume", 1.0),
+                   0.55, 0.0, 1.0)
 
 
 def available():
@@ -255,7 +262,7 @@ def filter_config(sofa, target, profile=None):
     profile = profile or load_profile()
     stage = profile["stage"]
     quality = profile["quality"]
-    gain = _number(stage["gain"] * profile["volume"], 0.90, 0.0, 1.0)
+    gain = _output_gain(profile)
     step = quality["interpolation_step_deg"]
     left_lo, left_hi, left_t = _angle_bracket(stage["left_azimuth_deg"], step)
     right_lo, right_hi, right_t = _angle_bracket(stage["right_azimuth_deg"], step)
@@ -333,6 +340,7 @@ class SpatialEngine:
         self.right_azimuth = stage["right_azimuth_deg"]
         self.elevation = stage["elevation_deg"]
         self.interpolation_step = self.profile["quality"]["interpolation_step_deg"]
+        self.output_gain = _output_gain(self.profile)
 
     def _move_active_streams(self, previous, spatial):
         """Move live application links to the spatial sink without restarting them."""
@@ -469,6 +477,7 @@ class SpatialEngine:
         self.right_azimuth = stage["right_azimuth_deg"]
         self.elevation = stage["elevation_deg"]
         self.interpolation_step = self.profile["quality"]["interpolation_step_deg"]
+        self.output_gain = _output_gain(self.profile)
         nodes = _nodes()
         target = None
         for obj in nodes:
@@ -551,14 +560,14 @@ class SpatialEngine:
                    '"mixR:Gain 4" %.5f ] }\n'
                    % (self.node, left_lo, left_hi, right_lo, right_hi,
                       elevation, elevation, elevation, elevation,
-                      self.profile["stage"]["gain"] * (1.0 - left_t),
-                      self.profile["stage"]["gain"] * left_t,
-                      self.profile["stage"]["gain"] * (1.0 - right_t),
-                      self.profile["stage"]["gain"] * right_t,
-                      self.profile["stage"]["gain"] * (1.0 - left_t),
-                      self.profile["stage"]["gain"] * left_t,
-                      self.profile["stage"]["gain"] * (1.0 - right_t),
-                      self.profile["stage"]["gain"] * right_t))
+                      self.output_gain * (1.0 - left_t),
+                      self.output_gain * left_t,
+                      self.output_gain * (1.0 - right_t),
+                      self.output_gain * right_t,
+                      self.output_gain * (1.0 - left_t),
+                      self.output_gain * left_t,
+                      self.output_gain * (1.0 - right_t),
+                      self.output_gain * right_t))
         try:
             self.cli.stdin.write(message.encode())
             self.cli.stdin.flush()

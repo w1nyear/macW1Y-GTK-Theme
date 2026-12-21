@@ -8080,3 +8080,8 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods-spatial-profile.json — додано `interpolation_step_deg: 2.0` і новий HRTF-файл.
    - docs/airpods.md, tests/test_airpods_backend.py, config/extensions.lock.json — задокументовано джерело, перевірено wrap-around інтерполяцію та оновлено lock hash.
    - Перевірено генерацію PipeWire-конфігурації: чотири SOFA-вузли, два copy-вузли й два мікшери створюються без помилки синтаксису.
+
+1194. 2026-12-21 — Усунуто кліпінг у просторовому AirPods-аудіо:
+   - extensions/eval-helper@mactheme/airpods_spatial.py — додано спільний output-gain для стартового графа й оновлень head-tracking; базовий рівень 0.55 залишає запас для складання двох HRTF-сцен.
+   - extensions/eval-helper@mactheme/airpods-spatial-profile.json — знижено нейтральний spatial gain з 0.90 до 0.55 без EQ або зміни тембру.
+   - docs/airpods.md — задокументовано рівневий headroom і відсутність компресії та еквалайзера.
