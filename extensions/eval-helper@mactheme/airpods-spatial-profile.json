@@ -20,7 +20,6 @@
   },
   "quality": {
     "blocksize": 64,
-    "tailsize": 512,
-    "interpolation_step_deg": 2.0
+    "tailsize": 512
   }
 }

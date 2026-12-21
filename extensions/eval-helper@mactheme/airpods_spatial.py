@@ -35,8 +35,7 @@ DEFAULT_PROFILE = {
     "gain_multiplier": 1.0,
     "effect_mix": 1.0,
     "hrtf": {"file": "HRIR_L2702.sofa"},
-    "quality": {"blocksize": 64, "tailsize": 512,
-                "interpolation_step_deg": 2.0},
+    "quality": {"blocksize": 64, "tailsize": 512},
     "stage": {"left_azimuth_deg": 30.0, "right_azimuth_deg": 330.0,
               "elevation_deg": 0.0, "gain": 0.55},
 }
@@ -86,8 +85,6 @@ def load_profile():
     profile["quality"] = {
         "blocksize": int(_number(quality.get("blocksize"), 64, 32, 256)),
         "tailsize": int(_number(quality.get("tailsize"), 512, 64, 1024)),
-        "interpolation_step_deg": _number(
-            quality.get("interpolation_step_deg"), 2.0, 1.0, 10.0),
     }
     stage = profile.get("stage") if isinstance(profile.get("stage"), dict) else {}
     angle = profile["speaker_angle_deg"]
@@ -116,18 +113,6 @@ def sofa_file(profile=None):
     if bundled.is_file():
         return str(bundled)
     return None
-
-
-def _angle_bracket(angle, step):
-    """Return neighbouring SOFA azimuths and the linear interpolation weight."""
-    step = max(1.0, float(step))
-    angle = float(angle) % 360.0
-    lower = math.floor(angle / step) * step
-    upper = lower + step
-    if upper >= 360.0:
-        upper = 0.0
-    weight = (angle - lower) / step
-    return lower, upper, max(0.0, min(1.0, weight))
 
 
 def _output_gain(profile):
@@ -252,20 +237,11 @@ def _parent_death_signal():
 
 
 def filter_config(sofa, target, profile=None):
-    """Create a SOFA renderer with explicit neighbouring-IR interpolation.
-
-    PipeWire's sofa nodes perform the convolution.  Two nodes per virtual
-    speaker are kept at the neighbouring measured directions and their
-    binaural outputs are mixed with ``(1 - t, t)``.  This makes the spatial
-    interpolation explicit in the graph instead of jumping between samples.
-    """
+    """Create a direct-bass Mid/Side SOFA renderer without scene crossfade."""
     profile = profile or load_profile()
     stage = profile["stage"]
     quality = profile["quality"]
     gain = _output_gain(profile)
-    step = quality["interpolation_step_deg"]
-    left_lo, left_hi, left_t = _angle_bracket(stage["left_azimuth_deg"], step)
-    right_lo, right_hi, right_t = _angle_bracket(stage["right_azimuth_deg"], step)
     quote = json.dumps
     return """
 context.properties = { log.level = 0 }
@@ -284,27 +260,40 @@ context.modules = [
       nodes = [
         { type = builtin name = copyL label = copy }
         { type = builtin name = copyR label = copy }
-        { type = sofa name = leftLo label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
-        { type = sofa name = leftHi label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
-        { type = sofa name = rightLo label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
-        { type = sofa name = rightHi label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
-        # HRTF only; no EQ or biquad tone shaping.  Gains are the SOFA-IR interpolation weights.
+        { type = builtin name = mid label = mixer control = { "Gain 1" = 0.5 "Gain 2" = 0.5 } }
+        { type = builtin name = side label = mixer control = { "Gain 1" = 0.5 "Gain 2" = -0.5 } }
+        { type = builtin name = midLow label = param_eq config = { filters = [ { type = bq_lowpass freq = 120 } ] } }
+        { type = builtin name = midHigh label = param_eq config = { filters = [ { type = bq_highpass freq = 120 } ] } }
+        { type = builtin name = sideHigh label = param_eq config = { filters = [ { type = bq_highpass freq = 120 } ] } }
+        { type = builtin name = sideLeftFeed label = mixer control = { "Gain 1" = 1.0 } }
+        { type = builtin name = sideRightFeed label = mixer control = { "Gain 1" = -1.0 } }
+        { type = sofa name = center label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = 0.00 Elevation = %.2f } }
+        { type = sofa name = sideLeft label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
+        { type = sofa name = sideRight label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
         { type = builtin name = mixL label = mixer control = { "Gain 1" = %.3f "Gain 2" = %.3f "Gain 3" = %.3f "Gain 4" = %.3f } }
         { type = builtin name = mixR label = mixer control = { "Gain 1" = %.3f "Gain 2" = %.3f "Gain 3" = %.3f "Gain 4" = %.3f } }
       ]
       links = [
-        { output = "copyL:Out" input = "leftLo:In" }
-        { output = "copyL:Out" input = "leftHi:In" }
-        { output = "copyR:Out" input = "rightLo:In" }
-        { output = "copyR:Out" input = "rightHi:In" }
-        { output = "leftLo:Out L" input = "mixL:In 1" }
-        { output = "leftHi:Out L" input = "mixL:In 2" }
-        { output = "rightLo:Out L" input = "mixL:In 3" }
-        { output = "rightHi:Out L" input = "mixL:In 4" }
-        { output = "leftLo:Out R" input = "mixR:In 1" }
-        { output = "leftHi:Out R" input = "mixR:In 2" }
-        { output = "rightLo:Out R" input = "mixR:In 3" }
-        { output = "rightHi:Out R" input = "mixR:In 4" }
+        { output = "copyL:Out" input = "mid:In 1" }
+        { output = "copyR:Out" input = "mid:In 2" }
+        { output = "copyL:Out" input = "side:In 1" }
+        { output = "copyR:Out" input = "side:In 2" }
+        { output = "mid:Out" input = "midLow:In" }
+        { output = "mid:Out" input = "midHigh:In" }
+        { output = "side:Out" input = "sideHigh:In" }
+        { output = "sideHigh:Out" input = "sideLeftFeed:In 1" }
+        { output = "sideHigh:Out" input = "sideRightFeed:In 1" }
+        { output = "midHigh:Out" input = "center:In" }
+        { output = "sideLeftFeed:Out" input = "sideLeft:In" }
+        { output = "sideRightFeed:Out" input = "sideRight:In" }
+        { output = "center:Out L" input = "mixL:In 1" }
+        { output = "sideLeft:Out L" input = "mixL:In 2" }
+        { output = "sideRight:Out L" input = "mixL:In 3" }
+        { output = "midLow:Out" input = "mixL:In 4" }
+        { output = "center:Out R" input = "mixR:In 1" }
+        { output = "sideLeft:Out R" input = "mixR:In 2" }
+        { output = "sideRight:Out R" input = "mixR:In 3" }
+        { output = "midLow:Out" input = "mixR:In 4" }
       ]
       inputs = [ "copyL:In" "copyR:In" ]
       outputs = [ "mixL:Out" "mixR:Out" ]
@@ -313,12 +302,10 @@ context.modules = [
     playback.props = { node.name = "%s.output" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = %s node.dont-fallback = true node.latency = "128/48000" }
   } }
 ]
-""" % (quote(sofa), quality["blocksize"], quality["tailsize"], left_lo, stage["elevation_deg"],
-       quote(sofa), quality["blocksize"], quality["tailsize"], left_hi, stage["elevation_deg"],
-       quote(sofa), quality["blocksize"], quality["tailsize"], right_lo, stage["elevation_deg"],
-       quote(sofa), quality["blocksize"], quality["tailsize"], right_hi, stage["elevation_deg"],
-       gain * (1.0 - left_t), gain * left_t, gain * (1.0 - right_t), gain * right_t,
-       gain * (1.0 - left_t), gain * left_t, gain * (1.0 - right_t), gain * right_t,
+""" % (quote(sofa), quality["blocksize"], quality["tailsize"], stage["elevation_deg"],
+       quote(sofa), quality["blocksize"], quality["tailsize"], stage["left_azimuth_deg"], stage["elevation_deg"],
+       quote(sofa), quality["blocksize"], quality["tailsize"], stage["right_azimuth_deg"], stage["elevation_deg"],
+       gain, gain, gain, gain, gain, gain, gain, gain,
        NAME, NAME, quote(target))
 
 
@@ -339,7 +326,6 @@ class SpatialEngine:
         self.left_azimuth = stage["left_azimuth_deg"]
         self.right_azimuth = stage["right_azimuth_deg"]
         self.elevation = stage["elevation_deg"]
-        self.interpolation_step = self.profile["quality"]["interpolation_step_deg"]
         self.output_gain = _output_gain(self.profile)
 
     def _move_active_streams(self, previous, spatial):
@@ -476,7 +462,6 @@ class SpatialEngine:
         self.left_azimuth = stage["left_azimuth_deg"]
         self.right_azimuth = stage["right_azimuth_deg"]
         self.elevation = stage["elevation_deg"]
-        self.interpolation_step = self.profile["quality"]["interpolation_step_deg"]
         self.output_gain = _output_gain(self.profile)
         nodes = _nodes()
         target = None
@@ -546,28 +531,14 @@ class SpatialEngine:
         self.last_update = now
         left = (self.left_azimuth - yaw) % 360
         right = (self.right_azimuth - yaw) % 360
+        center = (-yaw) % 360
         elevation = max(-90.0, min(90.0, self.elevation - pitch))
-        left_lo, left_hi, left_t = _angle_bracket(left, self.interpolation_step)
-        right_lo, right_hi, right_t = _angle_bracket(right, self.interpolation_step)
-        message = ('s %d Props { params = [ "leftLo:Azimuth" %.2f '
-                   '"leftHi:Azimuth" %.2f "rightLo:Azimuth" %.2f '
-                   '"rightHi:Azimuth" %.2f "leftLo:Elevation" %.2f '
-                   '"leftHi:Elevation" %.2f "rightLo:Elevation" %.2f '
-                   '"rightHi:Elevation" %.2f "mixL:Gain 1" %.5f '
-                   '"mixL:Gain 2" %.5f "mixL:Gain 3" %.5f '
-                   '"mixL:Gain 4" %.5f "mixR:Gain 1" %.5f '
-                   '"mixR:Gain 2" %.5f "mixR:Gain 3" %.5f '
-                   '"mixR:Gain 4" %.5f ] }\n'
-                   % (self.node, left_lo, left_hi, right_lo, right_hi,
-                      elevation, elevation, elevation, elevation,
-                      self.output_gain * (1.0 - left_t),
-                      self.output_gain * left_t,
-                      self.output_gain * (1.0 - right_t),
-                      self.output_gain * right_t,
-                      self.output_gain * (1.0 - left_t),
-                      self.output_gain * left_t,
-                      self.output_gain * (1.0 - right_t),
-                      self.output_gain * right_t))
+        message = ('s %d Props { params = [ "center:Azimuth" %.2f '
+                   '"sideLeft:Azimuth" %.2f "sideRight:Azimuth" %.2f '
+                   '"center:Elevation" %.2f "sideLeft:Elevation" %.2f '
+                   '"sideRight:Elevation" %.2f ] }\n'
+                   % (self.node, center, left, right,
+                      elevation, elevation, elevation))
         try:
             self.cli.stdin.write(message.encode())
             self.cli.stdin.flush()

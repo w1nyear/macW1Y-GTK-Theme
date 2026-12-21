@@ -8085,3 +8085,8 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods_spatial.py — додано спільний output-gain для стартового графа й оновлень head-tracking; базовий рівень 0.55 залишає запас для складання двох HRTF-сцен.
    - extensions/eval-helper@mactheme/airpods-spatial-profile.json — знижено нейтральний spatial gain з 0.90 до 0.55 без EQ або зміни тембру.
    - docs/airpods.md — задокументовано рівневий headroom і відсутність компресії та еквалайзера.
+
+1195. 2026-12-21 — Перебудовано spatial-сцену для чистого центру та прямого баса:
+   - extensions/eval-helper@mactheme/airpods_spatial.py — додано Mid/Side-розкладання, центральний HRTF-вузол для голосу, бічні HRTF-вузли для Side та симетричний low-pass Mid до 120 Гц без HRTF.
+   - extensions/eval-helper@mactheme/airpods_spatial.py — прибрано чотиривузловий SOFA crossfade та interpolation_step; head-tracking тепер миттєво оновлює center/sideLeft/sideRight без easing і smoothing.
+   - extensions/eval-helper@mactheme/airpods-spatial-profile.json, docs/airpods.md — оновлено профіль і опис нової маршрутизації сигналу.
