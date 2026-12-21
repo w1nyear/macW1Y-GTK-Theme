@@ -8027,3 +8027,8 @@ Task #938:
    - extensions/eval-helper@mactheme/macAirPods.js — кнопку «Фіксоване» видалено; у меню залишено «Вимкнено» та «Відстеження голови».
    - docs/airpods.md — описано прозорий звук без зміни тембру та HRTF.
    - Користувацьку копію синхронізовано; профіль HRTF видалено; lock hash оновлено.
+
+1185. 2026-12-21 — Повернуто head-tracking як чисте стереопанорамування:
+   - extensions/eval-helper@mactheme/airpods_spatial.py — додано unity stereo panner з динамічними Gain 1 для лівого та правого каналів; SOFA, HRTF, EQ, biquad і crossfeed не використовуються.
+   - docs/airpods.md — уточнено, що head-tracking змінює лише баланс каналів, а центрований поворот зберігає звичайний stereo.
+   - Користувацьку копію синхронізовано.

@@ -135,7 +135,7 @@ def _parent_death_signal():
 
 
 def filter_config(target):
-    """Create a unity-gain stereo passthrough; deliberately no SOFA/HRTF."""
+    """Create a stereo panner; deliberately no SOFA, HRTF or tone shaping."""
     quote = json.dumps
     return """
 context.properties = { log.level = 0 }
@@ -152,13 +152,13 @@ context.modules = [
     media.name = "macW1Y Spatial"
     filter.graph = {
       nodes = [
-        # Unity-gain channel copies preserve the ordinary AirPods signal.
-        # There is intentionally no SOFA, HRTF, EQ, biquad or crossfeed.
-        { type = builtin name = copyL label = mixer control = { "Gain 1" = 1.0 } }
-        { type = builtin name = copyR label = mixer control = { "Gain 1" = 1.0 } }
+        # One mixer per channel provides only level panning. The signal never
+        # enters a convolution, EQ, biquad or crossfeed stage.
+        { type = builtin name = panL label = mixer control = { "Gain 1" = 1.0 } }
+        { type = builtin name = panR label = mixer control = { "Gain 1" = 1.0 } }
       ]
-      inputs = [ "copyL:In 1" "copyR:In 1" ]
-      outputs = [ "copyL:Out" "copyR:Out" ]
+      inputs = [ "panL:In 1" "panR:In 1" ]
+      outputs = [ "panL:Out" "panR:Out" ]
     }
     capture.props = { node.name = "%s" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" media.class = Audio/Sink audio.channels = 2 audio.position = [ FL FR ] node.latency = "128/48000" }
     playback.props = { node.name = "%s.output" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = %s node.dont-fallback = true node.latency = "128/48000" }
@@ -371,9 +371,22 @@ class SpatialEngine:
             raise
 
     def update_pose(self, yaw, pitch, force=False):
-        # SensorDataWX remains active for the menu state, but no pose is sent
-        # to PipeWire because this mode intentionally has no spatial renderer.
-        self.last_pose = (float(yaw), float(pitch))
+        now = time.monotonic()
+        if not self.cli or self.cli.poll() is not None or (not force and now - self.last_update < 0.025):
+            return
+        self.last_update = now
+        # Head movement changes only the stereo balance. Keep the center at
+        # unity and attenuate the opposite channel; no frequency processing.
+        pan = max(-1.0, min(1.0, float(yaw) / 90.0))
+        left = max(0.5, min(1.0, 1.0 - pan * 0.5))
+        right = max(0.5, min(1.0, 1.0 + pan * 0.5))
+        message = ('s %d Props { params = [ "panL:Gain 1" %.4f '
+                   '"panR:Gain 1" %.4f ] }\n' % (self.node, left, right))
+        try:
+            self.cli.stdin.write(message.encode())
+            self.cli.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass
 
     def update_yaw(self, yaw, force=False):
         self.update_pose(yaw, 0.0, force=force)
