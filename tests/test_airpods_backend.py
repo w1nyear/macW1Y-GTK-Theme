@@ -1,3 +1,4 @@
+import math
 import unittest
 from pathlib import Path
 
@@ -9,6 +10,13 @@ exec(compile(PATH.read_text(), str(PATH), "exec"), backend.__dict__)
 
 
 class AirPodsBackendTests(unittest.TestCase):
+    def test_sofa_angle_bracket_wraps_and_interpolates(self):
+        self.assertEqual(backend.spatial._angle_bracket(31.0, 2.0),
+                         (30.0, 32.0, 0.5))
+        lower, upper, weight = backend.spatial._angle_bracket(359.0, 2.0)
+        self.assertEqual((lower, upper), (358.0, 0.0))
+        self.assertTrue(math.isclose(weight, 0.5))
+
     def test_noise_commands_and_reports(self):
         for mode in range(4):
             packet = backend.command(0x0D, mode + 1)

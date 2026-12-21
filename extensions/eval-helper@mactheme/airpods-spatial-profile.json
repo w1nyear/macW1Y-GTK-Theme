@@ -10,7 +10,7 @@
   "gain_multiplier": 1.0,
   "effect_mix": 1.0,
   "hrtf": {
-    "file": "MIT_KEMAR_normal_pinna.sofa"
+    "file": "HRIR_L2702.sofa"
   },
   "stage": {
     "left_azimuth_deg": 30.0,
@@ -20,6 +20,7 @@
   },
   "quality": {
     "blocksize": 64,
-    "tailsize": 512
+    "tailsize": 512,
+    "interpolation_step_deg": 2.0
   }
 }

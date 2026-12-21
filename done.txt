@@ -8073,3 +8073,10 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods-spatial-profile.json — оновлено HQ-параметри єдиного профілю.
    - docs/airpods.md — зафіксовано single-profile модель і high-quality SOFA обмеження.
    - Користувацьку копію синхронізовано.
+
+1193. 2026-12-21 — Замінено KEMAR і додано явну інтерполяцію SOFA-імпульсів:
+   - extensions/eval-helper@mactheme/hrtf/HRIR_L2702.sofa — додано відкритий KU100-профіль із 2702 напрямками, 48 кГц і attribution-файлом під CC BY 3.0.
+   - extensions/eval-helper@mactheme/airpods_spatial.py — замінено MIT KEMAR на HRIR_L2702; для кожного вуха додано два сусідні SOFA-вузли, copy-фан-аут і лінійне змішування бінуральних імпульсів за часткою між напрямками; EQ, темброва корекція та реверберація не додаються.
+   - extensions/eval-helper@mactheme/airpods-spatial-profile.json — додано `interpolation_step_deg: 2.0` і новий HRTF-файл.
+   - docs/airpods.md, tests/test_airpods_backend.py, config/extensions.lock.json — задокументовано джерело, перевірено wrap-around інтерполяцію та оновлено lock hash.
+   - Перевірено генерацію PipeWire-конфігурації: чотири SOFA-вузли, два copy-вузли й два мікшери створюються без помилки синтаксису.

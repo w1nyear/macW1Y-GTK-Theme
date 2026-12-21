@@ -34,8 +34,9 @@ DEFAULT_PROFILE = {
     "volume": 1.0,
     "gain_multiplier": 1.0,
     "effect_mix": 1.0,
-    "hrtf": {"file": "MIT_KEMAR_normal_pinna.sofa"},
-    "quality": {"blocksize": 64, "tailsize": 512},
+    "hrtf": {"file": "HRIR_L2702.sofa"},
+    "quality": {"blocksize": 64, "tailsize": 512,
+                "interpolation_step_deg": 2.0},
     "stage": {"left_azimuth_deg": 30.0, "right_azimuth_deg": 330.0,
               "elevation_deg": 0.0, "gain": 0.90},
 }
@@ -85,6 +86,8 @@ def load_profile():
     profile["quality"] = {
         "blocksize": int(_number(quality.get("blocksize"), 64, 32, 256)),
         "tailsize": int(_number(quality.get("tailsize"), 512, 64, 1024)),
+        "interpolation_step_deg": _number(
+            quality.get("interpolation_step_deg"), 2.0, 1.0, 10.0),
     }
     stage = profile.get("stage") if isinstance(profile.get("stage"), dict) else {}
     angle = profile["speaker_angle_deg"]
@@ -102,14 +105,29 @@ def load_profile():
 def sofa_file(profile=None):
     profile = profile or load_profile()
     requested = profile["hrtf"]["file"]
-    roots = os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":")
+    roots = [str(Path.home() / ".local/share")]
+    roots.extend(os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":"))
     for root in roots:
-        for suffix in ("libmysofa/" + requested, "libmysofa/default.sofa",
-                       "libmysofa/MIT_KEMAR_normal_pinna.sofa"):
+        for suffix in ("libmysofa/" + requested,):
             path = Path(root) / suffix
             if path.is_file():
                 return str(path)
+    bundled = Path(__file__).with_name("hrtf") / requested
+    if bundled.is_file():
+        return str(bundled)
     return None
+
+
+def _angle_bracket(angle, step):
+    """Return neighbouring SOFA azimuths and the linear interpolation weight."""
+    step = max(1.0, float(step))
+    angle = float(angle) % 360.0
+    lower = math.floor(angle / step) * step
+    upper = lower + step
+    if upper >= 360.0:
+        upper = 0.0
+    weight = (angle - lower) / step
+    return lower, upper, max(0.0, min(1.0, weight))
 
 
 def available():
@@ -227,11 +245,20 @@ def _parent_death_signal():
 
 
 def filter_config(sofa, target, profile=None):
-    """Create a two-channel SOFA HRTF renderer."""
+    """Create a SOFA renderer with explicit neighbouring-IR interpolation.
+
+    PipeWire's sofa nodes perform the convolution.  Two nodes per virtual
+    speaker are kept at the neighbouring measured directions and their
+    binaural outputs are mixed with ``(1 - t, t)``.  This makes the spatial
+    interpolation explicit in the graph instead of jumping between samples.
+    """
     profile = profile or load_profile()
     stage = profile["stage"]
     quality = profile["quality"]
     gain = _number(stage["gain"] * profile["volume"], 0.90, 0.0, 1.0)
+    step = quality["interpolation_step_deg"]
+    left_lo, left_hi, left_t = _angle_bracket(stage["left_azimuth_deg"], step)
+    right_lo, right_hi, right_t = _angle_bracket(stage["right_azimuth_deg"], step)
     quote = json.dumps
     return """
 context.properties = { log.level = 0 }
@@ -248,28 +275,43 @@ context.modules = [
     media.name = "macW1Y Spatial"
     filter.graph = {
       nodes = [
-        { type = sofa name = left label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
-        { type = sofa name = right label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
-        # HRTF only; no EQ or biquad tone shaping.
-        { type = builtin name = mixL label = mixer control = { "Gain 1" = %.3f "Gain 2" = %.3f } }
-        { type = builtin name = mixR label = mixer control = { "Gain 1" = %.3f "Gain 2" = %.3f } }
+        { type = builtin name = copyL label = copy }
+        { type = builtin name = copyR label = copy }
+        { type = sofa name = leftLo label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
+        { type = sofa name = leftHi label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
+        { type = sofa name = rightLo label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
+        { type = sofa name = rightHi label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
+        # HRTF only; no EQ or biquad tone shaping.  Gains are the SOFA-IR interpolation weights.
+        { type = builtin name = mixL label = mixer control = { "Gain 1" = %.3f "Gain 2" = %.3f "Gain 3" = %.3f "Gain 4" = %.3f } }
+        { type = builtin name = mixR label = mixer control = { "Gain 1" = %.3f "Gain 2" = %.3f "Gain 3" = %.3f "Gain 4" = %.3f } }
       ]
       links = [
-        { output = "left:Out L" input = "mixL:In 1" }
-        { output = "right:Out L" input = "mixL:In 2" }
-        { output = "left:Out R" input = "mixR:In 1" }
-        { output = "right:Out R" input = "mixR:In 2" }
+        { output = "copyL:Out" input = "leftLo:In" }
+        { output = "copyL:Out" input = "leftHi:In" }
+        { output = "copyR:Out" input = "rightLo:In" }
+        { output = "copyR:Out" input = "rightHi:In" }
+        { output = "leftLo:Out L" input = "mixL:In 1" }
+        { output = "leftHi:Out L" input = "mixL:In 2" }
+        { output = "rightLo:Out L" input = "mixL:In 3" }
+        { output = "rightHi:Out L" input = "mixL:In 4" }
+        { output = "leftLo:Out R" input = "mixR:In 1" }
+        { output = "leftHi:Out R" input = "mixR:In 2" }
+        { output = "rightLo:Out R" input = "mixR:In 3" }
+        { output = "rightHi:Out R" input = "mixR:In 4" }
       ]
-      inputs = [ "left:In" "right:In" ]
+      inputs = [ "copyL:In" "copyR:In" ]
       outputs = [ "mixL:Out" "mixR:Out" ]
     }
     capture.props = { node.name = "%s" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" media.class = Audio/Sink audio.channels = 2 audio.position = [ FL FR ] node.latency = "128/48000" }
     playback.props = { node.name = "%s.output" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = %s node.dont-fallback = true node.latency = "128/48000" }
   } }
 ]
-""" % (quote(sofa), quality["blocksize"], quality["tailsize"], stage["left_azimuth_deg"], stage["elevation_deg"],
-       quote(sofa), quality["blocksize"], quality["tailsize"], stage["right_azimuth_deg"], stage["elevation_deg"],
-       gain, gain, gain, gain,
+""" % (quote(sofa), quality["blocksize"], quality["tailsize"], left_lo, stage["elevation_deg"],
+       quote(sofa), quality["blocksize"], quality["tailsize"], left_hi, stage["elevation_deg"],
+       quote(sofa), quality["blocksize"], quality["tailsize"], right_lo, stage["elevation_deg"],
+       quote(sofa), quality["blocksize"], quality["tailsize"], right_hi, stage["elevation_deg"],
+       gain * (1.0 - left_t), gain * left_t, gain * (1.0 - right_t), gain * right_t,
+       gain * (1.0 - left_t), gain * left_t, gain * (1.0 - right_t), gain * right_t,
        NAME, NAME, quote(target))
 
 
@@ -290,6 +332,7 @@ class SpatialEngine:
         self.left_azimuth = stage["left_azimuth_deg"]
         self.right_azimuth = stage["right_azimuth_deg"]
         self.elevation = stage["elevation_deg"]
+        self.interpolation_step = self.profile["quality"]["interpolation_step_deg"]
 
     def _move_active_streams(self, previous, spatial):
         """Move live application links to the spatial sink without restarting them."""
@@ -425,6 +468,7 @@ class SpatialEngine:
         self.left_azimuth = stage["left_azimuth_deg"]
         self.right_azimuth = stage["right_azimuth_deg"]
         self.elevation = stage["elevation_deg"]
+        self.interpolation_step = self.profile["quality"]["interpolation_step_deg"]
         nodes = _nodes()
         target = None
         for obj in nodes:
@@ -494,10 +538,27 @@ class SpatialEngine:
         left = (self.left_azimuth - yaw) % 360
         right = (self.right_azimuth - yaw) % 360
         elevation = max(-90.0, min(90.0, self.elevation - pitch))
-        message = ('s %d Props { params = [ "left:Azimuth" %.2f '
-                   '"right:Azimuth" %.2f "left:Elevation" %.2f '
-                   '"right:Elevation" %.2f ] }\n'
-                   % (self.node, left, right, elevation, elevation))
+        left_lo, left_hi, left_t = _angle_bracket(left, self.interpolation_step)
+        right_lo, right_hi, right_t = _angle_bracket(right, self.interpolation_step)
+        message = ('s %d Props { params = [ "leftLo:Azimuth" %.2f '
+                   '"leftHi:Azimuth" %.2f "rightLo:Azimuth" %.2f '
+                   '"rightHi:Azimuth" %.2f "leftLo:Elevation" %.2f '
+                   '"leftHi:Elevation" %.2f "rightLo:Elevation" %.2f '
+                   '"rightHi:Elevation" %.2f "mixL:Gain 1" %.5f '
+                   '"mixL:Gain 2" %.5f "mixL:Gain 3" %.5f '
+                   '"mixL:Gain 4" %.5f "mixR:Gain 1" %.5f '
+                   '"mixR:Gain 2" %.5f "mixR:Gain 3" %.5f '
+                   '"mixR:Gain 4" %.5f ] }\n'
+                   % (self.node, left_lo, left_hi, right_lo, right_hi,
+                      elevation, elevation, elevation, elevation,
+                      self.profile["stage"]["gain"] * (1.0 - left_t),
+                      self.profile["stage"]["gain"] * left_t,
+                      self.profile["stage"]["gain"] * (1.0 - right_t),
+                      self.profile["stage"]["gain"] * right_t,
+                      self.profile["stage"]["gain"] * (1.0 - left_t),
+                      self.profile["stage"]["gain"] * left_t,
+                      self.profile["stage"]["gain"] * (1.0 - right_t),
+                      self.profile["stage"]["gain"] * right_t))
         try:
             self.cli.stdin.write(message.encode())
             self.cli.stdin.flush()
