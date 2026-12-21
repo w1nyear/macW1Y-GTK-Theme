@@ -114,13 +114,15 @@ def main(address):
                             transport.sendall(command(0x0D, value + 1))
                             transport.sendall(NOTIFICATIONS)
                             emit({"RequestedNoiseControlMode": value})
-                        elif method == "SetSpatialMode" and type(value) is int and value in (0, 2):
+                        elif method == "SetSpatialMode" and type(value) is int and value in (0, 1, 2):
                             if mode == 2:
                                 sensor(0x10, 0)
                             origin, tracking_deadline = None, None
                             try:
                                 if value:
                                     engine.start(address)
+                                    if value == 1:
+                                        engine.update_pose(0, 0, force=True)
                                 else:
                                     engine.close()
                                 mode = value

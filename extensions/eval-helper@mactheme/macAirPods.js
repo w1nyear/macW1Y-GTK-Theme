@@ -457,9 +457,10 @@ export function populateAirPodsMenu(button) {
             option(t('off', 'Off'), null, true, () => button._setPods('SetNoiseControlMode', 0, 'i'));
         rule();
         heading(t('airpods_spatial', 'Spatialise Stereo'),
-            !spatialAvailable || button._backendState?.HeadTrackingAvailable === false);
+            !spatialAvailable);
         for (const [mode, key, fallback, image] of [
             [0, 'off', 'Off', 'airpods-spatial'],
+            [1, 'airpods_fixed', 'Fixed', 'airpods-spatial'],
             [2, 'airpods_head_tracked', 'Head Tracked', 'airpods-head'],
         ])
             option(t(key, fallback), image, spatialAvailable && spatialMode === mode,
