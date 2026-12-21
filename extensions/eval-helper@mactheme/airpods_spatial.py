@@ -242,24 +242,37 @@ class SpatialEngine:
             if not output_name or not old_name or not new_port:
                 continue
             new_name = "%s:%s" % (new_node, new_port)
-            disconnected = subprocess.run(["pw-link", "-d", str(link_id)],
-                                          stdout=subprocess.DEVNULL,
-                                          stderr=subprocess.DEVNULL).returncode == 0
-            connected = disconnected and subprocess.run(
+            # Connect the new route first. Disconnecting the old route before
+            # creating the replacement can make PipeWire-Pulse destroy a
+            # short-lived application stream, which presents as silence or a
+            # stopped player when spatial mode is selected.
+            connected = subprocess.run(
                 ["pw-link", output_name, new_name],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
             if connected:
+                disconnected = subprocess.run(["pw-link", "-d", str(link_id)],
+                                              stdout=subprocess.DEVNULL,
+                                              stderr=subprocess.DEVNULL).returncode == 0
                 self._moved_links.append((output_name, old_name, new_name))
-            elif disconnected:
+                if not disconnected:
+                    subprocess.run(["pw-link", "-d", output_name, new_name],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    self._moved_links.pop()
+            else:
+                # Keep the original route if the replacement cannot be made.
                 subprocess.run(["pw-link", output_name, old_name],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def _restore_active_streams(self):
         for output_name, old_name, new_name in reversed(self._moved_links):
-            subprocess.run(["pw-link", "-d", output_name, new_name],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            subprocess.run(["pw-link", output_name, old_name],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            # Restore the old route before removing spatial, so a player never
+            # observes a sink with no links and stops its stream.
+            restored = subprocess.run(["pw-link", output_name, old_name],
+                                      stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL).returncode == 0
+            if restored:
+                subprocess.run(["pw-link", "-d", output_name, new_name],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self._moved_links = []
 
     def _connect_filter_output(self, target_id, target_name):
@@ -320,6 +333,10 @@ class SpatialEngine:
                 break
         if not target:
             raise RuntimeError("AirPods audio sink unavailable")
+        target_id = next((obj.get("id") for obj in nodes
+                          if obj.get("info", {}).get("props", {}).get("node.name") == target), None)
+        if target_id is None:
+            raise RuntimeError("AirPods audio sink id unavailable")
         self.previous = _default_id()
         node_by_id = {obj.get("id"): obj.get("info", {}).get("props", {}) for obj in nodes}
         if self.previous not in node_by_id:
@@ -348,7 +365,7 @@ class SpatialEngine:
                 raise RuntimeError("PipeWire spatial filter could not start")
             if activate:
                 self._move_active_streams(self.previous, self.node)
-                self._connect_filter_output(self.previous, target)
+                self._connect_filter_output(target_id, target)
                 if self.previous_volume is not None:
                     _run(["wpctl", "set-volume", str(self.node),
                           "%.3f" % self.previous_volume])
