@@ -1,4 +1,4 @@
-/* macW1Y 0.8.1 — Master Unified Component Stylesheet for GTK 4 / Libadwaita */
+/* macW1Y 0.11 — Master Unified Component Stylesheet for GTK 4 / Libadwaita */
 /* DO NOT EDIT DIRECTLY: Generated from config/macw1y-tokens.json */
 
 /* =========================================================================
@@ -54,6 +54,7 @@ overlay-split-view .sidebar-pane,
 .sidebar-pane,
 .navigation-sidebar-pane {
   background-color: var(--mac-sidebar-bg, #18181a);
+  background-image: none;
   border: none;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
   margin: 0px;
@@ -86,7 +87,7 @@ toolbarview > .top-bar,
 toolbarview > .top-bar.flat,
 toolbarview > .top-bar.raised,
 toolbarview > .top-bar headerbar {
-  min-height: 52px;
+  min-height: 42px;
   padding-top: 0;
   padding-bottom: 0;
   margin-top: 0;
@@ -101,7 +102,7 @@ toolbarview > .top-bar headerbar {
 headerbar > windowhandle > box,
 headerbar windowhandle,
 headerbar centerbox {
-  min-height: 52px;
+  min-height: 42px;
   padding-top: 0;
   padding-bottom: 0;
   margin-top: 0;
@@ -2364,9 +2365,9 @@ popover.context-menu > contents,
 menu {
   background-color: var(--mac-card-bg, #1e1e1e);
   border: 1px solid var(--mac-popover-border, rgba(255, 255, 255, 0.10));
-  border-radius: 19px;
+  border-radius: 16px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-  padding: 7px;
+  padding: 6px;
   min-width: 140px;
 }
 
@@ -2375,11 +2376,11 @@ popover > contents listview > row,
 .popover-menu modelbutton,
 popover.menu modelbutton,
 menu menuitem {
-  min-height: 25px;
-  padding: 4px 12px;
-  margin: 1.5px 2px;
-  border-radius: 9999px;
-  color: rgba(255, 255, 255, 0.90);
+  min-height: 22px;
+  padding: 2px 10px;
+  margin: 1px 2px;
+  border-radius: 10px;
+  color: #ffffff;
   transition: background-color 140ms cubic-bezier(0.25, 0.1, 0.25, 1.0), color 100ms ease;
 }
 
@@ -2394,7 +2395,7 @@ popover.menu modelbutton:selected,
 menu menuitem:hover {
   background-color: @accent_bg_color;
   color: @accent_fg_color;
-  border-radius: 9999px;
+  border-radius: 10px;
 }
 
 /* =========================================================================
@@ -3192,5 +3193,3 @@ expander:focus-visible {
   outline: 2px solid #99c1f1;
   outline-offset: -2px;
 }
-
-@import url("macw1y-leftbar.css");

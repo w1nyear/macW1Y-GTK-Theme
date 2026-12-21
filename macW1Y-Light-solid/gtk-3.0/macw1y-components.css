@@ -304,22 +304,22 @@ stacksidebar row:selected label,
 popover,
 popover.background,
 menu {
-  border-radius: 19px;
-  padding: 7px;
+  border-radius: 16px;
+  padding: 6px;
 }
 
 popover modelbutton,
 menu menuitem {
-  min-height: 25px;
-  padding: 4px 12px;
-  margin: 1.5px 2px;
-  border-radius: 9999px;
+  min-height: 22px;
+  padding: 2px 10px;
+  margin: 1px 2px;
+  border-radius: 10px;
 }
 
 popover modelbutton:hover,
 popover modelbutton:selected,
 menu menuitem:hover {
-  border-radius: 9999px;
+  border-radius: 10px;
   background-color: @theme_selected_bg_color;
   color: @theme_selected_fg_color;
 }

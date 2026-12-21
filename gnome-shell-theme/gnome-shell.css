@@ -2616,18 +2616,18 @@ StEntry StLabel.hint-text {
   background-color: transparent !important;
   background: transparent !important;
   background-image: none !important;
-  border-radius: 20px !important;
+  border-radius: 16px !important;
   border: none !important;
   min-width: 140px !important; max-width: 480px !important; width: auto !important;
 }
 
 .popup-menu-item {
   spacing: 6px;
-  padding: 6px 12px;
+  padding: 2px 10px;
   color: #ffffff !important;
   text-shadow: none !important;
   icon-shadow: none !important;
-  border-radius: 9999px !important;
+  border-radius: 10px !important;
   font-weight: 500;
   transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease;
   transition-duration: 150ms;
@@ -2639,7 +2639,7 @@ StEntry StLabel.hint-text {
 
 .popup-menu-item:checked {
   font-weight: 500;
-  border-radius: 9999px !important;
+  border-radius: 10px !important;
   border: none;
   box-shadow: none;
   color: #ffffff !important;
@@ -2651,14 +2651,14 @@ StEntry StLabel.hint-text {
   color: #ffffff !important;
   background-color: -st-accent-color !important;
   background-gradient-direction: none !important;
-  border-radius: 9999px !important;
+  border-radius: 10px !important;
   transition-duration: 150ms;
 }
 
 .popup-menu-item:checked:active {
   color: #ffffff !important;
   background-color: -st-accent-color !important;
-  border-radius: 9999px !important;
+  border-radius: 10px !important;
 }
 
 .popup-menu-item:checked:insensitive {

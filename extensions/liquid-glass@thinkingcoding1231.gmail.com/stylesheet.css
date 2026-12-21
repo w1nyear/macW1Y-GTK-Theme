@@ -154,10 +154,24 @@
     background-image: none !important;
     box-shadow: none !important;
     border: none !important;
-    border-radius: 20px !important;
+    border-radius: 16px !important;
     min-width: 140px !important;
     max-width: 480px !important;
     width: auto !important;
+}
+
+/* Global compact macW1Y menu metrics shared by panel menus and context menus. */
+.popup-menu-item {
+    min-height: 22px !important;
+    padding: 2px 10px !important;
+    margin: 1px 2px !important;
+    border-radius: 10px !important;
+    color: #ffffff !important;
+}
+
+.popup-menu-item StLabel,
+.popup-menu-item StIcon {
+    color: #ffffff !important;
 }
 
 /* Control Center / Quick Settings outer container must NOT have background borders */

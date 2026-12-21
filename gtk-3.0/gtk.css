@@ -39,7 +39,7 @@ window.popup.background.csd > menu,
   box-shadow: none;
   margin: 0;
   padding: 6px 4px;
-  border-radius: 20px;
+  border-radius: 16px;
 }
 
 menu menuitem,
@@ -47,10 +47,10 @@ menu menuitem,
 .context-menu menuitem,
 .desktopmenu menuitem,
 window.desktopmenu menuitem {
-  min-height: 24px;
-  padding: 4px 12px;
-  margin: 2px 6px;
-  border-radius: 9999px;
+  min-height: 22px;
+  padding: 2px 10px;
+  margin: 1px 4px;
+  border-radius: 10px;
   color: #ffffff;
   background-color: transparent;
   font-size: 13px;
@@ -91,7 +91,7 @@ window.desktopmenu menuitem:focus,
 window.desktopmenu menuitem:selected {
   background-color: @accent_bg_color;
   color: #ffffff;
-  border-radius: 9999px;
+  border-radius: 10px;
   box-shadow: 0 1px 4px alpha(@accent_bg_color, 0.40);
   transition: background-color 130ms cubic-bezier(0.25, 0.1, 0.25, 1.0), box-shadow 130ms cubic-bezier(0.25, 0.1, 0.25, 1.0), color 100ms ease;
 }
@@ -113,7 +113,7 @@ menu menuitem:active,
 window.desktopmenu menuitem:active {
   background-color: #0062cc;
   color: #ffffff;
-  border-radius: 9999px;
+  border-radius: 10px;
 }
 
 menu separator,
@@ -150,7 +150,7 @@ popover.context-menu > contents,
 popover.background > contents,
 popover.menu.background > contents,
 popover > contents {
-  border-radius: 20px;
+  border-radius: 16px;
   background-color: transparent;
   background: transparent;
   background-image: none;
@@ -162,9 +162,9 @@ popover > contents {
 
 popover.menu modelbutton {
   min-height: 22px;
-  padding: 4px 12px;
+  padding: 2px 10px;
   margin: 1px 2px;
-  border-radius: 9999px;
+  border-radius: 10px;
   color: #ffffff;
   background-color: transparent;
   font-size: 13px;
@@ -182,7 +182,7 @@ popover.menu modelbutton:focus,
 popover.menu modelbutton:selected {
   background-color: @accent_bg_color;
   color: #ffffff;
-  border-radius: 9999px;
+  border-radius: 10px;
   box-shadow: 0 2px 8px alpha(@accent_bg_color, 0.35);
 }
 
@@ -765,6 +765,8 @@ scale slider:disabled {
   border-bottom-right-radius: 9999px;
   border-left: none;
 }
+
+
 
 
 

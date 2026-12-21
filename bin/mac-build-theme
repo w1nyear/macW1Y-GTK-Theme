@@ -2513,9 +2513,9 @@ popover.context-menu > contents,
 menu {{
   background-color: var(--mac-card-bg, {c["card_bg"]});
   border: 1px solid var(--mac-popover-border, {c["popover_border"]});
-  border-radius: 19px;
+  border-radius: {g.get("popover_radius", 16)}px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-  padding: 7px;
+  padding: 6px;
   min-width: 140px;
 }}
 
@@ -2524,11 +2524,11 @@ popover > contents listview > row,
 .popover-menu modelbutton,
 popover.menu modelbutton,
 menu menuitem {{
-  min-height: 25px;
-  padding: 4px 12px;
-  margin: 1.5px 2px;
-  border-radius: 9999px;
-  color: {c["text_primary"]};
+  min-height: {d.get("menu_item_min_height", 22)}px;
+  padding: {d.get("menu_item_padding_y", 2)}px 10px;
+  margin: {d.get("menu_item_margin_y", 1)}px 2px;
+  border-radius: {g.get("menu_item_radius", 10)}px;
+  color: #ffffff;
   transition: background-color 140ms cubic-bezier(0.25, 0.1, 0.25, 1.0), color 100ms ease;
 }}
 
@@ -2543,7 +2543,7 @@ popover.menu modelbutton:selected,
 menu menuitem:hover {{
   background-color: @accent_bg_color;
   color: @accent_fg_color;
-  border-radius: 9999px;
+  border-radius: {g.get("menu_item_radius", 10)}px;
 }}
 
 /* =========================================================================
@@ -3663,22 +3663,22 @@ stacksidebar row:selected label,
 popover,
 popover.background,
 menu {{
-  border-radius: 19px;
-  padding: 7px;
+  border-radius: {g.get("popover_radius", 16)}px;
+  padding: 6px;
 }}
 
 popover modelbutton,
 menu menuitem {{
-  min-height: 25px;
-  padding: 4px 12px;
-  margin: 1.5px 2px;
-  border-radius: 9999px;
+  min-height: {d.get("menu_item_min_height", 22)}px;
+  padding: {d.get("menu_item_padding_y", 2)}px 10px;
+  margin: {d.get("menu_item_margin_y", 1)}px 2px;
+  border-radius: {g.get("menu_item_radius", 10)}px;
 }}
 
 popover modelbutton:hover,
 popover modelbutton:selected,
 menu menuitem:hover {{
-  border-radius: 9999px;
+  border-radius: {g.get("menu_item_radius", 10)}px;
   background-color: @theme_selected_bg_color;
   color: @theme_selected_fg_color;
 }}

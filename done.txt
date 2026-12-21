@@ -7947,3 +7947,10 @@ Task #938:
    - extensions/eval-helper@mactheme/icons/airpods-*.svg — іконки виходу, гучності, режимів, просторовості, голови, мови та службові піктограми переведено на білий fill/stroke.
    - extensions/eval-helper@mactheme/stylesheet.css — активний круглий індикатор виходу залишено компактним і без focus-обводки.
    - Перевірено реальним AirPods Pro: `pw-play → macw1y_spatial → bluez_output` для FL/FR і повернення обох каналів після вимкнення режиму.
+
+1171. 2026-12-20 — Уніфіковано глобальні контекстні меню macW1Y:
+   - config/macw1y-tokens.json — додано SSOT-параметри меню: висота 22px, вертикальний padding 2px, горизонтальний padding 10px і радіус пункту 10px; радіус popover зменшено до 16px.
+   - bin/mac-build-theme — GTK3/GTK4-генератор використовує компактні метрики та білий текст меню замість розрізнених hardcode-значень.
+   - gtk-3.0/gtk.css, gtk-4.0/macw1y-components.css, config/gtk-{3.0,4.0}/* та macW1Y-{Dark,Light}{,-solid}/gtk-* — перегенеровано всі варіанти теми для Nautilus, Параметрів, системних popover і меню вибору.
+   - gnome-shell-theme/gnome-shell.css та extensions/liquid-glass@thinkingcoding1231.gmail.com/stylesheet.css — глобальні менюбарні й Quick Settings меню отримали ті самі розміри, радіус і білий foreground.
+   - mac-build-theme завершився зі статусом 100% Successful; користувацькі GTK та Liquid Glass стилі синхронізовано.
