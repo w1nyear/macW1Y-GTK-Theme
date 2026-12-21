@@ -35,13 +35,10 @@ DEFAULT_PROFILE = {
     "gain_multiplier": 1.0,
     "effect_mix": 1.0,
     "hrtf": {"file": "MIT_KEMAR_normal_pinna.sofa"},
-    "quality": {"blocksize": 64, "tailsize": 256},
+    "quality": {"blocksize": 64, "tailsize": 512},
     "stage": {"left_azimuth_deg": 30.0, "right_azimuth_deg": 330.0,
               "elevation_deg": 0.0, "gain": 0.90},
 }
-PROFILE_KEYS = ("version", "name", "renderer", "is_spatial_enabled",
-                "speaker_angle_deg", "distance_m", "reverb_blend", "volume",
-                "gain_multiplier", "effect_mix", "hrtf", "quality", "stage")
 
 
 def _number(value, fallback, low, high):
@@ -52,8 +49,8 @@ def _number(value, fallback, low, high):
     return max(low, min(high, value))
 
 
-def load_profile(device=None):
-    """Load a single profile or select one from a multi-profile container."""
+def load_profile():
+    """Load the single macW1Y HRTF profile."""
     profile = json.loads(json.dumps(DEFAULT_PROFILE))
     candidates = []
     override = os.environ.get("MACW1Y_AIRPODS_PROFILE")
@@ -63,33 +60,16 @@ def load_profile(device=None):
                        Path(__file__).with_name(PROFILE_NAME),
                        Path("/usr/share/mactheme/config") / PROFILE_NAME))
     source = next((path for path in candidates if path.is_file()), None)
-    stage_explicit = False
     if source:
         try:
             loaded = json.loads(source.read_text())
             if isinstance(loaded, dict):
-                selected = loaded
-                profiles = loaded.get("profiles")
-                if isinstance(profiles, list) and profiles:
-                    wanted = os.environ.get("MACW1Y_AIRPODS_PROFILE_NAME")
-                    devices = loaded.get("devices")
-                    device_key = (str(device or "").replace(":", "_").upper())
-                    if not wanted and isinstance(devices, dict):
-                        wanted = devices.get(device_key)
-                    wanted = wanted or loaded.get("active_profile")
-                    selected = next((item for item in profiles
-                                     if isinstance(item, dict) and
-                                     (not wanted or item.get("name") == wanted)), profiles[0])
-                    if isinstance(selected, dict):
-                        profile.update({key: value for key, value in loaded.items()
-                                        if key in PROFILE_KEYS})
-                        profile.update({key: value for key, value in selected.items()
-                                        if key in PROFILE_KEYS})
-                        stage_explicit = "stage" in loaded or "stage" in selected
-                else:
-                    profile.update({key: value for key, value in selected.items()
-                                    if key in PROFILE_KEYS})
-                    stage_explicit = "stage" in selected
+                profile.update({key: value for key, value in loaded.items()
+                                if key in ("version", "name", "renderer",
+                                           "is_spatial_enabled", "speaker_angle_deg",
+                                           "distance_m", "reverb_blend", "volume",
+                                           "gain_multiplier", "effect_mix", "hrtf",
+                                           "quality", "stage")})
         except (OSError, ValueError, TypeError):
             pass
     profile["name"] = str(profile.get("name", "Default"))[:80] or "Default"
@@ -104,9 +84,9 @@ def load_profile(device=None):
     quality = profile.get("quality") if isinstance(profile.get("quality"), dict) else {}
     profile["quality"] = {
         "blocksize": int(_number(quality.get("blocksize"), 64, 32, 256)),
-        "tailsize": int(_number(quality.get("tailsize"), 256, 64, 1024)),
+        "tailsize": int(_number(quality.get("tailsize"), 512, 64, 1024)),
     }
-    stage = profile.get("stage") if stage_explicit and isinstance(profile.get("stage"), dict) else {}
+    stage = profile.get("stage") if isinstance(profile.get("stage"), dict) else {}
     angle = profile["speaker_angle_deg"]
     profile["stage"] = {
         "left_azimuth_deg": _number(stage.get("left_azimuth_deg"), angle, 0.0, 359.9),
@@ -440,7 +420,7 @@ class SpatialEngine:
         if not available():
             raise RuntimeError("Spatial dependencies unavailable")
         address = address.replace(":", "_").upper()
-        self.profile = load_profile(address)
+        self.profile = load_profile()
         stage = self.profile["stage"]
         self.left_azimuth = stage["left_azimuth_deg"]
         self.right_azimuth = stage["right_azimuth_deg"]

@@ -8067,3 +8067,9 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods_spatial.py — підтримано контейнер profiles, active_profile, MAC-адресні devices і змінну MACW1Y_AIRPODS_PROFILE_NAME; старий single-profile формат збережено.
    - docs/airpods.md — додано JSON-схему кількох профілів і прив’язки до AirPods.
    - Користувацьку копію синхронізовано.
+
+1192. 2026-12-21 — Залишено один профіль і підвищено якість HRTF-рендера:
+   - extensions/eval-helper@mactheme/airpods_spatial.py — прибрано multi-profile та device binding; залишено один активний профіль і збільшено SOFA tailsize до 512 при blocksize 64.
+   - extensions/eval-helper@mactheme/airpods-spatial-profile.json — оновлено HQ-параметри єдиного профілю.
+   - docs/airpods.md — зафіксовано single-profile модель і high-quality SOFA обмеження.
+   - Користувацьку копію синхронізовано.

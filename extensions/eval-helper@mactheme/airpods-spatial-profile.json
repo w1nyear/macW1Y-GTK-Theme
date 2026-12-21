@@ -20,6 +20,6 @@
   },
   "quality": {
     "blocksize": 64,
-    "tailsize": 256
+    "tailsize": 512
   }
 }
