@@ -8044,3 +8044,9 @@ Task #938:
    - extensions/eval-helper@mactheme/macAirPods.js — повернуто кнопку «Фіксоване»; недоступність IMU більше не блокує весь розділ просторового аудіо.
    - docs/airpods.md — оновлено опис Fixed та Head Tracked.
    - Користувацьку копію синхронізовано.
+
+1188. 2026-12-21 — Зменшено затримку head-tracking:
+   - extensions/eval-helper@mactheme/airpods_backend.py — Bluetooth-черга SensorDataWX тепер очищається до найновішого пакета; застарілі позиції не накопичуються в pw-cli.
+   - extensions/eval-helper@mactheme/airpods_spatial.py — інтервал оновлення HRTF зменшено з 25 до 8 мс; згладжування не додається.
+   - docs/airpods.md — задокументовано low-latency обробку без smoothing.
+   - Користувацьку копію синхронізовано; lock hash оновлено.

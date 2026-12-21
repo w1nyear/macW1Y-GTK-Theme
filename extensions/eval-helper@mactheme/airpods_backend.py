@@ -60,6 +60,7 @@ def main(address):
         transport.connect((address, 0x1001))
         transport.sendall(HANDSHAKE)
         transport.settimeout(None)
+        transport.setblocking(False)
         emit({"Connected": True, "BluetoothAddress": address,
               "SpatialAvailable": spatial.available(), "SpatialMode": 0})
         incoming = b""
@@ -80,7 +81,20 @@ def main(address):
                 sensor(0x10, 0)
                 emit({"SpatialMode": 0, "HeadTrackingAvailable": False})
             if transport in ready:
+                # Bluetooth can queue several SensorDataWX frames while the
+                # renderer is handling one. Drop stale poses and render only
+                # the newest frame; otherwise pw-cli receives old orientations
+                # and head tracking visibly lags behind by hundreds of ms.
                 packet = transport.recv(4096)
+                while True:
+                    try:
+                        newer = transport.recv(4096)
+                    except BlockingIOError:
+                        break
+                    if not newer:
+                        packet = b""
+                        break
+                    packet = newer
                 if not packet:
                     break
                 if packet.startswith(bytes.fromhex("01000400")):
