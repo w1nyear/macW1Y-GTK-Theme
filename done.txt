@@ -8056,3 +8056,9 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods_spatial.py — прибрано часовий throttle оновлень HRTF; interpolation, smoothing та easing відсутні.
    - docs/airpods.md — уточнено low-latency поведінку без згладжування.
    - Користувацьку копію синхронізовано; lock hash оновлено.
+
+1190. 2026-12-21 — Перенесено профільну модель SpatialAudio у Linux HRTF-рендерер:
+   - extensions/eval-helper@mactheme/airpods_spatial.py — додано профільні поля name, renderer, speaker angle, distance, volume, gain multiplier, effect mix, reverb blend і quality; SOFA-конфіг працює в high-quality режимі blocksize 64 / tailsize 256.
+   - extensions/eval-helper@mactheme/airpods-spatial-profile.json — розширено базовий Linux-профіль для подальшого калібрування.
+   - docs/airpods.md — описано відповідність полів macOS-профілю та Linux-обмеження; Apple CoreAudio HRTFHQ не підміняється вигаданим API.
+   - Користувацьку копію синхронізовано.

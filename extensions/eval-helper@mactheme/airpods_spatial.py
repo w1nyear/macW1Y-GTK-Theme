@@ -25,7 +25,17 @@ WX = bytes.fromhex("04000400170000001000")
 PROFILE_NAME = "airpods-spatial-profile.json"
 DEFAULT_PROFILE = {
     "version": 1,
+    "name": "Default",
+    "renderer": "hrtfhq-compatible-sofa",
+    "is_spatial_enabled": True,
+    "speaker_angle_deg": 30.0,
+    "distance_m": 1.0,
+    "reverb_blend": 0.0,
+    "volume": 1.0,
+    "gain_multiplier": 1.0,
+    "effect_mix": 1.0,
     "hrtf": {"file": "MIT_KEMAR_normal_pinna.sofa"},
+    "quality": {"blocksize": 64, "tailsize": 256},
     "stage": {"left_azimuth_deg": 30.0, "right_azimuth_deg": 330.0,
               "elevation_deg": 0.0, "gain": 0.90},
 }
@@ -55,15 +65,34 @@ def load_profile():
             loaded = json.loads(source.read_text())
             if isinstance(loaded, dict):
                 profile.update({key: value for key, value in loaded.items()
-                                if key in ("version", "hrtf", "stage")})
+                                if key in ("version", "name", "renderer",
+                                           "is_spatial_enabled", "speaker_angle_deg",
+                                           "distance_m", "reverb_blend", "volume",
+                                           "gain_multiplier", "effect_mix", "hrtf",
+                                           "quality", "stage")})
         except (OSError, ValueError, TypeError):
             pass
+    profile["name"] = str(profile.get("name", "Default"))[:80] or "Default"
+    profile["renderer"] = "hrtfhq-compatible-sofa"
+    profile["is_spatial_enabled"] = bool(profile.get("is_spatial_enabled", True))
+    profile["speaker_angle_deg"] = _number(profile.get("speaker_angle_deg"), 30.0, 15.0, 60.0)
+    profile["distance_m"] = _number(profile.get("distance_m"), 1.0, 0.25, 10.0)
+    profile["reverb_blend"] = _number(profile.get("reverb_blend"), 0.0, 0.0, 0.03)
+    profile["volume"] = _number(profile.get("volume"), 1.0, 0.0, 1.0)
+    profile["gain_multiplier"] = _number(profile.get("gain_multiplier"), 1.0, 0.25, 2.0)
+    profile["effect_mix"] = _number(profile.get("effect_mix"), 1.0, 0.0, 1.0)
+    quality = profile.get("quality") if isinstance(profile.get("quality"), dict) else {}
+    profile["quality"] = {
+        "blocksize": int(_number(quality.get("blocksize"), 64, 32, 256)),
+        "tailsize": int(_number(quality.get("tailsize"), 256, 64, 1024)),
+    }
     stage = profile.get("stage") if isinstance(profile.get("stage"), dict) else {}
+    angle = profile["speaker_angle_deg"]
     profile["stage"] = {
-        "left_azimuth_deg": _number(stage.get("left_azimuth_deg"), 30.0, 0.0, 359.9),
-        "right_azimuth_deg": _number(stage.get("right_azimuth_deg"), 330.0, 0.0, 359.9),
+        "left_azimuth_deg": _number(stage.get("left_azimuth_deg"), angle, 0.0, 359.9),
+        "right_azimuth_deg": _number(stage.get("right_azimuth_deg"), 360.0 - angle, 0.0, 359.9),
         "elevation_deg": _number(stage.get("elevation_deg"), 0.0, -45.0, 45.0),
-        "gain": _number(stage.get("gain"), 0.90, 0.5, 1.0),
+        "gain": _number(stage.get("gain"), 0.90, 0.5, 1.0) * profile["gain_multiplier"],
     }
     hrtf = profile.get("hrtf") if isinstance(profile.get("hrtf"), dict) else {}
     profile["hrtf"] = {"file": Path(str(hrtf.get("file", DEFAULT_PROFILE["hrtf"]["file"]))).name}
@@ -201,6 +230,8 @@ def filter_config(sofa, target, profile=None):
     """Create a two-channel SOFA HRTF renderer."""
     profile = profile or load_profile()
     stage = profile["stage"]
+    quality = profile["quality"]
+    gain = _number(stage["gain"] * profile["volume"], 0.90, 0.0, 1.0)
     quote = json.dumps
     return """
 context.properties = { log.level = 0 }
@@ -217,8 +248,8 @@ context.modules = [
     media.name = "macW1Y Spatial"
     filter.graph = {
       nodes = [
-        { type = sofa name = left label = spatializer config = { filename = %s blocksize = 128 tailsize = 128 } control = { Azimuth = %.2f Elevation = %.2f } }
-        { type = sofa name = right label = spatializer config = { filename = %s blocksize = 128 tailsize = 128 } control = { Azimuth = %.2f Elevation = %.2f } }
+        { type = sofa name = left label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
+        { type = sofa name = right label = spatializer config = { filename = %s blocksize = %d tailsize = %d } control = { Azimuth = %.2f Elevation = %.2f } }
         # HRTF only; no EQ or biquad tone shaping.
         { type = builtin name = mixL label = mixer control = { "Gain 1" = %.3f "Gain 2" = %.3f } }
         { type = builtin name = mixR label = mixer control = { "Gain 1" = %.3f "Gain 2" = %.3f } }
@@ -236,9 +267,9 @@ context.modules = [
     playback.props = { node.name = "%s.output" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = %s node.dont-fallback = true node.latency = "128/48000" }
   } }
 ]
-""" % (quote(sofa), stage["left_azimuth_deg"], stage["elevation_deg"],
-       quote(sofa), stage["right_azimuth_deg"], stage["elevation_deg"],
-       stage["gain"], stage["gain"], stage["gain"], stage["gain"],
+""" % (quote(sofa), quality["blocksize"], quality["tailsize"], stage["left_azimuth_deg"], stage["elevation_deg"],
+       quote(sofa), quality["blocksize"], quality["tailsize"], stage["right_azimuth_deg"], stage["elevation_deg"],
+       gain, gain, gain, gain,
        NAME, NAME, quote(target))
 
 

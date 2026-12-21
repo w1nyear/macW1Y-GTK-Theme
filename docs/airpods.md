@@ -39,3 +39,15 @@ SOFA, libmysofa і файл HRTF SOFA. Без цих залежностей пр
 у змінній `MACW1Y_AIRPODS_PROFILE`. Профіль задає SOFA-файл, азимути лівого й
 правого віртуальних гучномовців, висоту сцени та нейтральний gain. Це власна
 конфігурація macW1Y, а не вилучений Apple HRTF.
+
+Профіль сумісний за змістом із профілями SpatialAudio: `name`,
+`speaker_angle_deg`, `distance_m`, `volume`, `gain_multiplier`, `effect_mix` і
+`reverb_blend` зберігаються для подальшого калібрування. На поточному Linux
+бекенді реально застосовуються `speaker_angle_deg`, `volume`, `gain_multiplier`,
+`hrtf.file` та `quality`; `effect_mix` і `reverb_blend` поки не вмикають
+приховану DSP-обробку. Це свідомо, щоб профіль не додавав тембр або реверберацію
+до звуку без окремого підтвердження.
+
+Параметр `renderer: "hrtfhq-compatible-sofa"` означає high-quality SOFA
+рендерер macW1Y. Він не є викликом Apple `AVAudio3DMixingRenderingAlgorithm.HRTFHQ`,
+який доступний лише в macOS CoreAudio.
