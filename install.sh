@@ -2671,12 +2671,8 @@ install_gdm_transition() {
         fi
     fi
 
-    # 9. Configuring user avatar in AccountsService
-    if [ ! -f "$TARGET_HOME/.face" ] && [ -f "$SCRIPT_DIR/icons/default-avatar.png" ]; then
-        cp "$SCRIPT_DIR/icons/default-avatar.png" "$TARGET_HOME/.face"
-        cp "$SCRIPT_DIR/icons/default-avatar.png" "$TARGET_HOME/.face.icon"
-        chown "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.face" "$TARGET_HOME/.face.icon" 2>/dev/null || true
-    fi
+    # 9. Preserve the user's real AccountsService avatar.
+    # Do not install a project placeholder into the user's home or GDM.
     if [ -f "$TARGET_HOME/.face" ]; then
         sudo mkdir -p /var/lib/AccountsService/icons /var/lib/AccountsService/users
         sudo cp "$TARGET_HOME/.face" "/var/lib/AccountsService/icons/$TARGET_USER"

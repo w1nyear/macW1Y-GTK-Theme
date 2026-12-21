@@ -207,16 +207,14 @@ def setup_installer_session():
 
 def get_user_avatar_path(username):
     candidates = [
-        os.path.join(ASSETS_DIR, "user_avatar.png"),
         os.path.expanduser(f"~{username}/.face"),
         os.path.expanduser(f"~{username}/.face.icon"),
         f"/var/lib/AccountsService/icons/{username}",
-        os.path.join(SCRIPT_DIR, "icons", "default-avatar.png"),
     ]
     for c in candidates:
         if os.path.exists(c) and os.path.getsize(c) > 0:
             return c
-    return os.path.join(SCRIPT_DIR, "icons", "default-avatar.png")
+    return None
 
 def get_disk_capacity_info(lang_code="uk"):
     try:
@@ -549,9 +547,22 @@ popover.menu modelbutton {
 }
 
 button.mac-menu-item-btn:hover,
+popover.menu modelbutton:hover {
+    background-color: @mac_accent_color;
+    color: #ffffff;
+}
+
+/* Opening a menu must not preselect its first row. Only pointer hover paints
+ * a row; keyboard focus remains available without a second highlight. */
 button.mac-menu-item-btn:focus,
-popover.menu modelbutton:hover,
 popover.menu modelbutton:focus {
+    background-color: transparent;
+    color: #f4f4f8;
+    outline: none;
+}
+
+button.mac-menu-item-btn:focus:hover,
+popover.menu modelbutton:focus:hover {
     background-color: @mac_accent_color;
     color: #ffffff;
 }
@@ -2324,7 +2335,12 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
         btn_avatar.set_halign(Gtk.Align.CENTER)
         btn_avatar.connect("clicked", lambda b: self._show_modal_password())
 
-        img_avatar = Gtk.Image.new_from_file(self.avatar_path)
+        if self.avatar_path:
+            img_avatar = Gtk.Image.new_from_file(self.avatar_path)
+        else:
+            # Use the desktop's current system icon theme when AccountsService
+            # has no user photo. Never ship or install a project avatar.
+            img_avatar = Gtk.Image.new_from_icon_name("avatar-default-symbolic")
         img_avatar.set_pixel_size(76)
         btn_avatar.set_child(img_avatar)
         user_area.append(btn_avatar)
@@ -3282,10 +3298,29 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
             )
             return
         kiosk_guard.leave()
-        try:
-            subprocess.run(["systemctl", "reboot"], check=False)
-        except Exception:
-            subprocess.run(["reboot"], check=False)
+        self._request_system_reboot()
+
+    @staticmethod
+    def _request_system_reboot():
+        """Request a reboot using the desktop authentication service."""
+        if os.geteuid() == 0:
+            commands = [["systemctl", "--no-block", "reboot"]]
+        else:
+            commands = [
+                ["pkexec", "systemctl", "--no-block", "reboot"],
+                ["systemctl", "--no-block", "reboot"],
+                ["loginctl", "reboot"],
+            ]
+        for command in commands:
+            if shutil.which(command[0]) is None:
+                continue
+            try:
+                result = subprocess.run(command, check=False, timeout=8)
+                if result.returncode == 0:
+                    return True
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+        return False
 
     def _on_abort_installation(self, btn):
         self.worker_cancelled = True

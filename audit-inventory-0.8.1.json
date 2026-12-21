@@ -278,11 +278,6 @@
       "kind": "file"
     },
     {
-      "path": "assets/recovery/user_avatar.png",
-      "bytes": 24034,
-      "kind": "file"
-    },
-    {
       "path": "assets/recovery/wifi_icon.svg",
       "bytes": 1659,
       "kind": "file"
@@ -14755,11 +14750,6 @@
     {
       "path": "icons/dark-mode-v2-symbolic.svg",
       "bytes": 534,
-      "kind": "file"
-    },
-    {
-      "path": "icons/default-avatar.png",
-      "bytes": 13503,
       "kind": "file"
     },
     {
