@@ -5,7 +5,6 @@ __pycache__/
 .archive/
 scratch/
 rust/*/target/
-lookatme/
 log_*.txt
 
 
