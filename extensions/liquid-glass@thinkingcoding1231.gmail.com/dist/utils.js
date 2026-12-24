@@ -3575,32 +3575,23 @@ export class WindowCloneManager {
         if (!isActorValid(this.container))
             return;
         this._cullRect = null;
-        if (isActorValid(this.bgClone)) {
-            this.bgClone.destroy();
+        if (!isActorValid(this.bgClone)) {
+            this.bgClone = createBackgroundMirror(`${this.label}-bgclone`);
+            this.bgClone.connect('destroy', () => { this.bgClone = null; });
+            this.container.insert_child_at_index(this.bgClone, 0);
         }
-        if (isActorValid(this.windowClonesContainer)) {
-            this.windowClonesContainer.destroy();
+        if (!isActorValid(this.windowClonesContainer)) {
+            this._windowClones.clear();
+            this.windowClonesContainer = new UnpickableActor();
+            this.windowClonesContainer.set_name(`${this.label}-window-clones`);
+            this.windowClonesContainer.connect('destroy', () => { this.windowClonesContainer = null; });
+            if (isActorValid(this.cloneContainer)) {
+                this.cloneContainer.add_child(this.windowClonesContainer);
+            }
+            else {
+                this.container.add_child(this.windowClonesContainer);
+            }
         }
-
-
-
-
-        this._windowClones.clear();
-
-
-
-        this.bgClone = createBackgroundMirror(`${this.label}-bgclone`);
-        this.bgClone.connect('destroy', () => { this.bgClone = null; });
-        this.windowClonesContainer = new UnpickableActor();
-        this.windowClonesContainer.set_name(`${this.label}-window-clones`);
-        this.windowClonesContainer.connect('destroy', () => { this.windowClonesContainer = null; });
-        if (isActorValid(this.cloneContainer)) {
-            this.cloneContainer.add_child(this.windowClonesContainer);
-        }
-        else {
-            this.container.add_child(this.windowClonesContainer);
-        }
-        this.container.insert_child_at_index(this.bgClone, 0);
         this.sync();
     }
 
@@ -3731,8 +3722,27 @@ export class WindowCloneManager {
 
 
 
-        reportClonedWindowActors(this, this._windowClones.keys());
-        let windows = getWindowActors();
+        const clonedWins = [];
+        for (const k of this._windowClones.keys()) {
+            if (typeof k?.get_meta_window === 'function')
+                clonedWins.push(k);
+        }
+        reportClonedWindowActors(this, clonedWins);
+        const bgGroup = Main.layoutManager?._backgroundGroup ?? Main.layoutManager?.backgroundGroup ?? null;
+        const wgChildren = global.window_group?.get_children?.() ?? null;
+        const rawWindows = (wgChildren && wgChildren.length > 0) ? wgChildren : getWindowActors();
+        const desktopLayers = [];
+        const appWindows = [];
+        for (const w of rawWindows) {
+            const mw = typeof w?.get_meta_window === 'function' ? w.get_meta_window() : null;
+            const wmClass = mw?.get_wm_class?.()?.toLowerCase?.() || '';
+            const appId = mw?.get_gtk_application_id?.()?.toLowerCase?.() || '';
+            if (!mw || wmClass === 'com.rastersoft.ding' || appId === 'com.rastersoft.ding')
+                desktopLayers.push(w);
+            else
+                appWindows.push(w);
+        }
+        let windows = [...desktopLayers, ...appWindows];
         let activeWindows = new Set();
         let zIndex = 0;
 
@@ -3741,14 +3751,28 @@ export class WindowCloneManager {
 
         if (!isActorValid(this.windowClonesContainer))
             return;
+        const activeWs = global.workspace_manager?.get_active_workspace?.() ?? null;
         for (let w of windows) {
             if (!isActorValid(w))
                 continue;
-            let metaWindow = w.get_meta_window();
-            if (!metaWindow || metaWindow.minimized || !w.visible || w.mapped === false)
+            if (w === bgGroup || w === this.container || w === this.cloneContainer || w === this.windowClonesContainer)
                 continue;
-            if (metaWindow.get_window_type?.() === 1 || metaWindow.get_gtk_application_id?.() === 'com.rastersoft.ding')
+            const wName = w.name || '';
+            if (wName === 'mac-leftbar-blur' || wName === 'liquid-glass-bg-actor' || wName.startsWith('lg-'))
                 continue;
+            let metaWindow = typeof w.get_meta_window === 'function' ? w.get_meta_window() : null;
+            if (typeof w.get_meta_window === 'function') {
+                if (!metaWindow || metaWindow.minimized || !w.visible || w.mapped === false)
+                    continue;
+                if (activeWs && !metaWindow.is_on_all_workspaces?.() &&
+                    metaWindow.located_on_workspace && !metaWindow.located_on_workspace(activeWs))
+                    continue;
+            } else {
+                if (!w.visible || w.mapped === false || w.opacity <= 0)
+                    continue;
+                if (typeof w.get_children === 'function' && w.get_children().some(c => c.name === 'liquid-box'))
+                    continue;
+            }
 
 
 
@@ -3827,7 +3851,7 @@ export class WindowCloneManager {
                 clone = new UnpickableClone({ source: w });
                 const wTitle = (() => {
                     try {
-                        return metaWindow.get_title() || '(untitled)';
+                        return metaWindow ? (metaWindow.get_title() || '(untitled)') : (w.name || w.constructor?.name || 'desktop-layer');
                     }
                     catch (_) {
                         return '(?)';
@@ -3882,9 +3906,11 @@ export class WindowCloneManager {
 
 
 
-            if (!isDiffWritesEnabled() || clone._lgZIndex !== zIndex) {
+            if (this.windowClonesContainer && this.windowClonesContainer.get_child_at_index?.(zIndex) !== clone) {
                 clone._lgZIndex = zIndex;
-                this.windowClonesContainer?.set_child_at_index(clone, zIndex);
+                this.windowClonesContainer.set_child_at_index(clone, zIndex);
+            } else {
+                clone._lgZIndex = zIndex;
             }
             zIndex++;
         }

@@ -22,6 +22,22 @@ MANIFEST_PATH = os.path.join(REPO_DIR, "config/macw1y-manifest.json")
 HOME = os.path.expanduser("~")
 
 def get_version():
+    ver_candidates = [
+        os.path.join(REPO_DIR, "version"),
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "version"),
+        "/usr/share/mactheme/version",
+        "/etc/macW1Y/version",
+        os.path.expanduser("~/.local/share/macW1Y/version"),
+    ]
+    for vc in ver_candidates:
+        if os.path.isfile(vc):
+            try:
+                with open(vc, "r", encoding="utf-8") as f:
+                    txt = f.read().strip()
+                    if txt:
+                        return txt
+            except Exception:
+                pass
     candidates = [
         os.path.join(REPO_DIR, "info.json"),
         os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "info.json"),
@@ -32,10 +48,10 @@ def get_version():
         if os.path.isfile(c):
             try:
                 with open(c, "r", encoding="utf-8") as f:
-                    return json.load(f).get("version", "0.8")
+                    return json.load(f).get("version", "0.11")
             except Exception:
                 pass
-    return "0.8"
+    return "0.11"
 
 def gsettings_get(schema, key):
     try:
@@ -294,6 +310,12 @@ def main():
     apply_theme_mode(is_light)
 
 def run_daemon():
+    for cand in (
+        os.path.join(REPO_DIR, "bin", "mac-theme-watch"),
+        "/usr/local/bin/mac-theme-watch",
+    ):
+        if os.path.isfile(cand) and os.access(cand, os.X_OK):
+            os.execv(cand, [cand])
     try:
         import gi
         gi.require_version('Gio', '2.0')

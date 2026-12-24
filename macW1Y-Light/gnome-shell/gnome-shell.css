@@ -898,14 +898,15 @@ StWidget.focused .app-well-app-running-dot {
   height: 32px;
 }
 
-.dash-label {
+.dash-label,
+#dashtodockContainer .dash-label {
   color: #ffffff !important;
-  background-color: transparent !important;
-  background: transparent !important;
+  background-color: rgba(41, 41, 46, 0.28) !important;
+  background: rgba(41, 41, 46, 0.28) !important;
   border-radius: 9999px !important;
-  border: 1px solid rgba(255, 255, 255, 0.20) !important;
-  box-shadow: none !important;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18) !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) !important;
   padding: 4px 12px !important;
   margin: 4px;
   text-align: center;
@@ -1241,6 +1242,8 @@ StEntry StLabel.hint-text {
   background-color: #2a2a2a;
   background-image: url("assets/background.png");
   background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 .login-dialog-banner-view {
@@ -2175,8 +2178,9 @@ StEntry StLabel.hint-text {
   width: 15em;
 }
 
-.overview-controls {
-  padding-bottom: 32px;
+.overview-controls,
+.controls-manager {
+  padding-bottom: 82px;
 }
 
 #overview StScrollBar StBin#trough {
@@ -2199,7 +2203,7 @@ StEntry StLabel.hint-text {
 #panel .panel-button#panelActivities {
   -natural-hpadding: 8px;
   background-image: url("assets/activities.svg");
-  background-position: center center;
+  background-position: center;
   background-size: 24px 24px;
   width: 24px;
   height: 24px;
@@ -2230,7 +2234,7 @@ StEntry StLabel.hint-text {
 
 #panel {
   font-weight: 500;
-  color: white !important;
+  color: white;
   transition-duration: 300ms !important;
   height: 34px !important;
   background-color: transparent !important;
@@ -2257,7 +2261,7 @@ StEntry StLabel.hint-text {
   margin: 2px 4px !important;
   height: 28px !important;
   min-height: 28px !important;
-  color: white !important;
+  color: white;
   transition-duration: 150ms;
   border: none !important;
   border-radius: 9999px;
@@ -2452,8 +2456,17 @@ StEntry StLabel.hint-text {
 }
 
 #panel Gjs_ui_panel_AppMenuButton.panel-button,
-#panel .desktop-name-label {
-  font-weight: bold !important;
+#panel .desktop-name-label,
+#panel .appmenu-app-name-button,
+#panel .appmenu-app-name-button StLabel,
+#panel .appmenu-app-name-label {
+  font-weight: 700 !important;
+}
+
+#panel .appmenu-menu-item-button,
+#panel .appmenu-menu-item-button StLabel,
+#panel .appmenu-menu-item-label {
+  font-weight: 400 !important;
 }
 
 #panel Gjs_status_keyboard_InputSourceIndicator.panel-button {
@@ -2554,7 +2567,7 @@ StEntry StLabel.hint-text {
 
 /* Popovers/Menus */
 .popup-menu-boxpointer {
-  -arrow-border-radius: 24px !important;
+  -arrow-border-radius: 14px !important;
   -arrow-background-color: transparent;
   -arrow-border-width: 0;
   -arrow-border-color: transparent;
@@ -2597,34 +2610,50 @@ StEntry StLabel.hint-text {
 }
 
 .popup-menu-content {
-  padding: 5px;
+  padding: 4px !important;
+  margin: 0 !important;
   box-shadow: none !important;
-  margin: 4px 12px 17px 12px;
   background-color: transparent !important;
   background: transparent !important;
-  border-radius: 24px !important;
+  background-image: none !important;
+  border-radius: 14px !important;
   border: none !important;
-  min-width: 140px !important; max-width: 480px !important; width: auto !important;
+  min-width: 140px !important;
+  max-width: 480px !important;
+  width: auto !important;
 }
 
 .popup-menu-item {
-  spacing: 6px;
-  padding: 6px 12px;
-  color: #dedede;
+  spacing: 6px !important;
+  min-height: 22px !important;
+  padding: 3px 10px !important;
+  margin: 1px 2px !important;
+  color: #ffffff !important;
   text-shadow: none !important;
   icon-shadow: none !important;
-  border-radius: 9999px !important;
-  font-weight: 500;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
   transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease;
   transition-duration: 150ms;
 }
 
+.input-source-menu,
+.input-source-popup-menu {
+  min-width: 0 !important;
+  max-width: 360px !important;
+}
+
+.popup-menu-item StLabel {
+  color: inherit !important;
+}
+
 .popup-menu-item:checked {
   font-weight: 500;
-  border-radius: 9999px !important;
+  border-radius: 10px !important;
   border: none;
   box-shadow: none;
-  color: #afafaf !important;
+  color: #ffffff !important;
   background-color: rgba(255, 255, 255, 0.15) !important;
   background-gradient-direction: none !important;
 }
@@ -2633,23 +2662,24 @@ StEntry StLabel.hint-text {
   color: #ffffff !important;
   background-color: -st-accent-color !important;
   background-gradient-direction: none !important;
-  border-radius: 9999px !important;
+  border-radius: 10px !important;
   transition-duration: 150ms;
 }
 
 .popup-menu-item:checked:active {
   color: #ffffff !important;
   background-color: -st-accent-color !important;
+  border-radius: 10px !important;
 }
 
 .popup-menu-item:checked:insensitive {
-  color: rgba(222, 222, 222, 0.35) !important;
+  color: rgba(255, 255, 255, 0.45) !important;
 }
 
 .popup-menu-item:focus, .popup-menu-item:hover, .popup-menu-item:selected {
   color: #ffffff !important;
   background-color: -st-accent-color !important;
-  border-radius: 9999px !important;
+  border-radius: 8px !important;
   box-shadow: none !important;
   transition: background-color 100ms ease, color 100ms ease;
   transition-duration: 100ms !important;
@@ -2658,11 +2688,16 @@ StEntry StLabel.hint-text {
 .popup-menu-item:active, .popup-menu-item.selected:active {
   color: #ffffff !important;
   background-color: -st-accent-color !important;
-  border-radius: 9999px !important;
+  border-radius: 8px !important;
 }
 
 .popup-menu-item:insensitive {
-  color: rgba(222, 222, 222, 0.35) !important;
+  color: rgba(255, 255, 255, 0.45) !important;
+  background-color: transparent !important;
+}
+
+.popup-menu-item:insensitive StLabel {
+  color: rgba(255, 255, 255, 0.45) !important;
 }
 
 .popup-menu-item .toggle-switch:ltr {
@@ -2675,14 +2710,14 @@ StEntry StLabel.hint-text {
 
 .popup-sub-menu {
   background-color: rgba(255, 255, 255, 0.15) !important;
-  border-radius: 0 0 8px 8px !important;
+  border-radius: 12px !important;
   border: none;
   box-shadow: none;
 }
 
 .popup-sub-menu .popup-menu-item {
   margin: 0;
-  border-radius: 9999px !important;
+  border-radius: 8px !important;
   background-color: transparent !important;
 }
 
@@ -2768,7 +2803,7 @@ StEntry StLabel.hint-text {
 }
 
 .unlock-dialog-clock-time {
-  font-family: Open Runde, Open Runde, Default Rounded, Default Display, default, system-ui, sans-serif, sans-serif !important;
+  font-family: 'Default Rounded', Default Rounded, 'Default Display', default, system-ui, sans-serif, sans-serif !important;
   font-size: 80pt !important;
   font-weight: 700 !important;
   color: #ffffff !important;
@@ -3047,11 +3082,11 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 }
 
 .switcher-list {
-  background-color: rgba(240, 240, 240, 0.05) !important;
-  background: rgba(240, 240, 240, 0.05) !important;
+  background-color: rgba(22, 22, 22, 0.05) !important;
+  background: rgba(22, 22, 22, 0.05) !important;
   border-radius: 34px !important;
-  border: 1px solid rgba(255, 255, 255, 0.50) !important;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.15) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25) !important;
   padding: 9px 18px 9px 18px !important;
 }
 
@@ -3069,7 +3104,7 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
   background: transparent !important;
   box-shadow: none !important;
   outline: none !important;
-  color: #1d1d1f !important;
+  color: #ffffff !important;
   margin: 0px !important;
   transition-duration: 0ms !important;
 }
@@ -3101,7 +3136,7 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
   background-color: transparent !important;
   background: transparent !important;
   border: 3.0px solid rgba(255, 149, 0, 0.85) !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35) !important;
 }
 
 /* App name label underneath selected icon */
@@ -3113,8 +3148,8 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
   font-family: 'Default Display', 'Default', 'SF Pro Display', 'SF Pro Text', Cantarell, sans-serif !important;
   font-size: 13px !important;
   font-weight: 500 !important;
-  color: #1d1d1f !important;
-  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8) !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9) !important;
   text-align: center !important;
   margin: 0px !important;
   padding: 0 1px !important;
@@ -3141,7 +3176,7 @@ StScrollBar StButton#vhandle:active, StScrollBar StButton#hhandle:active {
 
 .switcher-list .separator {
   width: 1px;
-  background: rgba(0, 0, 0, 0.12);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .switcher-list .switcher-list-item-container {
@@ -3466,7 +3501,7 @@ StWidget.focused .app-grid-running-dot {
 }
 
 #dash .dash-background {
-  background-color: rgba(36, 36, 36, 0.04) !important;
+  background-color: rgba(36, 36, 36, 0.29) !important;
   border-radius: 28px !important;
   padding-top: 2px !important;
   padding-bottom: 2px !important;
@@ -3499,10 +3534,12 @@ StWidget.focused .app-grid-running-dot {
 }
 
 #dash .dash-item-container .show-apps .overview-icon,
-#dash .dash-item-container .overview-tile .overview-icon {
+#dash .dash-item-container .overview-tile .overview-icon,
+#dashtodockContainer #dash .dash-item-container .show-apps .overview-icon,
+#dashtodockContainer #dash .dash-item-container .overview-tile .overview-icon {
   border-radius: 20px;
-  padding: 4px;
-  spacing: 4px;
+  padding: 4px 1px !important;
+  spacing: 2px !important;
   text-align: center;
   transition-duration: 100ms;
   background: none;
@@ -3510,24 +3547,36 @@ StWidget.focused .app-grid-running-dot {
 
 #dash .dash-item-container .show-apps:focus .overview-icon,
 #dash .dash-item-container .overview-tile:focus .overview-icon {
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
 }
 
 #dash .dash-item-container .show-apps:hover .overview-icon,
 #dash .dash-item-container .overview-tile:hover .overview-icon {
-  background-color: rgba(255, 255, 255, 0.1);
+  background-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
 }
 
 #dash .dash-item-container .show-apps:active .overview-icon,
 #dash .dash-item-container .overview-tile:active .overview-icon {
-  background-color: rgba(255, 255, 255, 0.16);
+  background-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
 }
 
 #dash .dash-item-container .show-apps:highlighted .overview-icon, #dash .dash-item-container .show-apps:selected .overview-icon, #dash .dash-item-container .show-apps:checked .overview-icon,
 #dash .dash-item-container .overview-tile:highlighted .overview-icon,
 #dash .dash-item-container .overview-tile:selected .overview-icon,
 #dash .dash-item-container .overview-tile:checked .overview-icon {
-  background-color: rgba(255, 255, 255, 0.16);
+  background-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  border: none !important;
 }
 
 #dash .dash-item-container .show-apps:insensitive .overview-icon,
@@ -3697,12 +3746,6 @@ StWidget.focused .app-grid-running-dot {
 .modal-dialog .message-dialog-description {
   text-align: left !important;
   x-align: start !important;
-}
-  font-weight: 600;
-  color: #ffffff;
-  background-color: rgba(255, 255, 255, 0.20) !important;
-  text-shadow: none;
-  icon-shadow: none;
 }
 
 .modal-dialog .modal-dialog-button:hover,
@@ -4023,7 +4066,7 @@ StWidget.focused .app-grid-running-dot {
   border-radius: 18px !important;
   padding: 12px 16px !important;
   margin: 6px 0 !important;
-  background-color: rgba(38, 38, 42, 0.65) !important;
+  background-color: rgba(255, 255, 255, 0.08) !important;
   border: 1px solid rgba(255, 255, 255, 0.16) !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3) !important;
   color: #ffffff !important;
@@ -4031,7 +4074,7 @@ StWidget.focused .app-grid-running-dot {
 
 .popup-menu .message:hover, .popup-menu .message:focus {
   color: #ffffff !important;
-  background-color: rgba(48, 48, 54, 0.75) !important;
+  background-color: rgba(255, 255, 255, 0.14) !important;
   border: 1px solid rgba(255, 255, 255, 0.25) !important;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36) !important;
 }
@@ -4252,7 +4295,7 @@ StWidget.focused .app-grid-running-dot {
 }
 
 .mac-notification-banner {
-  width: 395px !important;
+  width: 440px !important;
   min-height: 56px !important;
   padding: 10px 14px !important;
   border-radius: 24px !important;
@@ -4324,7 +4367,7 @@ StWidget.focused .app-grid-running-dot {
   font-weight: 500 !important;
   border-radius: 9999px !important;
   padding: 4px 16px !important;
-  margin: 4px auto 0 auto !important;
+  margin: 4px 0 0 0 !important;
   border: 1px solid rgba(255, 255, 255, 0.15) !important;
   transition-duration: 150ms !important;
 }
@@ -4573,25 +4616,33 @@ StWidget.focused .app-grid-running-dot {
   padding-right: 8px;
 }
 
+.popup-menu-item.popup-separator-menu-item,
 .popup-separator-menu-item {
+  min-height: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: 2px 8px !important;
   border: none !important;
-}
-
-.popup-separator-menu-item:ltr {
-  margin-right: 4px;
-}
-
-.popup-separator-menu-item:rtl {
-  margin-left: 4px;
+  background-color: transparent !important;
 }
 
 .popup-separator-menu-item .popup-separator-menu-item-separator {
-  height: 1px;
-  background-color: rgba(255, 255, 255, 0.12);
+  min-height: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background-color: rgba(255, 255, 255, 0.14) !important;
 }
 
-.popup-separator-menu-item .popup-menu-ornament {
+.popup-separator-menu-item .popup-menu-ornament,
+.popup-separator-menu-item StIcon {
+  icon-size: 0px !important;
   width: 0 !important;
+  min-width: 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
 }
 
 .popup-sub-menu .popup-separator-menu-item {
@@ -5388,7 +5439,16 @@ StWidget.focused .app-grid-running-dot {
   height: 14px;
   background: white;
   border-radius: 9999px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+  transition-duration: 300ms;
+}
+
+.toggle-switch:active .handle {
+  margin: 0px;
+  width: 28px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.40);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
   transition-duration: 100ms;
 }
 
@@ -5406,18 +5466,33 @@ StWidget.focused .app-grid-running-dot {
   background: white;
 }
 
+.toggle-switch:checked:active .handle {
+  margin: 0px;
+  width: 28px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.40);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  transition-duration: 100ms;
+}
+
 .window-picker {
   spacing: 4px;
 }
 
 .window-caption {
-  color: rgba(255, 255, 255, 0.85);
-  background-color: rgba(0, 0, 0, 0.75);
-  border-radius: 9999px;
-  padding: 4px 8px;
+  color: #ffffff !important;
+  background-color: rgba(41, 41, 46, 0.28) !important;
+  background: rgba(41, 41, 46, 0.28) !important;
+  border-radius: 9999px !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  padding: 4px 12px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18) !important;
 }
 
-.window-close, .screenshot-ui-close-button {
+.screenshot-ui-close-button {
   background-color: #ed5f5d;
   color: white;
   border-radius: 9999px;
@@ -5429,19 +5504,40 @@ StWidget.focused .app-grid-running-dot {
   background-image: url("assets/window-close-symbolic.svg");
 }
 
-.window-close StIcon, .screenshot-ui-close-button StIcon {
+.screenshot-ui-close-button StIcon {
   color: white;
   icon-size: 1px;
 }
 
-.window-close:hover, .screenshot-ui-close-button:hover {
+.screenshot-ui-close-button:hover {
   color: white;
   background-color: #f07a79;
 }
 
-.window-close:active, .screenshot-ui-close-button:active {
+.screenshot-ui-close-button:active {
   color: white;
   background-color: #ea4441;
+}
+
+/* Hide overview window close button to match authentic macW1Y Mission Control */
+.window-close {
+  opacity: 0 !important;
+  width: 0px !important;
+  height: 0px !important;
+  min-width: 0px !important;
+  min-height: 0px !important;
+  padding: 0px !important;
+  margin: 0px !important;
+  border: none !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: transparent !important;
+}
+
+.window-close StIcon {
+  icon-size: 0px !important;
+  color: transparent !important;
 }
 
 .workspace-background {
@@ -5681,11 +5777,12 @@ StWidget.focused .app-grid-running-dot {
   border-radius: 28px !important;
 }
 
-#dashtodockContainer.bottom #dash #dashtodockDashContainer {
-  padding: 10px 10px !important;
-  padding-top: 10px !important;
-  padding-bottom: 10px !important;
-  margin-bottom: 10px !important;
+#dashtodockContainer.bottom #dash #dashtodockDashContainer,
+#dashtodockDashContainer {
+  padding: 0 10px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
 }
 
 #dashtodockContainer.bottom.fixed #dash .dash-item-container .app-well-app,
@@ -5699,6 +5796,11 @@ StWidget.focused .app-grid-running-dot {
   padding: 0 !important;
   padding-top: 11px !important;
   padding-bottom: 11px !important;
+  margin: 0 !important;
+}
+
+#dashtodockContainer.bottom .dash-item-container,
+.dash-item-container {
   margin: 0 !important;
 }
 
@@ -6074,7 +6176,7 @@ StWidget.focused .app-grid-running-dot {
   y-align: center !important;
 }
 
-/* Control Center Icon Button (width roughly equal to height: 34px x 28px) */
+/* Control Center Icon Button (width roughly equal to height: 32px x 28px) */
 #panel .panel-button.mac-control-center-button,
 #panel .panel-button#quickSettings,
 #panel #quickSettings.panel-button {
@@ -6082,9 +6184,9 @@ StWidget.focused .app-grid-running-dot {
   -minimum-hpadding: 0px !important;
   padding: 0 !important;
   margin: 0 !important;
-  width: 34px !important;
+  width: 32px !important;
   height: 28px !important;
-  min-width: 34px !important;
+  min-width: 32px !important;
   min-height: 28px !important;
   border-radius: 9999px !important;
 }
@@ -6147,9 +6249,10 @@ StWidget.focused .app-grid-running-dot {
 .mac-cc-submenu-row,
 .mac-cc-submenu-item {
   border-radius: 9999px !important;
-  padding: 6px 12px !important;
+  padding: 6px 14px !important;
   margin: 1px 2px !important;
-  min-height: 26px !important;
+  min-height: 28px !important;
+  font-size: 14.5px !important;
   box-shadow: none !important;
   transition-duration: 100ms !important;
   background-color: transparent !important;
@@ -6200,12 +6303,12 @@ StWidget.focused .app-grid-running-dot {
 }
 
 .mac-menu-item-title {
-  font-size: 13px !important;
+  font-size: 14.5px !important;
   color: #ffffff !important;
 }
 
 .mac-menu-item-title-muted {
-  font-size: 13px !important;
+  font-size: 13.5px !important;
   color: rgba(255, 255, 255, 0.45) !important;
 }
 
@@ -6340,30 +6443,15 @@ StWidget.focused .app-grid-running-dot {
 #panel.gradient-panel,
 #panel.transparent-panel {
   font-weight: 500;
-  color: white !important;
+  color: white;
   transition-duration: 250ms;
   height: 34px !important;
   background-color: transparent !important;
   background-gradient-direction: vertical !important;
-  background-gradient-start: rgba(0, 0, 0, 0.20) !important;
+  background-gradient-start: rgba(0, 0, 0, 0.35) !important;
   background-gradient-end: rgba(0, 0, 0, 0.0) !important;
   border-bottom: none !important;
   box-shadow: none !important;
-}
-
-#panel,
-#panel StLabel,
-#panel StIcon,
-#panel .panel-button,
-#panel .panel-button StLabel,
-#panel .panel-button StIcon,
-#panel .desktop-name-label,
-#panel .appmenu-app-name-button,
-#panel .appmenu-menu-item-button,
-#panel .system-status-icon,
-#panel .appindicator-icon,
-#panel .status-notifier-icon {
-  color: white !important;
 }
 
 #panel:overview {
@@ -6377,7 +6465,7 @@ StWidget.focused .app-grid-running-dot {
 }
 
 .mac-notification-banner {
-  width: 395px !important;
+  width: 440px !important;
   min-height: 56px !important;
   padding: 10px 14px !important;
   border-radius: 24px !important;
@@ -6396,110 +6484,10 @@ StWidget.focused .app-grid-running-dot {
   box-shadow: none !important;
 }
 
-.popup-menu-content {
-  background-color: transparent !important;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  border-radius: 24px !important;
-  padding: 6px !important;
-  min-width: 140px !important; max-width: 480px !important; width: auto !important;
-}
-
-.popup-menu-boxpointer .popup-menu-content {
-  border-radius: 24px !important;
-  border: none !important;
-  min-width: 140px !important; max-width: 480px !important; width: auto !important;
-}
-
-.popup-sub-menu {
-  border-radius: 24px !important;
-}
-
-
-.popup-menu-item {
-  border-radius: 9999px !important;
-  margin: 1px 4px !important;
-  padding: 4px 10px !important;
-  min-height: 22px !important;
-  color: #dedede !important;
-  transition: color 100ms ease;
-}
-
-.popup-menu-item:focus,
-.popup-menu-item:hover,
-.popup-menu-item:selected {
-  background-color: -st-accent-color !important;
-  color: #ffffff !important;
-  border-radius: 9999px !important;
-  box-shadow: none !important;
-}
-
-.popup-menu-item:active,
-.popup-menu-item.selected:active {
-  background-color: -st-accent-color !important;
-  color: #ffffff !important;
-  border-radius: 9999px !important;
-}
-
-/* AppMenu Menubar Popup Menus */
-.appmenu-popup-menu-content,
-.appmenu-popup-menu .popup-menu-content,
-.appmenu-popup-menu.popup-menu-boxpointer .popup-menu-content {
-  border-radius: 24px !important;
-  padding: 6px !important;
-  border: none !important;
-  background-color: transparent !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  min-width: 140px !important; max-width: 480px !important; width: auto !important;
-}
-
-.appmenu-popup-menu .popup-sub-menu {
-  border-radius: 24px !important;
-}
-
-.appmenu-popup-menu-item,
-.appmenu-popup-menu .popup-menu-item,
-.appmenu-popup-menu-content .popup-menu-item {
-  min-height: 22px !important;
-  padding: 4px 10px !important;
-  margin: 1px 4px !important;
-  font-size: 13px !important;
-  font-weight: 500 !important;
-  border-radius: 9999px !important;
-  spacing: 6px !important;
-  color: #dedede !important;
-  transition: color 100ms ease !important;
-}
-
-.appmenu-popup-menu-item:focus,
-.appmenu-popup-menu-item:hover,
-.appmenu-popup-menu-item:selected,
-.appmenu-popup-menu .popup-menu-item:focus,
-.appmenu-popup-menu .popup-menu-item:hover,
-.appmenu-popup-menu .popup-menu-item:selected,
-.appmenu-popup-menu-content .popup-menu-item:focus,
-.appmenu-popup-menu-content .popup-menu-item:hover,
-.appmenu-popup-menu-content .popup-menu-item:selected {
-  background-color: -st-accent-color !important;
-  color: #ffffff !important;
-  border-radius: 9999px !important;
-  box-shadow: none !important;
-}
-
-.appmenu-popup-menu-item:active,
-.appmenu-popup-menu-item.selected:active,
-.appmenu-popup-menu .popup-menu-item:active,
-.appmenu-popup-menu-content .popup-menu-item:active {
-  background-color: -st-accent-color !important;
-  color: #ffffff !important;
-  border-radius: 9999px !important;
-}
-
+/* Global Menu Hover Glide Pill */
 .mac-menu-hover-pill {
   background-color: -st-accent-color !important;
-  border-radius: 9999px !important;
+  border-radius: 8px !important;
   box-shadow: none !important;
 }
 
@@ -6540,33 +6528,6 @@ StWidget.focused .app-grid-running-dot {
 .mac-menu-hover-glide-active .mac-menu-item-row:focus StIcon,
 .mac-menu-hover-glide-active .mac-menu-item-row:selected StIcon {
   color: #ffffff !important;
-}
-
-.popup-menu-item.popup-separator-menu-item,
-.popup-separator-menu-item,
-.appmenu-popup-menu .popup-menu-item.popup-separator-menu-item,
-.appmenu-popup-menu-content .popup-menu-item.popup-separator-menu-item,
-.appmenu-separator-menu-item,
-.appmenu-popup-menu .popup-separator-menu-item,
-.appmenu-popup-menu-content .popup-separator-menu-item {
-  min-height: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: 3px 8px !important;
-  border: none !important;
-  background-color: transparent !important;
-}
-
-.popup-menu-item.popup-separator-menu-item .popup-separator-menu-item-separator,
-.popup-separator-menu-item .popup-separator-menu-item-separator,
-.appmenu-popup-menu .popup-separator-menu-item-separator,
-.appmenu-popup-menu-content .popup-separator-menu-item-separator,
-.appmenu-separator-menu-item .popup-separator-menu-item-separator {
-  min-height: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  background-color: rgba(255, 255, 255, 0.12) !important;
 }
 
 /* OSD Original Layout & Authentic macW1Y Corner Radius */
@@ -6683,7 +6644,7 @@ StWidget.focused .app-grid-running-dot {
 /* Individual notification cards: exact macW1Y Photo 3 styling */
 .message-list .message,
 .message {
-  width: 395px !important;
+  width: 440px !important;
   min-height: 56px !important;
   padding: 12px 16px !important;
   border-radius: 24px !important;
@@ -6707,15 +6668,15 @@ StWidget.focused .app-grid-running-dot {
 /* Stacked card layers (macW1Y card deck effect) */
 .message:second-in-stack {
   border-radius: 24px !important;
-  background-color: #f0f0f3 !important;
-  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  background-color: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
   box-shadow: none !important;
 }
 
 .message:lower-in-stack {
   border-radius: 24px !important;
-  background-color: #e6e6ea !important;
-  border: 1px solid rgba(0, 0, 0, 0.08) !important;
+  background-color: rgba(255, 255, 255, 0.02) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
   box-shadow: none !important;
 }
 
@@ -6863,7 +6824,7 @@ StWidget.focused .app-grid-running-dot {
   font-weight: 500 !important;
   font-size: 12px !important;
   padding: 5px 20px !important;
-  margin: 4px auto !important;
+  margin: 4px 0 !important;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
 }
 
@@ -7432,11 +7393,7 @@ StWidget.focused .app-grid-running-dot {
 .mac-spotlight-entry,
 .mac-spotlight-entry:focus,
 .mac-spotlight-entry:hover,
-.mac-spotlight-entry:active,
-#mac-applications-search,
-#mac-applications-search:focus,
-.mac-applications-search,
-.mac-applications-search:focus {
+.mac-spotlight-entry:active {
   background-color: transparent !important;
   background: none !important;
   border: none !important;
@@ -7530,6 +7487,17 @@ StWidget.focused .app-grid-running-dot {
 #dashtodockContainer #dash .overview-tile:highlighted .overview-icon,
 #dashtodockContainer #dash .overview-tile:selected .overview-icon,
 #dashtodockContainer #dash .overview-tile:checked .overview-icon,
+#dashtodockContainer #dash .dash-item-container .overview-tile .overview-icon,
+#dashtodockContainer #dash .dash-item-container .overview-tile:focus .overview-icon,
+#dashtodockContainer #dash .dash-item-container .overview-tile.focused .overview-icon,
+#dashtodockContainer #dash .dash-item-container .overview-tile:hover .overview-icon,
+#dashtodockContainer #dash .dash-item-container .overview-tile:active .overview-icon,
+#dashtodockContainer #dash .dash-item-container .show-apps:hover .overview-icon,
+#dashtodockContainer #dash .dash-item-container .show-apps:focus .overview-icon,
+#dashtodockContainer #dash .dash-item-container .show-apps:active .overview-icon,
+.dash-item-container .overview-tile:hover .overview-icon,
+.dash-item-container .overview-tile.focused .overview-icon,
+.dash-item-container .show-apps:hover .overview-icon,
 #dashtodockContainer #dash .app-well-app .overview-icon,
 #dashtodockContainer #dash .app-well-app:focus .overview-icon,
 #dashtodockContainer #dash .app-well-app.focused .overview-icon,
@@ -7546,6 +7514,117 @@ StWidget.focused .app-grid-running-dot {
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
+}
+
+
+/* Quick Settings / Control Center text & icon shadows */
+.quick-toggle .quick-toggle-title,
+.quick-toggle .quick-toggle-subtitle,
+.quick-toggle-menu .header .title,
+.quick-toggle-menu .header .subtitle {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.40) !important;
+}
+
+.quick-toggle StIcon,
+.quick-toggle-menu StIcon,
+.quick-slider StIcon {
+  icon-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Notifications & Notification Center text & icon shadows */
+.message-list .message,
+.message .message-title,
+.message .message-secondary-bin,
+.message .message-body,
+.message .event-time,
+.message-notification-group .message-group-title,
+.datemenu-today-button .date-label {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+}
+
+.message StIcon,
+.message-icon-bin StIcon,
+.message-notification-group StIcon {
+  icon-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Dock labels & icons */
+#dashtodockContainer #dash .overview-icon,
+#dashtodockContainer #dash .app-well-app .overview-icon,
+#dashtodockContainer #dash .show-apps .overview-icon {
+  icon-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+}
+
+.dash-label,
+#dashtodockContainer .dash-label {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Spotlight search text & icon shadows */
+.mac-spotlight-item-title,
+.mac-spotlight-item-subtitle,
+.mac-spotlight-entry {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+}
+
+.mac-spotlight-item StIcon,
+.mac-spotlight-icon-slot StIcon {
+  icon-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+}
+
+/* Applications Menu / Launchpad text & icon shadows */
+.mac-app-title,
+.mac-applications-box StLabel,
+#mac-applications-search {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45) !important;
+}
+
+#mac-applications-search,
+#mac-applications-search:focus,
+.mac-applications-search,
+.mac-applications-search:focus {
+  caret-color: #ffffff !important;
+}
+
+.mac-applications-box StIcon,
+.mac-category-pill StIcon {
+  icon-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+}
+
+.mac-category-pill StLabel {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.40) !important;
+}
+
+/* Control Center Glass Submenus */
+.tahoe-submenu-glass-popup,
+.tahoe-submenu-glass-popup.popup-menu-boxpointer,
+.tahoe-submenu-glass-popup .popup-menu-content {
+  background-color: transparent !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border: none !important;
+  -arrow-border-radius: 28px !important;
+  -arrow-background-color: transparent !important;
+  -arrow-border-color: transparent !important;
+  -arrow-border-width: 0px !important;
+  -arrow-rise: 0px !important;
+}
+
+.tahoe-submenu-glass-box {
+  background-color: transparent !important;
+  background: transparent !important;
+  border-radius: 28px !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: none !important;
+}
+
+.tahoe-submenu-glass-box .popup-menu-item:hover,
+.tahoe-submenu-glass-box .popup-menu-item:focus,
+.tahoe-submenu-glass-box .mac-menu-item-row:hover,
+.tahoe-submenu-glass-box .mac-menu-item-row:focus {
+  background-color: transparent !important;
+  background: transparent !important;
 }
 
 

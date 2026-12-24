@@ -15,9 +15,10 @@ const THRESHOLD = 1.8;
 const GRID_STEP = 3;
 const POINT_RADIUS = GRID_STEP * 0.8;
 
-// Movement is time-based, so it remains consistent while the redraw cadence
-// follows the active monitor instead of a fixed 30/60 FPS timer.
-const macFrameIntervalMs = () => Math.max(4, Math.round((Number(globalThis._macGlassIntervalUs) || 16667) / 1000));
+// ~30 fps is plenty for slowly drifting blobs. Movement is time-based, so
+// the drift speed is exactly what the old per-size timers produced
+// (small 0.6px/30ms, medium 0.8px/25ms, large 1.0px/20ms).
+const FRAME_MS = 33;
 
 const SIZE_CONFIG = {
 	small: { ballCount: 5, minRadius: 18, maxRadius: 28, pxPerMs: 0.6 / 30 },
@@ -182,7 +183,7 @@ export function render({body, theme, sizeForWidget, widget, settings}) {
 			const shouldRun = canvasActor.mapped && !animationsPaused;
 			if (shouldRun && !animationId) {
 				lastFrameMono = GLib.get_monotonic_time();
-				animationId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, macFrameIntervalMs(), animate);
+				animationId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FRAME_MS, animate);
 				GLib.Source.set_name_by_id(animationId, '[desktop-widgets] lava animation');
 			} else if (!shouldRun) {
 				stop();

@@ -39,7 +39,7 @@ window.popup.background.csd > menu,
   box-shadow: none;
   margin: 0;
   padding: 6px 4px;
-  border-radius: 16px;
+  border-radius: 14px;
 }
 
 menu menuitem,
@@ -50,7 +50,7 @@ window.desktopmenu menuitem {
   min-height: 22px;
   padding: 2px 10px;
   margin: 1px 4px;
-  border-radius: 10px;
+  border-radius: 8px;
   color: #ffffff;
   background-color: transparent;
   font-size: 13px;
@@ -89,10 +89,10 @@ menu menuitem:selected,
 window.desktopmenu menuitem:hover,
 window.desktopmenu menuitem:focus,
 window.desktopmenu menuitem:selected {
-  background-color: @accent_bg_color;
+  background-color: rgba(255, 255, 255, 0.14);
   color: #ffffff;
-  border-radius: 10px;
-  box-shadow: 0 1px 4px alpha(@accent_bg_color, 0.40);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
   transition: background-color 130ms cubic-bezier(0.25, 0.1, 0.25, 1.0), box-shadow 130ms cubic-bezier(0.25, 0.1, 0.25, 1.0), color 100ms ease;
 }
 
@@ -150,7 +150,7 @@ popover.context-menu > contents,
 popover.background > contents,
 popover.menu.background > contents,
 popover > contents {
-  border-radius: 16px;
+  border-radius: 14px;
   background-color: transparent;
   background: transparent;
   background-image: none;
@@ -164,7 +164,7 @@ popover.menu modelbutton {
   min-height: 22px;
   padding: 2px 10px;
   margin: 1px 2px;
-  border-radius: 10px;
+  border-radius: 8px;
   color: #ffffff;
   background-color: transparent;
   font-size: 13px;
@@ -180,10 +180,10 @@ popover.menu modelbutton label {
 popover.menu modelbutton:hover,
 popover.menu modelbutton:focus,
 popover.menu modelbutton:selected {
-  background-color: @accent_bg_color;
+  background-color: rgba(255, 255, 255, 0.14);
   color: #ffffff;
-  border-radius: 10px;
-  box-shadow: 0 2px 8px alpha(@accent_bg_color, 0.35);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
 }
 
 popover.menu modelbutton:hover label,
@@ -203,23 +203,25 @@ popover.menu separator {
   margin: 4px 6px;
 }
 
-/* Glass Tooltips */
+/* macW1Y Beer-Tag Tooltips */
 tooltip,
 tooltip.background,
 tooltip.background.csd {
-  background-color: rgba(30, 30, 32, 0.75);
+  background-color: rgba(34, 34, 38, 0.88);
   color: #ffffff;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  padding: 3px 10px;
+  min-height: 0;
 }
 
 tooltip.background label,
 tooltip label {
   color: #ffffff;
-  font-weight: 500;
-  font-size: 12px;
+  font-weight: 600;
+  font-size: 11.5px;
+  padding: 0;
 }
 
 /* --- MAC-STYLING-END --- */
@@ -510,8 +512,8 @@ notebook > header > tabs > tab button.image-button.flat {
    macW1Y Global Switches - GTK3
    ========================================================================= */
 switch {
-  min-width: 42px;
-  min-height: 24px;
+  min-width: 44px;
+  min-height: 22px;
   padding: 0;
   border-radius: 9999px;
   background-color: rgba(255, 255, 255, 0.16);
@@ -548,8 +550,8 @@ switch:checked:disabled {
 }
 
 switch slider {
-  min-width: 20px;
-  min-height: 20px;
+  min-width: 24px;
+  min-height: 18px;
   margin: 2px;
   padding: 0;
   border-radius: 9999px;
@@ -880,5 +882,21 @@ scale slider:disabled {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* macW1Y Global Component Master Overrides (SSOT) */
 @import url("macw1y-components.css");
+@import url("macw1y-leftbar.css");

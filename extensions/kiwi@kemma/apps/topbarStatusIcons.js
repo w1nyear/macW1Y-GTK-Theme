@@ -31,6 +31,13 @@ let _nm = null;
 const _nmIds = [];
 let _bt = null;
 const _btIds = [];
+let _syncingFocus = false;
+let _syncingAir = false;
+let _focusVisId = 0;
+let _airVisId = 0;
+let _shieldId = 0;
+let _sessionModeId = 0;
+let _unlockIdleId = 0;
 
 function _makeBin(child) {
     const bin = new St.Bin({
@@ -80,27 +87,37 @@ function _place(bin, anchorRole, side) {
 
 function _syncIconTheme() {
     try {
-        const dark = getTopbarInk() !== 'dark';
         if (_airIcon)
-            _airIcon.gicon = Gio.icon_new_for_string(dark ? AIR_WHITE : AIR_BLACK);
+            _airIcon.gicon = Gio.icon_new_for_string(AIR_WHITE);
         if (_focusIcon)
-            _focusIcon.gicon = Gio.icon_new_for_string(dark ? FOCUS_WHITE : FOCUS_BLACK);
+            _focusIcon.gicon = Gio.icon_new_for_string(FOCUS_WHITE);
     } catch (_) {
 
     }
 }
 
 function _syncFocus() {
+    if (_syncingFocus)
+        return;
+    _syncingFocus = true;
     try {
-        if (_focusBin && _notifSettings)
-            _focusBin.visible = !_notifSettings.get_boolean('show-banners');
+        if (_focusBin) {
+            const want = _notifSettings ? !_notifSettings.get_boolean('show-banners') : false;
+            if (_focusBin.visible !== want)
+                _focusBin.visible = want;
+        }
     } catch (_) {
 
+    } finally {
+        _syncingFocus = false;
     }
 }
 
 
 function _syncAir() {
+    if (_syncingAir)
+        return;
+    _syncingAir = true;
     try {
         if (!_airBin)
             return;
@@ -117,9 +134,13 @@ function _syncAir() {
         } catch (_) {
             btOff = false;
         }
-        _airBin.visible = wifiOff && (_bt ? btOff : true);
+        const want = wifiOff && (_bt ? btOff : true);
+        if (_airBin.visible !== want)
+            _airBin.visible = want;
     } catch (_) {
 
+    } finally {
+        _syncingAir = false;
     }
 }
 
@@ -200,6 +221,52 @@ export function enable() {
             _bt = null;
         }
     }
+    if (_focusBin && !_focusVisId) {
+        try {
+            _focusVisId = _focusBin.connect('notify::visible', () => {
+                if (!_syncingFocus)
+                    _syncFocus();
+            });
+        } catch (_) { _focusVisId = 0; }
+    }
+    if (_airBin && !_airVisId) {
+        try {
+            _airVisId = _airBin.connect('notify::visible', () => {
+                if (!_syncingAir)
+                    _syncAir();
+            });
+        } catch (_) { _airVisId = 0; }
+    }
+    _syncFocus();
+    _syncAir();
+    if (!_shieldId && Main.screenShield) {
+        try {
+            _shieldId = Main.screenShield.connect('active-changed', () => {
+                _syncFocus();
+                _syncAir();
+                if (!Main.screenShield?.active) {
+                    if (_unlockIdleId) {
+                        try { GLib.Source.remove(_unlockIdleId); } catch (_) {}
+                        _unlockIdleId = 0;
+                    }
+                    _unlockIdleId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+                        _unlockIdleId = 0;
+                        _syncFocus();
+                        _syncAir();
+                        return GLib.SOURCE_REMOVE;
+                    });
+                }
+            });
+        } catch (_) { _shieldId = 0; }
+    }
+    if (!_sessionModeId && Main.sessionMode) {
+        try {
+            _sessionModeId = Main.sessionMode.connect('updated', () => {
+                _syncFocus();
+                _syncAir();
+            });
+        } catch (_) { _sessionModeId = 0; }
+    }
 }
 
 export function disable() {
@@ -244,6 +311,26 @@ export function disable() {
         _btIds.length = 0;
     }
     _bt = null;
+    if (_unlockIdleId) {
+        try { GLib.Source.remove(_unlockIdleId); } catch (_) {}
+        _unlockIdleId = 0;
+    }
+    if (_shieldId && Main.screenShield) {
+        try { Main.screenShield.disconnect(_shieldId); } catch (_) {}
+    }
+    _shieldId = 0;
+    if (_sessionModeId && Main.sessionMode) {
+        try { Main.sessionMode.disconnect(_sessionModeId); } catch (_) {}
+    }
+    _sessionModeId = 0;
+    if (_focusVisId && _focusBin) {
+        try { _focusBin.disconnect(_focusVisId); } catch (_) {}
+    }
+    _focusVisId = 0;
+    if (_airVisId && _airBin) {
+        try { _airBin.disconnect(_airVisId); } catch (_) {}
+    }
+    _airVisId = 0;
     for (const b of [_focusBin, _airBin]) {
         if (b) {
             try {

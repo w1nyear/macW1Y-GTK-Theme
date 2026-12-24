@@ -133,11 +133,11 @@ float sdRoundRect(vec2 p, vec2 b, float r) {
 }
 
 vec2 sdRoundRectDir(vec2 p, vec2 b, float r) {
-    vec2 q = abs(p) - b + vec2(r);
-    if (max(q.x, q.y) < 0.0) {
-        return (q.x > q.y) ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y));
-    }
-    return sign(p) * normalize(max(q, 0.0) + vec2(1e-6));
+    vec2 s = vec2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+    vec2 dEdge = max(b - abs(p), vec2(0.0));
+    float span = clamp(max(r * 1.65, max_z * 1.35), 4.0, max(min(b.x, b.y), 4.0));
+    vec2 w = smoothstep(span, 0.0, dEdge);
+    return s * normalize(w + vec2(1e-5));
 }
 
 float sdShape(vec2 p, vec2 b, float r, float shape) {
@@ -334,13 +334,23 @@ void main() {
 
     float insideMask = 1.0 - smoothstep(-edgeFeather, edgeFeather, d);
 
-    // 2. FAST SHADOW (Outside the glass body)
+    // 2. FAST SHADOW (Tight, crisp shadow with minimal spread visible only under edges)
     float shadowContribution = 0.0;
-    if (d > -edgeFeather && shadow_intensity > 0.001) {
-        float st = clamp(d / effShadowRad, 0.0, 1.0);
-        float sEase = (1.0 - st) * (1.0 - st);
-        float mrScale = (multi_region_mode > 0.5) ? 0.55 : 0.75;
-        shadowContribution = sEase * shadow_intensity * mrScale * (1.0 - insideMask);
+    if (d > -edgeFeather) {
+        if (shadow_intensity > 0.001) {
+            float tightRad = min(effShadowRad, 5.0);
+            float st = clamp(d / tightRad, 0.0, 1.0);
+            float sEase = pow(1.0 - st, 2.2);
+            float mrScale = (multi_region_mode > 0.5) ? 0.65 : 0.80;
+            shadowContribution = sEase * shadow_intensity * mrScale * (1.0 - insideMask);
+        }
+        vec2 edgeDirOut = (multi_region_mode > 0.5)
+            ? sdShapeDir(local_pos, box_size, corner_radius, shape_type)
+            : sdPopoverDir(local_pos, box_size, corner_radius, arrow_side, arrow_origin, arrow_base, arrow_rise, arrow_radius, arrow_fillet);
+        float sideMaskOut = smoothstep(0.68, 0.96, abs(edgeDirOut.x));
+        float sideBandOut = smoothstep(-0.1, 0.3, d) * (1.0 - smoothstep(1.2, 2.4, d));
+        float outerSideShadow = sideMaskOut * sideBandOut * 0.65 * surface_light_enabled * (1.0 - insideMask);
+        shadowContribution = max(shadowContribution * smoothstep(0.55, 0.92, abs(edgeDirOut.x)), outerSideShadow);
     }
 
     if (insideMask <= 0.001) {
@@ -378,14 +388,7 @@ void main() {
         flatRgb = mix(flatRgb, activeTint, activeBaseStrength);
         flatRgb = mix(flatRgb, vec3(tint_r, tint_g, tint_b), tint_strength);
 
-        vec3 lightDirFlat = normalize(vec3(cos(radians(light_angle_deg)),
-                                           sin(radians(light_angle_deg)), 0.38));
-        float facing = max(lightDirFlat.z, 0.0);
-        float specFlat = pow(facing, max(shininess * 0.25, 4.0)) * specular_intensity * 0.75 * 0.35;
-        float sheenFlat = pow(facing, 1.65) * sheen_intensity * 0.45;
-        vec3 addedFlat = vec3(specFlat + sheenFlat) * surface_light_enabled;
-
-        vec3 litFlat = flatRgb + addedFlat - (flatRgb * addedFlat);
+        vec3 litFlat = flatRgb;
         float maxChannelFlat = max(litFlat.r, max(litFlat.g, litFlat.b));
         if (maxChannelFlat > 1.0) {
             litFlat /= maxChannelFlat;
@@ -401,7 +404,9 @@ void main() {
         ? sdShapeDir(local_pos, box_size, corner_radius, shape_type)
         : sdPopoverDir(local_pos, box_size, corner_radius, arrow_side, arrow_origin, arrow_base, arrow_rise, arrow_radius, arrow_fillet);
 
-    float depth = clamp(-d / bevelWidth, 0.0, 1.0);
+    float cornerFactor = clamp(1.0 - abs(abs(normal2D.x) - abs(normal2D.y)), 0.0, 1.0);
+    float effBevelW = bevelWidth * (1.0 + 0.35 * cornerFactor);
+    float depth = clamp(-d / effBevelW, 0.0, 1.0);
     float u = 1.0 - depth;
     float nPower = clamp(profile_shape_n * 0.45, 2.0, 5.0);
     float slope = pow(u, nPower) * 0.85;
@@ -414,7 +419,7 @@ void main() {
     vec3 refractedRay = refract(viewDir, normal, 1.0 / effIor);
 
     float minRes = max(min(resolution.x, resolution.y), 1.0);
-    float effDispScale = displacement_scale * elemScale;
+    float effDispScale = displacement_scale * elemScale * (1.0 + 0.30 * cornerFactor);
     float thicknessNorm = effDispScale / minRes;
     float safe_z = max(-refractedRay.z, 0.16);
     float edgeDampen = smoothstep(0.0, edgeFeather * 2.5, -d);
@@ -452,24 +457,11 @@ void main() {
     baseColor = mix(baseColor, activeTint, activeBaseStrength);
     baseColor = mix(baseColor, vec3(tint_r, tint_g, tint_b), tint_strength);
 
-    float aoRadius = max(ao_radius, 4.0);
-    float aoBand = 1.0 - smoothstep(0.0, aoRadius, -d);
-    float ao = 1.0 - aoBand * (ao_intensity * 0.45);
-    baseColor *= ao;
-
-    // 6. PHYSICAL RIM LIGHT & SPECULAR GLINT
-    float lightRad = radians(light_angle_deg);
-    vec3 lightDir = normalize(vec3(cos(lightRad), sin(lightRad), 0.38));
-
-    float rimDot = 1.0 - max(normal.z, 0.0);
-    float rimFresnel = pow(clamp(rimDot * 2.4, 0.0, 1.0), clamp(rim_power * 0.40, 1.4, 2.8));
-    float nDotL = max(dot(normal, lightDir), 0.0);
-    float lightMask = 0.28 + 0.72 * pow(nDotL, clamp(rim_directional_power * 0.65, 1.0, 2.5));
-
-    float edgeBand = smoothstep(1.0, 0.0, depth * 0.88);
-    float finalRim = rimFresnel * lightMask * (rim_intensity * 0.85) * rim_light_color_intensity * edgeBand * surface_light_enabled;
-    float specBevel = pow(nDotL, max(shininess * 0.25, 4.0)) * specular_intensity * 0.75 * (0.35 + 0.65 * edgeBand) * surface_light_enabled;
-    float sheen = pow(nDotL, 1.65) * sheen_intensity * 0.45 * surface_light_enabled;
+    // 6. PHYSICAL RIM LIGHT (crisp top/bottom white rim; tight shadow strictly outside glass)
+    float topBottomMask = smoothstep(0.18, 0.86, abs(normal2D.y));
+    float tIn = clamp(-d / 2.6, 0.0, 1.0);
+    float inwardBorder = pow(1.0 - tIn, 1.8);
+    float whiteRim = topBottomMask * inwardBorder * clamp(rim_intensity * 1.15, 0.72, 0.96) * surface_light_enabled;
 
     float touchGlow = 0.0;
     if (pointer_x >= 0.0 && pointer_y >= 0.0 && intensity > 0.0) {
@@ -477,7 +469,7 @@ void main() {
         touchGlow = exp(-0.5 * (touchDist * touchDist) / (mouse_radius * mouse_radius * 4.0)) * intensity * 0.35;
     }
 
-    vec3 addedLight = vec3(finalRim + specBevel + sheen + touchGlow);
+    vec3 addedLight = vec3(whiteRim + touchGlow);
     vec3 litColor = baseColor + addedLight - (baseColor * addedLight);
 
     float maxChannel = max(litColor.r, max(litColor.g, litColor.b));

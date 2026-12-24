@@ -57,9 +57,7 @@ def generate_gtk4_tokens_css(tokens, is_dark=False):
     css = f"""/* macW1Y {get_version()} — Generated Master Design Tokens for GTK 4 / Libadwaita */
 /* DO NOT EDIT DIRECTLY: Generated from config/macw1y-tokens.json */
 
-@define-color accent_bg_color {c["accent_bg"]};
 @define-color accent_fg_color {c["accent_fg"]};
-@define-color accent_color {c["accent_bg"]};
 @define-color window_bg_color {c["window_bg"]};
 @define-color window_fg_color {c["window_fg"]};
 @define-color view_bg_color {c["window_bg"]};
@@ -91,7 +89,7 @@ def generate_gtk4_tokens_css(tokens, is_dark=False):
   --mac-card-sep: {c["card_separator"]};
   --mac-row-hover: {c["row_hover"]};
   --mac-row-active: {c["row_active"]};
-  --mac-accent-bg: {c["accent_bg"]};
+  --mac-accent-bg: var(--accent-bg-color, @accent_bg_color);
   --mac-accent-fg: {c["accent_fg"]};
   --mac-text-primary: {c["text_primary"]};
   --mac-text-secondary: {c["text_secondary"]};
@@ -172,6 +170,13 @@ dialog.csd:not(.maximized):not(.fullscreen),
 messagedialog.csd:not(.maximized):not(.fullscreen),
 preferencesdialog.csd:not(.maximized):not(.fullscreen),
 .window-frame:not(.maximized):not(.fullscreen) {{
+  border-radius: var(--mac-window-radius, 24px);
+  overflow: hidden;
+}}
+
+window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > toolbarview,
+window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > navigation-split-view,
+window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > overlay-split-view {{
   border-radius: var(--mac-window-radius, 24px);
 }}
 
@@ -2503,47 +2508,145 @@ scrollbar > range > trough > slider:hover {{
 }}
 
 /* =========================================================================
- * 11. Menus, Popovers & Context Menus (Global Unified Capsule Style)
+ * 11. Menus, Popovers & Context Menus (Global Unified macOS Tahoe Style)
  * ========================================================================= */
 popover > contents,
+popover.background > contents,
 .popover-menu > contents,
 popover.menu > contents,
+popover.menu.background > contents,
 popover.context-menu > contents,
 .context-menu > contents,
+.nautilus-window popover > contents,
+.nautilus-window popover.menu > contents,
 menu {{
-  background-color: var(--mac-card-bg, {c["card_bg"]});
-  border: 1px solid var(--mac-popover-border, {c["popover_border"]});
-  border-radius: {g.get("popover_radius", 16)}px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-  padding: 6px;
+  background-color: {"rgba(36, 36, 38, 0.72)" if is_dark else "rgba(255, 255, 255, 0.80)"};
+  background-image: none;
+  border: 1px solid {"rgba(255, 255, 255, 0.16)" if is_dark else "rgba(0, 0, 0, 0.10)"};
+  border-radius: {g.get("popover_radius", 14)}px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, {"0.42" if is_dark else "0.18"});
+  padding: 5px;
   min-width: 140px;
 }}
 
+popover > arrow,
+popover.background > arrow,
+popover.menu > arrow,
+popover.menu.background > arrow,
+popover.context-menu > arrow,
+.context-menu > arrow {{
+  min-width: 0;
+  min-height: 0;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+}}
+
 popover modelbutton,
+popover modelbutton.flat,
 popover > contents listview > row,
 .popover-menu modelbutton,
 popover.menu modelbutton,
+popover.menu modelbutton.flat,
+popover.menu button,
+popover.context-menu modelbutton,
 menu menuitem {{
   min-height: {d.get("menu_item_min_height", 22)}px;
-  padding: {d.get("menu_item_padding_y", 2)}px 10px;
+  padding: {d.get("menu_item_padding_y", 3)}px 10px;
   margin: {d.get("menu_item_margin_y", 1)}px 2px;
-  border-radius: {g.get("menu_item_radius", 10)}px;
-  color: #ffffff;
-  transition: background-color 140ms cubic-bezier(0.25, 0.1, 0.25, 1.0), color 100ms ease;
+  border-radius: {g.get("menu_item_radius", 8)}px;
+  color: var(--mac-text-primary, {c["text_primary"]});
+  transition: background-color 120ms cubic-bezier(0.25, 0.1, 0.25, 1.0), color 100ms ease;
+}}
+
+popover.menu modelbutton:first-child,
+popover.menu button:first-child,
+popover modelbutton:first-child,
+.context-menu modelbutton:first-child,
+popover.menu modelbutton:last-child,
+popover.menu button:last-child,
+popover modelbutton:last-child,
+.context-menu modelbutton:last-child {{
+  margin-top: 1px;
+  margin-bottom: 1px;
 }}
 
 popover modelbutton:hover,
-popover modelbutton:selected,
+popover modelbutton.flat:hover,
+popover modelbutton:focus-visible,
 popover > contents listview > row:hover,
-popover > contents listview > row:selected,
+popover > contents listview > row:focus-visible,
 .popover-menu modelbutton:hover,
-.popover-menu modelbutton:selected,
+.popover-menu modelbutton:focus-visible,
 popover.menu modelbutton:hover,
-popover.menu modelbutton:selected,
+popover.menu modelbutton.flat:hover,
+popover.menu modelbutton:focus-visible,
+popover.menu button:hover,
+popover.menu button:focus-visible,
+popover.context-menu modelbutton:hover,
+popover.context-menu modelbutton:focus-visible,
+dropdown > popover.menu modelbutton:hover,
+dropdown > popover.menu button:hover,
 menu menuitem:hover {{
-  background-color: @accent_bg_color;
-  color: @accent_fg_color;
-  border-radius: {g.get("menu_item_radius", 10)}px;
+  background-color: {"rgba(255, 255, 255, 0.16)" if is_dark else "rgba(0, 0, 0, 0.08)"};
+  background: {"rgba(255, 255, 255, 0.16)" if is_dark else "rgba(0, 0, 0, 0.08)"};
+  color: var(--mac-text-primary, {c["text_primary"]});
+  border-radius: {g.get("menu_item_radius", 8)}px;
+  box-shadow: none;
+}}
+
+popover modelbutton:active,
+popover.menu modelbutton:active,
+popover.menu button:active,
+.context-menu modelbutton:active {{
+  background-color: {"rgba(255, 255, 255, 0.22)" if is_dark else "rgba(0, 0, 0, 0.14)"};
+  color: var(--mac-text-primary, {c["text_primary"]});
+  border-radius: {g.get("menu_item_radius", 8)}px;
+}}
+
+popover modelbutton:hover label,
+popover modelbutton:focus-visible label,
+popover.menu modelbutton:hover label,
+popover.menu modelbutton:focus-visible label,
+popover.context-menu modelbutton:hover label,
+popover.context-menu modelbutton:focus-visible label,
+menu menuitem:hover label {{
+  color: var(--mac-text-primary, {c["text_primary"]});
+}}
+
+popover.menu modelbutton:selected:not(:hover):not(:focus-visible),
+popover.menu modelbutton:focus:not(:hover):not(:focus-visible),
+popover modelbutton:selected:not(:hover):not(:focus-visible),
+popover modelbutton:focus:not(:hover):not(:focus-visible) {{
+  background-color: transparent;
+}}
+
+popover separator,
+popover.background separator,
+popover.menu separator,
+popover.menu.background separator,
+popover.context-menu separator,
+menu separator {{
+  min-height: 1px;
+  margin: 4px 10px;
+  padding: 0;
+  border: none;
+  background-color: alpha(currentColor, 0.16);
+}}
+
+popover accelerator,
+popover.menu accelerator {{
+  margin-left: 16px;
+  font-size: 11.5px;
+  opacity: 0.6;
+}}
+
+popover modelbutton:hover accelerator,
+popover.menu modelbutton:hover accelerator {{
+  opacity: 0.92;
 }}
 
 /* =========================================================================
@@ -2816,14 +2919,14 @@ preferencespage > scrolledwindow > undershoot.top,
 navigation-view-page toolbarview.undershoot-top scrolledwindow > undershoot.top,
 .content-pane toolbarview.undershoot-top scrolledwindow > undershoot.top,
 .content-pane scrolledwindow undershoot.top {{
-  min-height: {d.get("headerbar_height", 38)}px;
-  background: linear-gradient(to bottom,
-    var(--mac-window-bg, {c["window_bg"]}) 0%,
-    alpha(var(--mac-window-bg, {c["window_bg"]}), 0.90) 12px,
-    alpha(var(--mac-window-bg, {c["window_bg"]}), 0.40) 24px,
-    transparent {d.get("headerbar_height", 38)}px);
+  min-height: 0px;
+  min-width: 0px;
+  background: none;
+  background-color: transparent;
+  background-image: none;
   border: none;
   box-shadow: none;
+  opacity: 0;
 }}
 
 window.mac-settings-window undershoot,
@@ -3336,7 +3439,7 @@ def generate_gtk3_tokens_css(tokens, is_dark=False):
     g = tokens["geometry"]
     d = tokens["dimensions"]
     
-    css = f"""/* macW1Y 0.8.1 — Master Design Tokens for GTK 3 */
+    css = f"""/* macW1Y 0.11 — Master Design Tokens for GTK 3 */
 /* DO NOT EDIT DIRECTLY: Generated from config/macw1y-tokens.json */
 
 @define-color accent_bg_color {c["accent_bg"]};
@@ -3357,7 +3460,7 @@ def generate_gtk3_components_css(tokens, is_dark=False):
     e = tokens["effects"]
     t = tokens["typography"]
 
-    css = f"""/* macW1Y 0.8.1 — Master Unified Component Stylesheet for GTK 3 */
+    css = f"""/* macW1Y 0.11 — Master Unified Component Stylesheet for GTK 3 */
 /* DO NOT EDIT DIRECTLY: Generated from config/macw1y-tokens.json */
 
 /* Window Background */
@@ -3369,8 +3472,57 @@ window:not(.desktopwindow),
 
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen),
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > decoration,
+window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > decoration-overlay,
+dialog.csd:not(.maximized):not(.fullscreen),
+dialog.csd:not(.maximized):not(.fullscreen) > decoration,
+messagedialog.csd:not(.maximized):not(.fullscreen),
+messagedialog.csd:not(.maximized):not(.fullscreen) > decoration,
+.background.csd:not(.desktopwindow):not(.maximized):not(.fullscreen),
 .window-frame:not(.maximized):not(.fullscreen) {{
   border-radius: {g["window_radius"]}px;
+}}
+
+/* Unified macW1Y Titlebar for all GTK3 system apps & crash/modal dialogs (matches GTK4 Terminal/TextEdit) */
+headerbar,
+headerbar.titlebar,
+headerbar.default-decoration,
+.titlebar,
+.titlebar:not(headerbar),
+window headerbar,
+window headerbar.titlebar,
+dialog headerbar,
+messagedialog headerbar {{
+  min-height: 42px;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-bottom: none;
+  box-shadow: none;
+  border-bottom-left-radius: 0px;
+  border-bottom-right-radius: 0px;
+}}
+
+window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) headerbar,
+window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) .titlebar,
+dialog.csd:not(.maximized):not(.fullscreen) headerbar,
+messagedialog.csd:not(.maximized):not(.fullscreen) headerbar {{
+  border-top-left-radius: {g["window_radius"]}px;
+  border-top-right-radius: {g["window_radius"]}px;
+  border-bottom-left-radius: 0px;
+  border-bottom-right-radius: 0px;
+}}
+
+headerbar:backdrop,
+headerbar.titlebar:backdrop,
+.titlebar:backdrop {{
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
 }}
 
 window.desktopwindow,
@@ -3663,24 +3815,31 @@ stacksidebar row:selected label,
 popover,
 popover.background,
 menu {{
-  border-radius: {g.get("popover_radius", 16)}px;
-  padding: 6px;
+  border-radius: {g.get("popover_radius", 14)}px;
+  padding: 5px;
 }}
 
 popover modelbutton,
 menu menuitem {{
-  min-height: {d.get("menu_item_min_height", 22)}px;
-  padding: {d.get("menu_item_padding_y", 2)}px 10px;
+  min-height: {d.get("menu_item_min_height", 24)}px;
+  padding: {d.get("menu_item_padding_y", 3)}px 10px;
   margin: {d.get("menu_item_margin_y", 1)}px 2px;
-  border-radius: {g.get("menu_item_radius", 10)}px;
+  border-radius: {g.get("menu_item_radius", 8)}px;
 }}
 
 popover modelbutton:hover,
 popover modelbutton:selected,
 menu menuitem:hover {{
-  border-radius: {g.get("menu_item_radius", 10)}px;
-  background-color: @theme_selected_bg_color;
-  color: @theme_selected_fg_color;
+  border-radius: {g.get("menu_item_radius", 8)}px;
+  background-color: {"rgba(255, 255, 255, 0.16)" if is_dark else "rgba(0, 0, 0, 0.08)"};
+  color: {"#ffffff" if is_dark else "rgba(0, 0, 0, 0.88)"};
+}}
+
+popover separator,
+menu separator {{
+  min-height: 1px;
+  margin: 4px 10px;
+  background-color: alpha(currentColor, 0.14);
 }}
 
 /* GTK3 Sidebar headerbar: clean window controls, no redundant app title */
@@ -4234,7 +4393,7 @@ def place_master_imports(file_path):
     new_content = "@import url(\"macw1y-tokens.css\");\n" + content.lstrip()
     if not new_content.endswith("\n"):
         new_content += "\n"
-    new_content += "\n/* macW1Y Global Component Master Overrides (SSOT) */\n@import url(\"macw1y-components.css\");\n"
+    new_content += "\n/* macW1Y Global Component Master Overrides (SSOT) */\n@import url(\"macw1y-components.css\");\n@import url(\"macw1y-leftbar.css\");\n"
 
     with open(file_path, "w", encoding="utf-8") as f:
         f.write(new_content)

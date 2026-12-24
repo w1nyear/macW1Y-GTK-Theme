@@ -592,75 +592,7 @@ static void (*orig_scrolled_snapshot)(GtkWidget *widget, GtkSnapshot *snapshot) 
 
 static void mac_scrolled_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
     if (!orig_scrolled_snapshot) return;
-    gboolean in_sidebar = FALSE;
-    for (GtkWidget *p = widget; p != NULL; p = gtk_widget_get_parent(p)) {
-        if (gtk_widget_has_css_class(p, "sidebar-pane") ||
-            gtk_widget_has_css_class(p, "placessidebar") ||
-            gtk_widget_has_css_class(p, "navigation-sidebar")) {
-            in_sidebar = TRUE;
-            break;
-        }
-    }
-    if (!in_sidebar) {
-        orig_scrolled_snapshot(widget, snapshot);
-        return;
-    }
-
-    GtkAdjustment *vadj = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(widget));
-    int w = gtk_widget_get_width(widget);
-    int h = gtk_widget_get_height(widget);
-    if (!vadj || w <= 0 || h <= 64) {
-        orig_scrolled_snapshot(widget, snapshot);
-        return;
-    }
-
-    double val = gtk_adjustment_get_value(vadj);
-    double lower = gtk_adjustment_get_lower(vadj);
-    double upper = gtk_adjustment_get_upper(vadj);
-    double page = gtk_adjustment_get_page_size(vadj);
-    double top_fade = (val > lower + 1.0) ? MIN(28.0, (val - lower) * 0.8) : 0.0;
-    double bot_fade = (val + page < upper - 1.0) ? MIN(28.0, (upper - (val + page)) * 0.8) : 0.0;
-
-    if (top_fade < 1.0 && bot_fade < 1.0) {
-        orig_scrolled_snapshot(widget, snapshot);
-        return;
-    }
-
-    gtk_snapshot_push_mask(snapshot, GSK_MASK_MODE_ALPHA);
-    if (top_fade >= 1.0) {
-        GskColorStop stops[2] = {
-            { 0.0f, { 1.0f, 1.0f, 1.0f, 0.0f } },
-            { 1.0f, { 1.0f, 1.0f, 1.0f, 1.0f } },
-        };
-        gtk_snapshot_append_linear_gradient(
-            snapshot,
-            &GRAPHENE_RECT_INIT(0, 0, (float)w, (float)top_fade),
-            &GRAPHENE_POINT_INIT(0, 0),
-            &GRAPHENE_POINT_INIT(0, (float)top_fade),
-            stops, 2);
-    }
-    float mid_y = (float)top_fade;
-    float mid_h = (float)h - (float)top_fade - (float)bot_fade;
-    if (mid_h > 0.0f) {
-        GdkRGBA solid = { 1.0f, 1.0f, 1.0f, 1.0f };
-        gtk_snapshot_append_color(snapshot, &solid, &GRAPHENE_RECT_INIT(0, mid_y, (float)w, mid_h));
-    }
-    if (bot_fade >= 1.0) {
-        float by = (float)h - (float)bot_fade;
-        GskColorStop stops[2] = {
-            { 0.0f, { 1.0f, 1.0f, 1.0f, 1.0f } },
-            { 1.0f, { 1.0f, 1.0f, 1.0f, 0.0f } },
-        };
-        gtk_snapshot_append_linear_gradient(
-            snapshot,
-            &GRAPHENE_RECT_INIT(0, by, (float)w, (float)bot_fade),
-            &GRAPHENE_POINT_INIT(0, by),
-            &GRAPHENE_POINT_INIT(0, (float)h),
-            stops, 2);
-    }
-    gtk_snapshot_pop(snapshot);
     orig_scrolled_snapshot(widget, snapshot);
-    gtk_snapshot_pop(snapshot);
 }
 
 static void install_mac_grid_label_hooks(void) {
@@ -3325,16 +3257,21 @@ typedef struct {
 } SmoothScrollData;
 
 static gboolean smooth_scroll_tick_cb(GtkWidget *widget G_GNUC_UNUSED,
-                                      GdkFrameClock *frame_clock G_GNUC_UNUSED,
+                                      GdkFrameClock *frame_clock,
                                       gpointer user_data)
 {
     SmoothScrollData *data = (SmoothScrollData *)user_data;
     if (!data || !data->vadj) return G_SOURCE_REMOVE;
 
-    gint64 now = g_get_monotonic_time();
+    gint64 now = frame_clock ? gdk_frame_clock_get_frame_time(frame_clock) : g_get_monotonic_time();
     double dt = (double)(now - data->last_time) / 1000000.0;
     data->last_time = now;
-    if (dt <= 0.0) dt = 0.016;
+    if (dt <= 0.0) {
+        gint64 refresh_interval = 0;
+        if (frame_clock)
+            gdk_frame_clock_get_refresh_info(frame_clock, now, &refresh_interval, NULL);
+        dt = (refresh_interval > 0) ? ((double)refresh_interval / 1000000.0) : (1.0 / 60.0);
+    }
     if (dt > 0.05) dt = 0.05;
 
     double diff = data->target_val - data->current_val;
@@ -3385,7 +3322,8 @@ static gboolean on_scrolled_window_scroll(GtkEventControllerScroll *controller,
     data->target_val = CLAMP(data->target_val + dy * step, lower, max_val);
 
     if (data->tick_id == 0) {
-        data->last_time = g_get_monotonic_time();
+        GdkFrameClock *fc = gtk_widget_get_frame_clock(data->widget);
+        data->last_time = fc ? gdk_frame_clock_get_frame_time(fc) : g_get_monotonic_time();
         data->tick_id = gtk_widget_add_tick_callback(data->widget, smooth_scroll_tick_cb, data, NULL);
     }
 
@@ -3515,7 +3453,7 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             "}\n"
             "window.nautilus-window.csd:not(.maximized):not(.fullscreen),\n"
             "window.nautilus-window.background.csd:not(.maximized):not(.fullscreen) {\n"
-            "    border-radius: 22px;\n"
+            "    border-radius: 24px;\n"
             "    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.18), 0 10px 28px rgba(0, 0, 0, 0.24), 0 18px 42px rgba(0, 0, 0, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.13);\n"
             "}\n"
             "window.nautilus-window.csd:not(.maximized):not(.fullscreen):backdrop,\n"
@@ -3552,19 +3490,9 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             "window.nautilus-window .sidebar-pane,\n"
             "window.nautilus-window overlay-split-view > .sidebar-pane,\n"
             "window.nautilus-window overlay-split-view > widget:first-child {\n"
-            "    background-color: rgba(24, 24, 28, 0.56);\n"
             "    border: none;\n"
-            "    border-right: 1px solid rgba(0, 0, 0, 0.34);\n"
-            "    box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.03);\n"
             "    margin: 0px;\n"
             "    border-radius: 0px;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane,\n"
-            "window.nautilus-window.mac-theme-light overlay-split-view > .sidebar-pane,\n"
-            "window.nautilus-window.mac-theme-light overlay-split-view > widget:first-child {\n"
-            "    background-color: rgba(244, 244, 248, 0.56);\n"
-            "    border-right: 1px solid rgba(0, 0, 0, 0.07);\n"
-            "    box-shadow: none;\n"
             "}\n"
             "window.nautilus-window .sidebar-pane headerbar,\n"
             "window.nautilus-window .sidebar-pane placessidebar,\n"
@@ -4107,28 +4035,7 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             "    padding: 0px;\n"
             "    margin: 0px 4px;\n"
             "}\n"
-            /* === Compact Context Menus & Popovers (Proper Margins + Inline Zoom + Animations) === */
-            "window.nautilus-window popover > contents,\n"
-            "window.nautilus-window popover.menu > contents,\n"
-            "window.nautilus-window popover.menu contents,\n"
-            "window.nautilus-window popover.context-menu > contents,\n"
-            "window.nautilus-window popover.mac-finder-menu > contents {\n"
-            "    border-radius: 19px;\n"
-            "    padding: 7px 7px;\n"
-            "}\n"
-            "window.nautilus-window popover.menu box {\n"
-            "    border-spacing: 2px;\n"
-            "}\n"
-            "window.nautilus-window popover.menu label.title {\n"
-            "    font-size: 12px;\n"
-            "    font-weight: 500;\n"
-            "    color: rgba(255, 255, 255, 0.88);\n"
-            "    padding: 3px 8px 3px 10px;\n"
-            "    margin: 0;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light popover.menu label.title {\n"
-            "    color: rgba(0, 0, 0, 0.82);\n"
-            "}\n"
+            /* === Inline Zoom Helpers (Context menu geometry/hover inherited from global CSS) === */
             "window.nautilus-window popover.menu box.mac-inline-zoom-row {\n"
             "    padding: 2px 3px 2px 10px;\n"
             "    margin: 0px 2px;\n"
@@ -4143,135 +4050,40 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             "window.nautilus-window.mac-theme-light popover.menu label.mac-inline-zoom-label {\n"
             "    color: rgba(0, 0, 0, 0.86);\n"
             "}\n"
-            "window.nautilus-window popover separator,\n"
-            "window.nautilus-window popover.menu separator {\n"
-            "    margin: 4px 10px;\n"
-            "    min-height: 1px;\n"
-            "    background-color: rgba(255, 255, 255, 0.11);\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light popover separator,\n"
-            "window.nautilus-window.mac-theme-light popover.menu separator {\n"
-            "    background-color: rgba(0, 0, 0, 0.09);\n"
-            "}\n"
-            "window.nautilus-window popover button.mac-finder-pop-row,\n"
-            "window.nautilus-window popover.menu modelbutton,\n"
-            "window.nautilus-window popover modelbutton {\n"
-            "    min-height: 24px;\n"
-            "    padding: 3px 10px;\n"
-            "    margin: 1px 2px;\n"
-            "    border-radius: 9999px;\n"
-            "    background: transparent;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "    color: rgba(255, 255, 255, 0.92);\n"
-            "    font-size: 12.5px;\n"
-            "    font-weight: 500;\n"
-            "    transition: background-color 140ms cubic-bezier(0.25, 0.1, 0.25, 1.0), color 100ms ease, box-shadow 140ms cubic-bezier(0.25, 0.1, 0.25, 1.0), transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);\n"
-            "}\n"
-            "window.nautilus-window popover.menu modelbutton > box,\n"
-            "window.nautilus-window popover modelbutton > box {\n"
-            "    border-spacing: 6px;\n"
-            "}\n"
-            "window.nautilus-window popover.menu accelerator,\n"
-            "window.nautilus-window popover accelerator {\n"
-            "    margin-left: 18px;\n"
-            "    margin-right: 0;\n"
-            "    font-size: 11.5px;\n"
-            "    color: rgba(255, 255, 255, 0.54);\n"
-            "}\n"
-            "window.nautilus-window popover.menu modelbutton:hover accelerator,\n"
-            "window.nautilus-window popover modelbutton:hover accelerator {\n"
-            "    color: rgba(255, 255, 255, 0.92);\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light popover.menu accelerator {\n"
-            "    color: rgba(0, 0, 0, 0.45);\n"
-            "}\n"
-            "window.nautilus-window popover.menu arrow.left,\n"
-            "window.nautilus-window popover.menu radio.left,\n"
-            "window.nautilus-window popover.menu check.left {\n"
-            "    margin-left: 0px;\n"
-            "    margin-right: 8px;\n"
-            "    min-width: 14px;\n"
-            "    min-height: 14px;\n"
-            "}\n"
-            "window.nautilus-window popover button.mac-finder-pop-row:hover,\n"
-            "window.nautilus-window popover button.mac-finder-pop-row:focus-visible,\n"
-            "window.nautilus-window popover.menu modelbutton:hover,\n"
-            "window.nautilus-window popover.menu modelbutton:focus-visible,\n"
-            "window.nautilus-window popover modelbutton:hover,\n"
-            "window.nautilus-window popover modelbutton:focus-visible {\n"
-            "    background-color: @accent_bg_color;\n"
-            "    background: @accent_bg_color;\n"
-            "    color: #ffffff;\n"
-            "    border-radius: 9999px;\n"
-            "    box-shadow: 0 1px 4px alpha(@accent_bg_color, 0.38);\n"
-            "}\n"
-            "window.nautilus-window popover button.mac-finder-pop-row:active,\n"
-            "window.nautilus-window popover.menu modelbutton:active,\n"
-            "window.nautilus-window popover modelbutton:active {\n"
-            "    transform: scale(0.965);\n"
-            "    transition-duration: 85ms;\n"
-            "}\n"
-            "window.nautilus-window popover button.mac-finder-pop-row:selected:not(:hover):not(:focus-visible),\n"
-            "window.nautilus-window popover button.mac-finder-pop-row:focus:not(:hover):not(:focus-visible),\n"
-            "window.nautilus-window popover.menu modelbutton:selected:not(:hover):not(:focus-visible),\n"
-            "window.nautilus-window popover.menu modelbutton:focus:not(:hover):not(:focus-visible) {\n"
-            "    background: transparent;\n"
-            "    background-color: transparent;\n"
-            "    box-shadow: none;\n"
-            "}\n"
-            "window.nautilus-window popover.menu box.inline-buttons,\n"
             "window.nautilus-window popover box.mac-inline-zoom-box {\n"
             "    padding: 1px 2px;\n"
             "    margin: 0px;\n"
             "    border-spacing: 5px;\n"
             "}\n"
-            "window.nautilus-window popover.menu box.inline-buttons button,\n"
-            "window.nautilus-window popover.menu box.inline-buttons button.flat,\n"
-            "window.nautilus-window popover.menu box.inline-buttons button.image-button.model,\n"
             "window.nautilus-window popover button.mac-finder-pop-mini-btn {\n"
             "    min-width: 28px;\n"
             "    min-height: 24px;\n"
             "    padding: 2px 8px;\n"
             "    margin: 0px;\n"
-            "    border-radius: 9999px;\n"
+            "    border-radius: 8px;\n"
             "    border: none;\n"
             "    box-shadow: none;\n"
             "    background-color: rgba(255, 255, 255, 0.10);\n"
             "    color: rgba(255, 255, 255, 0.94);\n"
-            "    transition: background-color 130ms ease, transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);\n"
             "}\n"
-            "window.nautilus-window popover.menu box.inline-buttons button:hover,\n"
             "window.nautilus-window popover button.mac-finder-pop-mini-btn:hover {\n"
             "    background-color: @accent_bg_color;\n"
             "    color: #ffffff;\n"
             "}\n"
-            "window.nautilus-window popover.menu box.inline-buttons button:active,\n"
-            "window.nautilus-window popover button.mac-finder-pop-mini-btn:active {\n"
-            "    transform: scale(0.95);\n"
-            "}\n"
             "window.nautilus-window popover box.mac-finder-pop-static-row {\n"
-            "    min-height: 26px;\n"
-            "    padding: 2px 3px 2px 12px;\n"
-            "    margin: 1.5px 2px;\n"
+            "    min-height: 24px;\n"
+            "    padding: 2px 3px 2px 10px;\n"
+            "    margin: 1px 2px;\n"
             "    font-size: 12.5px;\n"
             "    font-weight: 500;\n"
             "    color: rgba(255, 255, 255, 0.90);\n"
             "}\n"
-            "window.nautilus-window.mac-theme-light popover button.mac-finder-pop-row,\n"
-            "window.nautilus-window.mac-theme-light popover.menu modelbutton,\n"
             "window.nautilus-window.mac-theme-light popover box.mac-finder-pop-static-row {\n"
             "    color: rgba(0, 0, 0, 0.86);\n"
             "}\n"
-            "window.nautilus-window.mac-theme-light popover.menu box.inline-buttons button,\n"
-            "window.nautilus-window.mac-theme-light popover.menu box.inline-buttons button.flat,\n"
             "window.nautilus-window.mac-theme-light popover button.mac-finder-pop-mini-btn {\n"
             "    background-color: rgba(0, 0, 0, 0.08);\n"
             "    color: rgba(0, 0, 0, 0.88);\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light popover button.mac-finder-pop-row:hover,\n"
-            "window.nautilus-window.mac-theme-light popover.menu modelbutton:hover {\n"
-            "    color: #ffffff;\n"
             "}\n"
             /* === Sidebar Rows, Orange Favorites Icons & Flat Solid Pill Highlight (Zero Borders/Gloss) === */
             "window.nautilus-window .sidebar-pane placessidebar,\n"
@@ -4847,17 +4659,10 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             "window.nautilus-window gridview > child:selected label.caption {\n"
             "    color: rgba(255, 255, 255, 0.70);\n"
             "}\n"
-            /* === Undershoot Soft Dissolve Matching #202020 === */
+            /* === Undershoot handled by GSK_MASK_MODE_ALPHA === */
             "window.nautilus-window .content-pane scrolledwindow undershoot.top,\n"
-            "window.nautilus-window .content-pane scrolledwindow > undershoot.top {\n"
-            "    min-height: 24px;\n"
-            "    background: linear-gradient(to bottom, #202020 0%, rgba(32, 32, 32, 0.65) 45%, transparent 100%);\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .content-pane scrolledwindow undershoot.top {\n"
-            "    background: linear-gradient(to bottom, #ffffff 0%, rgba(255, 255, 255, 0.65) 45%, transparent 100%);\n"
-            "}\n"
+            "window.nautilus-window .content-pane scrolledwindow > undershoot.top,\n"
+            "window.nautilus-window.mac-theme-light .content-pane scrolledwindow undershoot.top,\n"
             "window.nautilus-window .sidebar-pane scrolledwindow undershoot.top,\n"
             "window.nautilus-window .sidebar-pane scrolledwindow > undershoot.top,\n"
             "window.nautilus-window .sidebar-pane scrolledwindow undershoot.bottom,\n"
@@ -4920,15 +4725,27 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             GTK_STYLE_PROVIDER_PRIORITY_USER + 500);
         g_object_unref(provider);
 
+        static GtkCssProvider *s_lb_prov = NULL;
+        static GFileMonitor *s_lb_mon = NULL;
         gchar *lb_css = g_build_filename(g_get_user_config_dir(), "gtk-4.0", "macw1y-leftbar.css", NULL);
         if (lb_css && g_file_test(lb_css, G_FILE_TEST_EXISTS)) {
-            GtkCssProvider *lb_prov = gtk_css_provider_new();
-            gtk_css_provider_load_from_path(lb_prov, lb_css);
-            gtk_style_context_add_provider_for_display(
-                gdk_display_get_default(),
-                GTK_STYLE_PROVIDER(lb_prov),
-                GTK_STYLE_PROVIDER_PRIORITY_USER + 510);
-            g_object_unref(lb_prov);
+            if (!s_lb_prov) {
+                s_lb_prov = gtk_css_provider_new();
+                gtk_css_provider_load_from_path(s_lb_prov, lb_css);
+                gtk_style_context_add_provider_for_display(
+                    gdk_display_get_default(),
+                    GTK_STYLE_PROVIDER(s_lb_prov),
+                    GTK_STYLE_PROVIDER_PRIORITY_USER + 510);
+                GFile *lb_file = g_file_new_for_path(lb_css);
+                s_lb_mon = g_file_monitor_file(lb_file, G_FILE_MONITOR_NONE, NULL, NULL);
+                if (s_lb_mon) {
+                    g_signal_connect_swapped(s_lb_mon, "changed",
+                        G_CALLBACK(gtk_css_provider_load_from_path), s_lb_prov);
+                }
+                g_object_unref(lb_file);
+            } else {
+                gtk_css_provider_load_from_path(s_lb_prov, lb_css);
+            }
         }
         g_free(lb_css);
     }

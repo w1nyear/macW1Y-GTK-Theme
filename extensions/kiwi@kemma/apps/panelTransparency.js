@@ -450,17 +450,11 @@ function clearForegroundContrast() {
 
 function updateForegroundContrast(opacity, panelLuminance = _panelLuminance()) {
     const panel = Main.panel;
-    const behind = opacity * panelLuminance + (1 - opacity) * wallpaperLuminance;
-    const dark = behind > LIGHT_THRESHOLD;
-
-
-
-    panel.remove_style_class_name(dark ? 'kiwi-panel-light-text' : 'kiwi-panel-dark-text');
-    panel.add_style_class_name(dark ? 'kiwi-panel-dark-text' : 'kiwi-panel-light-text');
-
+    panel.remove_style_class_name('kiwi-panel-dark-text');
+    panel.add_style_class_name('kiwi-panel-light-text');
 
     updateTrayIconInversion(settings?.get_boolean('panel-invert-tray-icons')
-        ? (dark ? 'darken' : 'lighten')
+        ? 'lighten'
         : null);
 }
 

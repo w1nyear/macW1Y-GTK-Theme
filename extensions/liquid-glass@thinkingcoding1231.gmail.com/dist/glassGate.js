@@ -175,11 +175,20 @@ export function notifyGlassWake(actor, reason = null) {
     }
 }
 
+let _lastOverviewWakeUs = 0;
+
 function _invalidateBackdropScene(reason) {
+    const nowUs = GLib.get_monotonic_time();
+    if (reason === 'overview-transition' || reason === 'overview-scroll') {
+        _overviewAnimUntilUs = nowUs + 300000;
+        if (nowUs - _lastOverviewWakeUs < 50000)
+            return;
+        _lastOverviewWakeUs = nowUs;
+    } else if (reason === 'overview') {
+        _overviewAnimUntilUs = nowUs + 300000;
+    }
     _backdropSceneVersion++;
     _backdropDamageVersion++;
-    if (reason === 'overview' || reason === 'overview-transition' || reason === 'overview-scroll')
-        _overviewAnimUntilUs = GLib.get_monotonic_time() + 300000;
     if (reason === 'background' || reason === 'layout')
         _nonWindowDamageVersion++;
     _stageScan = { at: -1e12, h: 0 };

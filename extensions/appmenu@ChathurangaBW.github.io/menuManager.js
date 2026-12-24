@@ -135,9 +135,8 @@ class AppMenuHoverGlide {
             try {
                 this._interfaceSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
                 this._accentSignalId = this._interfaceSettings.connect('changed::accent-color', () => {
-                    const acc = getSystemAccentColor();
                     if (this.pill) {
-                        this.pill.style = `background-color: ${acc} !important; border-radius: 9999px !important; box-shadow: none !important;`;
+                        this.pill.style = 'background-color: rgba(255, 255, 255, 0.16) !important; border-radius: 8px !important; box-shadow: none !important;';
                     }
                 });
             } catch (_) {}
@@ -145,9 +144,9 @@ class AppMenuHoverGlide {
     }
 
     ensurePill() {
-        const accent = getSystemAccentColor();
+        const hoverBg = 'rgba(255, 255, 255, 0.16)';
         if (this.pill && this.pill.get_parent()) {
-            this.pill.style = `background-color: ${accent} !important; border-radius: 9999px !important; box-shadow: none !important;`;
+            this.pill.style = `background-color: ${hoverBg} !important; border-radius: 8px !important; box-shadow: none !important;`;
             return;
         }
         const box = this.menu.box;
@@ -164,7 +163,7 @@ class AppMenuHoverGlide {
         this.pill = new St.Widget({
             name: 'mac-menu-hover-pill',
             style_class: 'mac-menu-hover-pill',
-            style: `background-color: ${accent} !important; border-radius: 9999px !important; box-shadow: none !important;`,
+            style: `background-color: ${hoverBg} !important; border-radius: 8px !important; box-shadow: none !important;`,
             x_align: Clutter.ActorAlign.START,
             y_align: Clutter.ActorAlign.START,
             x_expand: false,

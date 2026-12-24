@@ -839,7 +839,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "af": {
     "about": "Oor hierdie stelsel",
@@ -1681,7 +1684,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "ak": {
     "about": "Fa Efa Eyi Ho",
@@ -2523,7 +2529,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "am": {
     "about": "ስለዚህ ሲስተም",
@@ -3365,7 +3374,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "ar": {
     "about": "حول هذا النظام",
@@ -4207,7 +4219,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "as": {
     "about": "এই ব্যৱস্থাৰ বিষয়ে",
@@ -5049,7 +5064,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "ast": {
     "about": "Tocante a esti sistema",
@@ -5891,7 +5909,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "awa": {
     "about": "इ सिस्टम के बारे मा",
@@ -6733,7 +6754,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "ay": {
     "about": "Aka sistema tuqita",
@@ -7575,7 +7599,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "az": {
     "about": "Bu sistem haqqında",
@@ -8417,7 +8444,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "ba": {
     "about": "Был система тураһында",
@@ -9259,7 +9289,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "be": {
     "about": "Пра гэтую сістэму",
@@ -10101,7 +10134,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "bg": {
     "about": "Относно тази система",
@@ -10943,7 +10979,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "bho": {
     "about": "एह सिस्टम के बारे में",
@@ -11785,7 +11824,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "bn": {
     "about": "এই সিস্টেম সম্পর্কে",
@@ -12627,7 +12669,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "cjy": {
     "about": "关于这台电脑",
@@ -13469,7 +13514,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "cs": {
     "about": "O tomto systému",
@@ -14311,7 +14359,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "de": {
     "about": "Über dieses System",
@@ -15153,7 +15204,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods-Einstellungen…",
     "airpods_adaptive_level": "Adaptiver Geräuschpegel",
-    "airpods_output": "Ausgabe"
+    "airpods_output": "Ausgabe",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "en": {
     "about": "About",
@@ -15995,7 +16049,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "es": {
     "about": "Acerca de este sistema",
@@ -16837,7 +16894,10 @@
     "airpods_stereo": "Estéreo",
     "airpods_settings": "Ajustes de AirPods…",
     "airpods_adaptive_level": "Nivel de ruido adaptativo",
-    "airpods_output": "Salida"
+    "airpods_output": "Salida",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "et": {
     "about": "Teave süsteemi kohta",
@@ -17679,7 +17739,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "fa": {
     "about": "درباره این سیستم",
@@ -18521,7 +18584,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "fr": {
     "about": "À propos de ce système",
@@ -19363,7 +19429,10 @@
     "airpods_stereo": "Stéréo",
     "airpods_settings": "Réglages AirPods…",
     "airpods_adaptive_level": "Niveau de bruit adaptatif",
-    "airpods_output": "Sortie"
+    "airpods_output": "Sortie",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "gan": {
     "about": "关于箇台电脑",
@@ -20205,7 +20274,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "hak": {
     "about": "關於這台 Mac",
@@ -21047,7 +21119,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "he": {
     "about": "אודות מערכת זו",
@@ -21889,7 +21964,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "hi": {
     "about": "इस सिस्टम के बारे में",
@@ -22731,7 +22809,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "hne": {
     "about": "ये सिस्टम के बारे में",
@@ -23573,7 +23654,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "hr": {
     "about": "O ovom sustavu",
@@ -24415,7 +24499,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "hsn": {
     "about": "关于这台电脑",
@@ -25257,7 +25344,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "hu": {
     "about": "Névjegy",
@@ -26099,7 +26189,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "it": {
     "about": "Informazioni su questo sistema",
@@ -26941,7 +27034,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "ja": {
     "about": "このMacについて",
@@ -27783,7 +27879,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "ko": {
     "about": "이 Mac에 관하여",
@@ -28625,7 +28724,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "lt": {
     "about": "Apie sistemą",
@@ -29467,7 +29569,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "lv": {
     "about": "Par sistēmu",
@@ -30309,7 +30414,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "mag": {
     "about": "एह सिस्टम के बारे में",
@@ -31151,7 +31259,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "mwr": {
     "about": "इण सिस्टम रै बारै में",
@@ -31993,7 +32104,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "nan": {
     "about": "關於這台 Mac",
@@ -32835,7 +32949,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "nl": {
     "about": "Over dit systeem",
@@ -33677,7 +33794,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "om": {
     "about": "Waa'ee Sirna Kanaa",
@@ -34519,7 +34639,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "pcm": {
     "about": "About Dis System",
@@ -35361,7 +35484,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "pl": {
     "about": "O tym systemie",
@@ -36203,7 +36329,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "pt": {
     "about": "Acerca deste sistema",
@@ -37045,7 +37174,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "ro": {
     "about": "Despre acest sistem",
@@ -37887,7 +38019,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "ru": {
     "about": "Об этой системе",
@@ -38729,7 +38864,10 @@
     "airpods_stereo": "Стерео",
     "airpods_settings": "Настройки AirPods…",
     "airpods_adaptive_level": "Уровень адаптивного шума",
-    "airpods_output": "Вывод"
+    "airpods_output": "Вывод",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "sk": {
     "about": "O tomto systéme",
@@ -39571,7 +39709,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "skr": {
     "about": "سسٹم بارے",
@@ -40413,7 +40554,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "sl": {
     "about": "O tem sistemu",
@@ -41255,7 +41399,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "sr": {
     "about": "О овом систему",
@@ -42097,7 +42244,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "th": {
     "about": "เกี่ยวกับระบบนี้",
@@ -42939,7 +43089,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "tr": {
     "about": "Bu Sistem Hakkında",
@@ -43781,7 +43934,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "uk": {
     "about": "Про систему",
@@ -44623,7 +44779,10 @@
     "airpods_stereo": "Стерео",
     "airpods_settings": "Параметри AirPods…",
     "airpods_adaptive_level": "Рівень адаптивного шумозаглушення",
-    "airpods_output": "Вивід"
+    "airpods_output": "Вивід",
+    "open_in_finder": "Відкрити у Finder",
+    "remove_from_dock": "Видалити з Dock",
+    "pin_to_dock": "Закріпити в Dock"
   },
   "vi": {
     "about": "Giới thiệu về hệ thống",
@@ -45465,7 +45624,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "wuu": {
     "about": "关于本台电脑",
@@ -46307,7 +46469,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "yue": {
     "about": "關於呢部 Mac",
@@ -47149,7 +47314,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "zh": {
     "about": "关于本机",
@@ -47991,7 +48159,10 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   },
   "zh_tw": {
     "about": "關於這台 Mac",
@@ -48833,6 +49004,9 @@
     "airpods_stereo": "Stereo",
     "airpods_settings": "AirPods Settings…",
     "airpods_adaptive_level": "Adaptive noise level",
-    "airpods_output": "Output"
+    "airpods_output": "Output",
+    "open_in_finder": "Open in Finder",
+    "remove_from_dock": "Remove from Dock",
+    "pin_to_dock": "Pin to Dock"
   }
 }

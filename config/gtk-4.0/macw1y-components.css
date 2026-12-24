@@ -25,6 +25,13 @@ messagedialog.csd:not(.maximized):not(.fullscreen),
 preferencesdialog.csd:not(.maximized):not(.fullscreen),
 .window-frame:not(.maximized):not(.fullscreen) {
   border-radius: var(--mac-window-radius, 24px);
+  overflow: hidden;
+}
+
+window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > toolbarview,
+window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > navigation-split-view,
+window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > overlay-split-view {
+  border-radius: var(--mac-window-radius, 24px);
 }
 
 window.desktopwindow,
@@ -2355,47 +2362,145 @@ scrollbar > range > trough > slider:hover {
 }
 
 /* =========================================================================
- * 11. Menus, Popovers & Context Menus (Global Unified Capsule Style)
+ * 11. Menus, Popovers & Context Menus (Global Unified macOS Tahoe Style)
  * ========================================================================= */
 popover > contents,
+popover.background > contents,
 .popover-menu > contents,
 popover.menu > contents,
+popover.menu.background > contents,
 popover.context-menu > contents,
 .context-menu > contents,
+.nautilus-window popover > contents,
+.nautilus-window popover.menu > contents,
 menu {
-  background-color: var(--mac-card-bg, #1e1e1e);
-  border: 1px solid var(--mac-popover-border, rgba(255, 255, 255, 0.10));
-  border-radius: 16px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-  padding: 6px;
+  background-color: rgba(36, 36, 38, 0.72);
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.42);
+  padding: 5px;
   min-width: 140px;
 }
 
+popover > arrow,
+popover.background > arrow,
+popover.menu > arrow,
+popover.menu.background > arrow,
+popover.context-menu > arrow,
+.context-menu > arrow {
+  min-width: 0;
+  min-height: 0;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+}
+
 popover modelbutton,
+popover modelbutton.flat,
 popover > contents listview > row,
 .popover-menu modelbutton,
 popover.menu modelbutton,
+popover.menu modelbutton.flat,
+popover.menu button,
+popover.context-menu modelbutton,
 menu menuitem {
   min-height: 22px;
   padding: 2px 10px;
   margin: 1px 2px;
-  border-radius: 10px;
-  color: #ffffff;
-  transition: background-color 140ms cubic-bezier(0.25, 0.1, 0.25, 1.0), color 100ms ease;
+  border-radius: 8px;
+  color: var(--mac-text-primary, rgba(255, 255, 255, 0.90));
+  transition: background-color 120ms cubic-bezier(0.25, 0.1, 0.25, 1.0), color 100ms ease;
+}
+
+popover.menu modelbutton:first-child,
+popover.menu button:first-child,
+popover modelbutton:first-child,
+.context-menu modelbutton:first-child,
+popover.menu modelbutton:last-child,
+popover.menu button:last-child,
+popover modelbutton:last-child,
+.context-menu modelbutton:last-child {
+  margin-top: 1px;
+  margin-bottom: 1px;
 }
 
 popover modelbutton:hover,
-popover modelbutton:selected,
+popover modelbutton.flat:hover,
+popover modelbutton:focus-visible,
 popover > contents listview > row:hover,
-popover > contents listview > row:selected,
+popover > contents listview > row:focus-visible,
 .popover-menu modelbutton:hover,
-.popover-menu modelbutton:selected,
+.popover-menu modelbutton:focus-visible,
 popover.menu modelbutton:hover,
-popover.menu modelbutton:selected,
+popover.menu modelbutton.flat:hover,
+popover.menu modelbutton:focus-visible,
+popover.menu button:hover,
+popover.menu button:focus-visible,
+popover.context-menu modelbutton:hover,
+popover.context-menu modelbutton:focus-visible,
+dropdown > popover.menu modelbutton:hover,
+dropdown > popover.menu button:hover,
 menu menuitem:hover {
-  background-color: @accent_bg_color;
-  color: @accent_fg_color;
-  border-radius: 10px;
+  background-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--mac-text-primary, rgba(255, 255, 255, 0.90));
+  border-radius: 8px;
+  box-shadow: none;
+}
+
+popover modelbutton:active,
+popover.menu modelbutton:active,
+popover.menu button:active,
+.context-menu modelbutton:active {
+  background-color: rgba(255, 255, 255, 0.22);
+  color: var(--mac-text-primary, rgba(255, 255, 255, 0.90));
+  border-radius: 8px;
+}
+
+popover modelbutton:hover label,
+popover modelbutton:focus-visible label,
+popover.menu modelbutton:hover label,
+popover.menu modelbutton:focus-visible label,
+popover.context-menu modelbutton:hover label,
+popover.context-menu modelbutton:focus-visible label,
+menu menuitem:hover label {
+  color: var(--mac-text-primary, rgba(255, 255, 255, 0.90));
+}
+
+popover.menu modelbutton:selected:not(:hover):not(:focus-visible),
+popover.menu modelbutton:focus:not(:hover):not(:focus-visible),
+popover modelbutton:selected:not(:hover):not(:focus-visible),
+popover modelbutton:focus:not(:hover):not(:focus-visible) {
+  background-color: transparent;
+}
+
+popover separator,
+popover.background separator,
+popover.menu separator,
+popover.menu.background separator,
+popover.context-menu separator,
+menu separator {
+  min-height: 1px;
+  margin: 4px 10px;
+  padding: 0;
+  border: none;
+  background-color: alpha(currentColor, 0.16);
+}
+
+popover accelerator,
+popover.menu accelerator {
+  margin-left: 16px;
+  font-size: 11.5px;
+  opacity: 0.6;
+}
+
+popover modelbutton:hover accelerator,
+popover.menu modelbutton:hover accelerator {
+  opacity: 0.92;
 }
 
 /* =========================================================================
@@ -2668,14 +2773,14 @@ preferencespage > scrolledwindow > undershoot.top,
 navigation-view-page toolbarview.undershoot-top scrolledwindow > undershoot.top,
 .content-pane toolbarview.undershoot-top scrolledwindow > undershoot.top,
 .content-pane scrolledwindow undershoot.top {
-  min-height: 42px;
-  background: linear-gradient(to bottom,
-    var(--mac-window-bg, #202022) 0%,
-    alpha(var(--mac-window-bg, #202022), 0.90) 12px,
-    alpha(var(--mac-window-bg, #202022), 0.40) 24px,
-    transparent 42px);
+  min-height: 0px;
+  min-width: 0px;
+  background: none;
+  background-color: transparent;
+  background-image: none;
   border: none;
   box-shadow: none;
+  opacity: 0;
 }
 
 window.mac-settings-window undershoot,

@@ -97,6 +97,27 @@ function getSystemAccentColor() {
     }
 }
 
+let _cachedStylingJson = null;
+let _cachedStylingTimeMs = 0;
+function getCachedStylingJson(force = false) {
+    const now = Date.now();
+    if (!force && _cachedStylingJson && (now - _cachedStylingTimeMs) < 1500) {
+        return _cachedStylingJson;
+    }
+    try {
+        const confPath = GLib.build_filenamev([GLib.get_user_config_dir(), 'mac-styling', 'styling.json']);
+        if (GLib.file_test(confPath, GLib.FileTest.EXISTS)) {
+            const [ok, bytes] = GLib.file_get_contents(confPath);
+            if (ok && bytes) {
+                _cachedStylingJson = JSON.parse(new TextDecoder().decode(bytes));
+                _cachedStylingTimeMs = now;
+                return _cachedStylingJson;
+            }
+        }
+    } catch (_) {}
+    return _cachedStylingJson || {};
+}
+
 class OverviewWallpaperManager {
     constructor() {
         this._bgManagers = [];
@@ -156,6 +177,9 @@ class OverviewWallpaperManager {
                         mode: Shell.BlurMode.ACTOR,
                     });
                     monBin.add_effect(blurEffect);
+                    try {
+                        monBin.set_offscreen_redirect(Clutter.OffscreenRedirect.ALWAYS);
+                    } catch (_) {}
                 }
             } catch (_) {}
 
@@ -201,6 +225,7 @@ class MacMenuHoverGlide {
         if (!this._menuOpenSignalId) {
             this._menuOpenSignalId = this._menu.connectObject('open-state-changed', (_m, open) => {
                 if (open) {
+                    this._animateMenuOpen();
                     this._ensurePill();
                     this._updateItems();
                     const activeChild = this._findActiveChild();
@@ -208,6 +233,7 @@ class MacMenuHoverGlide {
                         this._glideTo(activeChild);
                     }
                 } else {
+                    this._animateMenuClose();
                     this._hidePill(true);
                 }
             }, this);
@@ -216,8 +242,14 @@ class MacMenuHoverGlide {
         if (this._menu.box) {
             this._menu.box.add_style_class_name('mac-menu-hover-glide-active');
             this._menu.box.connectObject(
-                'child-added', () => this._updateItems(),
-                'child-removed', () => this._updateItems(),
+                'child-added', () => {
+                    this._updateItems();
+                    this._scheduleMenuResize();
+                },
+                'child-removed', () => {
+                    this._updateItems();
+                    this._scheduleMenuResize();
+                },
                 this
             );
         }
@@ -232,6 +264,100 @@ class MacMenuHoverGlide {
         }
     }
 
+    _isMenubarMenu() {
+        const actor = this._menu?.actor;
+        if (actor?.has_style_class_name?.('appmenu-popup-menu') ||
+            actor?.has_style_class_name?.('panel-menu')) {
+            return true;
+        }
+        const src = this._menu?.sourceActor;
+        return !!(src && Main.panel?.contains?.(src));
+    }
+
+    _animateMenuOpen() {
+        const box = this._menu?.box;
+        if (!box || !box.ease) return;
+        try {
+            box.remove_all_transitions();
+            if (this._isMenubarMenu()) {
+                box.set_pivot_point(0.5, 0.0);
+                box.opacity = 0;
+                box.translation_y = -6;
+                box.scale_x = 0.98;
+                box.scale_y = 0.72;
+                box.ease({
+                    opacity: 255,
+                    translation_y: 0,
+                    scale_x: 1.0,
+                    scale_y: 1.0,
+                    duration: 165,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                });
+            } else {
+                box.set_pivot_point(0.5, 0.5);
+                box.opacity = 0;
+                box.translation_y = 0;
+                box.scale_x = 0.92;
+                box.scale_y = 0.92;
+                box.ease({
+                    opacity: 255,
+                    scale_x: 1.0,
+                    scale_y: 1.0,
+                    duration: 170,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                });
+            }
+        } catch (_) {}
+    }
+
+    _animateMenuClose() {
+        const box = this._menu?.box;
+        if (!box || !box.ease) return;
+        try {
+            box.remove_all_transitions();
+            if (this._isMenubarMenu()) {
+                box.set_pivot_point(0.5, 0.0);
+                box.ease({
+                    opacity: 0,
+                    translation_y: -8,
+                    scale_x: 0.985,
+                    scale_y: 0.92,
+                    duration: 120,
+                    mode: Clutter.AnimationMode.EASE_IN_QUAD,
+                });
+            } else {
+                box.set_pivot_point(0.5, 0.5);
+                box.ease({
+                    opacity: 0,
+                    scale_x: 0.94,
+                    scale_y: 0.94,
+                    duration: 120,
+                    mode: Clutter.AnimationMode.EASE_IN_QUAD,
+                });
+            }
+        } catch (_) {}
+    }
+
+    _scheduleMenuResize() {
+        if (this._resizeTimeoutId) return;
+        this._resizeTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 40, () => {
+            this._resizeTimeoutId = 0;
+            const box = this._menu?.box;
+            if (!box || !this._menu?.isOpen || !box.ease) return GLib.SOURCE_REMOVE;
+            try {
+                box.remove_all_transitions();
+                box.set_pivot_point(0.5, 0.0);
+                box.scale_y = 0.985;
+                box.ease({
+                    scale_y: 1.0,
+                    duration: 120,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                });
+            } catch (_) {}
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
     _findActiveChild() {
         if (!this._menu?.box) return null;
         for (const child of this._menu.box.get_children()) {
@@ -243,9 +369,9 @@ class MacMenuHoverGlide {
     }
 
     _ensurePill() {
-        const accent = getSystemAccentColor();
+        const pillStyle = 'background-color: rgba(255, 255, 255, 0.16) !important; border-radius: 8px !important; box-shadow: none !important;';
         if (this._pill && this._pill.get_parent()) {
-            this._pill.style = `background-color: ${accent} !important; border-radius: 9999px !important; box-shadow: none !important;`;
+            this._pill.style = pillStyle;
             return;
         }
         const box = this._menu.box;
@@ -262,7 +388,7 @@ class MacMenuHoverGlide {
         this._pill = new St.Widget({
             name: 'mac-menu-hover-pill',
             style_class: 'mac-menu-hover-pill',
-            style: `background-color: ${accent} !important; border-radius: 9999px !important; box-shadow: none !important;`,
+            style: pillStyle,
             x_align: Clutter.ActorAlign.START,
             y_align: Clutter.ActorAlign.START,
             x_expand: false,
@@ -365,8 +491,7 @@ class MacMenuHoverGlide {
 
             this._activeItem = child;
             this._pill.remove_all_transitions();
-            const accent = getSystemAccentColor();
-            this._pill.style = `background-color: ${accent} !important; border-radius: 9999px !important; box-shadow: none !important;`;
+            this._pill.style = 'background-color: rgba(255, 255, 255, 0.14) !important; border-radius: 8px !important; box-shadow: none !important;';
 
             if (this._pill.opacity === 0) {
                 this._pill.translation_x = tx;
@@ -426,6 +551,10 @@ class MacMenuHoverGlide {
 
     destroy() {
         this._cleanupItemSignals();
+        if (this._resizeTimeoutId) {
+            try { GLib.source_remove(this._resizeTimeoutId); } catch (_) {}
+            this._resizeTimeoutId = 0;
+        }
         if (this._hideTimeoutId) {
             try { GLib.source_remove(this._hideTimeoutId); } catch (_) {}
             this._hideTimeoutId = 0;
@@ -695,7 +824,24 @@ export default class EvalHelper extends Extension {
         }
 
 
-        try { MacAnimationCache.schedulePrewarm?.(1400); } catch (_) {}
+        try {
+            if (Main.layoutManager?._startingUp) {
+                const startPrewarmId = Main.layoutManager.connect('startup-complete', () => {
+                    try { Main.layoutManager.disconnect(startPrewarmId); } catch (_) {}
+                    try { MacAnimationCache.schedulePrewarm?.(600); } catch (_) {}
+                });
+            } else {
+                MacAnimationCache.schedulePrewarm?.(800);
+            }
+            if (Main.sessionMode && !this._sessionPrewarmId) {
+                this._sessionPrewarmId = Main.sessionMode.connect('updated', () => {
+                    try {
+                        MacAnimationCache._prewarmed?.clear?.();
+                        MacAnimationCache.schedulePrewarm?.(400);
+                    } catch (_) {}
+                });
+            }
+        } catch (_) {}
 
 
         try {
@@ -806,6 +952,8 @@ export default class EvalHelper extends Extension {
                         if (p && p !== this._lastHandledScreencastPath && !Main.screenshotUI._macScreencastFailed) {
                             this._lastHandledScreencastPath = p;
                             const ctrl = MacScreenshotUI.getMacScreenshotController();
+                            if (ctrl && ctrl._state?.floating_thumbnail)
+                                ctrl._showFloatingThumbnail(p);
                             const audioPath = ctrl ? ctrl.takeAudioSidecarPath() : null;
                             const cmd = audioPath
                                 ? `/usr/local/bin/mac-screenshot-process --file ${GLib.shell_quote(p)} --audio-file ${GLib.shell_quote(audioPath)}`
@@ -1045,8 +1193,6 @@ export default class EvalHelper extends Extension {
                     mag.constructor.prototype._isPointerOverDock = function() {
                         if (!this._hoverBox || !this._hoverBox.has_allocation())
                             return false;
-                        if (Main.overview.visibleTarget || Main.overview.visible)
-                            return false;
                         try {
                             const [x, y] = this._debugPointer ?? global.get_pointer();
                             const [boxX, boxY] = this._hoverBox.get_transformed_position();
@@ -1098,6 +1244,7 @@ export default class EvalHelper extends Extension {
                     this._dockMagSignalsConnected = true;
                     this._dockMagSignals = [
                         Main.overview.connect('showing', resetMag),
+                        Main.overview.connect('shown', syncMag),
                         Main.overview.connect('hiding', resetMag),
                         Main.overview.connect('hidden', syncMag),
                     ];
@@ -1202,12 +1349,26 @@ export default class EvalHelper extends Extension {
                     if (!menu || !menu.box) return;
                     try {
                         const items = menu._getMenuItems ? menu._getMenuItems() : [];
+                        let seenVisibleNonSep = false;
                         for (const item of items) {
-                            if (!item.actor?.visible) continue;
                             if (item instanceof PopupMenu.PopupSeparatorMenuItem) {
-                                item.actor.hide();
+                                if (item.label && !item.label.text) {
+                                    item.label.hide();
+                                }
+                                if (item._ornamentLabel && !item._ornamentLabel.text) {
+                                    item._ornamentLabel.hide();
+                                }
+                                if (item._ornamentIcon) {
+                                    item._ornamentIcon.hide();
+                                }
+                                if (!seenVisibleNonSep && item.actor?.visible) {
+                                    item.actor.hide();
+                                }
+                                continue;
                             }
-                            break;
+                            if (item.actor?.visible) {
+                                seenVisibleNonSep = true;
+                            }
                         }
                     } catch (_) {}
                 };
@@ -1381,20 +1542,14 @@ export default class EvalHelper extends Extension {
                 const _macGetAltTabConfig = () => {
                     let { iconSize, padding, spacing, radius, blur, tint, shadow } = _MAC_ALTTAB_DEFAULTS;
                     try {
-                        const confPath = GLib.build_filenamev([GLib.get_user_config_dir(), 'mac-styling', 'styling.json']);
-                        if (GLib.file_test(confPath, GLib.FileTest.EXISTS)) {
-                            const [ok, bytes] = GLib.file_get_contents(confPath);
-                            if (ok) {
-                                const conf = JSON.parse(new TextDecoder().decode(bytes));
-                                if (typeof conf.alttab_icon_size === 'number') iconSize = conf.alttab_icon_size;
-                                if (typeof conf.alttab_padding === 'number') padding = conf.alttab_padding;
-                                if (typeof conf.alttab_spacing === 'number') spacing = conf.alttab_spacing;
-                                if (typeof conf.alttab_radius === 'number') radius = conf.alttab_radius;
-                                if (typeof conf.alttab_blur === 'number') blur = conf.alttab_blur;
-                                if (typeof conf.alttab_tint === 'number') tint = conf.alttab_tint;
-                                if (typeof conf.alttab_shadow === 'number') shadow = conf.alttab_shadow;
-                            }
-                        }
+                        const conf = getCachedStylingJson();
+                        if (typeof conf.alttab_icon_size === 'number') iconSize = conf.alttab_icon_size;
+                        if (typeof conf.alttab_padding === 'number') padding = conf.alttab_padding;
+                        if (typeof conf.alttab_spacing === 'number') spacing = conf.alttab_spacing;
+                        if (typeof conf.alttab_radius === 'number') radius = conf.alttab_radius;
+                        if (typeof conf.alttab_blur === 'number') blur = conf.alttab_blur;
+                        if (typeof conf.alttab_tint === 'number') tint = conf.alttab_tint;
+                        if (typeof conf.alttab_shadow === 'number') shadow = conf.alttab_shadow;
                     } catch (_) {}
                     globalThis._macAltTabConfig = { iconSize, padding, spacing, radius, blur, tint, shadow };
                     return globalThis._macAltTabConfig;
@@ -1408,9 +1563,9 @@ export default class EvalHelper extends Extension {
                     const outlineRad = Math.max(10, Math.round(boxSize * 0.28));
                     const borderW = (Math.max(4.0, Math.round((tileSize / 56) * 4.0 * 2) / 2)).toFixed(1);
                     const fontPx = Math.max(9, Math.round(tileSize * (10 / 67)));
-                    const lblGap = Math.max(1, Math.round(tileSize * 0.015));
-                    const lblMaxH = Math.max(12, Math.round(fontPx * 1.35));
-                    const botMargin = Math.max(3, Math.round(tileSize * 0.045));
+                    const lblGap = -1;
+                    const lblMaxH = Math.max(11, fontPx + 2);
+                    const botMargin = 2;
                     const vPad = Math.max(4, Math.round(cfg.padding ?? _MAC_ALTTAB_DEFAULTS.padding));
                     const hPad = Math.max(10, Math.round(vPad * 2.2));
                     const scrollY1 = Math.max(11, Math.round(vPad + 7 - (tileSize - boxSize) / 2));
@@ -2129,17 +2284,10 @@ export default class EvalHelper extends Extension {
             let alertBlur = 15;
             let alertShadow = 35;
             try {
-                const confPath = GLib.build_filenamev([GLib.get_user_config_dir(), 'mac-styling', 'styling.json']);
-                if (GLib.file_test(confPath, GLib.FileTest.EXISTS)) {
-                    const [ok, data] = GLib.file_get_contents(confPath);
-                    if (ok) {
-                        const text = (data instanceof Uint8Array) ? new TextDecoder().decode(data) : data.toString();
-                        const json = JSON.parse(text);
-                        if (json.alert_tint !== undefined) alertTint = Number(json.alert_tint);
-                        if (json.alert_blur !== undefined) alertBlur = Number(json.alert_blur);
-                        if (json.alert_shadow !== undefined) alertShadow = Number(json.alert_shadow);
-                    }
-                }
+                const json = getCachedStylingJson();
+                if (json.alert_tint !== undefined) alertTint = Number(json.alert_tint);
+                if (json.alert_blur !== undefined) alertBlur = Number(json.alert_blur);
+                if (json.alert_shadow !== undefined) alertShadow = Number(json.alert_shadow);
             } catch (_) {}
             return { alertTint, alertBlur, alertShadow };
         };
@@ -2536,6 +2684,12 @@ export default class EvalHelper extends Extension {
                 try { if (Main.endSessionDialog) attachIfSystemDialog(Main.endSessionDialog); } catch (_) {}
 
                 globalThis._macAttachDialogGlass = attachDialogGlass;
+                globalThis._macPrewarmModalDialog = async () => {
+                    try {
+                        await getBackdropGlassClass();
+                        if (Main.endSessionDialog) attachIfSystemDialog(Main.endSessionDialog);
+                    } catch (_) {}
+                };
                 if (!ModalDialog.prototype._macRecoveryAlertPatchedV2) {
                     ModalDialog.prototype._macRecoveryAlertPatchedV2 = true;
                     if (!ModalDialog.prototype._macOrigOpen)
@@ -2587,17 +2741,6 @@ export default class EvalHelper extends Extension {
                             glass.scale_x = START_SCALE;
                             glass.scale_y = START_SCALE;
                             glass.opacity = 0;
-                            glass.ease({
-                                scale_x: 1.0,
-                                scale_y: 1.0,
-                                opacity: 255,
-                                duration: ANIM_DURATION,
-                                mode: ANIM_MODE,
-                                onComplete: () => {
-                                    glass._backdropLocked = false;
-                                    glass.wakeFrameSync?.();
-                                },
-                            });
                         }
                         if (content) {
                             content.remove_all_transitions();
@@ -2605,19 +2748,44 @@ export default class EvalHelper extends Extension {
                             content.scale_x = START_SCALE;
                             content.scale_y = START_SCALE;
                             content.opacity = 0;
-                            content.ease({
-                                scale_x: 1.0,
-                                scale_y: 1.0,
-                                opacity: 255,
-                                duration: ANIM_DURATION,
-                                mode: ANIM_MODE,
-                                onComplete: () => {
-                                    if (glass) glass._backdropLocked = false;
-                                    if (this._macDlgGlassState && typeof this._macDlgGlassState === 'object') {
-                                        syncDialogGlass(this._macDlgGlassState);
-                                    }
-                                },
-                            });
+                        }
+                        const startDialogReveal = () => {
+                            if (this.state === ModalDialogMod.State.CLOSED || this.state === ModalDialogMod.State.CLOSING)
+                                return GLib.SOURCE_REMOVE;
+                            if (glass && !glass.is_finalized?.()) {
+                                glass.ease({
+                                    scale_x: 1.0,
+                                    scale_y: 1.0,
+                                    opacity: 255,
+                                    duration: ANIM_DURATION,
+                                    mode: ANIM_MODE,
+                                    onComplete: () => {
+                                        glass._backdropLocked = false;
+                                        glass.wakeFrameSync?.();
+                                    },
+                                });
+                            }
+                            if (content && !content.is_finalized?.()) {
+                                content.ease({
+                                    scale_x: 1.0,
+                                    scale_y: 1.0,
+                                    opacity: 255,
+                                    duration: ANIM_DURATION,
+                                    mode: ANIM_MODE,
+                                    onComplete: () => {
+                                        if (glass) glass._backdropLocked = false;
+                                        if (this._macDlgGlassState && typeof this._macDlgGlassState === 'object') {
+                                            syncDialogGlass(this._macDlgGlassState);
+                                        }
+                                    },
+                                });
+                            }
+                            return GLib.SOURCE_REMOVE;
+                        };
+                        try {
+                            global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, startDialogReveal);
+                        } catch (_) {
+                            startDialogReveal();
                         }
                         return result;
                     };
@@ -2723,59 +2891,35 @@ export default class EvalHelper extends Extension {
 
         const emptyTrashInternal = () => {
             try {
-                const bus = Gio.DBus.session;
-                bus.call(
-                    'org.gnome.Nautilus',
-                    '/org/gnome/Nautilus/FileOperations',
-                    'org.gnome.Nautilus.FileOperations2',
-                    'EmptyTrashRemote',
-                    new GLib.Variant('(ba{sv})', [false, {}]),
-                    null,
-                    Gio.DBusCallFlags.NONE,
-                    -1,
-                    null,
-                    (conn, res) => {
-                        try {
-                            conn.call_finish(res);
-                        } catch (_) {
-                            try {
-                                bus.call(
-                                    'org.gnome.Nautilus',
-                                    '/org/gnome/Nautilus/FileOperations',
-                                    'org.gnome.Nautilus.FileOperations',
-                                    'EmptyTrashRemote',
-                                    new GLib.Variant('(ba{sv})', [false, {}]),
-                                    null,
-                                    Gio.DBusCallFlags.NONE,
-                                    -1,
-                                    null,
-                                    null
-                                );
-                            } catch (_) {}
-                        }
-                    }
+                const proc = Gio.Subprocess.new(
+                    ['gio', 'trash', '--empty'],
+                    Gio.SubprocessFlags.NONE
                 );
-            } catch (_) {}
-
-
-            try {
-                const trashFile = Gio.File.new_for_uri('trash:///');
-                trashFile.enumerate_children_async(
-                    'standard::name',
-                    Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
-                    GLib.PRIORITY_LOW,
-                    null,
-                    (file, res) => {
+                proc.wait_check_async(null, (p, res) => {
+                    try {
+                        p.wait_check_finish(res);
+                    } catch (_) {
                         try {
-                            const enumerator = file.enumerate_children_finish(res);
-                            let info;
-                            while ((info = enumerator.next_file(null)) !== null) {
-                                const child = file.get_child(info.get_name());
-                                try { child.delete(null); } catch (_) {}
-                            }
-                        } catch (_) {}
+                            const trashFile = Gio.File.new_for_uri('trash:///');
+                            trashFile.enumerate_children_async(
+                                'standard::name',
+                                Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS,
+                                GLib.PRIORITY_LOW,
+                                null,
+                                (file, enumRes) => {
+                                    try {
+                                        const enumerator = file.enumerate_children_finish(enumRes);
+                                        let info;
+                                        while ((info = enumerator.next_file(null)) !== null) {
+                                            const child = file.get_child(info.get_name());
+                                            try { child.delete(null); } catch (_d) {}
+                                        }
+                                    } catch (_e) {}
+                                }
+                            );
+                        } catch (_f) {}
                     }
-                );
+                });
             } catch (_) {}
         };
 
@@ -4086,7 +4230,7 @@ void main() {
                             mode: DING_FADE_MODE,
                             onComplete: () => {
                                 if (targetOpacity === 0) {
-                                    cleanupDingClones();
+                                    clone.visible = false;
                                 }
                             },
                         });
@@ -4104,7 +4248,9 @@ void main() {
                 }
                 if (!Main.overview._macDingShownConn) {
                     Main.overview._macDingShownConn = Main.overview.connect('shown', () => {
-                        cleanupDingClones();
+                        for (const clone of _dingClones) {
+                            try { clone.visible = false; } catch (_) {}
+                        }
                         for (const actor of getDingActors()) {
                             actor.remove_all_transitions();
                             actor.opacity = 0;
@@ -4118,7 +4264,9 @@ void main() {
                 }
                 if (!Main.overview._macDingHiddenConn) {
                     Main.overview._macDingHiddenConn = Main.overview.connect('hidden', () => {
-                        cleanupDingClones();
+                        for (const clone of _dingClones) {
+                            try { clone.visible = false; } catch (_) {}
+                        }
                         for (const actor of getDingActors()) {
                             actor.remove_all_transitions();
                             actor.opacity = 255;
@@ -5038,7 +5186,7 @@ void main() {
                 const updatePillActor = (act) => {
                     if (!act) return;
                     if (act.name === 'mac-menu-hover-pill' || act.has_style_class_name?.('mac-menu-hover-pill')) {
-                        act.style = `background-color: ${accent} !important; border-radius: 9999px !important; box-shadow: none !important;`;
+                        act.style = 'background-color: rgba(255, 255, 255, 0.16) !important; border-radius: 8px !important; box-shadow: none !important;';
                     }
                     if (act.get_children) {
                         for (const child of act.get_children()) {
@@ -5051,7 +5199,7 @@ void main() {
                 for (let name of Object.keys(Main.panel.statusArea)) {
                     let ind = Main.panel.statusArea[name];
                     if (ind?.menu?._macHoverTracker?._pill) {
-                        ind.menu._macHoverTracker._pill.style = `background-color: ${accent} !important; border-radius: 9999px !important; box-shadow: none !important;`;
+                        ind.menu._macHoverTracker._pill.style = 'background-color: rgba(255, 255, 255, 0.16) !important; border-radius: 8px !important; box-shadow: none !important;';
                     }
                 }
             }, this);
@@ -5077,6 +5225,13 @@ void main() {
         try {
             const { getAppFavorites } = await import('resource:///org/gnome/shell/ui/appFavorites.js');
             const favs = getAppFavorites();
+            if (favs) {
+                const proto = Object.getPrototypeOf(favs);
+                if (proto && !proto._macOrigShowNotification) {
+                    proto._macOrigShowNotification = proto._showNotification;
+                    proto._showNotification = () => {};
+                }
+            }
             if (favs) {
                 const proto = Object.getPrototypeOf(favs);
                 favs.removeFavorite = function(appId) {
@@ -5171,6 +5326,28 @@ void main() {
                 }
                 return origActivate.apply(this, args);
             };
+
+            try {
+                const schemaDir = `${this.path}/schemas`;
+                const schemaSource = Gio.SettingsSchemaSource.new_from_directory(
+                    schemaDir,
+                    Gio.SettingsSchemaSource.get_default(),
+                    false
+                );
+                const schemaObj = schemaSource.lookup('org.gnome.shell.extensions.macw1y-shortcuts', true);
+                if (schemaObj) {
+                    this._shortcutSettings = new Gio.Settings({ settings_schema: schemaObj });
+                    Main.wm.addKeybinding(
+                        'toggle-launchpad',
+                        this._shortcutSettings,
+                        Meta.KeyBindingFlags.NONE,
+                        Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+                        () => toggleLaunchpad()
+                    );
+                }
+            } catch (ke) {
+                console.error(`[EvalHelper] F4 Launchpad keybinding error: ${ke}`);
+            }
         } catch (e) {
             console.error(`[EvalHelper] Launchpad protection error: ${e}`);
         }
@@ -5660,6 +5837,46 @@ void main() {
                             });
                             return;
                         }
+                        const isMenuWindow = (
+                            wType === Meta.WindowType.DROPDOWN_MENU ||
+                            wType === Meta.WindowType.POPUP_MENU ||
+                            wType === Meta.WindowType.MENU
+                        );
+                        if (isMenuWindow) {
+                            actor._removeAllTransitions?.();
+                            actor.remove_all_transitions?.();
+                            this._mapping.add(actor);
+                            actor.set_pivot_point(0.5, 0.5);
+                            actor.scale_x = 0.92;
+                            actor.scale_y = 0.92;
+                            actor.opacity = 0;
+                            actor.show();
+                            const startMenuReveal = () => {
+                                if (!actor.get_stage?.() || !this._mapping?.has?.(actor))
+                                    return GLib.SOURCE_REMOVE;
+                                actor.ease({
+                                    scale_x: 1.0,
+                                    scale_y: 1.0,
+                                    opacity: 255,
+                                    duration: 160,
+                                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                                    onStopped: () => {
+                                        try {
+                                            actor.set_scale(1.0, 1.0);
+                                            actor.opacity = 255;
+                                        } catch (_) {}
+                                        this._mapWindowDone(shellwm, actor);
+                                    },
+                                });
+                                return GLib.SOURCE_REMOVE;
+                            };
+                            try {
+                                global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, startMenuReveal);
+                            } catch (_) {
+                                startMenuReveal();
+                            }
+                            return;
+                        }
                         const isAppWindow = (
                             wType === Meta.WindowType.NORMAL ||
                             wType === Meta.WindowType.DIALOG ||
@@ -5674,20 +5891,39 @@ void main() {
                             actor.scale_y = 0.90;
                             actor.opacity = 0;
                             actor.show();
-                            actor.ease({
-                                scale_x: 1.0,
-                                scale_y: 1.0,
-                                opacity: 255,
-                                duration: 200,
-                                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                                onStopped: () => {
+                            const startAppReveal = () => {
+                                if (!actor.get_stage?.() || !this._mapping?.has?.(actor))
+                                    return GLib.SOURCE_REMOVE;
+                                actor.ease({
+                                    scale_x: 1.0,
+                                    scale_y: 1.0,
+                                    opacity: 255,
+                                    duration: 200,
+                                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                                    onStopped: () => {
+                                        try {
+                                            actor.set_scale(1.0, 1.0);
+                                            actor.opacity = 255;
+                                        } catch (_) {}
+                                        this._mapWindowDone(shellwm, actor);
+                                    },
+                                });
+                                return GLib.SOURCE_REMOVE;
+                            };
+                            try {
+                                global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+                                    if (!actor.get_stage?.() || !this._mapping?.has?.(actor))
+                                        return GLib.SOURCE_REMOVE;
                                     try {
-                                        actor.set_scale(1.0, 1.0);
-                                        actor.opacity = 255;
-                                    } catch (_) {}
-                                    this._mapWindowDone(shellwm, actor);
-                                },
-                            });
+                                        global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, startAppReveal);
+                                    } catch (_) {
+                                        startAppReveal();
+                                    }
+                                    return GLib.SOURCE_REMOVE;
+                                });
+                            } catch (_) {
+                                startAppReveal();
+                            }
                             return;
                         }
                     } catch (e) {
@@ -5936,6 +6172,10 @@ void main() {
                 delete PopupMenu.PopupSubMenu.prototype._origMacAutoAlignOpen;
             }
         } catch (_) {}
+        try {
+            Main.wm.removeKeybinding('toggle-launchpad');
+        } catch (_) {}
+        this._shortcutSettings = null;
         try {
             MacSetupWizard.stopSetupWizard();
         } catch (_) {}
@@ -6856,33 +7096,9 @@ void main() {
             }
         };
 
-        const trackWindow = async (win, passedActor = null) => {
-            if (!shouldRoundWindow(win) || this._windowCornerEntries.has(win)) return;
-
-            const Clazz = await loadCornerEffect();
-            if (!Clazz) return;
-
-            let actor = passedActor || win.get_compositor_private?.();
-            if (!actor) {
-                let attempts = 0;
-                const checkSourceId = GLib.idle_add(GLib.PRIORITY_HIGH, () => {
-                    if (!this._windowCornerEntries || this._windowCornerEntries.has(win)) return GLib.SOURCE_REMOVE;
-                    actor = win.get_compositor_private?.();
-                    if (actor) {
-                        doAttach(win, actor, Clazz);
-                        return GLib.SOURCE_REMOVE;
-                    }
-                    attempts++;
-                    if (attempts > 30) return GLib.SOURCE_REMOVE;
-                    return GLib.SOURCE_CONTINUE;
-                });
-                this._cornerCleanups.push(() => {
-                    try { GLib.source_remove(checkSourceId); } catch (_) {}
-                });
-                return;
-            }
-
-            doAttach(win, actor, Clazz);
+        const trackWindow = async (_win, _passedActor = null) => {
+            // Unified 24px smooth window corner shader is handled by MacGlobalWindowCornerEffect in kiwi@kemma.
+            return;
         };
 
 
@@ -6914,20 +7130,41 @@ void main() {
         try {
             const GbBlur = Blur;
             const lbEntries = new Map();
-            let lbBlur = 60;
+            let lbBlur = 65;
+            let lbTint = 56;
             const stylingPath = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'mac-styling', 'styling.json']);
-            const readLbBlur = () => {
+            const readLbConfig = () => {
                 try {
                     const [ok, bytes] = GLib.file_get_contents(stylingPath);
                     if (ok && bytes) {
                         const obj = JSON.parse(new TextDecoder().decode(bytes));
-                        if (typeof obj.leftbar_blur === 'number') {
+                        if (typeof obj.leftbar_blur === 'number')
                             lbBlur = Math.max(0, Math.min(100, obj.leftbar_blur));
-                        }
+                        if (typeof obj.leftbar_tint === 'number')
+                            lbTint = Math.max(0, Math.min(100, obj.leftbar_tint));
                     }
                 } catch (_) {}
             };
-            readLbBlur();
+            readLbConfig();
+            const applyLbStyleToEntry = (ent) => {
+                if (!ent) return;
+                const r = Math.max(1, Math.round(lbBlur * 0.7));
+                try {
+                    if (ent.blurEffect) {
+                        ent.blurEffect.enabled = lbBlur > 0;
+                        ent.blurEffect.radius = r;
+                    }
+                } catch (_) {}
+                try {
+                    if (ent.bgActor) {
+                        const dark = isDarkTheme();
+                        const alpha = Math.max(0, Math.min(1, lbTint / 100.0)).toFixed(2);
+                        ent.bgActor.set_style(dark
+                            ? `background-color: rgba(24, 24, 28, ${alpha});`
+                            : `background-color: rgba(245, 245, 248, ${alpha});`);
+                    }
+                } catch (_) {}
+            };
 
             const getSidebarWidth = (win, w) => {
                 const appId = (win.get_gtk_application_id?.() || '').toLowerCase();
@@ -6948,53 +7185,111 @@ void main() {
                 return 0;
             };
 
-            const syncLbEntry = (win, ent) => {
+            const syncLbEntry = (win, ent, forceRestack = false) => {
                 if (!win || !ent || !ent.bgActor || !ent.actor) return;
                 try {
-                    const activeWs = global.workspace_manager?.get_active_workspace?.();
-                    const winWs = win.get_workspace?.();
-                    const onActiveWs = !activeWs || !winWs || winWs === activeWs || Boolean(win.is_on_all_workspaces?.());
-                    if (!onActiveWs || win.showing_on_its_workspace?.() === false ||
-                        ent.actor.get_parent() !== global.window_group ||
-                        !ent.actor.visible || !ent.actor.mapped || win.minimized || win.is_fullscreen?.()) {
-                        ent.bgActor.visible = false;
+                    if (Main.overview?.visible) {
+                        if (ent.bgActor.visible) ent.bgActor.visible = false;
+                        return;
+                    }
+                    const isClosing = Boolean(ent._closing);
+                    if (!isClosing) {
+                        const activeWs = global.workspace_manager?.get_active_workspace?.();
+                        const winWs = win.get_workspace?.();
+                        const onActiveWs = !activeWs || !winWs || winWs === activeWs || Boolean(win.is_on_all_workspaces?.());
+                        if (!onActiveWs || win.showing_on_its_workspace?.() === false ||
+                            ent.actor.get_parent() !== global.window_group ||
+                            !ent.actor.visible || !ent.actor.mapped || win.minimized || win.is_fullscreen?.()) {
+                            if (ent.bgActor.visible) ent.bgActor.visible = false;
+                            return;
+                        }
+                    } else if (ent.actor.get_parent() !== global.window_group || !ent.actor.visible) {
+                        if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
                     }
                     const hasDeform = ent.actor.get_effects?.().some(e => {
                         const n = e?.constructor?.name || '';
                         return n.includes('MagicLamp') || n.includes('Deform');
                     });
-                    if (hasDeform || ent.actor.opacity < 250) {
-                        ent.bgActor.visible = false;
+                    if (hasDeform) {
+                        if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
                     }
-                    const fr = win.get_frame_rect?.();
+                    let fr = null;
+                    try { fr = !isClosing ? win.get_frame_rect?.() : null; } catch (_) {}
+                    if (fr && fr.width >= 540 && fr.height >= 200) {
+                        ent._lastFr = { x: fr.x, y: fr.y, width: fr.width, height: fr.height };
+                    } else {
+                        fr = ent._lastFr || null;
+                    }
                     if (!fr || fr.width < 540 || fr.height < 200) {
-                        ent.bgActor.visible = false;
+                        if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
                     }
-                    const sw = getSidebarWidth(win, fr.width);
+                    const sw = isClosing ? (ent._lastSw || 0) : getSidebarWidth(win, fr.width);
                     if (sw <= 0) {
-                        ent.bgActor.visible = false;
+                        if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
                     }
-                    ent.bgActor.set_position(fr.x, fr.y);
-                    // Gesture dragging translates the compositor actor before
-                    // Mutter commits the window's frame rectangle.
-                    ent.bgActor.translation_x = ent.actor.translation_x;
-                    ent.bgActor.translation_y = ent.actor.translation_y;
-                    ent.bgActor.set_size(ent.hasRoundedBlur ? sw + 22 : sw, fr.height);
-                    ent.bgActor.set_clip(0, 0, sw, fr.height);
-                    ent.bgActor.opacity = ent.actor.opacity;
-                    ent.bgActor.visible = true;
-                    if (ent.cornerEffect) {
-                        ent.cornerEffect.enabled = true;
-                        ent.cornerEffect.radius = 22.0;
-                        ent.cornerEffect.width = sw;
-                        ent.cornerEffect.height = fr.height;
-                        ent.cornerEffect.clip = [0, 0, sw, fr.height];
+                    const sx = ent.actor.scale_x;
+                    const sy = ent.actor.scale_y;
+                    const tx = ent.actor.translation_x;
+                    const ty = ent.actor.translation_y;
+                    let targetX = fr.x + tx;
+                    let targetY = fr.y + ty;
+                    let targetW = sw;
+                    let targetH = fr.height;
+                    if (sx !== 1.0 || sy !== 1.0) {
+                        const ap = ent.actor.pivot_point;
+                        const cx = ent.actor.x + ent.actor.width * (ap ? ap.x : 0.5);
+                        const cy = ent.actor.y + ent.actor.height * (ap ? ap.y : 0.5);
+                        targetX = cx + (fr.x - cx) * sx + tx;
+                        targetY = cy + (fr.y - cy) * sy + ty;
+                        targetW = Math.max(1, sw * sx);
+                        targetH = Math.max(1, fr.height * sy);
                     }
-                    if (ent.actor.get_parent() === global.window_group && ent.bgActor.get_parent() === global.window_group) {
+                    const rx = Math.round(targetX);
+                    const ry = Math.round(targetY);
+                    const rw = Math.max(1, Math.round(targetW));
+                    const rh = Math.max(1, Math.round(targetH));
+                    if (ent._lastX !== rx || ent._lastY !== ry) {
+                        ent.bgActor.set_position(rx, ry);
+                        ent._lastX = rx;
+                        ent._lastY = ry;
+                    }
+                    if (ent.bgActor.translation_x !== 0 || ent.bgActor.translation_y !== 0) {
+                        ent.bgActor.translation_x = 0;
+                        ent.bgActor.translation_y = 0;
+                    }
+                    if (ent.bgActor.scale_x !== 1.0 || ent.bgActor.scale_y !== 1.0) {
+                        ent.bgActor.set_scale(1.0, 1.0);
+                    }
+                    if (ent._lastSw !== rw || ent._lastH !== rh) {
+                        ent.bgActor.set_size(ent.hasRoundedBlur ? rw + 24 : rw, rh);
+                        ent.bgActor.set_clip(0, 0, rw, rh);
+                        const scaledR = Math.max(4.0, 24.0 * Math.min(sx, sy));
+                        if (ent.hasRoundedBlur && ent.blurEffect && 'corner_radius' in ent.blurEffect) {
+                            ent.blurEffect.corner_radius = scaledR;
+                        }
+                        if (ent.cornerEffect) {
+                            ent.cornerEffect.enabled = true;
+                            ent.cornerEffect.radius = scaledR;
+                            ent.cornerEffect.width = rw;
+                            ent.cornerEffect.height = rh;
+                            ent.cornerEffect.clip = [0, 0, rw, rh];
+                        }
+                        ent._lastSw = rw;
+                        ent._lastH = rh;
+                    }
+                    if (ent._lastOp !== ent.actor.opacity) {
+                        ent.bgActor.opacity = ent.actor.opacity;
+                        ent._lastOp = ent.actor.opacity;
+                    }
+                    const wasVisible = ent.bgActor.visible;
+                    if (!wasVisible) ent.bgActor.visible = true;
+                    if ((forceRestack || !wasVisible) &&
+                        ent.actor.get_parent() === global.window_group &&
+                        ent.bgActor.get_parent() === global.window_group) {
                         global.window_group.set_child_below_sibling(ent.bgActor, ent.actor);
                     }
                 } catch (_) {}
@@ -7048,7 +7343,7 @@ void main() {
                     blurEffect = new GbBlur.BlurEffect({
                         mode: GbBlur.BlurMode.BACKGROUND,
                         radius: blurRadius,
-                        corner_radius: 22.0,
+                        corner_radius: 24.0,
                         brightness: 1.0,
                     });
                     bgActor.add_effect(blurEffect);
@@ -7060,7 +7355,7 @@ void main() {
                     bgActor.add_effect(blurEffect);
                     if (Clazz) {
                         cornerEffect = new Clazz({
-                            radius: 22.0,
+                            radius: 24.0,
                             corners_top: true,
                             corners_bottom: true,
                             straight_corners: false,
@@ -7078,15 +7373,21 @@ void main() {
                     actor, bgActor, blurEffect, cornerEffect, hasRoundedBlur,
                     winSigs: [], actSigs: [],
                 };
+                applyLbStyleToEntry(ent);
                 ent.winSigs.push(win.connect('position-changed', () => syncLbEntry(win, ent)));
                 ent.winSigs.push(win.connect('size-changed', () => syncLbEntry(win, ent)));
                 ent.winSigs.push(win.connect('notify::fullscreen', () => syncLbEntry(win, ent)));
                 ent.winSigs.push(win.connect('notify::minimized', () => syncLbEntry(win, ent)));
-                ent.winSigs.push(win.connect('unmanaged', () => untrackLb(win)));
+                ent.winSigs.push(win.connect('unmanaged', () => {
+                    ent._closing = true;
+                    syncLbEntry(win, ent);
+                }));
 
                 ent.actSigs.push(actor.connect('notify::position', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::translation-x', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::translation-y', () => syncLbEntry(win, ent)));
+                ent.actSigs.push(actor.connect('notify::scale-x', () => syncLbEntry(win, ent)));
+                ent.actSigs.push(actor.connect('notify::scale-y', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::size', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::visible', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::mapped', () => syncLbEntry(win, ent)));
@@ -7103,10 +7404,20 @@ void main() {
             };
 
             const lbMapId = global.window_manager.connect('map', (_wm, a) => {
-                if (a?.meta_window) attachLb(a.meta_window, a);
+                if (!a?.meta_window) return;
+                const w = a.meta_window;
+                attachLb(w, a);
+                GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                    if (this._cornerCleanups && !w.is_destroyed?.()) {
+                        attachLb(w, a);
+                        const ent = lbEntries.get(w);
+                        if (ent) syncLbEntry(w, ent, true);
+                    }
+                    return GLib.SOURCE_REMOVE;
+                });
             });
             const lbRestackId = global.display.connect('restacked', () => {
-                for (const [win, ent] of lbEntries) syncLbEntry(win, ent);
+                for (const [win, ent] of lbEntries) syncLbEntry(win, ent, true);
             });
             const lbWsId = global.workspace_manager.connect('active-workspace-changed', () => {
                 for (const [win, ent] of lbEntries) syncLbEntry(win, ent);
@@ -7121,16 +7432,132 @@ void main() {
                 lbMon = Gio.File.new_for_path(stylingPath).monitor_file(Gio.FileMonitorFlags.NONE, null);
                 lbMonId = lbMon.connect('changed', (_m, _f, _o, ev) => {
                     if (ev === Gio.FileMonitorEvent.CHANGES_DONE_HINT || ev === Gio.FileMonitorEvent.CREATED) {
-                        readLbBlur();
-                        const r = Math.max(1, Math.round(lbBlur * 0.7));
-                        for (const [_w, ent] of lbEntries) {
-                            try { if (ent.blurEffect) ent.blurEffect.radius = r; } catch (_) {}
-                        }
+                        readLbConfig();
+                        for (const [_w, ent] of lbEntries)
+                            applyLbStyleToEntry(ent);
                     }
                 });
             } catch (_) {}
 
+            let origWpAddWindow = null;
+            let WPClass = null;
+            import('resource:///org/gnome/shell/ui/windowPreview.js').then((wpMod) => {
+                if (!this._cornerCleanups || !wpMod?.WindowPreview) return;
+                WPClass = wpMod.WindowPreview;
+                if (!WPClass.prototype._macOrigAddWindowLb) {
+                    WPClass.prototype._macOrigAddWindowLb = WPClass.prototype._addWindow;
+                }
+                origWpAddWindow = WPClass.prototype._macOrigAddWindowLb;
+                WPClass.prototype._addWindow = function (metaWindow) {
+                    origWpAddWindow.call(this, metaWindow);
+                    try {
+                        if (!metaWindow || metaWindow.get_window_type?.() !== Meta.WindowType.NORMAL)
+                            return;
+                        const fr0 = metaWindow.get_frame_rect?.();
+                        if (!fr0 || fr0.width < 540 || fr0.height < 200)
+                            return;
+                        const sw0 = getSidebarWidth(metaWindow, fr0.width);
+                        if (sw0 <= 0)
+                            return;
+                        const wc = this.window_container;
+                        const clone = wc?.get_children?.().find(c => c instanceof Clutter.Clone);
+                        if (!wc || !clone)
+                            return;
+                        const ovWrap = new Clutter.Actor({
+                            name: 'mac-leftbar-overview-wrap',
+                            reactive: false,
+                        });
+                        const ovBg = new St.Widget({
+                            name: 'mac-leftbar-overview-blur',
+                            reactive: false,
+                        });
+                        const dark = isDarkTheme();
+                        const alpha = Math.max(0, Math.min(1, lbTint / 100.0)).toFixed(2);
+                        ovBg.set_style(dark
+                            ? `background-color: rgba(24, 24, 28, ${alpha});`
+                            : `background-color: rgba(245, 245, 248, ${alpha});`);
+                        const r = Math.max(1, Math.round(lbBlur * 0.7));
+                        const bEff = new Shell.BlurEffect({
+                            mode: Shell.BlurMode.BACKGROUND,
+                            radius: r,
+                            enabled: lbBlur > 0,
+                        });
+                        ovBg.add_effect(bEff);
+                        let ovCorner = null;
+                        loadCornerEffect().then(Clazz => {
+                            try {
+                                if (!Clazz || !ovBg.get_stage?.()) return;
+                                ovCorner = new Clazz({
+                                    radius: 16.0,
+                                    corners_top: true,
+                                    corners_bottom: true,
+                                    straight_corners: false,
+                                });
+                                const cSrc = getCornerShaderSource();
+                                if (cSrc && typeof ovCorner.set_shader_source === 'function')
+                                    ovCorner.set_shader_source(cSrc);
+                                ovBg.add_effect(ovCorner);
+                                syncOvBg();
+                            } catch (_) {}
+                        }).catch(() => {});
+                        ovWrap.add_child(ovBg);
+                        this.insert_child_below(ovWrap, wc);
+                        const syncOvBg = () => {
+                            try {
+                                const br = metaWindow.get_buffer_rect?.();
+                                const fr = metaWindow.get_frame_rect?.();
+                                if (!br || !fr || br.width <= 0 || br.height <= 0 || clone.width <= 0 || clone.height <= 0)
+                                    return;
+                                const sw = getSidebarWidth(metaWindow, fr.width);
+                                if (sw <= 0) {
+                                    ovWrap.visible = false;
+                                    return;
+                                }
+                                ovWrap.visible = true;
+                                ovBg.visible = true;
+                                const sx = clone.width / br.width;
+                                const sy = clone.height / br.height;
+                                const lx = wc.x + clone.x + (fr.x - br.x) * sx;
+                                const ly = wc.y + clone.y + (fr.y - br.y) * sy;
+                                const lw = Math.max(1, Math.round(sw * sx));
+                                const lh = Math.max(1, Math.round(fr.height * sy));
+                                ovBg.set_position(Math.round(lx), Math.round(ly));
+                                ovBg.set_size(lw, lh);
+                                ovBg.set_clip(0, 0, lw, lh);
+                                if (ovCorner) {
+                                    ovCorner.enabled = true;
+                                    ovCorner.radius = Math.max(4.0, 24.0 * sx);
+                                    ovCorner.width = lw;
+                                    ovCorner.height = lh;
+                                    ovCorner.clip = [0, 0, lw, lh];
+                                }
+                            } catch (_) {}
+                        };
+                        const s1 = clone.connect('notify::allocation', syncOvBg);
+                        const s2 = clone.connect('notify::position', syncOvBg);
+                        const s3 = clone.connect('notify::size', syncOvBg);
+                        const s4 = wc.connect('notify::allocation', syncOvBg);
+                        const s5 = this.connect('notify::allocation', syncOvBg);
+                        ovWrap.connect('destroy', () => {
+                            try { clone.disconnect(s1); } catch (_) {}
+                            try { clone.disconnect(s2); } catch (_) {}
+                            try { clone.disconnect(s3); } catch (_) {}
+                            try { wc.disconnect(s4); } catch (_) {}
+                            try { this.disconnect(s5); } catch (_) {}
+                        });
+                        syncOvBg();
+                        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                            if (ovWrap.get_stage()) syncOvBg();
+                            return GLib.SOURCE_REMOVE;
+                        });
+                    } catch (_) {}
+                };
+            }).catch(() => {});
+
             this._cornerCleanups.push(() => {
+                if (WPClass && WPClass.prototype._macOrigAddWindowLb) {
+                    WPClass.prototype._addWindow = WPClass.prototype._macOrigAddWindowLb;
+                }
                 try { global.window_manager.disconnect(lbMapId); } catch (_) {}
                 try { global.display.disconnect(lbRestackId); } catch (_) {}
                 try { global.workspace_manager.disconnect(lbWsId); } catch (_) {}

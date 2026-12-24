@@ -334,7 +334,10 @@ export default class DashAnimatorExtension extends Extension {
     }
     this._iconsDirty = false;
 
-    const dashChildren = this.dash._box.get_children();
+    const dashChildren = [
+      ...this.dash._box.get_children(),
+      ...(this.dash._macTrashStrip?.get_children?.() ?? []),
+    ];
 
 
     if (this.dash.showAppsButton && !this.dash.showAppsButton._dashAnimatorHooked) {
@@ -719,42 +722,50 @@ export default class DashAnimatorExtension extends Extension {
     };
 
     this.dash.handleDragOver = (source, actor, x, y, time) => {
+      let app = this._getDraggedApp(source);
+      let appId = app?.get_id?.() ?? this._draggedAppId;
+      const isExternal = this._isExternalDrag(source);
+      const isFromDash = this._isFromDash(source);
 
-      if (this._isPointerOverTrash()) {
+      if (!appId && isExternal && this._activeDndUris?.length > 0) {
+        const resolved = this._resolveAppIdFromUri(this._activeDndUris[0]);
+        if (resolved) {
+          appId = resolved;
+          app = Shell.AppSystem.get_default().lookup_app(appId);
+        }
+      } else if (!appId && isExternal && (!this._activeDndUris || this._activeDndUris.length === 0)) {
+        this._readDndUris().then(uris => {
+          this._activeDndUris = uris;
+        });
+      }
+
+      if (this._isPointerOverTrash() && !this._isPointerOverStacks()) {
         this._clearCustomPlaceholder(true);
-        const app = this._getDraggedApp(source);
+        try { globalThis._macDockStacksHover?.(0, 0, false); } catch (_) {}
         if (app && app.get_id && !app.isTrash) {
           return DND.DragMotionResult.MOVE_DROP;
         }
-        if (this._isExternalDrag(source)) {
-          return DND.DragMotionResult.MOVE_DROP;
+        if (isExternal) {
+          return DND.DragMotionResult.COPY_DROP;
         }
         return DND.DragMotionResult.NO_DROP;
+      }
+
+      if (!isFromDash && isExternal && !appId) {
+        this._clearCustomPlaceholder(true);
+        if (this.animator && this.animator._iconsContainer) {
+          this.animator._pauseForDrag();
+        }
+        if (this.dash?._cupertinoTrashUnpinPatched?.handleDragOver) {
+          return this.dash._cupertinoTrashUnpinPatched.handleDragOver.call(this.dash, source, actor, x, y, time);
+        }
+        return DND.DragMotionResult.COPY_DROP;
       }
 
 
       if (this.animator && this.animator._iconsContainer) {
         this.animator._pauseForDrag();
       }
-
-      let app = this._getDraggedApp(source);
-      let appId = app?.get_id?.() ?? this._draggedAppId;
-      const isExternal = this._isExternalDrag(source);
-
-      if (!appId && isExternal) {
-        if (this._activeDndUris?.length > 0) {
-          appId = this._resolveAppIdFromUri(this._activeDndUris[0]);
-          if (appId) {
-            app = Shell.AppSystem.get_default().lookup_app(appId);
-          }
-        } else {
-          this._readDndUris().then(uris => {
-            this._activeDndUris = uris;
-          });
-        }
-      }
-
-      const isFromDash = this._isFromDash(source);
 
 
       if (isFromDash) {
@@ -793,12 +804,12 @@ export default class DashAnimatorExtension extends Extension {
       const sampleHeight = visibleFavs[0]?.height || this.dash.iconSize;
       this._showCustomPlaceholder(targetPos, sampleWidth, sampleHeight);
 
-      return isFromDash ? DND.DragMotionResult.MOVE_DROP : DND.DragMotionResult.COPY_DROP;
+      return DND.DragMotionResult.MOVE_DROP;
     };
 
     this.dash.acceptDrop = (source, actor, x, y, time) => {
 
-      if (this._isPointerOverTrash()) {
+      if (this._isPointerOverTrash() && !this._isPointerOverStacks()) {
         const app = this._getDraggedApp(source);
         if (app && app.get_id && !app.isTrash) {
           const appId = app.get_id();
@@ -832,6 +843,17 @@ export default class DashAnimatorExtension extends Extension {
       }
 
       const isFromDash = this._isFromDash(source);
+
+      if (!isFromDash && isExternal && !appId) {
+        this._externalDropHandledAt = Date.now();
+        this._clearCustomPlaceholder(false);
+        this._cleanUpDragState();
+        if (this.dash?._cupertinoTrashUnpinPatched?.acceptDrop) {
+          return this.dash._cupertinoTrashUnpinPatched.acceptDrop.call(this.dash, source, actor, x, y, time);
+        }
+        return false;
+      }
+
       const targetPos = this._customPlaceholderPos >= 0 ? this._customPlaceholderPos : AppFavorites.getAppFavorites().getFavorites().length;
 
       this._clearCustomPlaceholder(false);
@@ -848,6 +870,7 @@ export default class DashAnimatorExtension extends Extension {
             appFavs.addFavoriteAtPos(appId, targetPos);
           }
         }
+        try { actor?.hide?.(); } catch (_) {}
         try {
           global.display.get_sound_player().play_from_theme('dialog-information', 'Drop', null);
         } catch (_) {}
@@ -880,10 +903,10 @@ export default class DashAnimatorExtension extends Extension {
       'drag-end', () => {
         const uris = this._activeDndUris || [];
         this._activeDndUris = [];
+        const recentlyHandled = (Date.now() - (this._externalDropHandledAt || 0)) < 600;
         if (uris.length === 0) return;
 
-
-        if (this._isPointerOverTrash()) {
+        if (!recentlyHandled && this._isPointerOverTrash() && !this._isPointerOverStacks()) {
           for (const uri of uris) {
             try {
               const f = Gio.File.new_for_uri(uri);
@@ -899,9 +922,11 @@ export default class DashAnimatorExtension extends Extension {
         }
 
 
-        if (this._isPointerOverDock(35)) {
+        if (!recentlyHandled && this._isPointerOverDock(35)) {
           const targetPos = this._customPlaceholderPos;
+          const [px, py] = global.get_pointer();
           this._cleanUpDragState();
+          const filePaths = [];
           for (const uri of uris) {
             const appId = this._resolveAppIdFromUri(uri);
             if (appId) {
@@ -920,7 +945,17 @@ export default class DashAnimatorExtension extends Extension {
                   global.display.get_sound_player().play_from_theme('dialog-information', 'Pin', null);
                 } catch (_) {}
               }
+            } else {
+              try {
+                const p = Gio.File.new_for_uri(uri).get_path();
+                if (p && GLib.file_test(p, GLib.FileTest.EXISTS)) {
+                  filePaths.push(p);
+                }
+              } catch (_) {}
             }
+          }
+          if (filePaths.length > 0 && typeof globalThis._macDockStacksPinDropped === 'function') {
+            globalThis._macDockStacksPinDropped(px, py, filePaths);
           }
         }
       },
@@ -1020,23 +1055,37 @@ export default class DashAnimatorExtension extends Extension {
     return source?.app ?? source?._delegate?.app ?? source?.child?._delegate?.app ?? null;
   }
 
+  _isPointerOverStacks() {
+    const strip = this.dash?._boxContainer?.get_children?.()?.find(c => c.name === 'kiwi-stacks-strip');
+    if (!strip || !strip.visible) return false;
+    const [pointerX, pointerY] = global.get_pointer();
+    const [sx, sy] = strip.get_transformed_position();
+    const [sw, sh] = strip.get_transformed_size();
+    return sw > 0 && sh > 0 &&
+      pointerX >= sx - 6 && pointerX <= sx + sw + 6 &&
+      pointerY >= sy - 16 && pointerY <= sy + sh + 16;
+  }
+
   _isPointerOverTrash() {
+    if (this._isPointerOverStacks()) return false;
     const trashActor = this._getTrashActor();
     if (!trashActor) return false;
 
     const [pointerX, pointerY] = global.get_pointer();
     const [trashX, trashY] = trashActor.get_transformed_position();
     const [trashWidth, trashHeight] = trashActor.get_transformed_size();
+    const inset = 4;
 
-    return pointerX >= trashX &&
-      pointerX <= trashX + trashWidth &&
-      pointerY >= trashY &&
-      pointerY <= trashY + trashHeight;
+    return pointerX >= trashX + inset &&
+      pointerX <= trashX + trashWidth - inset &&
+      pointerY >= trashY + inset &&
+      pointerY <= trashY + trashHeight - inset;
   }
 
   _getTrashActor() {
-    const children = this.dash?._box ? this.dash._box.get_children() : [];
-    return children.find(actor => actor.child?._delegate?.app?.isTrash) ?? null;
+    const boxChildren = this.dash?._box ? this.dash._box.get_children() : [];
+    const stripChildren = this.dash?._macTrashStrip ? this.dash._macTrashStrip.get_children() : [];
+    return [...boxChildren, ...stripChildren].find(actor => actor.child?._delegate?.app?.isTrash) ?? null;
   }
 
   _beginAnimation() {

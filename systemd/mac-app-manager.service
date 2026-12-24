@@ -7,6 +7,9 @@ Type=simple
 ExecStart=/usr/local/bin/mac-sync-applications daemon
 Restart=always
 RestartSec=3
+Nice=10
+IOSchedulingClass=idle
+Slice=background.slice
 
 [Install]
 WantedBy=default.target

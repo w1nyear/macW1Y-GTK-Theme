@@ -887,6 +887,11 @@ export const LiquidEffect = _registerLiquidEffect(class LiquidEffect extends Clu
 
     static MAX_GLASS_REGIONS = 16;
 
+    static clearShaderCache() {
+        _cachedGlassSources.clear();
+        LiquidEffect._sharedPipelineTemplates = new WeakMap();
+    }
+
     _init(params) {
         const extensionPath = params.extensionPath;
         const settings = params.settings;
@@ -1114,15 +1119,7 @@ export const LiquidEffect = _registerLiquidEffect(class LiquidEffect extends Clu
             this._downsampleSource = _cachedDownsampleSource;
             this._upsampleSource = _cachedUpsampleSource;
 
-            let shaderFile = 'glass.frag';
-            const optShaderPath = `${this._extensionPath}/shaders/LQ-OPTIMIZED.frag`;
-            const optMarkerUser = `${GLib.get_home_dir()}/.config/macW1Y/optimized-glass`;
-            const optMarkerSys = '/etc/macW1Y/optimized-glass';
-            if (GLib.file_test(optShaderPath, GLib.FileTest.EXISTS)) {
-                if (GLib.file_test(optMarkerUser, GLib.FileTest.EXISTS) || GLib.file_test(optMarkerSys, GLib.FileTest.EXISTS)) {
-                    shaderFile = 'LQ-OPTIMIZED.frag';
-                }
-            }
+            const shaderFile = 'glass.frag';
             const fullGlassPath = `${this._extensionPath}/shaders/${shaderFile}`;
             if (!_cachedGlassSources.has(fullGlassPath)) {
                 const src = this._loadShaderSourceSync(fullGlassPath);
@@ -1149,15 +1146,7 @@ export const LiquidEffect = _registerLiquidEffect(class LiquidEffect extends Clu
             this._upsampleSource = await this._readFileAsync(`${this._extensionPath}/shaders/upsample.frag`);
             _cachedDownsampleSource = this._downsampleSource;
             _cachedUpsampleSource = this._upsampleSource;
-            let shaderFile = 'glass.frag';
-            const optShaderPath = `${this._extensionPath}/shaders/LQ-OPTIMIZED.frag`;
-            const optMarkerUser = `${GLib.get_home_dir()}/.config/macW1Y/optimized-glass`;
-            const optMarkerSys = '/etc/macW1Y/optimized-glass';
-            if (GLib.file_test(optShaderPath, GLib.FileTest.EXISTS)) {
-                if (GLib.file_test(optMarkerUser, GLib.FileTest.EXISTS) || GLib.file_test(optMarkerSys, GLib.FileTest.EXISTS)) {
-                    shaderFile = 'LQ-OPTIMIZED.frag';
-                }
-            }
+            const shaderFile = 'glass.frag';
             const fullGlassPath = `${this._extensionPath}/shaders/${shaderFile}`;
             this._glassSource = await this._readFileAsync(fullGlassPath);
             _cachedGlassSources.set(fullGlassPath, this._glassSource);
@@ -1208,76 +1197,78 @@ export const LiquidEffect = _registerLiquidEffect(class LiquidEffect extends Clu
 
 
     _initPipelines(ctx) {
+        if (!LiquidEffect._sharedPipelineTemplates)
+            LiquidEffect._sharedPipelineTemplates = new WeakMap();
 
-        this._downsamplePipeline = Cogl.Pipeline.new(ctx);
-        this._configureSamplerLayer(this._downsamplePipeline, 0);
-        if (this._downsampleSource) {
-            const downSnippet = this._splitShader(this._downsampleSource);
-            const s = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations(downSnippet.decl), null);
-            s.set_replace(downSnippet.body);
-            this._downsamplePipeline.add_snippet(s);
+        let tpl = LiquidEffect._sharedPipelineTemplates.get(ctx);
+        if (!tpl) {
+            const down = Cogl.Pipeline.new(ctx);
+            this._configureSamplerLayer(down, 0);
+            if (this._downsampleSource) {
+                const downSnippet = this._splitShader(this._downsampleSource);
+                const s = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations(downSnippet.decl), null);
+                s.set_replace(downSnippet.body);
+                down.add_snippet(s);
+            }
+
+            const up = Cogl.Pipeline.new(ctx);
+            this._configureSamplerLayer(up, 0);
+            if (this._upsampleSource) {
+                const upSnippet = this._splitShader(this._upsampleSource);
+                const s = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations(upSnippet.decl), null);
+                s.set_replace(upSnippet.body);
+                up.add_snippet(s);
+            }
+
+            const pass = Cogl.Pipeline.new(ctx);
+            this._configureSamplerLayer(pass, 0);
+
+            const boxDown = Cogl.Pipeline.new(ctx);
+            this._configureSamplerLayer(boxDown, 0);
+            {
+                const boxSnip = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations('uniform vec2 inv_size;\n'), null);
+                boxSnip.set_replace('vec2 uv = cogl_tex_coord_in[0].st;\n' +
+                    'vec4 c  = texture2D(cogl_sampler0, uv + vec2( 1.0,  1.0) * inv_size);\n' +
+                    'c += texture2D(cogl_sampler0, uv + vec2( 1.0, -1.0) * inv_size);\n' +
+                    'c += texture2D(cogl_sampler0, uv + vec2(-1.0,  1.0) * inv_size);\n' +
+                    'c += texture2D(cogl_sampler0, uv + vec2(-1.0, -1.0) * inv_size);\n' +
+                    'cogl_color_out = c * 0.25;\n');
+                boxDown.add_snippet(boxSnip);
+            }
+
+            const comp = Cogl.Pipeline.new(ctx);
+            this._configureSamplerLayer(comp, 0);
+            comp.set_blend('RGBA = ADD(SRC_COLOR, DST_COLOR * (1 - SRC_COLOR[A]))');
+            if (this._glassSource) {
+                let { decl, body } = this._splitShader(this._glassSource);
+                decl = decl.replace(/uniform\s+sampler2D\s+cogl_sampler\d*\s*;[^\n]*/g, '');
+                body = body.replace(/\bcogl_sampler\b/g, 'cogl_sampler0');
+                const snippet = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations(decl), null);
+                snippet.set_replace(body);
+                comp.add_snippet(snippet);
+            }
+
+            if (this._downsampleSource && this._upsampleSource && this._glassSource) {
+                tpl = { down, up, pass, boxDown, comp };
+                LiquidEffect._sharedPipelineTemplates.set(ctx, tpl);
+            } else {
+                this._downsamplePipeline = down;
+                this._upsamplePipeline = up;
+                this._passthroughPipeline = pass;
+                this._boxDownPipeline = boxDown;
+                this._compositePipeline = comp;
+                this._appliedUniforms.clear();
+                this._appliedUniformArrays.clear();
+                this._applyPendingUniforms();
+                return;
+            }
         }
 
-        this._upsamplePipeline = Cogl.Pipeline.new(ctx);
-        this._configureSamplerLayer(this._upsamplePipeline, 0);
-        if (this._upsampleSource) {
-            const upSnippet = this._splitShader(this._upsampleSource);
-            const s = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations(upSnippet.decl), null);
-            s.set_replace(upSnippet.body);
-            this._upsamplePipeline.add_snippet(s);
-        }
-
-
-
-
-
-        this._passthroughPipeline = Cogl.Pipeline.new(ctx);
-        this._configureSamplerLayer(this._passthroughPipeline, 0);
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-        this._boxDownPipeline = Cogl.Pipeline.new(ctx);
-        this._configureSamplerLayer(this._boxDownPipeline, 0);
-        {
-            const boxSnip = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, uniformDeclarations('uniform vec2 inv_size;\n'), null);
-            boxSnip.set_replace('vec2 uv = cogl_tex_coord_in[0].st;\n' +
-                'vec4 c  = texture2D(cogl_sampler0, uv + vec2( 1.0,  1.0) * inv_size);\n' +
-                'c += texture2D(cogl_sampler0, uv + vec2( 1.0, -1.0) * inv_size);\n' +
-                'c += texture2D(cogl_sampler0, uv + vec2(-1.0,  1.0) * inv_size);\n' +
-                'c += texture2D(cogl_sampler0, uv + vec2(-1.0, -1.0) * inv_size);\n' +
-                'cogl_color_out = c * 0.25;\n');
-            this._boxDownPipeline.add_snippet(boxSnip);
-        }
-
-
-
-
-
-
-        this._compositePipeline = Cogl.Pipeline.new(ctx);
-        this._configureSamplerLayer(this._compositePipeline, 0);
-
-
-        this._compositePipeline.set_blend('RGBA = ADD(SRC_COLOR, DST_COLOR * (1 - SRC_COLOR[A]))');
-        this._loadCompositeShader();
-
-
-
+        this._downsamplePipeline = tpl.down.copy();
+        this._upsamplePipeline = tpl.up.copy();
+        this._passthroughPipeline = tpl.pass.copy();
+        this._boxDownPipeline = tpl.boxDown.copy();
+        this._compositePipeline = tpl.comp.copy();
 
         this._appliedUniforms.clear();
         this._appliedUniformArrays.clear();

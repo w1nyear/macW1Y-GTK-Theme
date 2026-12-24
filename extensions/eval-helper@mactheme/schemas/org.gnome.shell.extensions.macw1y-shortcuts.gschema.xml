@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.macw1y-shortcuts" path="/org/gnome/shell/extensions/macw1y-shortcuts/">
+    <key name="toggle-launchpad" type="as">
+      <default>['F4']</default>
+      <summary>Toggle Launchpad</summary>
+      <description>Global shortcut to open or close macW1Y Launchpad.</description>
+    </key>
+  </schema>
+</schemalist>

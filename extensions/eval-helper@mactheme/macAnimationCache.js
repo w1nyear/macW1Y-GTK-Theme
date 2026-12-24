@@ -8,8 +8,8 @@ import GObject from 'gi://GObject';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const CACHE_MAX_BYTES = 64 * 1024 * 1024;
-const IDLE_CLEANUP_TTL_MS = 60000;
+const CACHE_MAX_BYTES = 512 * 1024 * 1024;
+const IDLE_CLEANUP_TTL_MS = 0;
 
 class MacAnimationCacheEngine {
     constructor() {
@@ -278,21 +278,69 @@ class MacAnimationCacheEngine {
 
 
 
-    schedulePrewarm(delayMs = 1200) {
-        // UI prewarming used to construct hidden actors and glass effects
-        // outside the stage. That caused allocation assertions and consumed
-        // the compositor while the login reveal was still in progress.
-        // Animation resources are now created lazily on the first real open.
+    schedulePrewarm(delayMs = 1500) {
         if (this._prewarmTimerId) {
             GLib.source_remove(this._prewarmTimerId);
             this._prewarmTimerId = 0;
         }
-        this._prewarmInFlight = false;
-        this.setSchedulerState('IDLE');
+        if (this._prewarmInFlight)
+            return;
+        this.setSchedulerState('SCHEDULED');
+        const waitMs = Math.max(50, delayMs | 0);
+        this._prewarmTimerId = GLib.timeout_add(GLib.PRIORITY_LOW, waitMs, () => {
+            this._prewarmTimerId = 0;
+            if (this._prewarmBlockedByUserActivity()) {
+                this.schedulePrewarm(2000);
+                return GLib.SOURCE_REMOVE;
+            }
+            this._runStaggeredPrewarm();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _runStaggeredPrewarm() {
+        if (this._prewarmInFlight)
+            return;
+        this._prewarmInFlight = true;
+        this.setSchedulerState('PREWARMING');
+        const steps = [
+            () => this.prewarmSpotlight(),
+            () => this.prewarmControlCenter(),
+            () => this.prewarmNotificationCenter(),
+            () => this.prewarmModalDialog(),
+            () => this.prewarmOverview(),
+            () => this.prewarmQuickSettings(),
+            () => this.prewarmOSD(),
+            () => this.prewarmDock(),
+            () => this.prewarmWidgetGallery(),
+        ];
+        let idx = 0;
+        const nextStep = () => {
+            if (idx >= steps.length) {
+                this._prewarmInFlight = false;
+                this.setSchedulerState('READY');
+                return;
+            }
+            if (this._prewarmBlockedByUserActivity()) {
+                this._prewarmInFlight = false;
+                this.schedulePrewarm(2000);
+                return;
+            }
+            const fn = steps[idx++];
+            Promise.resolve(fn()).catch(() => {}).finally(() => {
+                GLib.timeout_add(GLib.PRIORITY_LOW, 180, () => {
+                    nextStep();
+                    return GLib.SOURCE_REMOVE;
+                });
+            });
+        };
+        nextStep();
     }
 
     _prewarmBlockedByUserActivity() {
         try {
+            if (Main.layoutManager?._startingUp)
+                return true;
             if (Main.overview?.visible)
                 return true;
             const menus = [
@@ -321,6 +369,7 @@ class MacAnimationCacheEngine {
                         if (kiwi?._tahoeCC?.ensurePrewarmed)
                             kiwi._tahoeCC.ensurePrewarmed();
                     }
+                    this.set('static:controlcenter', { ready: true }, 4096, 0);
                     this._prewarmed.add('controlcenter');
                 } catch (e) {
                     console.warn('[MacAnimationCache] prewarmControlCenter error:', e);
@@ -343,9 +392,34 @@ class MacAnimationCacheEngine {
                         if (kiwi?._tahoeNC?.ensurePrewarmed)
                             kiwi._tahoeNC.ensurePrewarmed();
                     }
+                    this.set('static:notificationcenter', { ready: true }, 4096, 0);
                     this._prewarmed.add('notificationcenter');
                 } catch (e) {
                     console.warn('[MacAnimationCache] prewarmNotificationCenter error:', e);
+                }
+                resolve();
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+    }
+
+    async prewarmModalDialog() {
+        if (this._prewarmed.has('modaldialog')) return;
+        return new Promise(resolve => {
+            GLib.idle_add(GLib.PRIORITY_LOW, () => {
+                try {
+                    if (typeof globalThis._macPrewarmModalDialog === 'function') {
+                        Promise.resolve(globalThis._macPrewarmModalDialog()).then(() => {
+                            this.set('static:modaldialog', { ready: true }, 4096, 0);
+                            this._prewarmed.add('modaldialog');
+                            resolve();
+                        }).catch(() => resolve());
+                        return GLib.SOURCE_REMOVE;
+                    }
+                    this.set('static:modaldialog', { ready: true }, 4096, 0);
+                    this._prewarmed.add('modaldialog');
+                } catch (e) {
+                    console.warn('[MacAnimationCache] prewarmModalDialog error:', e);
                 }
                 resolve();
                 return GLib.SOURCE_REMOVE;
@@ -370,7 +444,7 @@ class MacAnimationCacheEngine {
                     if (typeof globalThis._macEnsurePersistentDingClones === 'function') {
                         globalThis._macEnsurePersistentDingClones();
                     }
-
+                    this.set('static:overview', { ready: true }, 4096, 0);
                     this._prewarmed.add('overview');
                 } catch (e) {
                     console.warn('[MacAnimationCache] prewarmOverview error:', e);
@@ -386,7 +460,14 @@ class MacAnimationCacheEngine {
         return new Promise(resolve => {
             GLib.idle_add(GLib.PRIORITY_LOW, () => {
                 try {
-
+                    if (typeof globalThis._macPrewarmSpotlight === 'function') {
+                        Promise.resolve(globalThis._macPrewarmSpotlight()).then(() => {
+                            this.set('static:spotlight', { ready: true }, 4096, 0);
+                            this._prewarmed.add('spotlight');
+                            resolve();
+                        }).catch(() => resolve());
+                        return GLib.SOURCE_REMOVE;
+                    }
                     if (typeof globalThis.ensureSearchDialog === 'function') {
                         const dlg = globalThis.ensureSearchDialog();
                         if (dlg && typeof dlg._initGlass === 'function' && !dlg._glass) {
@@ -395,6 +476,7 @@ class MacAnimationCacheEngine {
                     } else if (typeof globalThis._macSpotlightGlobalInstance?._initGlass === 'function') {
                         globalThis._macSpotlightGlobalInstance._initGlass().catch(() => {});
                     }
+                    this.set('static:spotlight', { ready: true }, 4096, 0);
                     this._prewarmed.add('spotlight');
                 } catch (e) {
                     console.warn('[MacAnimationCache] prewarmSpotlight error:', e);
@@ -415,6 +497,7 @@ class MacAnimationCacheEngine {
                     if (kiwi?._quickSettings) {
                         kiwi._quickSettings._ensurePrewarmed?.();
                     }
+                    this.set('static:quicksettings', { ready: true }, 4096, 0);
                     this._prewarmed.add('quicksettings');
                 } catch (e) {
                     console.warn('[MacAnimationCache] prewarmQuickSettings error:', e);
@@ -434,6 +517,7 @@ class MacAnimationCacheEngine {
                     if (kiwi?._osd) {
                         kiwi._osd._ensurePrewarmed?.();
                     }
+                    this.set('static:osd', { ready: true }, 4096, 0);
                     this._prewarmed.add('osd');
                 } catch (e) {
                     console.warn('[MacAnimationCache] prewarmOSD error:', e);
@@ -454,9 +538,27 @@ class MacAnimationCacheEngine {
                     if (d2d?._dock) {
                         d2d._dock._ensurePrewarmed?.();
                     }
+                    this.set('static:dock', { ready: true }, 4096, 0);
                     this._prewarmed.add('dock');
                 } catch (e) {
                     console.warn('[MacAnimationCache] prewarmDock error:', e);
+                }
+                resolve();
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+    }
+
+    async prewarmWidgetGallery() {
+        if (this._prewarmed.has('widgetgallery')) return;
+        return new Promise(resolve => {
+            GLib.idle_add(GLib.PRIORITY_LOW, () => {
+                try {
+                    globalThis.__macWidgetGallery?.prewarm?.();
+                    this.set('static:widgetgallery', { ready: true }, 4096, 0);
+                    this._prewarmed.add('widgetgallery');
+                } catch (e) {
+                    console.warn('[MacAnimationCache] prewarmWidgetGallery error:', e);
                 }
                 resolve();
                 return GLib.SOURCE_REMOVE;
@@ -564,10 +666,10 @@ class MacAnimationCacheEngine {
             this.remove(key);
         }
 
-        this._prewarmed.clear();
-
-
-        this.schedulePrewarm(900);
+        if (reason !== 'workareas-changed') {
+            this._prewarmed.clear();
+            this.schedulePrewarm(900);
+        }
     }
 
 

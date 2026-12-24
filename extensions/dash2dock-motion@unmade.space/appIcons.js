@@ -1410,6 +1410,16 @@ const DockAppIconMenu = class DockAppIconMenu extends PopupMenu.PopupMenu {
             if (!source.mapped)
                 this.close();
         });
+        this._signalsHandler.add(this, 'open-state-changed', (_m, isOpen) => {
+            if (isOpen) {
+                globalThis._activeDockAppMenu = this;
+                this._installOutsideCapture();
+            } else {
+                if (globalThis._activeDockAppMenu === this)
+                    globalThis._activeDockAppMenu = null;
+                this._removeOutsideCapture();
+            }
+        });
         source.connect('destroy', () => this.destroy());
 
         Main.uiGroup.add_child(this.actor);
@@ -1439,7 +1449,56 @@ const DockAppIconMenu = class DockAppIconMenu extends PopupMenu.PopupMenu {
         }
     }
 
+    _installOutsideCapture() {
+        this._removeOutsideCapture();
+        this._outsideCaptureId = global.stage.connect('captured-event', (_st, ev) => {
+            if (!this.isOpen)
+                return Clutter.EVENT_PROPAGATE;
+            const et = ev.type();
+            if (et === Clutter.EventType.KEY_PRESS) {
+                const sym = ev.get_key_symbol();
+                if (sym === Clutter.KEY_Escape) {
+                    this.close();
+                    return Clutter.EVENT_STOP;
+                }
+                if (sym === Clutter.KEY_Print || sym === Clutter.KEY_Sys_Req) {
+                    this.close();
+                    return Clutter.EVENT_PROPAGATE;
+                }
+            }
+            if (et === Clutter.EventType.BUTTON_PRESS) {
+                const target = global.stage.get_event_actor(ev);
+                if (target && (this.actor === target || this.actor.contains(target)))
+                    return Clutter.EVENT_PROPAGATE;
+                if (this._openedSubMenu?.actor && target &&
+                    (this._openedSubMenu.actor === target || this._openedSubMenu.actor.contains(target)))
+                    return Clutter.EVENT_PROPAGATE;
+                this.close();
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
+    }
+
+    _removeOutsideCapture() {
+        if (this._outsideCaptureId) {
+            try { global.stage.disconnect(this._outsideCaptureId); } catch (_) {}
+            this._outsideCaptureId = 0;
+        }
+    }
+
+    _syncPositionToSource() {
+        if (!this.isOpen || !this.sourceActor || !this.sourceActor.get_stage())
+            return;
+        try {
+            this._boxPointer?.setPosition?.(this.sourceActor, 0.5);
+        } catch (_) {}
+    }
+
     destroy() {
+        if (globalThis._activeDockAppMenu === this)
+            globalThis._activeDockAppMenu = null;
+        this._removeOutsideCapture();
         super.destroy();
         delete this.sourceActor;
         delete this._signalsHandler;

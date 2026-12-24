@@ -204,7 +204,12 @@ export const BackdropGlass = _registerBackdropGlass(class BackdropGlass extends 
             'destroy', 'active-workspace-changed', 'showing-desktop-changed',
         ]);
         this._wakeUnsub = (damagedActor, reason) => {
-            if (this._cleanedUp || !this.visible) return;
+            try {
+                if (this._cleanedUp || this.is_finalized?.() || !this.get_stage?.() || !this.visible)
+                    return;
+            } catch (_) {
+                return;
+            }
             if (SCENE_REASONS.has(reason)) {
                 this._structureDirty = true;
                 glassForceRefresh?.(this, 250);

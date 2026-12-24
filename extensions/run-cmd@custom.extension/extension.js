@@ -37,15 +37,6 @@ const FALLBACK_DARK = GLib.get_home_dir() + '/controlcenter-dark.png';
 
 
 function themedIconPath() {
-    const isDarkInk = (getTopbarInk() === 'dark');
-    try {
-        if (isDarkInk) {
-            if (GLib.file_test(SYSTEM_DARK_PATH, GLib.FileTest.EXISTS))
-                return SYSTEM_DARK_PATH;
-            if (GLib.file_test(FALLBACK_DARK, GLib.FileTest.EXISTS))
-                return FALLBACK_DARK;
-        }
-    } catch (_) {}
     if (GLib.file_test(SYSTEM_LIGHT_PATH, GLib.FileTest.EXISTS))
         return SYSTEM_LIGHT_PATH;
     return FALLBACK_LIGHT;

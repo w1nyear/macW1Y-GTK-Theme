@@ -348,9 +348,29 @@ class TahoeApps {
             this._destroyCached();
             this._build();
         });
+
+        this._prewarmId = GLib.timeout_add(GLib.PRIORITY_LOW, 1500, () => {
+            this._prewarmId = 0;
+            try {
+                if (!this._isOpen && !this._cached && !this._overlay) {
+                    this._build();
+                    if (this._isOpen) {
+                        this._isOpen = false;
+                        this._cached = true;
+                        this._overlay?.hide();
+                        if (this._bgActor) this._bgActor.hide();
+                    }
+                }
+            } catch (_) {}
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     disable() {
+        if (this._prewarmId) {
+            try { GLib.source_remove(this._prewarmId); } catch (_) {}
+            this._prewarmId = 0;
+        }
         this._cancelPendingOpen();
         this._close();
         this._destroyCached();

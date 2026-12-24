@@ -2757,26 +2757,12 @@ static void draw_repo_glass_element(cairo_t *cr, cairo_surface_t *bg, int width,
                                     double gx, double gy, double gw, double gh, double gr, int shape) {
     if (!bg) return;
 
-
     double shadow_val = (double)state.liquid_shadow / 100.0;
-    if (shadow_val > 0.02) {
-        for (int i = 4; i >= 1; i--) {
-            double expand = i * 2.5;
-            double alpha = (shadow_val * 0.14) / i;
-            draw_shape_path(cr, gx - expand, gy - 3.5 - expand / 2.0, gw + expand * 2.0, gh + expand * 2.0, gr + expand, shape);
-            cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, alpha);
-            cairo_fill(cr);
-        }
-    }
-
-    cairo_save(cr);
-    draw_shape_path(cr, gx, gy, gw, gh, gr, shape);
-    cairo_clip(cr);
-
-    int igx = (int)round(gx);
-    int igy = (int)round(gy);
-    int igw = (int)round(gw);
-    int igh = (int)round(gh);
+    double pad = 6.0;
+    int igx = (int)floor(gx - pad);
+    int igy = (int)floor(gy - pad);
+    int igw = (int)ceil(gw + pad * 2.0);
+    int igh = (int)ceil(gh + pad * 2.0);
 
     cairo_surface_flush(bg);
     unsigned char *src_pixels = cairo_image_surface_get_data(bg);
@@ -2796,35 +2782,29 @@ static void draw_repo_glass_element(cairo_t *cr, cairo_surface_t *bg, int width,
     double ior = 1.0 + ((double)state.liquid_refraction / 100.0) * 1.40;
     double eta = 1.0 / fmax(ior, 1.001);
 
-
     double disp_scale = ((double)state.liquid_refraction / 60.0) * 18.0;
     double chroma_str = ((double)state.liquid_chroma / 30.0) * 2.0;
     double tint_strength = ((double)state.liquid_tint / 100.0);
     double rim_intensity = ((double)state.liquid_rim / 50.0) * 0.60;
-    double rim_width = 4.5;
-    double rim_power = 4.0;
-    double rim_directional_power = 2.7;
-    double rim_light_color_intensity = 1.4;
-    double sheen_intensity = 0.30;
-    double spec_intensity = 0.0; /* Specular disabled */
-    double shininess = 32.0;
-    double ao_intensity = 0.30;
-    double ao_radius = 8.0;
-
-    double light_angle_rad = 1.5707963267948966;
-    double lx_dir = cos(light_angle_rad);
-    double ly_dir = sin(light_angle_rad);
-    double lz_dir = 0.38;
-    double l_len = sqrt(lx_dir * lx_dir + ly_dir * ly_dir + lz_dir * lz_dir);
-    lx_dir /= l_len; ly_dir /= l_len; lz_dir /= l_len;
+    double rim_clamp = fmin(fmax(rim_intensity * 1.15, 0.72), 0.96);
 
     for (int ly = 0; ly < igh; ly++) {
         uint32_t *dst_row = (uint32_t *)(dst_pixels + ly * dst_stride);
-        double py = ly - by + 0.5;
+        double py = (igy + ly) - (gy + by) + 0.5;
         for (int lx = 0; lx < igw; lx++) {
-            double px = lx - bx + 0.5;
+            double px = (igx + lx) - (gx + bx) + 0.5;
             double d = glsl_sdShape(px, py, bx, by, gr, shape);
-            if (d > 0.8) {
+
+            double grad_x, grad_y;
+            glsl_heightGradient(px, py, bx, by, gr, max_z, edge_smoothing, profile_n, 0.5, shape, &grad_x, &grad_y);
+            double nx, ny, nz;
+            glsl_getNormal(grad_x, grad_y, &nx, &ny, &nz);
+
+            double edge_dir_len = sqrt(nx * nx + ny * ny);
+            double edx = (edge_dir_len > 1e-5) ? (nx / edge_dir_len) : 0.0;
+            double edy = (edge_dir_len > 1e-5) ? (ny / edge_dir_len) : 0.0;
+
+            if (d > 5.0) {
                 dst_row[lx] = 0;
                 continue;
             }
@@ -2832,12 +2812,22 @@ static void draw_repo_glass_element(cairo_t *cr, cairo_surface_t *bg, int width,
             double outsideTransition = glsl_smoothstep(-edgeFeather, edgeFeather, d);
             double insideMask = 1.0 - outsideTransition;
 
+            double shadow_alpha = 0.0;
+            if (d > 0.0 && shadow_val > 0.01) {
+                double sideMaskOut = glsl_smoothstep(0.68, 0.96, fabs(edx));
+                double sh = exp(-d * 1.15) * (1.0 - glsl_smoothstep(0.0, 5.0, d)) * sideMaskOut;
+                shadow_alpha = CLAMP(sh * shadow_val * 0.72, 0.0, 1.0);
+            }
 
-            double grad_x, grad_y;
-            glsl_heightGradient(px, py, bx, by, gr, max_z, edge_smoothing, profile_n, 0.5, shape, &grad_x, &grad_y);
-            double nx, ny, nz;
-            glsl_getNormal(grad_x, grad_y, &nx, &ny, &nz);
-
+            if (insideMask <= 0.001) {
+                if (shadow_alpha > 0.001) {
+                    uint8_t sa = (uint8_t)CLAMP(shadow_alpha * 255.0, 0, 255);
+                    dst_row[lx] = (sa << 24);
+                } else {
+                    dst_row[lx] = 0;
+                }
+                continue;
+            }
 
             double dot_NI = -nz;
             double k = 1.0 - eta * eta * (1.0 - dot_NI * dot_NI);
@@ -2855,7 +2845,7 @@ static void draw_repo_glass_element(cairo_t *cr, cairo_surface_t *bg, int width,
                     disp_x = (disp_x / disp_len) * 35.0;
                     disp_y = (disp_y / disp_len) * 35.0;
                 }
-                double edgeDampen = glsl_smoothstep(0.0, edgeFeather * 3.0, -d);
+                double edgeDampen = glsl_smoothstep(0.0, edgeFeather * 2.5, -d);
                 disp_x *= edgeDampen;
                 disp_y *= edgeDampen;
             }
@@ -2864,8 +2854,8 @@ static void draw_repo_glass_element(cairo_t *cr, cairo_surface_t *bg, int width,
             double chroma_dx = (disp_len > 1e-5) ? (disp_x / disp_len) * chroma_str : 0.0;
             double chroma_dy = (disp_len > 1e-5) ? (disp_y / disp_len) * chroma_str : 0.0;
 
-            double sx = gx + lx + disp_x;
-            double sy = gy + ly + disp_y;
+            double sx = igx + lx + disp_x;
+            double sy = igy + ly + disp_y;
 
             double cr_r, cr_g, cr_b;
             sample_bilinear(src_pixels, src_stride, width, height, sx, sy, &cr_r, &cr_g, &cr_b);
@@ -2877,50 +2867,26 @@ static void draw_repo_glass_element(cairo_t *cr, cairo_surface_t *bg, int width,
                 cr_b = b_val;
             }
 
-
             double tint_r = 41.0, tint_g = 41.0, tint_b = 46.0;
             double base_r = cr_r * (1.0 - tint_strength) + tint_r * tint_strength;
             double base_g = cr_g * (1.0 - tint_strength) + tint_g * tint_strength;
             double base_b = cr_b * (1.0 - tint_strength) + tint_b * tint_strength;
 
+            /* Crisp top/bottom white rim fading inward & at corner ends (matches glass.frag) */
+            double topBottomMask = glsl_smoothstep(0.18, 0.86, fabs(edy));
+            double tIn = CLAMP(-d / 2.6, 0.0, 1.0);
+            double inwardBorder = pow(1.0 - tIn, 1.8);
+            double whiteRim = topBottomMask * inwardBorder * rim_clamp * 255.0;
 
-            double aoMask = 1.0 - glsl_smoothstep(0.0, fmax(ao_radius, 0.001), -d);
-            double aoFactor = 1.0 - aoMask * ao_intensity;
-            base_r *= aoFactor;
-            base_g *= aoFactor;
-            base_b *= aoFactor;
+            double lit_r = base_r + whiteRim - (base_r * whiteRim / 255.0);
+            double lit_g = base_g + whiteRim - (base_g * whiteRim / 255.0);
+            double lit_b = base_b + whiteRim - (base_b * whiteRim / 255.0);
 
-
-            double safeRimWidth = fmax(rim_width, 0.001);
-            double edgeBand = (1.0 - glsl_smoothstep(0.0, safeRimWidth, fabs(d))) * (rim_width >= 0.0005 ? 1.0 : 0.0);
-            double rimDot = 1.0 - fmax(nz, 0.0);
-            double rimFresnel = pow(fmax(rimDot, 0.0), rim_power);
-            double dotNL = nx * lx_dir + ny * ly_dir + nz * lz_dir;
-            double lightMask = pow(fabs(dotNL), rim_directional_power);
-            double rimShape = (pow(edgeBand, 0.85) * 0.45 + rimFresnel * 0.55) * edgeBand;
-            double finalRimLight = rimShape * lightMask * rim_intensity * rim_light_color_intensity * 255.0;
-
-
-            double r_dir_z = 2.0 * dotNL * nz - lz_dir;
-            double specDot = fmax(r_dir_z, 0.0);
-            double specLight = pow(specDot, shininess) * spec_intensity * 255.0;
-            double specMask = (0.25 * (1.0 - insideMask) + insideMask) * CLAMP(edgeBand + insideMask * 0.65, 0.0, 1.0);
-            specLight *= specMask;
-
-
-            double sheenFacing = fmax(dotNL, 0.0);
-            double surfaceSheen = pow(sheenFacing, 1.65) * (1.0 * (1.0 - edgeBand) + 0.55 * edgeBand);
-            double sheenLight = surfaceSheen * sheen_intensity * 255.0;
-
-            double added = specLight + finalRimLight + sheenLight;
-            double lit_r = base_r + added - (base_r * added / 255.0);
-            double lit_g = base_g + added - (base_g * added / 255.0);
-            double lit_b = base_b + added - (base_b * added / 255.0);
-
-            uint8_t out_a = (uint8_t)CLAMP(insideMask * 255.0, 0, 255);
-            uint8_t out_r = (uint8_t)CLAMP(lit_r, 0, 255);
-            uint8_t out_g = (uint8_t)CLAMP(lit_g, 0, 255);
-            uint8_t out_b = (uint8_t)CLAMP(lit_b, 0, 255);
+            double final_a = CLAMP(insideMask + shadow_alpha * (1.0 - insideMask), 0.0, 1.0);
+            uint8_t out_a = (uint8_t)CLAMP(final_a * 255.0, 0, 255);
+            uint8_t out_r = (uint8_t)CLAMP(lit_r * insideMask, 0, 255);
+            uint8_t out_g = (uint8_t)CLAMP(lit_g * insideMask, 0, 255);
+            uint8_t out_b = (uint8_t)CLAMP(lit_b * insideMask, 0, 255);
 
             dst_row[lx] = (out_a << 24) | (out_r << 16) | (out_g << 8) | out_b;
         }
@@ -2931,13 +2897,14 @@ static void draw_repo_glass_element(cairo_t *cr, cairo_surface_t *bg, int width,
     cairo_paint(cr);
     cairo_surface_destroy(glass_surf);
 
-
+    cairo_save(cr);
+    draw_shape_path(cr, gx, gy, gw, gh, gr, shape);
+    cairo_clip(cr);
     cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.65);
     for (int d = -1; d <= 1; d++) {
         cairo_arc(cr, gx + gw / 2.0 + d * 9.0, gy + gh / 2.0, 2.2, 0, 2 * G_PI);
         cairo_fill(cr);
     }
-
     cairo_restore(cr);
 }
 
@@ -4247,8 +4214,7 @@ static void liquid_preview_draw_func(GtkDrawingArea *area, cairo_t *cr, int widt
     };
     int shape_idx = CLAMP(state.liquid_shape, 0, 2);
     char badge_text[128];
-    g_snprintf(badge_text, sizeof(badge_text), "%s • %s",
-               g_liquid_use_optimized ? "Liquid Glass" : mac_tr("bench_original_glass", "Оригінальне скло"),
+    g_snprintf(badge_text, sizeof(badge_text), "Liquid Glass • %s",
                shape_names[shape_idx]);
 
     cairo_select_font_face(cr, "default", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
@@ -4272,23 +4238,18 @@ static void liquid_preview_draw_func(GtkDrawingArea *area, cairo_t *cr, int widt
     cairo_show_text(cr, badge_text);
 
     char fps_badge[96];
-    const char *orig_str = mac_tr("original", "Оригінал");
     const char *pause_str = mac_tr("pause", "Пауза");
     const char *elem_str = mac_tr("elements_short", "ел.");
-    const char *opt_name = "Liquid Glass";
     if (g_liquid_target_fps <= 0) {
-        g_snprintf(fps_badge, sizeof(fps_badge), "0.0 FPS (%s) • %s",
-                   pause_str,
-                   g_liquid_use_optimized ? opt_name : orig_str);
+        g_snprintf(fps_badge, sizeof(fps_badge), "0.0 FPS (%s) • Liquid Glass",
+                   pause_str);
     } else {
         if (g_liquid_element_count > 1) {
-            g_snprintf(fps_badge, sizeof(fps_badge), "%.1f FPS (%d %s) • %s",
-                       g_liquid_measured_fps, g_liquid_element_count, elem_str,
-                       g_liquid_use_optimized ? opt_name : orig_str);
+            g_snprintf(fps_badge, sizeof(fps_badge), "%.1f FPS (%d %s) • Liquid Glass",
+                       g_liquid_measured_fps, g_liquid_element_count, elem_str);
         } else {
-            g_snprintf(fps_badge, sizeof(fps_badge), "%.1f FPS • %s",
-                       g_liquid_measured_fps,
-                       g_liquid_use_optimized ? opt_name : orig_str);
+            g_snprintf(fps_badge, sizeof(fps_badge), "%.1f FPS • Liquid Glass",
+                       g_liquid_measured_fps);
         }
     }
 

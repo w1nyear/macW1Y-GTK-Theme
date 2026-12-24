@@ -5,9 +5,12 @@ After=graphical-session.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/python3 %h/.local/bin/mac-monitor-persist watch
+ExecStart=%h/.local/bin/mac-monitor-persist watch
 Restart=on-failure
 RestartSec=3
+Nice=10
+IOSchedulingClass=idle
+Slice=background.slice
 
 [Install]
 WantedBy=graphical-session.target

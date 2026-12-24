@@ -44,9 +44,9 @@ function getSystemAccentColor() {
     try {
         const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
         const name = settings.get_string('accent-color');
-        return ACCENT_COLOR_MAP[name] || '#ff6a00';
+        return ACCENT_COLOR_MAP[name] || ACCENT_COLOR_MAP['blue'];
     } catch (_e) {
-        return '#ff6a00';
+        return ACCENT_COLOR_MAP['blue'];
     }
 }
 
@@ -90,6 +90,13 @@ function _applyCCStylingToActiveStacks() {
                     queueGlassRedraw(s.bgActor);
                 }
             }
+        }
+        if (_submenuGlassStack && _submenuGlassStack.effect) {
+            _submenuGlassStack.effect.setBlurRadius?.(_ccStyling.blur);
+            _submenuGlassStack.effect.setTintColor?.(0.0, 0.0, 0.0);
+            _submenuGlassStack.effect.setTintStrength?.(_ccStyling.tint / 100.0);
+            _submenuGlassStack.effect.queue_repaint?.();
+            queueGlassRedraw(_submenuGlassStack.liquidBox, _submenuGlassStack.bgActor);
         }
     } catch (_) {}
 }
@@ -176,7 +183,7 @@ let _cachedSharedMod = null;
 async function _getSharedMenusMod() {
     if (_cachedSharedMod)
         return _cachedSharedMod;
-    _cachedSharedMod = await import(resolveExtUri('blur-my-shell@aunetx', 'components/mac_menus_shared_v5.js'));
+    _cachedSharedMod = await import(`${resolveExtUri('blur-my-shell@aunetx', 'components/mac_menus_shared_v5.js')}?v=${Date.now()}`);
     return _cachedSharedMod;
 }
 
@@ -244,7 +251,7 @@ const GLASS_GROUPS = [
     {name: 'pill', radius: 40},
     {name: 'disc', radius: 31},
     {name: 'card', radius: 22},
-    {name: 'music', radius: 22},
+    {name: 'music', radius: 30},
     {name: 'priv', radius: 18},
 
     {name: 'edit', radius: 15},
@@ -405,20 +412,228 @@ let _editMode = false;
 let _editMod = null;
 let _activeSubmenu = null;
 
+function _syncSubmenuStack(subStack, monitor, x, y, w, h, radius) {
+    if (!subStack || !monitor)
+        return;
+    try {
+        subStack.bgActor.set_position(monitor.x, monitor.y);
+        subStack.bgActor.set_size(monitor.width, monitor.height);
+        if (subStack.liquidBox) {
+            subStack.liquidBox.set_position(0, 0);
+            subStack.liquidBox.set_size(monitor.width, monitor.height);
+        }
+        subStack.effect?.setResolution?.(monitor.width, monitor.height);
+        ensureGlassAllocated?.(subStack.bgActor);
+        if (!subStack.bgActor.visible)
+            subStack.bgActor.show();
+        if (subStack.mirror) {
+            subStack.mirror.set_position(-monitor.x, -monitor.y);
+            subStack.mirror.set_size(global.stage.width, global.stage.height);
+        }
+        if (subStack.widgetClone) {
+            subStack.widgetClone.set_position(-monitor.x, -monitor.y);
+            subStack.widgetClone.set_size(global.stage.width, global.stage.height);
+        }
+        subStack.wcm?.setOffset?.(-monitor.x, -monitor.y);
+        if (!subStack._clonesBuilt) {
+            subStack._clonesBuilt = true;
+            try { subStack.wcm?.rebuildClones?.(); } catch (_) {}
+        }
+        subStack.wcm?.sync?.();
+
+        const mx = GLASS_EXPAND + SHADER_PADDING;
+        const rx = (x - monitor.x) - mx;
+        const ry = (y - monitor.y) - mx;
+        const rw = w + mx * 2;
+        const rh = h + mx * 2;
+        setClipIfChanged(
+            subStack.bgActor,
+            rx - CLIP_PADDING,
+            ry - CLIP_PADDING,
+            rw + CLIP_PADDING * 2,
+            rh + CLIP_PADDING * 2
+        );
+
+        if (!_ccStylingLoaded) _loadCCStyling();
+        _ensureCCStylingMonitor();
+        const effBlur = _ccStyling.blur;
+        const effTint = _ccStyling.tint / 100.0;
+        const surf = _surf();
+        subStack.effect.setSurfaceLightEnabled?.(true);
+        subStack.effect.setCornerRadius(radius);
+        subStack.effect.setBlurRadius(effBlur);
+        subStack.effect.setTintColor(0.0, 0.0, 0.0);
+        subStack.effect.setTintStrength(effTint);
+        subStack.effect.setBrightness?.(1.03);
+        subStack.effect.setContrast?.(1.02);
+        subStack.effect.setSaturation?.(1.04);
+        subStack.effect.setGlassRegions([{
+            x: rx,
+            y: ry,
+            w: rw,
+            h: rh,
+            tintR: surf.c[0],
+            tintG: surf.c[1],
+            tintB: surf.c[2],
+            baseStrength: surf.a,
+        }]);
+        syncGlassCaptureClip({
+            cloneContainer: subStack.cloneContainer,
+            effect: subStack.effect,
+            originX: monitor.x,
+            originY: monitor.y,
+            uiSampler: subStack.uiSampler,
+            windowCloneManager: subStack.wcm,
+        });
+        subStack.uiSampler?.refresh?.();
+        subStack.effect.markBackdropDirty?.();
+        queueGlassRedraw(subStack.liquidBox, subStack.bgActor);
+    } catch (e) {
+        console.warn(`[tahoe-cc] _syncSubmenuStack error: ${e}`);
+    }
+}
+
+function _syncSubmenuBackdrop(subBd, monitor, x, y, w, h, radius) {
+    if (!subBd || !monitor)
+        return;
+    try {
+        subBd.bgActor.set_position(monitor.x, monitor.y);
+        subBd.bgActor.set_size(monitor.width, monitor.height);
+        if (subBd.liquidBox) {
+            subBd.liquidBox.set_position(0, 0);
+            subBd.liquidBox.set_size(monitor.width, monitor.height);
+        }
+        subBd.effect?.setResolution?.(monitor.width, monitor.height);
+        ensureGlassAllocated?.(subBd.bgActor);
+        if (!subBd.bgActor.visible)
+            subBd.bgActor.show();
+        if (subBd.mirror) {
+            subBd.mirror.set_position(-monitor.x, -monitor.y);
+            subBd.mirror.set_size(global.stage.width, global.stage.height);
+        }
+        if (subBd.widgetClone) {
+            subBd.widgetClone.set_position(-monitor.x, -monitor.y);
+            subBd.widgetClone.set_size(global.stage.width, global.stage.height);
+        }
+        subBd.wcm?.setOffset?.(-monitor.x, -monitor.y);
+        if (!subBd._clonesBuilt) {
+            subBd._clonesBuilt = true;
+            try { subBd.wcm?.rebuildClones?.(); } catch (_) {}
+        }
+        subBd.wcm?.sync?.();
+
+        const mx = BACKDROP_REGION;
+        const my = BACKDROP_REGION_Y;
+        let rx = (x - monitor.x) - mx;
+        let ry = (y - monitor.y) - my;
+        let rw = w + mx * 2;
+        let rh = h + my * 2;
+        let topEdge = 0;
+        try {
+            topEdge = Math.round(Main.layoutManager.panelBox?.height ?? 34) + 4;
+        } catch (_) {
+            topEdge = 38;
+        }
+        if (ry < topEdge) {
+            const cut = topEdge - ry;
+            ry = topEdge;
+            rh = Math.max(1, rh - cut);
+        }
+        setClipIfChanged(
+            subBd.bgActor,
+            rx - CLIP_PADDING,
+            ry - CLIP_PADDING,
+            rw + CLIP_PADDING * 2,
+            rh + CLIP_PADDING * 2
+        );
+        if (!subBd._groupUniformsInit) {
+            subBd._groupUniformsInit = true;
+            try {
+                subBd.effect._setFloat('edge_smoothing', BACKDROP_PAD);
+                subBd.effect._setFloat('displacement_scale', 0);
+                subBd.effect._setFloat('surface_light_enabled', 0.0);
+            } catch (_) {}
+        }
+        subBd.effect.setCornerRadius(radius);
+        subBd.effect.setBlurRadius(24.0);
+        subBd.effect.setTintColor(0, 0, 0);
+        subBd.effect.setTintStrength(0);
+        subBd.effect.setGlassRegions([{
+            x: rx,
+            y: ry,
+            w: rw,
+            h: rh,
+            tintR: 0,
+            tintG: 0,
+            tintB: 0,
+            baseStrength: 0,
+        }]);
+        syncGlassCaptureClip({
+            cloneContainer: subBd.cloneContainer,
+            effect: subBd.effect,
+            originX: monitor.x,
+            originY: monitor.y,
+            uiSampler: subBd.uiSampler,
+            windowCloneManager: subBd.wcm,
+        });
+        subBd.uiSampler?.refresh?.();
+        subBd.effect.markBackdropDirty?.();
+        queueGlassRedraw(subBd.liquidBox, subBd.bgActor);
+    } catch (_) {}
+}
+
+function _destroySubmenuStack(subStack) {
+    if (!subStack)
+        return;
+    if (subStack._pulseId) {
+        try { GLib.source_remove(subStack._pulseId); } catch (_) {}
+        subStack._pulseId = 0;
+    }
+    try { subStack.wcm?.destroy?.(); } catch (_) {}
+    try { subStack.uiSampler?.destroy?.(); } catch (_) {}
+    try { subStack.bgActor?.destroy?.(); } catch (_) {}
+}
+
 function _closeActiveSubmenu() {
     if (_activeSubmenu) {
         const sub = _activeSubmenu;
         _activeSubmenu = null;
+        try { sub._cancelMorph?.(); } catch (_) {}
+        if (sub._outsideClickId) {
+            try { global.stage.disconnect(sub._outsideClickId); } catch (_) {}
+            sub._outsideClickId = 0;
+        }
+        if (sub._clickCatcher) {
+            try { sub._clickCatcher.destroy(); } catch (_) {}
+            sub._clickCatcher = null;
+        }
+        const subStack = sub._subStack;
+        sub._subStack = null;
+        const subBd = sub._subBackdropStack;
+        sub._subBackdropStack = null;
         const mgr = sub._liquidGlassUIManager;
         let closed = false;
         const cleanup = () => {
             if (closed) return;
             closed = true;
+            _destroySubmenuStack(subStack);
+            _destroySubmenuStack(subBd);
             try { sub.close(); sub.destroy(); } catch (_) {}
         };
-        if (mgr?.bgActor) {
+        if (subBd?.bgActor) {
             try {
-                mgr.bgActor.ease({
+                subBd.bgActor.remove_all_transitions();
+                subBd.bgActor.ease({
+                    opacity: 0,
+                    duration: 150,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                });
+            } catch (_) {}
+        }
+        if (subStack?.bgActor) {
+            try {
+                subStack.bgActor.remove_all_transitions();
+                subStack.bgActor.ease({
                     opacity: 0,
                     duration: 150,
                     mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
@@ -428,11 +643,19 @@ function _closeActiveSubmenu() {
                 cleanup();
             }
         }
+        if (mgr?.bgActor) {
+            try {
+                mgr.bgActor.hide();
+                mgr.bgActor.opacity = 0;
+            } catch (_) {}
+        }
         try {
+            sub.actor.remove_all_transitions();
+            sub.actor.set_pivot_point(0.5, 0.5);
             sub.actor.ease({
                 opacity: 0,
-                scale_x: 0.95,
-                scale_y: 0.95,
+                scale_x: 0.96,
+                scale_y: 0.96,
                 duration: 150,
                 mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
                 onComplete: cleanup,
@@ -440,7 +663,7 @@ function _closeActiveSubmenu() {
         } catch (_) {
             cleanup();
         }
-        if (!mgr?.bgActor && !sub.actor) {
+        if (!subStack?.bgActor && !sub.actor) {
             cleanup();
         }
         if (_panel?.glass?.stacks) {
@@ -458,15 +681,25 @@ function _getContextMenuGlassParams() {
         s = ext?.stateObj?._settings || new Gio.Settings({ schema_id: 'org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com' });
     } catch (_) {}
 
-    const tintColorStr = s?.get_string('desktop-menu-tint-color') ?? '#000000';
-    const tintStrength = s?.get_double('desktop-menu-tint-strength') ?? 0.15;
-    const blurRadius = s?.get_int('desktop-menu-blur-radius') ?? 5;
-    const brightness = s?.get_double('desktop-menu-brightness') ?? 0.925;
-    const contrast = s?.get_double('desktop-menu-contrast') ?? 1.02;
-    const saturation = s?.get_double('desktop-menu-saturation') ?? 1.15;
-    const cornerRadius = s?.get_double('desktop-menu-corner-radius') ?? 20.0;
-    const shadowIntensity = s?.get_double('shadow-intensity') ?? 0.25;
-    const shadowRadius = s?.get_double('shadow-radius') ?? 51.0;
+    let stJson = null;
+    try {
+        const confPath = GLib.build_filenamev([GLib.get_user_config_dir(), 'mac-styling', 'styling.json']);
+        const f = Gio.File.new_for_path(confPath);
+        if (f.query_exists(null)) {
+            const [ok, bytes] = f.load_contents(null);
+            if (ok) stJson = JSON.parse(new TextDecoder().decode(bytes));
+        }
+    } catch (_) {}
+
+    const tintColorStr = s?.get_string('menu-tint-color') ?? s?.get_string('desktop-menu-tint-color') ?? (stJson?.menu_tint_mode === 'light' ? '#ffffff' : '#000000');
+    const tintStrength = s?.get_double('menu-tint-strength') ?? s?.get_double('desktop-menu-tint-strength') ?? (stJson?.menu_tint_strength ?? (typeof stJson?.menu_tint === 'number' ? stJson.menu_tint / 100.0 : 0.15));
+    const blurRadius = s?.get_int('menu-blur-radius') ?? s?.get_int('desktop-menu-blur-radius') ?? (stJson?.menu_blur ?? 5);
+    const brightness = s?.get_double('menu-brightness') ?? s?.get_double('desktop-menu-brightness') ?? 0.93;
+    const contrast = s?.get_double('menu-contrast') ?? s?.get_double('desktop-menu-contrast') ?? 1.02;
+    const saturation = s?.get_double('menu-saturation') ?? s?.get_double('desktop-menu-saturation') ?? 1.15;
+    const cornerRadius = s?.get_double('menu-corner-radius') ?? s?.get_double('desktop-menu-corner-radius') ?? 20.0;
+    const shadowIntensity = s?.get_double('shadow-intensity') ?? (typeof stJson?.menu_shadow_strength === 'number' ? stJson.menu_shadow_strength / 100.0 : 0.30);
+    const shadowRadius = s?.get_double('shadow-radius') ?? (stJson?.menu_shadow_blur ?? 51.0);
 
     let hex = tintColorStr.replace('#', '');
     if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
@@ -487,6 +720,32 @@ function _getContextMenuGlassParams() {
     };
 }
 
+function _createSubmenuPopup(PopupMenu, sourceActor) {
+    const useDetached = Boolean(_panel && _panel.overlay?.mapped && sourceActor && sourceActor.mapped);
+    let anchor = sourceActor;
+    if (useDetached) {
+        const [sx, sy] = sourceActor.get_transformed_position();
+        anchor = new St.Widget({
+            width: 1,
+            height: 1,
+            opacity: 0,
+            reactive: false,
+            x: Math.round(sx),
+            y: Math.round(sy),
+        });
+        Main.uiGroup.add_child(anchor);
+    }
+    const menu = new PopupMenu.PopupMenu(anchor, 0.0, St.Side.TOP);
+    menu._sourceActor = sourceActor;
+    menu._anchor = useDetached ? anchor : null;
+    if (useDetached) {
+        menu.connect('destroy', () => {
+            try { anchor.destroy(); } catch (_) {}
+        });
+    }
+    return menu;
+}
+
 async function _attachSubmenuGlass(menu, owner = 'submenu') {
     try {
         menu.actor.name = 'tahoe-submenu-popup';
@@ -495,101 +754,373 @@ async function _attachSubmenuGlass(menu, owner = 'submenu') {
             menu.actor._border.opacity = 0;
         }
 
+        const pGlass = _getContextMenuGlassParams();
+        const targetCornerR = pGlass.cornerRadius || 20.0;
+
         menu.actor.add_style_class_name('tahoe-submenu-glass-popup');
         menu.actor.style = 'background: none !important; background-color: transparent !important; box-shadow: none !important; border: none !important;';
 
         menu.box.add_style_class_name('tahoe-submenu-glass-box');
-        menu.box.style = 'width: 310px !important; min-width: 310px !important; max-width: 310px !important; border-radius: 28px !important; background-color: transparent !important; background: none !important; color: #ffffff !important; box-shadow: none !important; border: none !important; padding: 10px !important;';
+        menu.box.style = `width: 290px !important; min-width: 290px !important; max-width: 290px !important; border-radius: ${targetCornerR}px !important; background-color: transparent !important; background: none !important; color: #ffffff !important; box-shadow: none !important; border: none !important; padding: 8px 10px !important;`;
 
-        const tuneGlass = () => {
-            const mgr = menu._liquidGlassUIManager;
-            if (mgr) {
-                if (mgr.bgActor && menu.actor.opacity === 0) {
-                    mgr.bgActor.opacity = 0;
-                    mgr.bgActor.visible = true;
-                }
-                try {
-                    mgr._syncGeometry?.();
-                } catch (_) {}
-                const mon = Main.layoutManager.findMonitorForActor(menu.actor) || Main.layoutManager.primaryMonitor;
-                if (mon && mgr._windowCloneManager) {
-                    try {
-                        mgr._windowCloneManager.setOffset(-mon.x, -mon.y);
-                        mgr._windowCloneManager.setCullRect(null);
-                        mgr._windowCloneManager.rebuildClones();
-                        mgr._windowCloneManager.sync();
-                    } catch (_) {}
-                }
-                if (mgr._uiSampler) {
-                    if (_panel?.overlay) mgr._uiSampler.addExclusion(_panel.overlay);
-                    if (_panel?.box) mgr._uiSampler.addExclusion(_panel.box);
-                    if (_panel?.panelBg) mgr._uiSampler.addExclusion(_panel.panelBg);
-                    if (_panel?.glass?.stacks) {
-                        for (const s of _panel.glass.stacks) {
-                            if (s.bgActor) mgr._uiSampler.addExclusion(s.bgActor);
-                        }
-                    }
-                    try { mgr._uiSampler.rebindSelf?.(); } catch (_) {}
-                    try { mgr._uiSampler.refresh?.(); } catch (_) {}
-                }
-                if (_panel?.glass?.stacks) {
-                    for (const s of _panel.glass.stacks) {
-                        if (menu.actor) s.uiSampler?.addExclusion?.(menu.actor);
-                        if (mgr.bgActor) s.uiSampler?.addExclusion?.(mgr.bgActor);
-                        try { s.uiSampler?.rebindSelf?.(); } catch (_) {}
-                    }
-                }
-                const p = _getContextMenuGlassParams();
-                if (mgr.effect) {
-                    try {
-                        mgr.effect.setSurfaceLightEnabled?.(true);
-                        mgr.effect.setCornerRadius?.(28.0);
-                        mgr.effect.setTintColor?.(...p.tintColor);
-                        mgr.effect.setTintStrength?.(p.tintStrength);
-                        mgr.effect.setBlurRadius?.(p.blurRadius);
-                        mgr.effect.setBrightness?.(p.brightness);
-                        mgr.effect.setContrast?.(p.contrast);
-                        mgr.effect.setSaturation?.(p.saturation);
-                        mgr.effect.setShadowIntensity?.(p.shadowIntensity);
-                        mgr.effect._setFloat?.('shadow_intensity', p.shadowIntensity);
-                        mgr.effect._setFloat?.('shadow_radius', p.shadowRadius);
-                        mgr.effect.setShadowMaxRadius?.(30.0);
-                        mgr.effect._setFloat?.('displacement_scale', 25.0);
-                        mgr.effect._setFloat?.('ior', 1.45);
-                        mgr.effect._setFloat?.('rim_intensity', 0.10);
-                        mgr.effect._setFloat?.('rim_width', 3.5);
-                        mgr.effect._setFloat?.('rim_power', 4.5);
-                        mgr.effect._setFloat?.('rim_directional_power', 2.5);
-                        mgr.effect._setFloat?.('rim_light_color_intensity', 1.2);
-                        mgr.effect._setFloat?.('specular_intensity', 0.08);
-                        mgr.effect._setFloat?.('sheen_intensity', 0.06);
-                        mgr.effect._setFloat?.('chroma_strength', 0.003);
-                        mgr.effect._setFloat?.('ao_intensity', 0.04);
-                        mgr.effect._setFloat?.('ao_radius', 2.0);
-                        mgr.effect.queue_repaint?.();
-                    } catch (_) {}
-                }
-                if (mgr.bgActor) {
-                    try {
-                        mgr.bgActor.setCornerRadius?.(28.0);
-                        mgr.bgActor.setTintStrength?.(p.tintStrength);
-                    } catch (_) {}
-                }
-                try { mgr.wakeFrameSync?.(); } catch (_) {}
+        const srcActor = menu._sourceActor;
+        const ccPanel = _panel;
+        const canMorph = Boolean(
+            ccPanel && !_closing && ccPanel.overlay?.mapped &&
+            srcActor && srcActor.mapped && !srcActor._isDestroyed
+        );
+        let srcX = 0, srcY = 0, srcW = 160, srcH = 56, srcR = 24.0;
+        if (canMorph) {
+            const [sx, sy] = srcActor.get_transformed_position();
+            const [sw, sh] = srcActor.get_transformed_size();
+            srcX = Math.round(sx);
+            srcY = Math.round(sy);
+            srcW = Math.max(44, Math.round(sw));
+            srcH = Math.max(36, Math.round(sh));
+            srcR = Math.min(28.0, Math.max(16.0, srcH * 0.45));
+            if (menu._boxPointer) {
+                menu._boxPointer.setPosition = () => {};
+                menu._boxPointer._reposition = () => {};
+                menu._boxPointer._sourceActor = null;
             }
-        };
+            menu.actor.set_position(srcX, srcY);
+        }
 
+        menu.actor.opacity = canMorph ? 255 : 0;
+        menu.box.opacity = 255;
         const BoxPointer = await import('resource:///org/gnome/shell/ui/boxpointer.js');
         menu.open(BoxPointer.PopupAnimation.NONE);
-        if (menu._liquidGlassUIManager?.bgActor) {
-            menu._liquidGlassUIManager.bgActor.opacity = 0;
-            menu._liquidGlassUIManager.bgActor.visible = true;
+        if (canMorph && menu._boxPointer) {
+            menu._boxPointer._sourceActor = null;
         }
-        tuneGlass();
+
+        // Disable PopupMenu's built-in liquid-glass manager so only our submenu glass stack renders
+        const mgr = menu._liquidGlassUIManager;
+        if (mgr) {
+            mgr._syncGeometry = () => {
+                if (mgr.bgActor) {
+                    mgr.bgActor.hide();
+                    mgr.bgActor.opacity = 0;
+                }
+            };
+            if (mgr.bgActor) {
+                mgr.bgActor.hide();
+                mgr.bgActor.opacity = 0;
+            }
+        }
+
+        const monitor = Main.layoutManager.findMonitorForActor(srcActor || menu.actor) || Main.layoutManager.primaryMonitor;
+        let subStack = null;
+        let subBd = null;
+        let pulseMs = 16;
+        try {
+            let lgFps = Number(globalThis._macGlassRefreshRateHz) || 0;
+            try {
+                const confPath = GLib.build_filenamev([GLib.get_user_config_dir(), 'mac-styling', 'styling.json']);
+                const f = Gio.File.new_for_path(confPath);
+                if (f.query_exists(null)) {
+                    const [ok, bytes] = f.load_contents(null);
+                    if (ok) {
+                        const j = JSON.parse(new TextDecoder().decode(bytes));
+                        if (typeof j.liquid_fps === 'number' && j.liquid_fps >= 15)
+                            lgFps = j.liquid_fps;
+                    }
+                }
+            } catch (_) {}
+            if (lgFps >= 15 && lgFps <= 360)
+                pulseMs = Math.max(4, Math.round(1000 / lgFps));
+            else if (globalThis._macGlassIntervalUs > 0)
+                pulseMs = Math.max(4, Math.round(globalThis._macGlassIntervalUs / 1000));
+        } catch (_) {}
+
+        try {
+            const catcher = new St.Widget({
+                reactive: true,
+                opacity: 0,
+                x: monitor.x,
+                y: monitor.y,
+                width: monitor.width,
+                height: monitor.height,
+            });
+            catcher.connect('button-press-event', () => {
+                _closeActiveSubmenu();
+                return Clutter.EVENT_STOP;
+            });
+            Main.uiGroup.add_child(catcher);
+            Main.uiGroup.set_child_below_sibling(catcher, menu.actor);
+            menu._clickCatcher = catcher;
+
+            subBd = _makeGlassStack(monitor, targetCornerR, 'submenu-backdrop', true, 0);
+            if (subBd?.bgActor) {
+                Main.uiGroup.add_child(subBd.bgActor);
+                Main.uiGroup.set_child_below_sibling(subBd.bgActor, menu.actor);
+                subBd.bgActor.opacity = canMorph ? 255 : 0;
+                subBd.bgActor.show();
+                subBd.uiSampler?.addExclusion?.(menu.actor);
+                subBd.uiSampler?.addExclusion?.(subBd.bgActor);
+                subBd.uiSampler?.addExclusion?.(catcher);
+                if (mgr?.bgActor) subBd.uiSampler?.addExclusion?.(mgr.bgActor);
+                if (_panel?.overlay) subBd.uiSampler?.addExclusion?.(_panel.overlay);
+                if (_panel?.box) subBd.uiSampler?.addExclusion?.(_panel.box);
+                if (_panel?.panelBg) subBd.uiSampler?.addExclusion?.(_panel.panelBg);
+                if (_panel?.glass?.stacks) {
+                    for (const s of _panel.glass.stacks) {
+                        if (s.bgActor) subBd.uiSampler?.addExclusion?.(s.bgActor);
+                    }
+                }
+                subBd.uiSampler?.rebindSelf?.();
+            }
+            menu._subBackdropStack = subBd;
+
+            subStack = _makeGlassStack(monitor, targetCornerR, 'submenu', false, 0);
+            if (subStack?.bgActor) {
+                Main.uiGroup.add_child(subStack.bgActor);
+                Main.uiGroup.set_child_below_sibling(subStack.bgActor, menu.actor);
+                if (subBd?.bgActor)
+                    Main.uiGroup.set_child_below_sibling(subBd.bgActor, subStack.bgActor);
+                subStack.bgActor.opacity = canMorph ? 255 : 0;
+                subStack.bgActor.show();
+                subStack.uiSampler?.addExclusion?.(menu.actor);
+                subStack.uiSampler?.addExclusion?.(subStack.bgActor);
+                subStack.uiSampler?.addExclusion?.(catcher);
+                if (subBd?.bgActor) {
+                    subBd.uiSampler?.addExclusion?.(subStack.bgActor);
+                    subBd.uiSampler?.rebindSelf?.();
+                    subStack.uiSampler?.addExclusion?.(subBd.bgActor);
+                }
+                if (mgr?.bgActor) subStack.uiSampler?.addExclusion?.(mgr.bgActor);
+                if (_panel?.overlay) subStack.uiSampler?.addExclusion?.(_panel.overlay);
+                if (_panel?.box) subStack.uiSampler?.addExclusion?.(_panel.box);
+                if (_panel?.panelBg) subStack.uiSampler?.addExclusion?.(_panel.panelBg);
+                if (_panel?.glass?.stacks) {
+                    for (const s of _panel.glass.stacks) {
+                        if (s.bgActor) subStack.uiSampler?.addExclusion?.(s.bgActor);
+                    }
+                }
+                subStack.uiSampler?.rebindSelf?.();
+                subStack._pulseId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, pulseMs, () => {
+                    if (_activeSubmenu !== menu || !menu._subStack)
+                        return GLib.SOURCE_REMOVE;
+                    if (!menu._morphRect) {
+                        const [bx, by] = menu.box.get_transformed_position();
+                        const [bw, bh] = menu.box.get_transformed_size();
+                        if (bw > 0 && bh > 0) {
+                            if (subBd)
+                                _syncSubmenuBackdrop(subBd, monitor, bx, by, bw, bh, targetCornerR);
+                            _syncSubmenuStack(subStack, monitor, bx, by, bw, bh, targetCornerR);
+                        }
+                    }
+                    return GLib.SOURCE_CONTINUE;
+                });
+            }
+            menu._subStack = subStack;
+        } catch (e) {
+            console.warn(`[tahoe-cc] submenu _makeGlassStack error: ${e}`);
+        }
+
+        // Close submenu when clicking outside or pressing Escape
         GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-            tuneGlass();
+            if (_activeSubmenu !== menu)
+                return GLib.SOURCE_REMOVE;
+            menu._outsideClickId = global.stage.connect('captured-event', (_s, ev) => {
+                if (_activeSubmenu !== menu)
+                    return Clutter.EVENT_PROPAGATE;
+                const et = ev.type();
+                if (et === Clutter.EventType.KEY_PRESS && ev.get_key_symbol() === Clutter.KEY_Escape) {
+                    _closeActiveSubmenu();
+                    return Clutter.EVENT_STOP;
+                }
+                if (et === Clutter.EventType.BUTTON_PRESS) {
+                    const target = global.stage.get_event_actor(ev);
+                    if (target && (menu.actor.contains(target) || menu.actor === target))
+                        return Clutter.EVENT_PROPAGATE;
+                    _closeActiveSubmenu();
+                    return Clutter.EVENT_STOP;
+                }
+                return Clutter.EVENT_PROPAGATE;
+            });
             return GLib.SOURCE_REMOVE;
         });
+
+        if (!canMorph) {
+            const [bx, by] = menu.box.get_transformed_position();
+            const [bw, bh] = menu.box.get_transformed_size();
+            if (subBd) {
+                _syncSubmenuBackdrop(subBd, monitor, bx, by, bw || 290, bh || 220, targetCornerR);
+                subBd.bgActor.ease({
+                    opacity: 255,
+                    duration: 200,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                });
+            }
+            if (subStack) {
+                _syncSubmenuStack(subStack, monitor, bx, by, bw || 290, bh || 220, targetCornerR);
+                subStack.bgActor.ease({
+                    opacity: 255,
+                    duration: 200,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                });
+            }
+            menu.actor.set_pivot_point(0.5, 0.5);
+            menu.actor.scale_x = 0.96;
+            menu.actor.scale_y = 0.96;
+            menu.actor.ease({
+                opacity: 255,
+                scale_x: 1.0,
+                scale_y: 1.0,
+                duration: 200,
+                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            });
+            return;
+        }
+
+        // Target top-right position under the menubar
+        const panelH = Main.layoutManager.panelBox?.height ?? 32;
+        const dstW = Math.max(290, Math.round(menu.box.width || menu.actor.width || 290));
+        const dstH = Math.max(120, Math.round(menu.box.height || menu.actor.height || 260));
+        const dstX = monitor.x + monitor.width - dstW - 12;
+        const dstY = monitor.y + panelH + 10;
+
+        const [actorX, actorY] = menu.actor.get_transformed_position();
+        const [boxX, boxY] = menu.box.get_transformed_position();
+        const padX = Math.round(boxX - actorX);
+        const padY = Math.round(boxY - actorY);
+
+        // Fade out Control Center synchronously without touching srcActor size or children
+        _closing = true;
+        if (ccPanel.glass?.stacks) {
+            for (const s of ccPanel.glass.stacks) {
+                try {
+                    s.bgActor.remove_all_transitions();
+                    s.bgActor.ease({
+                        opacity: 0,
+                        duration: 180,
+                        mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                    });
+                } catch (_) {}
+            }
+            ccPanel.glass.ensureTick?.();
+        }
+        try {
+            ccPanel.box.remove_all_transitions();
+            ccPanel.panelBg.remove_all_transitions();
+            ccPanel.panelBg.ease({
+                opacity: 0,
+                duration: 180,
+                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            });
+            ccPanel.box.ease({
+                opacity: 0,
+                duration: 180,
+                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                onComplete: () => {
+                    if (_panel === ccPanel)
+                        _hidePanel(ccPanel);
+                },
+            });
+        } catch (_) {}
+
+        // Morph the submenu glass card from module rect to top-right under menubar
+        menu._morphRect = { x: srcX, y: srcY, w: srcW, h: srcH, r: srcR, opacity: 255 };
+        menu.actor.set_position(srcX - padX, srcY - padY);
+        menu.actor.set_clip(padX, padY, srcW, srcH);
+        menu.actor.opacity = 255;
+        menu.box.opacity = 255;
+        if (subBd) {
+            _syncSubmenuBackdrop(subBd, monitor, srcX, srcY, srcW, srcH, srcR);
+        }
+        if (subStack) {
+            _syncSubmenuStack(subStack, monitor, srcX, srcY, srcW, srcH, srcR);
+        }
+        for (const ch of menu.box.get_children()) {
+            try {
+                ch.remove_all_transitions();
+                ch.opacity = 0;
+                ch.ease({
+                    opacity: 255,
+                    duration: 200,
+                    delay: 40,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                });
+            } catch (_) {}
+        }
+
+        let morphLaterId = 0;
+        let morphDone = false;
+        const startUs = GLib.get_monotonic_time();
+        const MORPH_US = 260000;
+
+        const finishMorph = () => {
+            if (morphDone) return;
+            morphDone = true;
+            if (morphLaterId) {
+                try { global.compositor.get_laters().remove(morphLaterId); } catch (_) {}
+                morphLaterId = 0;
+            }
+            menu._morphRect = null;
+            try {
+                menu.actor.remove_clip();
+                menu.actor.set_position(dstX - padX, dstY - padY);
+                menu.actor.opacity = 255;
+                menu.box.opacity = 255;
+                if (subBd) {
+                    _syncSubmenuBackdrop(subBd, monitor, dstX, dstY, dstW, dstH, targetCornerR);
+                }
+                if (subStack) {
+                    _syncSubmenuStack(subStack, monitor, dstX, dstY, dstW, dstH, targetCornerR);
+                }
+            } catch (_) {}
+        };
+
+        menu._cancelMorph = () => {
+            finishMorph();
+        };
+
+        const morphStep = () => {
+            morphLaterId = 0;
+            if (morphDone || _activeSubmenu !== menu) {
+                finishMorph();
+                return GLib.SOURCE_REMOVE;
+            }
+            const t = Math.min(1.0, Math.max(0.0, (GLib.get_monotonic_time() - startUs) / MORPH_US));
+            const e = 1.0 - Math.pow(1.0 - t, 3);
+            const curX = Math.round(srcX + (dstX - srcX) * e);
+            const curY = Math.round(srcY + (dstY - srcY) * e);
+            const curW = Math.round(srcW + (dstW - srcW) * e);
+            const curH = Math.round(srcH + (dstH - srcH) * e);
+            const curR = srcR + (targetCornerR - srcR) * e;
+
+            menu._morphRect = { x: curX, y: curY, w: curW, h: curH, r: curR, opacity: 255 };
+            try {
+                menu.actor.set_position(curX - padX, curY - padY);
+                menu.actor.set_clip(padX, padY, curW, curH);
+                if (subBd) {
+                    _syncSubmenuBackdrop(subBd, monitor, curX, curY, curW, curH, curR);
+                }
+                if (subStack) {
+                    _syncSubmenuStack(subStack, monitor, curX, curY, curW, curH, curR);
+                }
+            } catch (_) {}
+
+            if (t >= 1.0) {
+                finishMorph();
+                return GLib.SOURCE_REMOVE;
+            }
+            try {
+                morphLaterId = global.compositor.get_laters().add(
+                    Meta.LaterType.BEFORE_REDRAW, morphStep);
+            } catch (_) {
+                finishMorph();
+            }
+            return GLib.SOURCE_REMOVE;
+        };
+
+        try {
+            morphLaterId = global.compositor.get_laters().add(
+                Meta.LaterType.BEFORE_REDRAW, morphStep);
+        } catch (_) {
+            finishMorph();
+        }
     } catch (e) {
         console.warn(`[tahoe-cc] _attachSubmenuGlass error: ${e}`);
     }
@@ -649,14 +1180,6 @@ export async function testOpenPowerModeSubmenu() {
     return false;
 }
 
-export async function testOpenFocusSubmenu() {
-    if (_panel && _panel.focus && _panel.focus.btn) {
-        await _openFocusSubmenu(_panel.focus.btn, _panel.state);
-        return true;
-    }
-    return false;
-}
-
 async function _openWifiSubmenu(sourceActor, state) {
     if (_activeSubmenu) {
         const wasOpen = _activeSubmenu._sourceActor === sourceActor;
@@ -669,9 +1192,8 @@ async function _openWifiSubmenu(sourceActor, state) {
         const BoxPointer = await import('resource:///org/gnome/shell/ui/boxpointer.js');
         const sharedMod = await _getSharedMenusMod();
 
-        const menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.RIGHT);
+        const menu = _createSubmenuPopup(PopupMenu, sourceActor);
         menu.actor.name = 'tahoe-submenu-popup';
-        menu._sourceActor = sourceActor;
         Main.uiGroup.add_child(menu.actor);
 
         if (menu.actor._border) {
@@ -679,11 +1201,14 @@ async function _openWifiSubmenu(sourceActor, state) {
             menu.actor._border.opacity = 0;
         }
 
+        const pGlass = _getContextMenuGlassParams();
+        const targetCornerR = pGlass.cornerRadius || 20.0;
+
         menu.actor.add_style_class_name('tahoe-submenu-glass-popup');
         menu.actor.style = 'background: none !important; background-color: transparent !important; box-shadow: none !important; border: none !important;';
 
         menu.box.add_style_class_name('tahoe-submenu-glass-box');
-        menu.box.style = 'width: 310px !important; min-width: 310px !important; max-width: 310px !important; border-radius: 28px !important; background-color: transparent !important; background: none !important; color: #ffffff !important; box-shadow: none !important; border: none !important; padding: 10px !important;';
+        menu.box.style = `width: 290px !important; min-width: 290px !important; max-width: 290px !important; border-radius: ${targetCornerR}px !important; background-color: transparent !important; background: none !important; color: #ffffff !important; box-shadow: none !important; border: none !important; padding: 8px 10px !important;`;
 
         let nmClient = state.nm;
         if (!nmClient) {
@@ -719,28 +1244,7 @@ async function _openWifiSubmenu(sourceActor, state) {
         });
 
         _activeSubmenu = menu;
-        menu.actor.opacity = 0;
-        menu.actor.scale_x = 0.95;
-        menu.actor.scale_y = 0.95;
-        menu.actor.set_pivot_point(1.0, 0.2);
         await _attachSubmenuGlass(menu, 'wifi');
-        const mgr = menu._liquidGlassUIManager;
-        if (mgr?.bgActor) {
-            mgr.bgActor.opacity = 0;
-            mgr.bgActor.visible = true;
-            mgr.bgActor.ease({
-                opacity: 255,
-                duration: 200,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
-        }
-        menu.actor.ease({
-            opacity: 255,
-            scale_x: 1.0,
-            scale_y: 1.0,
-            duration: 200,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
     } catch (e) {
         console.error(`[tahoe-cc] _openWifiSubmenu error: ${e}`);
     }
@@ -758,9 +1262,8 @@ async function _openBluetoothSubmenu(sourceActor, state) {
         const BoxPointer = await import('resource:///org/gnome/shell/ui/boxpointer.js');
         const sharedMod = await _getSharedMenusMod();
 
-        const menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.RIGHT);
+        const menu = _createSubmenuPopup(PopupMenu, sourceActor);
         menu.actor.name = 'tahoe-submenu-popup';
-        menu._sourceActor = sourceActor;
         Main.uiGroup.add_child(menu.actor);
 
         if (menu.actor._border) {
@@ -768,11 +1271,14 @@ async function _openBluetoothSubmenu(sourceActor, state) {
             menu.actor._border.opacity = 0;
         }
 
+        const pGlass = _getContextMenuGlassParams();
+        const targetCornerR = pGlass.cornerRadius || 20.0;
+
         menu.actor.add_style_class_name('tahoe-submenu-glass-popup');
         menu.actor.style = 'background: none !important; background-color: transparent !important; box-shadow: none !important; border: none !important;';
 
         menu.box.add_style_class_name('tahoe-submenu-glass-box');
-        menu.box.style = 'width: 310px !important; min-width: 310px !important; max-width: 310px !important; border-radius: 28px !important; background-color: transparent !important; background: none !important; color: #ffffff !important; box-shadow: none !important; border: none !important; padding: 10px !important;';
+        menu.box.style = `width: 290px !important; min-width: 290px !important; max-width: 290px !important; border-radius: ${targetCornerR}px !important; background-color: transparent !important; background: none !important; color: #ffffff !important; box-shadow: none !important; border: none !important; padding: 8px 10px !important;`;
 
         const qsBt = Main.panel.statusArea.quickSettings?._bluetooth;
         const btClient = qsBt?._client || state.bt;
@@ -802,28 +1308,7 @@ async function _openBluetoothSubmenu(sourceActor, state) {
         });
 
         _activeSubmenu = menu;
-        menu.actor.opacity = 0;
-        menu.actor.scale_x = 0.95;
-        menu.actor.scale_y = 0.95;
-        menu.actor.set_pivot_point(1.0, 0.2);
         await _attachSubmenuGlass(menu, 'bluetooth');
-        const btmgr = menu._liquidGlassUIManager;
-        if (btmgr?.bgActor) {
-            btmgr.bgActor.opacity = 0;
-            btmgr.bgActor.visible = true;
-            btmgr.bgActor.ease({
-                opacity: 255,
-                duration: 200,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
-        }
-        menu.actor.ease({
-            opacity: 255,
-            scale_x: 1.0,
-            scale_y: 1.0,
-            duration: 200,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
     } catch (e) {
         console.error(`[tahoe-cc] _openBluetoothSubmenu error: ${e}`);
     }
@@ -841,9 +1326,8 @@ async function _openSoundSubmenu(sourceActor, state) {
         const BoxPointer = await import('resource:///org/gnome/shell/ui/boxpointer.js');
         const sharedMod = await _getSharedMenusMod();
 
-        const menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.RIGHT);
+        const menu = _createSubmenuPopup(PopupMenu, sourceActor);
         menu.actor.name = 'tahoe-submenu-popup';
-        menu._sourceActor = sourceActor;
         Main.uiGroup.add_child(menu.actor);
 
         if (menu.actor._border) {
@@ -851,24 +1335,20 @@ async function _openSoundSubmenu(sourceActor, state) {
             menu.actor._border.opacity = 0;
         }
 
+        const pGlass = _getContextMenuGlassParams();
+        const targetCornerR = pGlass.cornerRadius || 20.0;
+
         menu.actor.add_style_class_name('tahoe-submenu-glass-popup');
         menu.actor.style = 'background: none !important; background-color: transparent !important; box-shadow: none !important; border: none !important;';
 
         menu.box.add_style_class_name('tahoe-submenu-glass-box');
-        menu.box.style = 'width: 310px !important; min-width: 310px !important; max-width: 310px !important; border-radius: 28px !important; background-color: transparent !important; background: none !important; color: #ffffff !important; box-shadow: none !important; border: none !important; padding: 10px !important;';
+        menu.box.style = `width: 290px !important; min-width: 290px !important; max-width: 290px !important; border-radius: ${targetCornerR}px !important; background-color: transparent !important; background: none !important; color: #ffffff !important; box-shadow: none !important; border: none !important; padding: 8px 10px !important;`;
 
         const control = state.control;
         const currentSink = control?.get_default_sink();
 
 
-        const secHeader = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
-        const headerLbl = new St.Label({
-            text: t('output_device', 'Вихідний пристрій'),
-            style: 'font-family: "Default Display", "Default", default, system-ui, sans-serif, sans-serif !important; font-size: 11px !important; font-weight: 700 !important; color: rgba(255, 255, 255, 0.6) !important; letter-spacing: -0.1px !important; margin: 4px 8px !important;',
-        });
-        try { headerLbl.clutter_text.ellipsize = Pango.EllipsizeMode.NONE; } catch (_) {}
-        secHeader.add_child(headerLbl);
-        menu.addMenuItem(secHeader);
+        menu.addMenuItem(sharedMod.createMacSectionHeader(t('output_device', 'Вихідний пристрій')));
 
         const sinks = control?.get_sinks() || [];
         for (const s of sinks) {
@@ -880,41 +1360,31 @@ async function _openSoundSubmenu(sourceActor, state) {
             });
             sharedMod.setupMacMenuItem(item);
 
-            const check = new St.Icon({
-                icon_name: 'emblem-ok-symbolic',
-                icon_size: 14,
-                style: 'color: #ffffff !important; margin-right: 8px;',
-                opacity: isDefault ? 255 : 0,
-                y_align: Clutter.ActorAlign.CENTER,
-            });
-            item.add_child(check);
-
             const sName = (s.get_name() || '').toLowerCase();
             const iconName = (sName.includes('headphone') || sName.includes('headset') || sName.includes('buds') || sName.includes('airpods'))
                 ? 'audio-headphones-symbolic'
                 : 'audio-speakers-symbolic';
-            const icon = new St.Icon({
-                icon_name: iconName,
-                icon_size: 15,
-                style: 'margin-right: 8px; color: #ffffff !important;',
-                y_align: Clutter.ActorAlign.CENTER,
-            });
-            item.add_child(icon);
+            item.add_child(sharedMod.createCircleBadge(iconName, isDefault, 14));
 
             const desc = new St.Label({
                 text: s.get_description() || t('audio_output', 'Аудіовихід'),
                 x_expand: true,
                 y_align: Clutter.ActorAlign.CENTER,
-                style: 'color: #ffffff !important;',
+                style: isDefault ? 'font-size: 13px; font-weight: 500; color: #ffffff;' : 'font-size: 13px; font-weight: 400; color: rgba(255, 255, 255, 0.72);',
             });
             desc.clutter_text.ellipsize = Pango.EllipsizeMode.END;
             item.add_child(desc);
 
-            item.connect('activate', () => {
+            const selectSink = () => {
                 try {
                     control.set_default_sink(s);
                 } catch (_) {}
                 _closeActiveSubmenu();
+            };
+            item.connect('activate', selectSink);
+            item.connect('button-press-event', () => {
+                selectSink();
+                return Clutter.EVENT_STOP;
             });
 
             menu.addMenuItem(item);
@@ -922,46 +1392,14 @@ async function _openSoundSubmenu(sourceActor, state) {
 
         menu.addMenuItem(sharedMod.createMacSeparator());
 
-
-        const settItem = new PopupMenu.PopupBaseMenuItem({reactive: true, can_focus: false, style_class: 'mac-menu-item-row'});
-        sharedMod.setupMacMenuItem(settItem);
-        const settLbl = new St.Label({
-            text: t('sound_settings', 'Sound Settings…'),
-            x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
-            style: 'color: #ffffff !important;',
-        });
-        settItem.add_child(settLbl);
-        settItem.connect('activate', () => {
+        menu.addMenuItem(sharedMod.createMacFooterButton(t('sound_settings', 'Sound Settings…'), () => {
             try { GLib.spawn_command_line_async('gnome-control-center sound'); } catch (_) {}
             _closeActiveSubmenu();
             _closePanel();
-        });
-        menu.addMenuItem(settItem);
+        }, false));
 
         _activeSubmenu = menu;
-        menu.actor.opacity = 0;
-        menu.actor.scale_x = 0.95;
-        menu.actor.scale_y = 0.95;
-        menu.actor.set_pivot_point(1.0, 0.2);
         await _attachSubmenuGlass(menu, 'sound');
-        const sndmgr = menu._liquidGlassUIManager;
-        if (sndmgr?.bgActor) {
-            sndmgr.bgActor.opacity = 0;
-            sndmgr.bgActor.visible = true;
-            sndmgr.bgActor.ease({
-                opacity: 255,
-                duration: 200,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
-        }
-        menu.actor.ease({
-            opacity: 255,
-            scale_x: 1.0,
-            scale_y: 1.0,
-            duration: 200,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
     } catch (e) {
         console.error(`[tahoe-cc] _openSoundSubmenu error: ${e}`);
     }
@@ -979,9 +1417,8 @@ export async function _openDisplaySubmenu(sourceActor, state) {
         const BoxPointer = await import('resource:///org/gnome/shell/ui/boxpointer.js');
         const sharedMod = await _getSharedMenusMod();
 
-        const menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.RIGHT);
+        const menu = _createSubmenuPopup(PopupMenu, sourceActor);
         menu.actor.name = 'tahoe-submenu-popup';
-        menu._sourceActor = sourceActor;
         Main.uiGroup.add_child(menu.actor);
 
         if (menu.actor._border) {
@@ -989,11 +1426,14 @@ export async function _openDisplaySubmenu(sourceActor, state) {
             menu.actor._border.opacity = 0;
         }
 
+        const pGlass = _getContextMenuGlassParams();
+        const targetCornerR = pGlass.cornerRadius || 20.0;
+
         menu.actor.add_style_class_name('tahoe-submenu-glass-popup');
         menu.actor.style = 'background: none !important; background-color: transparent !important; box-shadow: none !important; border: none !important;';
 
         menu.box.add_style_class_name('tahoe-submenu-glass-box');
-        menu.box.style = 'width: 310px !important; min-width: 310px !important; max-width: 310px !important; border-radius: 28px !important; background-color: transparent !important; background: none !important; color: #ffffff !important; box-shadow: none !important; border: none !important; padding: 10px !important;';
+        menu.box.style = `width: 290px !important; min-width: 290px !important; max-width: 290px !important; border-radius: ${targetCornerR}px !important; background-color: transparent !important; background: none !important; color: #ffffff !important; box-shadow: none !important; border: none !important; padding: 8px 10px !important;`;
 
 
         const secHeader = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
@@ -1160,34 +1600,88 @@ export async function _openDisplaySubmenu(sourceActor, state) {
         menu.addMenuItem(settItem);
 
         _activeSubmenu = menu;
-        menu.actor.opacity = 0;
-        menu.actor.scale_x = 0.95;
-        menu.actor.scale_y = 0.95;
-        menu.actor.set_pivot_point(1.0, 0.2);
         await _attachSubmenuGlass(menu, 'display');
-        const dispmgr = menu._liquidGlassUIManager;
-        if (dispmgr?.bgActor) {
-            dispmgr.bgActor.opacity = 0;
-            dispmgr.bgActor.visible = true;
-            dispmgr.bgActor.ease({
-                opacity: 255,
-                duration: 200,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
-        }
-        menu.actor.ease({
-            opacity: 255,
-            scale_x: 1.0,
-            scale_y: 1.0,
-            duration: 200,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
     } catch (e) {
         console.error(`[tahoe-cc] _openDisplaySubmenu error: ${e}`);
     }
 }
 
-export async function _openFocusSubmenu(sourceActor, state) {
+function _applyDisplayLayout(serial, logicalSpecs) {
+    const lmArr = logicalSpecs.map(lm => [
+        lm.x | 0,
+        lm.y | 0,
+        Number(lm.scale || 1.0),
+        lm.transform >>> 0,
+        Boolean(lm.primary),
+        lm.monitors.map(m => [String(m.connector), String(m.modeId), {}]),
+    ]);
+    const sig = '(uua(iiduba(ssa{sv}))a{sv})';
+    try {
+        Gio.DBus.session.call_sync(
+            'org.gnome.Mutter.DisplayConfig',
+            '/org/gnome/Mutter/DisplayConfig',
+            'org.gnome.Mutter.DisplayConfig',
+            'ApplyMonitorsConfig',
+            new GLib.Variant(sig, [serial >>> 0, 2, lmArr, {}]),
+            null,
+            Gio.DBusCallFlags.NONE,
+            -1,
+            null
+        );
+    } catch (_e) {
+        Gio.DBus.session.call_sync(
+            'org.gnome.Mutter.DisplayConfig',
+            '/org/gnome/Mutter/DisplayConfig',
+            'org.gnome.Mutter.DisplayConfig',
+            'ApplyMonitorsConfig',
+            new GLib.Variant(sig, [serial >>> 0, 1, lmArr, {}]),
+            null,
+            Gio.DBusCallFlags.NONE,
+            -1,
+            null
+        );
+    }
+}
+
+function _pickMonitorMode(modes, preferCurrent = true) {
+    if (!modes || !modes.length)
+        return null;
+    if (preferCurrent) {
+        const cur = modes.find(m => m[6]?.['is-current']);
+        if (cur) return cur;
+    }
+    const pref = modes.find(m => m[6]?.['is-preferred']);
+    return pref || modes[0];
+}
+
+function _findCommonMirrorModes(monitors) {
+    if (!monitors.length) return null;
+    const resMapList = monitors.map(mon => {
+        const map = new Map();
+        for (const m of mon.modes) {
+            const key = `${m[1]}x${m[2]}`;
+            const prev = map.get(key);
+            if (!prev || m[6]?.['is-preferred'] || m[3] > prev[3])
+                map.set(key, m);
+        }
+        return map;
+    });
+    const commonKeys = [...resMapList[0].keys()].filter(k => resMapList.every(mp => mp.has(k)));
+    if (!commonKeys.length)
+        return null;
+    commonKeys.sort((a, b) => {
+        const [aw, ah] = a.split('x').map(Number);
+        const [bw, bh] = b.split('x').map(Number);
+        return (bw * bh) - (aw * ah);
+    });
+    const bestKey = commonKeys[0];
+    return monitors.map((mon, idx) => ({
+        connector: mon.connector,
+        mode: resMapList[idx].get(bestKey),
+    }));
+}
+
+export async function _openScreenMirrorSubmenu(sourceActor, state) {
     if (_activeSubmenu) {
         const wasOpen = _activeSubmenu._sourceActor === sourceActor;
         _closeActiveSubmenu();
@@ -1196,12 +1690,10 @@ export async function _openFocusSubmenu(sourceActor, state) {
 
     try {
         const PopupMenu = await import('resource:///org/gnome/shell/ui/popupMenu.js');
-        const BoxPointer = await import('resource:///org/gnome/shell/ui/boxpointer.js');
         const sharedMod = await _getSharedMenusMod();
 
-        const menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.RIGHT);
+        const menu = _createSubmenuPopup(PopupMenu, sourceActor);
         menu.actor.name = 'tahoe-submenu-popup';
-        menu._sourceActor = sourceActor;
         Main.uiGroup.add_child(menu.actor);
 
         if (menu.actor._border) {
@@ -1213,117 +1705,227 @@ export async function _openFocusSubmenu(sourceActor, state) {
         menu.actor.style = 'background: none !important; background-color: transparent !important; box-shadow: none !important; border: none !important;';
 
         menu.box.add_style_class_name('tahoe-submenu-glass-box');
-        menu.box.style = 'width: 310px !important; min-width: 310px !important; max-width: 310px !important; border-radius: 28px !important; background-color: transparent !important; background: none !important; color: #ffffff !important; box-shadow: none !important; border: none !important; padding: 10px !important;';
-
+        menu.box.style = 'width: 300px !important; min-width: 300px !important; max-width: 300px !important; border-radius: 28px !important; background-color: transparent !important; background: none !important; color: #ffffff !important; box-shadow: none !important; border: none !important; padding: 10px !important;';
 
         const secHeader = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
         const headerLbl = new St.Label({
-            text: t('focus', 'Зосередження'),
-            style: 'font-family: "Default Display", "Default", default, system-ui, sans-serif, sans-serif !important; font-size: 11px !important; font-weight: 700 !important; color: rgba(255, 255, 255, 0.6) !important; letter-spacing: -0.1px !important; margin: 4px 8px !important;',
+            text: t('screen_mirror_header', 'Показ екрана'),
+            style: 'font-family: "Default Display", "Default", default, system-ui, sans-serif !important; font-size: 11px !important; font-weight: 700 !important; color: rgba(255, 255, 255, 0.6) !important; letter-spacing: -0.1px !important; margin: 4px 8px !important;',
         });
         try { headerLbl.clutter_text.ellipsize = Pango.EllipsizeMode.NONE; } catch (_) {}
         secHeader.add_child(headerLbl);
         menu.addMenuItem(secHeader);
 
-
-        let notifSettings = null;
+        let serial = 0;
+        let monitors = [];
+        let logicalMonitors = [];
         try {
-            notifSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.notifications' });
-        } catch (_) {}
-        const dndActive = notifSettings ? !notifSettings.get_boolean('show-banners') : false;
+            const res = Gio.DBus.session.call_sync(
+                'org.gnome.Mutter.DisplayConfig',
+                '/org/gnome/Mutter/DisplayConfig',
+                'org.gnome.Mutter.DisplayConfig',
+                'GetCurrentState',
+                null,
+                new GLib.VariantType('(ua((ssss)a(siiddada{sv})a{sv})a(iiduba(ssss)a{sv})a{sv})'),
+                Gio.DBusCallFlags.NONE,
+                -1,
+                null
+            );
+            const unpacked = res.recursiveUnpack();
+            serial = unpacked[0] >>> 0;
+            const rawMonitors = unpacked[1] || [];
+            logicalMonitors = unpacked[2] || [];
+            monitors = rawMonitors.map(([spec, modes, props]) => {
+                const connector = spec[0];
+                const displayName = props?.['display-name'] || connector;
+                const isBuiltin = Boolean(props?.['is-builtin']) || /^eDP|^LVDS/i.test(connector);
+                const mode = _pickMonitorMode(modes, true);
+                return { connector, displayName, isBuiltin, modes, mode };
+            });
+        } catch (e) {
+            console.error(`[tahoe-cc] GetCurrentState failed: ${e}`);
+        }
 
-        const dndItem = new PopupMenu.PopupBaseMenuItem({
-            reactive: true,
-            can_focus: false,
-            style_class: dndActive ? 'mac-menu-item-row mac-menu-item-active' : 'mac-menu-item-row',
-        });
-        sharedMod.setupMacMenuItem(dndItem);
+        const addModeRow = (iconName, labelText, active, onActivate, enabled = true) => {
+            const row = new PopupMenu.PopupBaseMenuItem({
+                reactive: enabled,
+                can_focus: false,
+                style_class: active ? 'mac-menu-item-row mac-menu-item-active' : 'mac-menu-item-row',
+            });
+            sharedMod.setupMacMenuItem(row);
+            if (!enabled)
+                row.opacity = 140;
 
-        const dndCheck = new St.Icon({
-            icon_name: 'emblem-ok-symbolic',
-            icon_size: 14,
-            style: 'color: #ffffff !important; margin-right: 8px;',
-            opacity: dndActive ? 255 : 0,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        dndItem.add_child(dndCheck);
+            const check = new St.Icon({
+                icon_name: 'emblem-ok-symbolic',
+                icon_size: 14,
+                style: 'color: #ffffff !important; margin-right: 8px;',
+                opacity: active ? 255 : 0,
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            row.add_child(check);
 
-        const moonIcon = new St.Icon({
-            icon_name: 'weather-clear-night-symbolic',
-            icon_size: 16,
-            style: 'margin-right: 8px; color: #ffffff !important;',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        dndItem.add_child(moonIcon);
+            const ico = new St.Icon({
+                icon_name: iconName,
+                icon_size: 16,
+                style: 'margin-right: 8px; color: #ffffff !important;',
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            row.add_child(ico);
 
-        const dndTextBox = new St.BoxLayout({ orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER });
-        const dndTitle = new St.Label({
-            text: t('dnd_title', 'Не турбувати'),
-            style: `font-size: 13px !important; font-weight: ${dndActive ? '700' : '500'} !important; color: #ffffff !important;`,
-        });
-        const dndDesc = new St.Label({
-            text: dndActive ? t('dnd_on', 'Увімкнено') : t('dnd_off', 'Вимкнено'),
-            style: 'font-size: 10px !important; color: rgba(255, 255, 255, 0.6) !important; margin-top: -1px;',
-        });
-        dndTextBox.add_child(dndTitle);
-        dndTextBox.add_child(dndDesc);
-        dndItem.add_child(dndTextBox);
+            const lbl = new St.Label({
+                text: labelText,
+                x_expand: true,
+                y_align: Clutter.ActorAlign.CENTER,
+                style: 'color: #ffffff !important;',
+            });
+            row.add_child(lbl);
 
-        dndItem.connect('activate', () => {
-            if (notifSettings) {
-                try {
-                    notifSettings.set_boolean('show-banners', dndActive);
-                    if (_panel && _panel.focus) _refreshFocus(_panel.focus);
-                } catch (_) {}
+            if (enabled && onActivate) {
+                row.connect('activate', () => {
+                    try { onActivate(); } catch (err) { console.error(`[tahoe-cc] Display mode apply failed: ${err}`); }
+                    _closeActiveSubmenu();
+                });
             }
-            _closeActiveSubmenu();
-        });
-        menu.addMenuItem(dndItem);
+            menu.addMenuItem(row);
+        };
+
+        if (monitors.length >= 2) {
+            const activeConnectors = new Set();
+            for (const lm of logicalMonitors) {
+                for (const mSpec of (lm[5] || []))
+                    activeConnectors.add(mSpec[0]);
+            }
+            const isMirror = logicalMonitors.length === 1 && (logicalMonitors[0][5]?.length ?? 0) >= 2;
+            const isExtend = logicalMonitors.length >= 2;
+            const singleConnector = logicalMonitors.length === 1 && (logicalMonitors[0][5]?.length ?? 0) === 1
+                ? logicalMonitors[0][5][0][0]
+                : null;
+            const singleMon = singleConnector ? monitors.find(m => m.connector === singleConnector) : null;
+            const isBuiltinOnly = Boolean(singleMon && singleMon.isBuiltin);
+            const isExternalOnly = Boolean(singleMon && !singleMon.isBuiltin);
+
+            const builtinMon = monitors.find(m => m.isBuiltin) || monitors[0];
+            const externalMons = monitors.filter(m => m.connector !== builtinMon.connector);
+
+            const commonMirror = _findCommonMirrorModes(monitors);
+            addModeRow(
+                'view-dual-symbolic',
+                t('mirror_displays', 'Дублювання екранів'),
+                isMirror,
+                () => {
+                    if (!commonMirror) return;
+                    const primaryScale = commonMirror[0].mode?.[4] || 1.0;
+                    _applyDisplayLayout(serial, [{
+                        x: 0,
+                        y: 0,
+                        scale: primaryScale,
+                        transform: 0,
+                        primary: true,
+                        monitors: commonMirror.map(cm => ({ connector: cm.connector, modeId: cm.mode[0] })),
+                    }]);
+                },
+                Boolean(commonMirror)
+            );
+
+            addModeRow(
+                'video-display-symbolic',
+                t('extend_displays', 'Розширення екранів'),
+                isExtend,
+                () => {
+                    let xOffset = 0;
+                    const ordered = [builtinMon, ...externalMons];
+                    const specs = ordered.filter(m => m.mode).map((m, idx) => {
+                        const scale = m.mode[4] || 1.0;
+                        const logicalW = Math.round(m.mode[1] / scale);
+                        const spec = {
+                            x: xOffset,
+                            y: 0,
+                            scale,
+                            transform: 0,
+                            primary: idx === 0,
+                            monitors: [{ connector: m.connector, modeId: m.mode[0] }],
+                        };
+                        xOffset += logicalW;
+                        return spec;
+                    });
+                    if (specs.length >= 2)
+                        _applyDisplayLayout(serial, specs);
+                }
+            );
+
+            if (builtinMon && builtinMon.mode) {
+                addModeRow(
+                    'computer-symbolic',
+                    t('builtin_only', 'Лише вбудований екран'),
+                    isBuiltinOnly,
+                    () => {
+                        _applyDisplayLayout(serial, [{
+                            x: 0,
+                            y: 0,
+                            scale: builtinMon.mode[4] || 1.0,
+                            transform: 0,
+                            primary: true,
+                            monitors: [{ connector: builtinMon.connector, modeId: builtinMon.mode[0] }],
+                        }]);
+                    }
+                );
+            }
+
+            if (externalMons.length && externalMons[0].mode) {
+                const ext = externalMons[0];
+                addModeRow(
+                    'video-joined-displays-symbolic',
+                    t('external_only', 'Лише зовнішній екран'),
+                    isExternalOnly,
+                    () => {
+                        _applyDisplayLayout(serial, [{
+                            x: 0,
+                            y: 0,
+                            scale: ext.mode[4] || 1.0,
+                            transform: 0,
+                            primary: true,
+                            monitors: [{ connector: ext.connector, modeId: ext.mode[0] }],
+                        }]);
+                    }
+                );
+            }
+        } else {
+            const mon = monitors[0];
+            if (mon) {
+                addModeRow('computer-symbolic', mon.displayName, true, () => {}, true);
+            }
+            const infoItem = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+            const infoLbl = new St.Label({
+                text: t('no_external_display', 'Зовнішній дисплей не підключено'),
+                style: 'font-size: 12px !important; color: rgba(255, 255, 255, 0.58) !important; margin: 2px 8px !important;',
+            });
+            infoItem.add_child(infoLbl);
+            menu.addMenuItem(infoItem);
+        }
 
         menu.addMenuItem(sharedMod.createMacSeparator());
-
 
         const settItem = new PopupMenu.PopupBaseMenuItem({reactive: true, can_focus: false, style_class: 'mac-menu-item-row'});
         sharedMod.setupMacMenuItem(settItem);
         const settLbl = new St.Label({
-            text: t('focus_settings', 'Параметри сповіщень…'),
+            text: t('display_settings', 'Параметри дисплеїв…'),
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
             style: 'color: #ffffff !important;',
         });
         settItem.add_child(settLbl);
         settItem.connect('activate', () => {
-            try { GLib.spawn_command_line_async('gnome-control-center notifications'); } catch (_) {}
+            try { GLib.spawn_command_line_async('gnome-control-center display'); } catch (_) {}
             _closeActiveSubmenu();
             _closePanel();
         });
         menu.addMenuItem(settItem);
 
         _activeSubmenu = menu;
-        menu.actor.opacity = 0;
-        menu.actor.scale_x = 0.95;
-        menu.actor.scale_y = 0.95;
-        menu.actor.set_pivot_point(1.0, 0.2);
-        await _attachSubmenuGlass(menu, 'focus');
-        const focmgr = menu._liquidGlassUIManager;
-        if (focmgr?.bgActor) {
-            focmgr.bgActor.opacity = 0;
-            focmgr.bgActor.visible = true;
-            focmgr.bgActor.ease({
-                opacity: 255,
-                duration: 200,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
-        }
-        menu.actor.ease({
-            opacity: 255,
-            scale_x: 1.0,
-            scale_y: 1.0,
-            duration: 200,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
+        await _attachSubmenuGlass(menu, 'screenmirror');
     } catch (e) {
-        console.error(`[tahoe-cc] _openFocusSubmenu error: ${e}`);
+        console.error(`[tahoe-cc] _openScreenMirrorSubmenu error: ${e}`);
     }
 }
 
@@ -1463,24 +2065,6 @@ function _makePill(iconName, title, subtitle, expandTexts = true, withEndBtn = f
     box.add_child(texts);
 
     let endBtn = null;
-    if (withEndBtn) {
-        endBtn = new St.Button({
-            style_class: 'tahoe-qs-endbtn',
-            reactive: true,
-            can_focus: true,
-            x_align: Clutter.ActorAlign.END,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        const endIcon = new St.Icon({
-            style_class: 'tahoe-qs-endbtn-icon',
-            icon_name: 'go-next-symbolic',
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
-            icon_size: 13,
-        });
-        endBtn.set_child(endIcon);
-        box.add_child(endBtn);
-    }
 
     btn.set_child(box);
     return {btn, icon, circle, title: t, subtitle: s, box, texts, endBtn};
@@ -1774,24 +2358,6 @@ function _makeSliderCard(title, leftIcon, rightIcon, withEndBtn) {
 
     let endBtn = null;
     let endIcon = null;
-    if (withEndBtn) {
-        endBtn = new St.Button({
-            style_class: 'tahoe-qs-endbtn',
-            reactive: true,
-            can_focus: true,
-            x_align: Clutter.ActorAlign.END,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        endIcon = new St.Icon({
-            style_class: 'tahoe-qs-endbtn-icon',
-            icon_name: 'go-next-symbolic',
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
-            icon_size: 13,
-        });
-        endBtn.set_child(endIcon);
-        headRow.add_child(endBtn);
-    }
     outer.add_child(headRow);
 
     const row = new St.BoxLayout({style_class: 'tahoe-osd-bar tahoe-qs-card-row', x_expand: true});
@@ -1877,7 +2443,11 @@ function _buildPanel() {
     }
     panelBg.set_position(X, Y);
     panelBg.width = W;
-    panelBg.translation_x = slideOffset;
+    panelBg.set_pivot_point(0.5, 0.5);
+    panelBg.translation_x = 0;
+    panelBg.translation_y = -6;
+    panelBg.scale_x = 1.04;
+    panelBg.scale_y = 1.04;
     panelBg.opacity = 0;
     overlay.add_child(panelBg);
 
@@ -1891,7 +2461,11 @@ function _buildPanel() {
     }
     box.set_position(X, Y);
     box.width = W;
-    box.translation_x = slideOffset;
+    box.set_pivot_point(0.5, 0.5);
+    box.translation_x = 0;
+    box.translation_y = -6;
+    box.scale_x = 1.04;
+    box.scale_y = 1.04;
     box.opacity = 0;
     box.set_style('border: none !important; border-top: none !important; border-bottom: none !important; border-left: none !important; border-right: none !important;');
     overlay.add_child(box);
@@ -2138,11 +2712,10 @@ function _buildPanel() {
 
         }
     });
-    const lock = _makeCircle('system-lock-screen-symbolic');
+    const lock = _makeCircle('video-display-symbolic');
     lock.btn.add_style_class_name('tahoe-qs-circle-lock');
     lock.btn.connect('clicked', () => {
-        _closePanel();
-        _systemAction('lock');
+        _openScreenMirrorSubmenu(lock.btn, state);
     });
     try {
         const g0 = _gicons();
@@ -2246,7 +2819,7 @@ function _buildPanel() {
     leftRow.set_width(COL_W);
     rowd.add_child(leftRow);
 
-    const focus = _makePill('weather-clear-night-symbolic', t('focus', 'Зосередження'), t('off', 'Вимкнено'), false, true);
+    const focus = _makePill('weather-clear-night-symbolic', t('focus', 'Зосередження'), t('off', 'Вимкнено'), false, false);
     if (_gicons().focus)
         focus.icon.gicon = _gicons().focus;
 
@@ -2260,13 +2833,6 @@ function _buildPanel() {
 
     if (focus.circle) {
         focus.circle.connect('clicked', toggleFocusDnd);
-        focus.circle.connect('button-press-event', (_a, event) => {
-            if (event.get_button() === 1) {
-                toggleFocusDnd();
-                return Clutter.EVENT_STOP;
-            }
-            return Clutter.EVENT_PROPAGATE;
-        });
     }
 
     focus.btn.connect('clicked', toggleFocusDnd);
@@ -2849,67 +3415,80 @@ function _buildPanel() {
         });
         _panel.allocId = allocId;
     } catch (_) {}
-    box.set_pivot_point(1.0, 0.0);
-    box.scale_x = 1.0;
-    box.scale_y = 1.0;
-    panelBg.set_pivot_point(1.0, 0.0);
-    panelBg.scale_x = 1.0;
-    panelBg.scale_y = 1.0;
+    box.set_pivot_point(0.5, 0.5);
+    box.scale_x = 1.04;
+    box.scale_y = 1.04;
+    box.translation_x = 0;
+    box.translation_y = -6;
+    panelBg.set_pivot_point(0.5, 0.5);
+    panelBg.scale_x = 1.04;
+    panelBg.scale_y = 1.04;
+    panelBg.translation_x = 0;
+    panelBg.translation_y = -6;
 
-    _panelOpening = true;
+    _panelOpening = false;
     _closing = false;
 
-    // Initialize glass stacks synchronously so they are ready for entrance animation
-    _startGlass(slideOffset);
+    // Initialize glass stacks synchronously at settled coordinates before zooming in
+    _startGlass(0);
 
-    box.translation_x = slideOffset;
+    _panelOpening = true;
+    box.translation_x = 0;
+    box.translation_y = -6;
+    box.scale_x = 1.04;
+    box.scale_y = 1.04;
     box.opacity = 0;
-    panelBg.translation_x = slideOffset;
+    panelBg.translation_x = 0;
+    panelBg.translation_y = -6;
+    panelBg.scale_x = 1.04;
+    panelBg.scale_y = 1.04;
     panelBg.opacity = 0;
 
     if (_panel?.glass?.stacks) {
+        const [pivX, pivY] = _computeCCStackPivot(_panel, Main.layoutManager.primaryMonitor);
         for (const s of _panel.glass.stacks) {
             try {
                 s.bgActor.show();
                 s.bgActor.remove_all_transitions();
-                s.bgActor.translation_x = slideOffset;
+                s.bgActor.set_pivot_point(pivX, pivY);
+                s.bgActor.translation_x = 0;
+                s.bgActor.translation_y = -6;
+                s.bgActor.scale_x = 1.04;
+                s.bgActor.scale_y = 1.04;
                 s.bgActor.opacity = 0;
                 s.bgActor.ease({
                     translation_x: 0,
+                    translation_y: 0,
+                    scale_x: 1.0,
+                    scale_y: 1.0,
                     opacity: 255,
-                    duration: 230,
+                    duration: 240,
                     mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
                 });
             } catch (_) {}
         }
+        _panel.glass.ensureTick?.();
     }
 
     box.ease({
         translation_x: 0,
+        translation_y: 0,
+        scale_x: 1.0,
+        scale_y: 1.0,
         opacity: 255,
-        duration: 230,
+        duration: 240,
         mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
         onComplete: () => _finishCCPanelOpen(_panel),
     });
     panelBg.ease({
         translation_x: 0,
+        translation_y: 0,
+        scale_x: 1.0,
+        scale_y: 1.0,
         opacity: 255,
-        duration: 230,
+        duration: 240,
         mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
     });
-    if (_panel.glass?.stacks) {
-        for (const s of _panel.glass.stacks) {
-            try {
-                s.bgActor.remove_all_transitions();
-                s.bgActor.ease({
-                    translation_x: 0,
-                    opacity: 255,
-                    duration: 230,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                });
-            } catch (_) {}
-        }
-    }
 }
 
 
@@ -3237,9 +3816,8 @@ export async function _openPowerModeSubmenu(sourceActor, state) {
         const BoxPointer = await import('resource:///org/gnome/shell/ui/boxpointer.js');
         const sharedMod = await _getSharedMenusMod();
 
-        const menu = new PopupMenu.PopupMenu(sourceActor, 0.5, St.Side.RIGHT);
+        const menu = _createSubmenuPopup(PopupMenu, sourceActor);
         menu.actor.name = 'tahoe-submenu-popup';
-        menu._sourceActor = sourceActor;
         Main.uiGroup.add_child(menu.actor);
 
         if (menu.actor._border) {
@@ -3247,11 +3825,14 @@ export async function _openPowerModeSubmenu(sourceActor, state) {
             menu.actor._border.opacity = 0;
         }
 
+        const pGlass = _getContextMenuGlassParams();
+        const targetCornerR = pGlass.cornerRadius || 20.0;
+
         menu.actor.add_style_class_name('tahoe-submenu-glass-popup');
         menu.actor.style = 'background: none !important; background-color: transparent !important; box-shadow: none !important; border: none !important;';
 
         menu.box.add_style_class_name('tahoe-submenu-glass-box');
-        menu.box.style = 'width: 310px !important; min-width: 310px !important; max-width: 310px !important; border-radius: 28px !important; background-color: transparent !important; background: none !important; color: #ffffff !important; box-shadow: none !important; border: none !important; padding: 10px !important;';
+        menu.box.style = `width: 290px !important; min-width: 290px !important; max-width: 290px !important; border-radius: ${targetCornerR}px !important; background-color: transparent !important; background: none !important; color: #ffffff !important; box-shadow: none !important; border: none !important; padding: 8px 10px !important;`;
 
         const curProfile = _getPowerProfile();
 
@@ -3353,28 +3934,7 @@ export async function _openPowerModeSubmenu(sourceActor, state) {
         menu.addMenuItem(settItem);
 
         _activeSubmenu = menu;
-        menu.actor.opacity = 0;
-        menu.actor.scale_x = 0.95;
-        menu.actor.scale_y = 0.95;
-        menu.actor.set_pivot_point(1.0, 0.2);
         await _attachSubmenuGlass(menu, 'power');
-        const powermgr = menu._liquidGlassUIManager;
-        if (powermgr?.bgActor) {
-            powermgr.bgActor.opacity = 0;
-            powermgr.bgActor.visible = true;
-            powermgr.bgActor.ease({
-                opacity: 255,
-                duration: 200,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
-        }
-        menu.actor.ease({
-            opacity: 255,
-            scale_x: 1.0,
-            scale_y: 1.0,
-            duration: 200,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
     } catch (e) {
         console.error(`[tahoe-cc] _openPowerModeSubmenu error: ${e}`);
     }
@@ -4226,15 +4786,20 @@ function _startGlass(slideOffset = 0) {
             }
         }
 
+        const [pivX, pivY] = _computeCCStackPivot(_panel, monitor);
         for (const s of stacks) {
-            s.bgActor.translation_x = slideOffset;
+            s.bgActor.set_pivot_point(pivX, pivY);
+            s.bgActor.translation_x = 0;
+            s.bgActor.translation_y = -6;
             s.bgActor.opacity = 0;
             s.bgActor.show();
             s.bgActor.set_scale(1.0, 1.0);
             try {
                 _syncStack(s, monitor);
             } catch (_) {}
-            s.bgActor.translation_x = slideOffset;
+            s.bgActor.translation_x = 0;
+            s.bgActor.translation_y = -6;
+            s.bgActor.set_scale(1.04, 1.04);
             s.bgActor.opacity = 0;
         }
 
@@ -4256,9 +4821,40 @@ function _startGlass(slideOffset = 0) {
                     _panel.panelBg.opacity = _panel.box.opacity;
                 } catch (_) {}
             }
-            if (_panelOpening || _closing || (_panel.box && _panel.box.translation_x !== 0) || (_panel.box && _panel.box.scale_x !== 1.0)) {
+            const nowUs = GLib.get_monotonic_time();
+            const isBoxAnimating = _panelOpening || _closing ||
+                (_panel.box && (_panel.box.translation_x !== 0 || _panel.box.translation_y !== 0 ||
+                    _panel.box.scale_x !== 1.0 || _panel.box.scale_y !== 1.0)) ||
+                glass.stacks.some(s => (s.bgActor?.translation_x || 0) !== 0 ||
+                    (s.bgActor?.translation_y || 0) !== 0 ||
+                    (s.bgActor?.scale_x ?? 1.0) !== 1.0 ||
+                    (s.bgActor?.scale_y ?? 1.0) !== 1.0);
+            if (isBoxAnimating) {
+                const animMon = Main.layoutManager.primaryMonitor || monitor;
                 for (const s of glass.stacks) {
                     try {
+                        const tx = s.bgActor?.translation_x || 0;
+                        const monX = (animMon?.x ?? 0) + tx;
+                        const monY = animMon?.y ?? 0;
+                        if (s.mirror && typeof s.mirror.set_position === 'function') {
+                            if (s.mirror.x !== -monX || s.mirror.y !== -monY)
+                                s.mirror.set_position(-monX, -monY);
+                        }
+                        if (s.widgetClone && typeof s.widgetClone.set_position === 'function') {
+                            if (s.widgetClone.x !== -monX || s.widgetClone.y !== -monY)
+                                s.widgetClone.set_position(-monX, -monY);
+                        }
+                        s.wcm?.setOffset?.(-monX, -monY);
+                        s.uiSampler?.sync?.(monX, monY, animMon?.width ?? 1, animMon?.height ?? 1);
+                        s.wcm?.sync?.();
+                        syncGlassCaptureClip({
+                            cloneContainer: s.cloneContainer,
+                            effect: s.effect,
+                            originX: monX,
+                            originY: monY,
+                            uiSampler: s.uiSampler,
+                            windowCloneManager: s.wcm,
+                        });
                         s.effect?.markBackdropDirty?.();
                         queueGlassRedraw(s.liquidBox, s.bgActor);
                     } catch (_) {}
@@ -4271,7 +4867,6 @@ function _startGlass(slideOffset = 0) {
                 }
                 return GLib.SOURCE_REMOVE;
             }
-            const nowUs = GLib.get_monotonic_time();
             if (!glass._nextPixelPulseUs || nowUs >= glass._nextPixelPulseUs) {
                 glass._nextPixelPulseUs = nowUs + _CC_IDLE_PULSE_US;
                 for (const s of glass.stacks) {
@@ -4284,29 +4879,41 @@ function _startGlass(slideOffset = 0) {
                     } catch (_) {}
                 }
             }
+            let syncedAny = false;
             for (const s of glass.stacks) {
                 try {
                     if (_panel.box) {
-                        if (s.bgActor.opacity !== _panel.box.opacity)
+                        if (s.bgActor.opacity !== _panel.box.opacity) {
                             s.bgActor.opacity = _panel.box.opacity;
-                        if (s.bgActor.scale_x !== 1.0 || s.bgActor.scale_y !== 1.0)
+                            syncedAny = true;
+                        }
+                        if (s.bgActor.scale_x !== 1.0 || s.bgActor.scale_y !== 1.0) {
                             s.bgActor.set_scale(1.0, 1.0);
+                            syncedAny = true;
+                        }
                     }
-                    _syncStack(s, monitor);
+                    if (s._structureDirty || syncedAny || glass._idleFrames < 2) {
+                        _syncStack(s, monitor);
+                        syncedAny = true;
+                    }
                 } catch (e) {
                     reportFrameLoopError(`tahoe-qs-${s.group}`, e);
                 }
             }
-            try {
-                glass.frameId = global.compositor.get_laters().add(
-                    Meta.LaterType.BEFORE_REDRAW, tick);
-            } catch (_) {
-                glass.frameId = 0;
+            glass._idleFrames = syncedAny ? 0 : ((glass._idleFrames || 0) + 1);
+            if (glass._idleFrames < 4) {
+                try {
+                    glass.frameId = global.compositor.get_laters().add(
+                        Meta.LaterType.BEFORE_REDRAW, tick);
+                } catch (_) {
+                    glass.frameId = 0;
+                }
             }
             return GLib.SOURCE_REMOVE;
         };
         glass._tick = tick;
         glass.ensureTick = () => {
+            glass._idleFrames = 0;
             if (glass.torndown || glass.frameId || !_panel || _panel.glass !== glass)
                 return;
             try {
@@ -4422,13 +5029,16 @@ function _syncStack(s, monitor) {
     }
 
     if (regions.length === 0) {
-        if (s.lastRegions && s.grace++ < 12) {
+        if (s.group !== 'priv' && s.lastRegions && s.grace++ < 12) {
             regions.push(...s.lastRegions);
             ({minX, minY, maxX, maxY} = s.lastBounds);
         } else {
             if (s.bgActor.visible)
                 s.bgActor.hide();
+            if (s.group === 'priv')
+                s.bgActor.opacity = 0;
             s.lastRegions = null;
+            s.grace = 0;
             return;
         }
     } else {
@@ -4660,6 +5270,31 @@ function _teardownPanel(p) {
     } catch (_) {}
 }
 
+function _computeCCStackPivot(p, monitor) {
+    const monW = Math.max(1, monitor?.width || 1920);
+    const monH = Math.max(1, monitor?.height || 1080);
+    const monX = monitor?.x || 0;
+    const monY = monitor?.y || 0;
+    const box = p?.box;
+    if (!box)
+        return [0.5, 0.5];
+    const bw = box.width || PANEL_W;
+    let bh = box.height || 0;
+    if (bh <= 0) {
+        try {
+            bh = box.get_preferred_height(bw)[1] || 500;
+        } catch (_) {
+            bh = 500;
+        }
+    }
+    const cx = (box.x - monX) + bw * 0.5;
+    const cy = (box.y - monY) + bh * 0.5;
+    return [
+        Math.max(0.0, Math.min(1.0, cx / monW)),
+        Math.max(0.0, Math.min(1.0, cy / monH)),
+    ];
+}
+
 function _hidePanel(p) {
     if (!p)
         return;
@@ -4697,10 +5332,16 @@ function _finishCCPanelOpen(p) {
         return;
     if (p.box) {
         p.box.translation_x = 0;
+        p.box.translation_y = 0;
+        p.box.scale_x = 1.0;
+        p.box.scale_y = 1.0;
         p.box.opacity = 255;
     }
     if (p.panelBg) {
         p.panelBg.translation_x = 0;
+        p.panelBg.translation_y = 0;
+        p.panelBg.scale_x = 1.0;
+        p.panelBg.scale_y = 1.0;
         p.panelBg.opacity = 255;
     }
     if (p.glass?.stacks) {
@@ -4710,6 +5351,9 @@ function _finishCCPanelOpen(p) {
         for (const s of p.glass.stacks) {
             try {
                 s.bgActor.translation_x = 0;
+                s.bgActor.translation_y = 0;
+                s.bgActor.scale_x = 1.0;
+                s.bgActor.scale_y = 1.0;
                 s.bgActor.opacity = 255;
                 if (mon) _syncStack(s, mon);
             } catch (_) {}
@@ -4760,9 +5404,10 @@ function _restorePanel(p) {
         // buttons and backdrop never flash stale blur from an earlier desktop state.
         if (p.glass?.stacks) {
             _panelOpening = false;
+            try { _privacySync(); } catch (_) {}
             p.box.translation_x = 0;
             p.panelBg.translation_x = 0;
-            _invalidateCCGlass(p, true);
+            _invalidateCCGlass(p, false);
             for (const s of p.glass.stacks) {
                 try {
                     s.bgActor.show();
@@ -4776,40 +5421,87 @@ function _restorePanel(p) {
             p.glass.ensureTick?.();
         }
 
-        p.box.translation_x = slideOffset;
+        p.box.set_pivot_point(0.5, 0.5);
+        p.box.translation_x = 0;
+        p.box.translation_y = -6;
+        p.box.scale_x = 1.04;
+        p.box.scale_y = 1.04;
         p.box.opacity = 0;
-        p.panelBg.translation_x = slideOffset;
+        p.panelBg.set_pivot_point(0.5, 0.5);
+        p.panelBg.translation_x = 0;
+        p.panelBg.translation_y = -6;
+        p.panelBg.scale_x = 1.04;
+        p.panelBg.scale_y = 1.04;
         p.panelBg.opacity = 0;
 
         if (p.glass?.stacks) {
+            const [pivX, pivY] = _computeCCStackPivot(p, monitor);
             for (const s of p.glass.stacks) {
                 try {
+                    s.bgActor.remove_all_transitions();
+                    s.bgActor.set_pivot_point(pivX, pivY);
                     s.bgActor.translation_x = 0;
+                    s.bgActor.translation_y = -6;
+                    s.bgActor.scale_x = 1.04;
+                    s.bgActor.scale_y = 1.04;
                     s.bgActor.opacity = 0;
-                    s.bgActor.ease({
-                        translation_x: 0,
-                        opacity: 255,
-                        duration: 180,
-                        mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                    });
                 } catch (_) {}
             }
             p.glass.ensureTick?.();
         }
 
-        p.box.ease({
-            translation_x: 0,
-            opacity: 255,
-            duration: 180,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            onComplete: () => _finishCCPanelOpen(p),
-        });
-        p.panelBg.ease({
-            translation_x: 0,
-            opacity: 255,
-            duration: 180,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
+        const startCCReveal = () => {
+            if (_panel !== p || _closing)
+                return GLib.SOURCE_REMOVE;
+            if (p.glass?.stacks) {
+                for (const s of p.glass.stacks) {
+                    if (s.group === 'priv' && !p.priv?.btn?.visible) {
+                        try { s.bgActor.hide(); s.bgActor.opacity = 0; } catch (_) {}
+                        continue;
+                    }
+                    try {
+                        s.bgActor.ease({
+                            translation_x: 0,
+                            translation_y: 0,
+                            scale_x: 1.0,
+                            scale_y: 1.0,
+                            opacity: 255,
+                            duration: 240,
+                            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                        });
+                    } catch (_) {}
+                }
+                p.glass.ensureTick?.();
+            }
+            try {
+                p.box.ease({
+                    translation_x: 0,
+                    translation_y: 0,
+                    scale_x: 1.0,
+                    scale_y: 1.0,
+                    opacity: 255,
+                    duration: 240,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                    onComplete: () => _finishCCPanelOpen(p),
+                });
+                p.panelBg.ease({
+                    translation_x: 0,
+                    translation_y: 0,
+                    scale_x: 1.0,
+                    scale_y: 1.0,
+                    opacity: 255,
+                    duration: 240,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                });
+            } catch (_) {}
+            return GLib.SOURCE_REMOVE;
+        };
+
+        try {
+            global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, startCCReveal);
+        } catch (_) {
+            startCCReveal();
+        }
 
         GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 190, () => {
             if (!_panel || _closing || _panel !== p)
@@ -4847,17 +5539,21 @@ function _closePanel(immediate = false) {
     _panelOpening = false;
     globalThis._tahoeQSOpen = false;
 
-    const slideOffset = PANEL_W + 30;
-
+    const mon = Main.layoutManager.primaryMonitor;
     if (p.glass?.stacks) {
+        const [pivX, pivY] = _computeCCStackPivot(p, mon);
         for (const s of p.glass.stacks) {
             try {
                 s.bgActor.remove_all_transitions();
+                s.bgActor.set_pivot_point(pivX, pivY);
                 s.bgActor.ease({
-                    translation_x: slideOffset,
+                    translation_x: 0,
+                    translation_y: -6,
+                    scale_x: 1.04,
+                    scale_y: 1.04,
                     opacity: 0,
-                    duration: 190,
-                    mode: Clutter.AnimationMode.EASE_IN_CUBIC,
+                    duration: 200,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
                 });
             } catch (_) {}
         }
@@ -4867,22 +5563,30 @@ function _closePanel(immediate = false) {
     try {
         p.box.remove_all_transitions();
         p.panelBg.remove_all_transitions();
+        p.box.set_pivot_point(0.5, 0.5);
+        p.panelBg.set_pivot_point(0.5, 0.5);
         p.box.scale_x = 1.0;
         p.box.scale_y = 1.0;
         p.panelBg.scale_x = 1.0;
         p.panelBg.scale_y = 1.0;
 
         p.panelBg.ease({
-            translation_x: slideOffset,
+            translation_x: 0,
+            translation_y: -6,
+            scale_x: 1.04,
+            scale_y: 1.04,
             opacity: 0,
-            duration: 190,
-            mode: Clutter.AnimationMode.EASE_IN_CUBIC,
+            duration: 200,
+            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
         });
         p.box.ease({
-            translation_x: slideOffset,
+            translation_x: 0,
+            translation_y: -6,
+            scale_x: 1.04,
+            scale_y: 1.04,
             opacity: 0,
-            duration: 190,
-            mode: Clutter.AnimationMode.EASE_IN_CUBIC,
+            duration: 200,
+            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
             onComplete: () => {
                 _hidePanel(p);
             },
@@ -4902,7 +5606,17 @@ export function ensurePrewarmed() {
     try {
         _buildPanel();
         if (_panel) {
-            _hidePanel(_panel);
+            const built = _panel;
+            built.overlay.opacity = 0;
+            built.overlay.reactive = false;
+            GLib.timeout_add(GLib.PRIORITY_LOW, 32, () => {
+                if (_panel === built && !_closing) {
+                    built.overlay.opacity = 255;
+                    built.overlay.reactive = true;
+                    _hidePanel(built);
+                }
+                return GLib.SOURCE_REMOVE;
+            });
         }
     } catch (e) {
         console.warn('[tahoe-qs] ensurePrewarmed error:', e);
@@ -4911,6 +5625,9 @@ export function ensurePrewarmed() {
 globalThis._tahoeCCEnsurePrewarmed = ensurePrewarmed;
 
 function _openPanel() {
+    if (_activeSubmenu) {
+        _closeActiveSubmenu();
+    }
     if (_panel) {
         if (_closing) {
             _teardownPanel(_panel);

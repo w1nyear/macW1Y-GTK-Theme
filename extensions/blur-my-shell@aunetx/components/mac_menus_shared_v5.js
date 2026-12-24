@@ -25,9 +25,9 @@ export function getSystemAccentColor() {
     try {
         const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
         const name = settings.get_string('accent-color');
-        return ACCENT_COLOR_MAP[name] || '#ff6a00';
+        return ACCENT_COLOR_MAP[name] || ACCENT_COLOR_MAP['blue'];
     } catch (_e) {
-        return '#ff6a00';
+        return ACCENT_COLOR_MAP['blue'];
     }
 }
 
@@ -80,6 +80,17 @@ export function createCircleBadge(iconName, isActive = false, iconSize = 14) {
     return badge;
 }
 
+function _stripOrnament(item) {
+    if (!item) return;
+    for (const prop of ['_ornamentLabel', '_ornamentIcon']) {
+        if (item[prop]) {
+            try { item.remove_child(item[prop]); } catch (_) {}
+            try { item[prop].destroy(); } catch (_) {}
+            item[prop] = null;
+        }
+    }
+}
+
 export function setupMacMenuItem(item) {
     if (!item) return;
     item.can_focus = false;
@@ -88,15 +99,11 @@ export function setupMacMenuItem(item) {
     item.x_expand = true;
     item.x_align = Clutter.ActorAlign.FILL;
 
-    if (item._ornamentLabel) {
-        try { item.remove_child(item._ornamentLabel); } catch (_) {}
-        try { item._ornamentLabel.destroy(); } catch (_) {}
-        item._ornamentLabel = null;
-    }
+    _stripOrnament(item);
 
     const updateVisuals = () => {
-        const bg = item.hover ? 'rgba(255, 255, 255, 0.12)' : 'transparent';
-        item.style = `padding: 6px 10px !important; margin: 1px 2px !important; border-radius: 9999px !important; background-color: ${bg} !important; background: ${bg} !important; transition-duration: 100ms !important;`;
+        const bg = item.hover ? 'rgba(255, 255, 255, 0.14)' : 'transparent';
+        item.style = `padding: 5px 6px !important; margin: 1px 0px !important; border-radius: 10px !important; background-color: ${bg} !important; background: ${bg} !important; transition-duration: 100ms !important;`;
     };
     item.connectObject('notify::hover', updateVisuals, item);
     updateVisuals();
@@ -107,14 +114,10 @@ export function createMacSectionHeader(title) {
         reactive: false,
         can_focus: false,
     });
-    item.style = 'margin: 6px 0px 2px 0px !important; padding: 4px 10px 2px 10px !important; min-height: 18px !important; background: transparent !important;';
+    item.style = 'margin: 6px 0px 2px 0px !important; padding: 4px 6px 2px 6px !important; min-height: 18px !important; background: transparent !important;';
     item.x_expand = true;
     item.x_align = Clutter.ActorAlign.FILL;
-    if (item._ornamentLabel) {
-        try { item.remove_child(item._ornamentLabel); } catch (_) {}
-        try { item._ornamentLabel.destroy(); } catch (_) {}
-        item._ornamentLabel = null;
-    }
+    _stripOrnament(item);
     const label = new St.Label({
         text: title.toUpperCase(),
         style_class: 'mac-menu-section-label',
@@ -130,14 +133,10 @@ export function createMacStatusText(text) {
         reactive: false,
         can_focus: false,
     });
-    item.style = 'margin: 2px 0px !important; padding: 6px 10px !important; min-height: 20px !important; background: transparent !important;';
+    item.style = 'margin: 2px 0px !important; padding: 6px 6px !important; min-height: 20px !important; background: transparent !important;';
     item.x_expand = true;
     item.x_align = Clutter.ActorAlign.FILL;
-    if (item._ornamentLabel) {
-        try { item.remove_child(item._ornamentLabel); } catch (_) {}
-        try { item._ornamentLabel.destroy(); } catch (_) {}
-        item._ornamentLabel = null;
-    }
+    _stripOrnament(item);
     const label = new St.Label({
         text: text,
         style_class: 'mac-menu-status-text',
@@ -149,7 +148,20 @@ export function createMacStatusText(text) {
 }
 
 export function createMacSeparator() {
-    return new PopupMenu.PopupSeparatorMenuItem();
+    const sep = new PopupMenu.PopupBaseMenuItem({
+        reactive: false,
+        can_focus: false,
+    });
+    _stripOrnament(sep);
+    sep.style = 'min-height: 1px !important; height: 1px !important; padding: 0 !important; margin: 5px 6px !important; background: transparent !important;';
+    sep.x_expand = true;
+    sep.x_align = Clutter.ActorAlign.FILL;
+    const line = new St.Widget({
+        style: 'height: 1px !important; min-height: 1px !important; background-color: rgba(255, 255, 255, 0.14) !important;',
+        x_expand: true,
+    });
+    sep.add_child(line);
+    return sep;
 }
 
 export function createMacFooterButton(label, onClick, isControlCenter = false) {
@@ -192,7 +204,7 @@ export function createMacToggleSwitch(initialState, onToggle) {
 
     const switchBtn = new St.Button({
         style_class: 'mac-cc-switch-btn',
-        style: 'width: 38px !important; height: 22px !important; padding: 0 !important; margin: 0 !important; background: transparent !important; background-color: transparent !important; border: none !important; box-shadow: none !important;',
+        style: 'width: 44px !important; height: 22px !important; padding: 0 !important; margin: 0 !important; background: transparent !important; background-color: transparent !important; border: none !important; box-shadow: none !important;',
         reactive: true,
         can_focus: true,
         x_align: Clutter.ActorAlign.END,
@@ -201,19 +213,19 @@ export function createMacToggleSwitch(initialState, onToggle) {
 
     const track = new St.Widget({
         style_class: 'mac-cc-switch-track',
-        style: `width: 38px !important; height: 22px !important; border-radius: 11px !important; background-color: ${state ? accent : 'rgba(255, 255, 255, 0.28)'} !important;`,
+        style: `width: 44px !important; height: 22px !important; border-radius: 11px !important; background-color: ${state ? accent : 'rgba(255, 255, 255, 0.22)'} !important;`,
         clip_to_allocation: true,
-        width: 38,
+        width: 44,
         height: 22,
     });
     switchBtn.set_child(track);
 
     const thumb = new St.Widget({
         style_class: 'mac-cc-switch-thumb',
-        style: 'width: 18px !important; height: 18px !important; border-radius: 9px !important; background-color: #ffffff !important;',
+        style: 'width: 24px !important; height: 18px !important; border-radius: 9px !important; background-color: #ffffff !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25) !important;',
         x: 2,
         y: 2,
-        width: 18,
+        width: 24,
         height: 18,
         translation_x: state ? 16 : 0,
     });
@@ -222,7 +234,7 @@ export function createMacToggleSwitch(initialState, onToggle) {
     const updateVisuals = (newState, animate = true) => {
         state = newState;
         const curAccent = getSystemAccentColor();
-        track.style = `width: 38px !important; height: 22px !important; border-radius: 11px !important; background-color: ${state ? curAccent : 'rgba(255, 255, 255, 0.28)'} !important;`;
+        track.style = `width: 44px !important; height: 22px !important; border-radius: 11px !important; background-color: ${state ? curAccent : 'rgba(255, 255, 255, 0.22)'} !important;`;
         thumb.remove_all_transitions();
         if (animate) {
             thumb.ease({
@@ -286,12 +298,8 @@ export function populateUniversalWifiContent(container, options = {}) {
         can_focus: false,
         style_class: 'mac-menu-header-row',
     });
-    if (headerItem._ornamentLabel) {
-        try { headerItem.remove_child(headerItem._ornamentLabel); } catch (_) {}
-        try { headerItem._ornamentLabel.destroy(); } catch (_) {}
-        headerItem._ornamentLabel = null;
-    }
-    headerItem.style = 'padding: 2px 2px 6px 2px !important; margin: 0 !important; min-height: 28px !important; background: transparent !important;';
+    _stripOrnament(headerItem);
+    headerItem.style = 'padding: 2px 6px 4px 6px !important; margin: 0 !important; min-height: 26px !important; background: transparent !important;';
     headerItem.x_expand = true;
     headerItem.x_align = Clutter.ActorAlign.FILL;
 
@@ -358,7 +366,7 @@ export function populateUniversalWifiContent(container, options = {}) {
         const titleLbl = new St.Label({
             text: 'Wi-Fi',
             style_class: 'mac-menu-header-title',
-            style: 'font-size: 14px !important; font-weight: 700 !important; color: #ffffff !important;',
+            style: 'font-size: 13px !important; font-weight: 700 !important; color: #ffffff !important;',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -384,14 +392,6 @@ export function populateUniversalWifiContent(container, options = {}) {
                 style_class: 'mac-menu-item-row mac-menu-item-active',
             });
             setupMacMenuItem(activeItem);
-
-            const okIcon = new St.Icon({
-                icon_name: 'emblem-ok-symbolic',
-                icon_size: 14,
-                style: 'color: #ffffff; margin-right: 8px;',
-                y_align: Clutter.ActorAlign.CENTER,
-            });
-            activeItem.add_child(okIcon);
 
             const badgeBox = createCircleBadge('network-wireless-signal-excellent-symbolic', true, 14);
             activeItem.add_child(badgeBox);
@@ -463,15 +463,6 @@ export function populateUniversalWifiContent(container, options = {}) {
                     style_class: 'mac-menu-item-row',
                 });
                 setupMacMenuItem(apItem);
-
-                const spacer = new St.Icon({
-                    icon_name: 'emblem-ok-symbolic',
-                    icon_size: 14,
-                    style: 'margin-right: 8px;',
-                    opacity: 0,
-                    y_align: Clutter.ActorAlign.CENTER,
-                });
-                apItem.add_child(spacer);
 
                 let strengthIcon = 'network-wireless-signal-excellent-symbolic';
                 if (info.strength <= 25) strengthIcon = 'network-wireless-signal-weak-symbolic';
@@ -557,12 +548,8 @@ export function populateUniversalBluetoothContent(container, options = {}) {
         can_focus: false,
         style_class: 'mac-menu-header-row',
     });
-    if (headerItem._ornamentLabel) {
-        try { headerItem.remove_child(headerItem._ornamentLabel); } catch (_) {}
-        try { headerItem._ornamentLabel.destroy(); } catch (_) {}
-        headerItem._ornamentLabel = null;
-    }
-    headerItem.style = 'padding: 2px 2px 6px 2px !important; margin: 0 !important; min-height: 28px !important; background: transparent !important;';
+    _stripOrnament(headerItem);
+    headerItem.style = 'padding: 2px 6px 4px 6px !important; margin: 0 !important; min-height: 26px !important; background: transparent !important;';
     headerItem.x_expand = true;
     headerItem.x_align = Clutter.ActorAlign.FILL;
 
@@ -629,7 +616,7 @@ export function populateUniversalBluetoothContent(container, options = {}) {
         const titleLbl = new St.Label({
             text: 'Bluetooth',
             style_class: 'mac-menu-header-title',
-            style: 'font-size: 14px !important; font-weight: 700 !important; color: #ffffff !important;',
+            style: 'font-size: 13px !important; font-weight: 700 !important; color: #ffffff !important;',
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
         });
@@ -666,9 +653,6 @@ export function populateUniversalBluetoothContent(container, options = {}) {
             const emptyItem = createMacStatusText(t('no_devices_found', 'Пристроїв не знайдено'));
             addItemToContainer(container, emptyItem);
         } else {
-            const devHeader = createMacSectionHeader(t('devices', 'Пристрої'));
-            addItemToContainer(container, devHeader);
-
             for (const dev of devList) {
                 try {
                     const isConnected = Boolean(dev.connected);
@@ -679,15 +663,6 @@ export function populateUniversalBluetoothContent(container, options = {}) {
                     });
                     setupMacMenuItem(devItem);
 
-                    const okIcon = new St.Icon({
-                        icon_name: 'emblem-ok-symbolic',
-                        icon_size: 14,
-                        style: 'color: #ffffff; margin-right: 8px;',
-                        opacity: isConnected ? 255 : 0,
-                        y_align: Clutter.ActorAlign.CENTER,
-                    });
-                    devItem.add_child(okIcon);
-
                     const devName = dev.name || dev.alias || t('device', 'Пристрій');
                     const iconName = getBluetoothDeviceIcon(dev.icon, devName);
 
@@ -697,7 +672,7 @@ export function populateUniversalBluetoothContent(container, options = {}) {
                     const label = new St.Label({
                         text: devName,
                         style_class: isConnected ? 'mac-menu-item-title' : 'mac-menu-item-title-muted',
-                        style: isConnected ? 'font-size: 13px; font-weight: 600; color: #ffffff;' : 'font-size: 13px; font-weight: 500; color: rgba(255, 255, 255, 0.85);',
+                        style: isConnected ? 'font-size: 13px; font-weight: 500; color: #ffffff;' : 'font-size: 13px; font-weight: 400; color: rgba(255, 255, 255, 0.58);',
                         x_expand: true,
                         y_align: Clutter.ActorAlign.CENTER,
                     });
@@ -706,13 +681,17 @@ export function populateUniversalBluetoothContent(container, options = {}) {
                     const connectDevice = () => {
                         if (onClose) onClose();
                         try {
-                            const path = dev.get_object_path?.();
-                            if (btClient && path) {
-                                btClient.connect_service(path, !isConnected, null, null);
+                            if (btClient && typeof btClient.toggleDevice === 'function') {
+                                btClient.toggleDevice(dev);
                             } else {
-                                const address = dev.address;
-                                if (address) {
-                                    Util.spawnCommandLine(`bluetoothctl ${isConnected ? 'disconnect' : 'connect'} ${address}`);
+                                const path = dev.get_object_path?.();
+                                if (btClient?._client && path && typeof btClient._client.connect_service === 'function') {
+                                    btClient._client.connect_service(path, !isConnected, null, null);
+                                } else {
+                                    const address = dev.address;
+                                    if (address) {
+                                        Util.spawnCommandLine(`bluetoothctl ${isConnected ? 'disconnect' : 'connect'} ${address}`);
+                                    }
                                 }
                             }
                         } catch (e) {

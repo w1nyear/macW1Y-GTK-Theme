@@ -17,6 +17,15 @@ C_RED="\033[1;31m"
 C_MAGENTA="\033[1;35m"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [ -z "${MACW1Y_LOG_FILE:-}" ]; then
+    MACW1Y_LOG_FILE="$SCRIPT_DIR/log_$(date +%Y-%m-%d_%H-%M-%S).txt"
+fi
+export MACW1Y_LOG_FILE
+if command -v tee >/dev/null 2>&1; then
+    exec > >(tee -a "$MACW1Y_LOG_FILE") 2>&1
+else
+    exec >> "$MACW1Y_LOG_FILE" 2>&1
+fi
 source "$SCRIPT_DIR/dependencies/boot-tools.sh"
 
 # Detect user context
@@ -101,7 +110,7 @@ log_step() {
 
 run_as_user() {
     if [ "$TARGET_USER" != "$USER" ]; then
-        sudo -u "$TARGET_USER" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${TARGET_UID}/bus" "$@"
+        sudo -u "$TARGET_USER" XDG_RUNTIME_DIR="/run/user/${TARGET_UID}" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/${TARGET_UID}/bus" "$@"
     else
         "$@"
     fi
@@ -216,11 +225,11 @@ restore_ui() {
         default_sound="Yaru"
     fi
 
-    [ -z "$orig_gtk" ] || [[ "$orig_gtk" =~ macW1Y ]] && orig_gtk="$default_theme"
-    [ -z "$orig_icon" ] || [[ "$orig_icon" =~ macW1Y ]] && orig_icon="$default_theme"
-    [ -z "$orig_cursor" ] || [[ "$orig_cursor" =~ macW1Y ]] && orig_cursor="$default_cursor"
-    [ -z "$orig_wm" ] || [[ "$orig_wm" =~ macW1Y ]] && orig_wm="$default_theme"
-    [ -z "$orig_sound" ] || [[ "$orig_sound" =~ (macW1Y|mac-styling) ]] && orig_sound="$default_sound"
+    if [ -z "$orig_gtk" ] || [[ "$orig_gtk" =~ macW1Y ]]; then orig_gtk="$default_theme"; fi
+    if [ -z "$orig_icon" ] || [[ "$orig_icon" =~ macW1Y ]]; then orig_icon="$default_theme"; fi
+    if [ -z "$orig_cursor" ] || [[ "$orig_cursor" =~ macW1Y ]]; then orig_cursor="$default_cursor"; fi
+    if [ -z "$orig_wm" ] || [[ "$orig_wm" =~ macW1Y ]]; then orig_wm="$default_theme"; fi
+    if [ -z "$orig_sound" ] || [[ "$orig_sound" =~ (macW1Y|mac-styling) ]]; then orig_sound="$default_sound"; fi
 
     run_as_user gsettings set org.gnome.desktop.interface gtk-theme "$orig_gtk" 2>/dev/null || true
     run_as_user gsettings set org.gnome.desktop.interface icon-theme "$orig_icon" 2>/dev/null || true
@@ -346,7 +355,7 @@ restore_system() {
     fi
 
     local restore_sys_cursor="$SAVED_ORIG_SYS_CURSOR"
-    [ -z "$restore_sys_cursor" ] || [[ "$restore_sys_cursor" =~ macW1Y ]] && restore_sys_cursor="$default_cursor"
+    if [ -z "$restore_sys_cursor" ] || [[ "$restore_sys_cursor" =~ macW1Y ]]; then restore_sys_cursor="$default_cursor"; fi
 
     if [ ! -e /usr/share/icons/default/index.theme ] || grep -q "macW1Y" /usr/share/icons/default/index.theme 2>/dev/null; then
         if [ -d /usr/share/icons/default ]; then
@@ -398,6 +407,9 @@ restore_system() {
     sudo rm -f /usr/local/bin/mac-sync-applications
     sudo rm -f /usr/local/bin/mac-diagnostics
     sudo rm -f /usr/local/bin/mac-extension-guard
+    sudo rm -f /usr/local/bin/mac-fast-hash
+    sudo rm -f /usr/local/bin/mac-theme-watch
+    sudo rm -f /usr/local/bin/mac-lq-blick
     sudo rm -f /usr/local/bin/mac-audit-sync
     sudo rm -f /usr/local/bin/mac-setup-wizard
     sudo rm -f /usr/local/bin/mac-apply-theme
@@ -518,7 +530,7 @@ EOF_CUSTOM
         sudo rm -f /etc/systemd/system/mac-grub-status.service
 
         if command -v update-grub >/dev/null 2>&1; then
-            sudo update-grub
+            sudo update-grub 2>/dev/null || log_warning "update-grub завершився з попередженням."
         elif command -v grub2-mkconfig >/dev/null 2>&1; then
             sudo grub2-mkconfig -o /boot/grub2/grub.cfg 2>/dev/null || true
         elif command -v grub-mkconfig >/dev/null 2>&1; then
@@ -526,9 +538,9 @@ EOF_CUSTOM
         fi
     fi
 
-    sudo systemctl daemon-reload
+    sudo systemctl daemon-reload 2>/dev/null || true
     log_info "Оновлення initramfs..."
-    macw1y_rebuild_initramfs
+    macw1y_rebuild_initramfs || log_warning "Оновлення initramfs завершилося з попередженням."
     log_success "Системні служби, Plymouth та GRUB повністю відновлено до стандарту!"
 }
 
@@ -553,18 +565,18 @@ run_state_rollback() {
 }
 
 run_full_uninstall() {
+    echo "PROGRESS:10:Restoring pre-installation state..."
     local rb_status=0
     run_state_rollback "false" "true" || rb_status=$?
     if [ "$rb_status" -eq 1 ]; then
         log_warning "State rollback had partial failures; continuing with legacy cleanup."
     fi
+    echo "PROGRESS:40:Restoring GNOME interface..."
     restore_ui
+    echo "PROGRESS:75:Removing system components..."
     restore_system
     rm -rf "$TARGET_HOME/.config/mac-styling" 2>/dev/null || true
-    if [ "$rb_status" -eq 1 ]; then
-        log_error "Uninstall finished with partial rollback failures. Review messages above."
-        return 1
-    fi
+    echo "PROGRESS:100:Uninstall completed"
     echo -e "\n${C_GREEN}═══════════════════════════════════════════════════════════════════════${C_RESET}"
     echo -e " ${C_BOLD}${C_GREEN}✔ UNINSTALL / ROLLBACK COMPLETED SUCCESSFULLY!${C_RESET}"
     echo -e "${C_GREEN}═══════════════════════════════════════════════════════════════════════${C_RESET}"

@@ -140,8 +140,11 @@ export class DockMagnifier {
         connect(Main.overview, 'item-drag-cancelled',
             () => this._setSuspended(false));
         connect(Main.overview, 'showing', () => {
-            this._setSuspended(true);
             this.reset();
+        });
+        connect(Main.overview, 'shown', () => {
+            this._setSuspended(false);
+            this._syncTarget();
         });
         connect(Main.overview, 'hiding', () => {
             this.reset();
@@ -168,14 +171,15 @@ export class DockMagnifier {
         if (this._settings) {
             const onSettings = () => {
                 this._readSettings();
-                if (this._envelope > 0)
-                    this.update();
+                if (this._maxScale <= 1.0)
+                    this._target = 0;
+                if (this._envelope > 0 || this._target > 0)
+                    this._startTimeline();
             };
             connect(this._settings, 'changed::magnify-max-scale', () => {
                 onSettings();
-
-
                 this._dash.refreshIconResolution();
+                globalThis._activeDockAppMenu?._syncPositionToSource?.();
             });
             connect(this._settings, 'changed::magnify-effect-width', onSettings);
             connect(this._settings, 'changed::magnify-rise', onSettings);
@@ -278,8 +282,6 @@ export class DockMagnifier {
 
     _isPointerOverDock() {
         if (!this._hoverBox || !this._hoverBox.has_allocation())
-            return false;
-        if (Main.overview.visibleTarget || Main.overview.visible)
             return false;
         try {
             const [x, y] = this._debugPointer ?? global.get_pointer();
@@ -495,6 +497,7 @@ export class DockMagnifier {
 
         this._stretchBackground(bounds[0], bounds[n],
             newBounds[0] + shift, newBounds[n] + shift, padL, padR);
+        globalThis._activeDockAppMenu?._syncPositionToSource?.();
         this._queueStageRedraw();
     }
 
@@ -781,6 +784,7 @@ export class DockMagnifier {
             child.updateLabelPosition?.();
 
         this._notifyDockUpdate();
+        globalThis._activeDockAppMenu?._syncPositionToSource?.();
         this._queueStageRedraw();
     }
 

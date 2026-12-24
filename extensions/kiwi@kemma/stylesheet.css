@@ -347,20 +347,20 @@ Gjs_apps_windowControls_WindowControlsIndicator.panel-button:focus {
    "Popup Menu Styling" option is on. */
 
 .kiwi-popup-styled .popup-menu .popup-menu-item {
-  padding-top: 6px;
-  padding-bottom: 6px;
+  padding-top: 3px;
+  padding-bottom: 3px;
 }
 
 .kiwi-popup-styled .popup-menu .popup-menu-item:hover,
 .kiwi-popup-styled .popup-menu .popup-menu-item:active,
 .kiwi-popup-styled .popup-menu .popup-menu-item.selected {
-  background-color: -st-accent-color;
-  color: -st-accent-fg-color;
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
 }
 
 .kiwi-popup-styled .popup-menu .popup-menu-item:checked {
-  background-color: -st-accent-color;
-  color: -st-accent-fg-color;
+  background-color: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
 }
 
 /* Ensure content fills the space */
@@ -727,17 +727,13 @@ Gjs_apps_windowControls_WindowControlsIndicator.panel-button:focus {
    apps/downloadsStack.js adds .dark when the session asks for it, since shell
    stylesheets have no way to ask on their own. */
 .kiwi-fan-label {
-  background-color: rgba(238, 238, 238, 0.85);
-  color: #1c1c1c;
-  border-radius: 99px;
+  border-radius: 9999px;
   padding: 5px 13px;
   font-weight: 500;
-  box-shadow: 0 0 6px rgba(0, 0, 0, 0.35);
 }
 
 .kiwi-fan-label.dark {
-  background-color: rgba(46, 46, 46, 0.85);
-  color: #f2f2f2;
+  color: #f5f5f7;
 }
 
 .kiwi-fan-icon {
@@ -1694,7 +1690,7 @@ Gjs_apps_windowControls_WindowControlsIndicator.panel-button:focus {
 .tahoe-qs-music {
     background-color: transparent !important;
     background: transparent !important;
-    border-radius: 28px;
+    border-radius: 30px;
     padding: 10px 8px;
     box-shadow: none !important;
     border: none !important;
@@ -2078,7 +2074,7 @@ Gjs_apps_windowControls_WindowControlsIndicator.panel-button:focus {
   background-image: none !important;
   box-shadow: none !important;
   border: none !important;
-  -arrow-border-radius: 28px !important;
+  -arrow-border-radius: 20px !important;
   -arrow-background-color: transparent !important;
   -arrow-border-color: transparent !important;
   -arrow-border-width: 0px !important;
@@ -2088,7 +2084,7 @@ Gjs_apps_windowControls_WindowControlsIndicator.panel-button:focus {
 .tahoe-submenu-glass-box {
   background-color: transparent !important;
   background: transparent !important;
-  border-radius: 28px !important;
+  border-radius: 20px !important;
   border: none !important;
   border-top: none !important;
   border-bottom: none !important;
@@ -2105,8 +2101,9 @@ Gjs_apps_windowControls_WindowControlsIndicator.panel-button:focus {
 .tahoe-submenu-glass-box .mac-menu-item-row:focus,
 .tahoe-submenu-glass-box .mac-menu-item-row:selected,
 .tahoe-submenu-glass-box .mac-menu-item-row:selected:hover {
-  background-color: rgba(255, 255, 255, 0.12) !important;
-  background: rgba(255, 255, 255, 0.12) !important;
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-radius: 10px !important;
 }
 
 .tahoe-submenu-glass-box .popup-menu-item.mac-menu-item-active,

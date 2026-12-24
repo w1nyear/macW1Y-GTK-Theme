@@ -1040,10 +1040,8 @@ function _restoreCcIcon() {
                     mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                     onComplete: () => {
                         icon.icon_name = null;
-                        const isDark = (typeof getTopbarInk === 'function' && getTopbarInk() === 'dark');
-                        const darkPath = '/usr/share/mactheme/icons/controlcenter-dark.png';
                         const lightPath = '/usr/share/mactheme/icons/controlcenter.png';
-                        const chosenPath = (isDark && GLib.file_test(darkPath, GLib.FileTest.EXISTS)) ? darkPath : lightPath;
+                        const chosenPath = lightPath;
                         if (GLib.file_test(chosenPath, GLib.FileTest.EXISTS)) {
                             icon.gicon = new Gio.FileIcon({ file: Gio.File.new_for_path(chosenPath) });
                         }

@@ -15,7 +15,10 @@
 
 import Meta from 'gi://Meta';
 import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
+import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
+import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const MOVING_GRAB_OPS = [
@@ -377,7 +380,6 @@ function _finishUnfullscreenTransition(win, onComplete = null, targetRect = null
 
     _queueRecomputeFullscreen();
 }
-
 function _executeUnfullscreenShrinkAnimation(win, actor, fsRect, targetRect, callUnmakeFullscreen, onComplete = null) {
     _startMenubarDockUnfullscreenAnim();
     const animGen = (win._macFsAnimGen = (win._macFsAnimGen || 0) + 1);
@@ -590,6 +592,8 @@ function _animateUnfullscreenFromSizeChange(win, actor, oldFrameRect) {
     _executeUnfullscreenShrinkAnimation(win, actor, fsRect, targetRect, false, null);
 }
 
+let _dragLeftMenubar = false;
+
 function _onGrabOpBegin(_display, window, op) {
     if (!_enabled || !window || window.window_type !== Meta.WindowType.NORMAL)
         return;
@@ -600,11 +604,40 @@ function _onGrabOpBegin(_display, window, op) {
     _restoreShrunkActors(false);
     _setPanelSolidDarkStyle(false);
 
+    const startedFullscreen = window.is_fullscreen() && !window._macExitingFullscreen;
+    _dragLeftMenubar = !startedFullscreen;
 
-    if (window.is_fullscreen() && !window._macExitingFullscreen) {
-        try {
-            animateExitFullscreen(window);
-        } catch (_) {}
+    if (startedFullscreen) {
+        window._macExitingFullscreen = true;
+        const monIndex = window.get_monitor();
+        const mon = Main.layoutManager.monitors[monIndex] || Main.layoutManager.primaryMonitor;
+        const wa = Main.layoutManager.getWorkAreaForMonitor(monIndex);
+        let targetRect = window._macFullscreenFromRect;
+        const isTooLarge = targetRect && targetRect.width >= wa.width - 8 && targetRect.height >= wa.height - 8;
+        if (!targetRect || targetRect.width < 200 || targetRect.height < 150 || isTooLarge) {
+            const defaultW = Math.min(1280, Math.round(mon.width * 0.75));
+            const defaultH = Math.min(800, Math.round(mon.height * 0.75));
+            targetRect = { width: defaultW, height: defaultH };
+        }
+        const [px, py] = global.get_pointer();
+        const tx = Math.max(wa.x, Math.min(wa.x + wa.width - targetRect.width, Math.round(px - targetRect.width / 2)));
+        const ty = Math.max(wa.y, Math.round(py - 16));
+        GLib.idle_add(GLib.PRIORITY_HIGH, () => {
+            try {
+                if (!window || window.is_destroyed?.())
+                    return GLib.SOURCE_REMOVE;
+                if (window.is_fullscreen())
+                    window.unmake_fullscreen();
+                if (window.is_maximized())
+                    window.unmaximize();
+                window.move_resize_frame(true, tx, ty, targetRect.width, targetRect.height);
+            } catch (_) {}
+            try {
+                if (window)
+                    window._macExitingFullscreen = false;
+            } catch (_) {}
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _draggingWindow = window;
@@ -633,8 +666,11 @@ function _onGrabOpBegin(_display, window, op) {
             const wa = Main.layoutManager.getWorkAreaForMonitor(monitor);
             const menubarBottom = wa.y;
 
+            if (!_dragLeftMenubar && py > menubarBottom + 24) {
+                _dragLeftMenubar = true;
+            }
 
-            const isNearMenubar = !_draggingWindow._macExitingFullscreen && (frame.y <= menubarBottom + 14 || py <= menubarBottom + 16) && py >= 0;
+            const isNearMenubar = _dragLeftMenubar && !_draggingWindow._macExitingFullscreen && (frame.y <= menubarBottom + 14 || py <= menubarBottom + 16) && py >= 0;
 
             if (isNearMenubar) {
                 if (!_showingTilePreview) {
@@ -738,7 +774,6 @@ function _onSizeChange(_wm, actor, whichChange, oldFrameRect) {
 
     _queueRecomputeFullscreen();
 }
-
 
 
 
@@ -1254,10 +1289,204 @@ export function enable() {
     }
 
     _queueRecomputeFullscreen();
+    _enableGlobalWindowCorners();
+}
+
+const _WINDOW_CORNER_RADIUS_PX = 24.0;
+const _WINDOW_CORNER_DECL = `
+uniform float buf_w;
+uniform float buf_h;
+uniform float frame_x;
+uniform float frame_y;
+uniform float frame_w;
+uniform float frame_h;
+uniform float corner_r;
+`;
+const _WINDOW_CORNER_BODY = `
+vec2 uv = cogl_tex_coord_in[0].st;
+if (corner_r > 0.5 && frame_w > 1.0 && frame_h > 1.0) {
+    vec2 px = uv * vec2(buf_w, buf_h);
+    vec2 fMin = vec2(frame_x, frame_y);
+    vec2 fMax = fMin + vec2(frame_w, frame_h);
+    vec2 halfSize = vec2(frame_w, frame_h) * 0.5;
+    vec2 p = px - (fMin + halfSize);
+    float r = min(corner_r, min(halfSize.x, halfSize.y));
+    vec2 d = abs(p) - halfSize + vec2(r);
+    float dist = min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - r;
+    float fw = max(fwidth(dist), 1.5);
+    float alpha = 1.0 - smoothstep(-1.25 * fw, 0.25, dist);
+    bool in_frame = (px.x >= fMin.x && px.x <= fMax.x && px.y >= fMin.y && px.y <= fMax.y);
+    bool in_corner_quad = (abs(p.x) > halfSize.x - r) && (abs(p.y) > halfSize.y - r);
+    if (in_frame) {
+        if (in_corner_quad) {
+            cogl_color_out *= alpha;
+        }
+    } else if (in_corner_quad && dist > 0.0) {
+        float max_margin = max(1.0, max(frame_x, frame_y));
+        float sh_fade = exp(-dist * 0.16) * (1.0 - smoothstep(max_margin * 0.5, max_margin, dist));
+        cogl_color_out *= clamp(sh_fade, 0.0, 1.0);
+    }
+}
+`;
+
+function _createWindowCornerEffect() {
+    if (Clutter.ShaderEffect.prototype.set_shader_source) {
+        if (!globalThis.__macWindowCornerShaderClass) {
+            const shaderSrc = `
+                uniform sampler2D tex;
+                ${_WINDOW_CORNER_DECL}
+                void main() {
+                    vec4 c = texture2D(tex, cogl_tex_coord_in[0].st);
+                    ${_WINDOW_CORNER_BODY.replace(/cogl_color_out/g, 'c')}
+                    cogl_color_out = c;
+                }
+            `;
+            try {
+                globalThis.__macWindowCornerShaderClass = GObject.registerClass(
+                class MacGlobalWindowCornerEffect extends Clutter.ShaderEffect {
+                    constructor() {
+                        super();
+                        this.set_shader_source(shaderSrc);
+                    }
+                });
+            } catch (_dupErr) {
+                globalThis.__macWindowCornerShaderClass = GObject.registerClass({
+                    GTypeName: `MacGlobalWindowCornerEffect_${Date.now()}`,
+                }, class extends Clutter.ShaderEffect {
+                    constructor() {
+                        super();
+                        this.set_shader_source(shaderSrc);
+                    }
+                });
+            }
+        }
+        return new globalThis.__macWindowCornerShaderClass();
+    }
+    return Clutter.ShaderEffect.new_with_snippet(
+        Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, _WINDOW_CORNER_DECL, _WINDOW_CORNER_BODY)
+    );
+}
+
+const _cornerTrackedActors = new Map();
+let _cornerWmSignals = [];
+
+function _isCornerTargetWindow(win) {
+    if (!win) return false;
+    const wtype = win.get_window_type?.();
+    if (wtype !== Meta.WindowType.NORMAL && wtype !== Meta.WindowType.DIALOG)
+        return false;
+    const appId = (win.get_gtk_application_id?.() || '').toLowerCase();
+    const wmClass = (win.get_wm_class?.() || '').toLowerCase();
+    if (appId === 'com.rastersoft.ding' || wmClass === 'com.rastersoft.ding')
+        return false;
+    return true;
+}
+
+function _setCornerFloatUniform(effect, name, value) {
+    const v = new GObject.Value();
+    v.init(GObject.TYPE_FLOAT);
+    v.set_float(value);
+    effect.set_uniform_value(name, v);
+}
+
+function _syncActorCornerEffect(actor) {
+    const entry = _cornerTrackedActors.get(actor);
+    if (!entry) return;
+    const win = actor.meta_window;
+    if (!win || !entry.effect) return;
+    const isMax = (typeof win.is_maximized === 'function' && win.is_maximized()) ||
+        (win.maximized_horizontally && win.maximized_vertically);
+    const isFs = typeof win.is_fullscreen === 'function' && win.is_fullscreen();
+    const isTiled = !!(win.get_tile_match?.());
+    const buf = win.get_buffer_rect?.();
+    const frm = win.get_frame_rect?.();
+    if (!buf || !frm || buf.width <= 0 || buf.height <= 0 || frm.width <= 0 || frm.height <= 0)
+        return;
+
+    const r = (isMax || isFs || isTiled) ? 0.0 : _WINDOW_CORNER_RADIUS_PX;
+    const e = entry.effect;
+    try {
+        _setCornerFloatUniform(e, 'buf_w', buf.width);
+        _setCornerFloatUniform(e, 'buf_h', buf.height);
+        _setCornerFloatUniform(e, 'frame_x', frm.x - buf.x);
+        _setCornerFloatUniform(e, 'frame_y', frm.y - buf.y);
+        _setCornerFloatUniform(e, 'frame_w', frm.width);
+        _setCornerFloatUniform(e, 'frame_h', frm.height);
+        _setCornerFloatUniform(e, 'corner_r', r);
+    } catch (_) {}
+}
+
+function _attachCornerEffect(actor) {
+    if (!actor || _cornerTrackedActors.has(actor))
+        return;
+    const win = actor.meta_window;
+    if (!_isCornerTargetWindow(win))
+        return;
+    let effect = null;
+    try {
+        effect = _createWindowCornerEffect();
+        actor.add_effect_with_name('mac-global-window-corners', effect);
+    } catch (e) {
+        return;
+    }
+    const sigs = [];
+    const sync = () => _syncActorCornerEffect(actor);
+    try {
+        sigs.push([actor, actor.connect('notify::allocation', sync)]);
+        sigs.push([win, win.connect('notify::maximized-horizontally', sync)]);
+        sigs.push([win, win.connect('notify::maximized-vertically', sync)]);
+        sigs.push([win, win.connect('notify::fullscreen', sync)]);
+        sigs.push([win, win.connect('size-changed', sync)]);
+        sigs.push([actor, actor.connect('destroy', () => _detachCornerEffect(actor))]);
+    } catch (_) {}
+    _cornerTrackedActors.set(actor, { effect, sigs });
+    sync();
+}
+
+function _detachCornerEffect(actor) {
+    const entry = _cornerTrackedActors.get(actor);
+    if (!entry) return;
+    _cornerTrackedActors.delete(actor);
+    for (const [obj, id] of entry.sigs) {
+        try { obj.disconnect(id); } catch (_) {}
+    }
+    try {
+        if (entry.effect && typeof actor.remove_effect === 'function')
+            actor.remove_effect(entry.effect);
+    } catch (_) {}
+}
+
+function _enableGlobalWindowCorners() {
+    try {
+        const actors = global.compositor?.get_window_actors?.() ?? global.get_window_actors?.() ?? [];
+        for (const a of actors)
+            _attachCornerEffect(a);
+        _cornerWmSignals.push([global.window_manager, global.window_manager.connect('map', (_wm, actor) => {
+            _attachCornerEffect(actor);
+        })]);
+        _cornerWmSignals.push([global.window_manager, global.window_manager.connect('size-change', (_wm, actor) => {
+            _syncActorCornerEffect(actor);
+        })]);
+        _cornerWmSignals.push([global.window_manager, global.window_manager.connect('size-changed', (_wm, actor) => {
+            _syncActorCornerEffect(actor);
+        })]);
+    } catch (e) {
+        console.warn(`[macWindowManagement] global corners error: ${e}`);
+    }
+}
+
+function _disableGlobalWindowCorners() {
+    for (const [obj, id] of _cornerWmSignals) {
+        try { obj.disconnect(id); } catch (_) {}
+    }
+    _cornerWmSignals = [];
+    for (const actor of [..._cornerTrackedActors.keys()])
+        _detachCornerEffect(actor);
 }
 
 export function disable() {
     _enabled = false;
+    _disableGlobalWindowCorners();
 
     if (globalThis._macWindowManagement) {
         delete globalThis._macWindowManagement;

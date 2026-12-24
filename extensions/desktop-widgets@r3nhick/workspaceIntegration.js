@@ -87,6 +87,24 @@ export class WorkspaceIntegration {
       }),
     ]);
 
+    // A swipe into the overview rebuilds workspace views before the overview's
+    // `showing` signal is emitted. Reattach previews when that rebuild starts.
+    const stateAdjustment = Main.overview._overview?.controls?._stateAdjustment;
+
+    if (stateAdjustment) {
+      this._signals.push([
+        stateAdjustment,
+        stateAdjustment.connect('notify::gesture-in-progress', () => {
+          if (!this._enabled || !this._source || !stateAdjustment.gestureInProgress) {
+            return;
+          };
+
+          this._syncOverviewPreviews();
+          this.queueSync();
+        }),
+      ]);
+    };
+
     this._signals.push([
       Main.overview,
       Main.overview.connect('hidden', () => {
@@ -259,10 +277,18 @@ export class WorkspaceIntegration {
       return targets;
     };
 
-    // Note: Do not clone live widget layer into overview workspace preview cards
-    // as multi-pass Gaussian blur effects & LiquidGlass shaders on moving workspaces
-    // degrade render frame rate to ~10-15 FPS and drop frames during swipe transitions.
-    // In macOS Mission Control, desktop widgets are kept cleanly on the desktop.
+    const workspaceView = controls._workspacesDisplay?._workspacesViews?.[primaryIndex];
+
+    for (const workspace of workspaceView?._workspaces ?? []) {
+      const container = workspace._background?._backgroundGroup;
+
+      if (workspace.monitorIndex === primaryIndex && container) {
+        targets.set(container, {
+          fillContainer: true,
+          aboveSiblings: true,
+        });
+      };
+    };
 
     for (const thumbnail of controls._thumbnailsBox?._thumbnails ?? []) {
       const container = thumbnail._contents;
@@ -313,6 +339,8 @@ export class WorkspaceIntegration {
       clone.set_size(target.width, target.height);
     }
 
+    // App Grid scales the same workspace backgrounds into its preview
+    // strip. Let each parent handle visibility and clipping in both states.
     container.add_child(clone);
 
     container.connectObject('child-added', (_actor, child) => {

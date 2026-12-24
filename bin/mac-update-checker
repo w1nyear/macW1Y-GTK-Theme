@@ -36,7 +36,11 @@ PENDING_SYS_FILE = SYS_DIR / "pending-update.json"
 STAGED_DIR = SYS_DIR / "staged-update"
 
 LOCAL_VERSION_CANDIDATES = [
+    Path(__file__).resolve().parent.parent / "version",
     Path("/usr/share/mactheme/version"),
+    Path("/etc/macW1Y/version"),
+    Path.home() / ".local" / "share" / "macW1Y" / "version",
+    Path.home() / ".config" / "mac-styling" / "version",
     Path.home() / "Десктоп" / "macW1Y" / "version",
     Path.home() / "Desktop" / "macW1Y" / "version",
 ]
@@ -80,7 +84,14 @@ def get_installed_version() -> str:
             txt = p.read_text(encoding="utf-8").strip()
             if txt:
                 return txt
-    return "0.8.1"
+    try:
+        from mac_info import get_version as _get_mac_version
+        v = _get_mac_version()
+        if v:
+            return v
+    except Exception:
+        pass
+    return "0.11"
 
 
 def get_lang() -> str:
@@ -565,15 +576,28 @@ def reboot_and_install() -> int:
         except Exception:
             pass
     is_fake = bool(details.get("fake")) or (read_fake_update() is not None)
+    fake_data = read_fake_update() or {}
+    local_source = str(fake_data.get("local_source") or "").strip()
+    local_apply = bool(local_source and Path(local_source, "install.sh").is_file())
     latest = str(details.get("latest") or "0.11")
     lang = get_lang()
     payload = {
         "fake": is_fake,
+        "local_apply": local_apply,
         "version": latest,
         "lang": lang,
-        "source_dir": str(WORK_DIR / "extracted"),
+        "source_dir": local_source if local_apply else str(WORK_DIR / "extracted"),
         "created_at": int(time.time()),
     }
+    if local_apply:
+        stage_copy_cmd = (
+            f"rm -rf {STAGED_DIR} && mkdir -p {STAGED_DIR} && "
+            f"tar --exclude='.git' --exclude='target' -cf - -C \"{local_source}\" . | tar -xf - -C {STAGED_DIR}"
+        )
+    elif not is_fake and (WORK_DIR / "extracted").is_dir():
+        stage_copy_cmd = f"rm -rf {STAGED_DIR} && cp -a \"{WORK_DIR / 'extracted'}\" {STAGED_DIR}"
+    else:
+        stage_copy_cmd = "true"
     stage_script = f"""
 set -e
 mkdir -p {SYS_DIR}
@@ -581,10 +605,7 @@ cat > {PENDING_SYS_FILE} << 'EOF'
 {json.dumps(payload, ensure_ascii=False, indent=2)}
 EOF
 chmod 644 {PENDING_SYS_FILE}
-if [ "{1 if not is_fake else 0}" = "1" ] && [ -d "{WORK_DIR / 'extracted'}" ]; then
-    rm -rf {STAGED_DIR}
-    cp -a "{WORK_DIR / 'extracted'}" {STAGED_DIR}
-fi
+{stage_copy_cmd}
 systemctl reboot
 """
     cmd = ["bash", "-c", stage_script] if os.geteuid() == 0 else ["pkexec", "bash", "-c", stage_script]
@@ -609,6 +630,7 @@ def boot_apply() -> int:
         return 0
 
     is_fake = bool(pending.get("fake"))
+    local_apply = bool(pending.get("local_apply"))
     lang = str(pending.get("lang") or get_lang())
     line2 = "Не вимикайте цей ПК." if lang == "uk" else "Do not turn off this PC."
 
@@ -628,7 +650,7 @@ def boot_apply() -> int:
 
     plymouth_msg(msg_for(30, 0.0))
 
-    if is_fake:
+    if is_fake and not local_apply:
         total_secs = 30
         steps = 60
         for i in range(1, steps + 1):

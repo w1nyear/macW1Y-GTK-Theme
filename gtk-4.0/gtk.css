@@ -9867,23 +9867,25 @@ popover.menu separator,
   margin: 4px 6px;
 }
 
-/* Glass Tooltips */
+/* macW1Y Beer-Tag Tooltips */
 tooltip,
 tooltip.background,
 tooltip.background.csd {
-  background-color: rgba(30, 30, 32, 0.75);
+  background-color: rgba(34, 34, 38, 0.88);
   color: #ffffff;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  padding: 3px 10px;
+  min-height: 0;
 }
 
 tooltip.background label,
 tooltip label {
   color: #ffffff;
-  font-weight: 500;
-  font-size: 12px;
+  font-weight: 600;
+  font-size: 11.5px;
+  padding: 0;
 }
 
 /* --- MAC-STYLING-END --- */
@@ -12118,5 +12120,21 @@ popover.menu modelbutton radio + label {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* macW1Y Global Component Master Overrides (SSOT) */
 @import url("macw1y-components.css");
+@import url("macw1y-leftbar.css");

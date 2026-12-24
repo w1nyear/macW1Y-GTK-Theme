@@ -39,10 +39,23 @@ os.makedirs(CONFIG_DIR, exist_ok=True)
 os.makedirs(BACKUPS_DIR, exist_ok=True)
 
 HASH_ALGORITHM = "sha256-tree-v2"
+FAST_HASH_BIN = next((p for p in (
+    os.path.join(REPO_DIR, "bin", "mac-fast-hash"),
+    "/usr/local/bin/mac-fast-hash",
+) if os.path.isfile(p) and os.access(p, os.X_OK)), None)
 
 def dir_hash(d):
     """Canonical paths and framed contents; never hide unreadable files."""
     if not os.path.isdir(d):
+        raise FileNotFoundError(d)
+    if FAST_HASH_BIN:
+        try:
+            res = subprocess.run([FAST_HASH_BIN, "tree", d], capture_output=True, text=True, check=True)
+            out = res.stdout.strip()
+            if len(out) == 64:
+                return out
+        except Exception:
+            pass
         raise FileNotFoundError(d)
     h = hashlib.sha256()
     def field(value):
@@ -304,6 +317,16 @@ def cmd_verify():
         print(f"VERIFICATION FAILED: {error}", file=sys.stderr)
         return False
     clean_staged_updates(locked)
+    if FAST_HASH_BIN:
+        res = subprocess.run([FAST_HASH_BIN, "verify", LOCK_FILE, USER_EXT_DIR], capture_output=True, text=True)
+        if res.returncode == 0:
+            print(f"VERIFICATION SUCCESS: All {len(locked)} managed extensions match pinned lock hashes.")
+            return True
+        if res.stderr.strip():
+            print(res.stderr.strip())
+        elif res.stdout.strip():
+            print(res.stdout.strip())
+        return False
     errors = []
     for uuid, info in locked.items():
         p = os.path.join(USER_EXT_DIR, uuid)

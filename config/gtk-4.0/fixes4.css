@@ -113,32 +113,16 @@ popover.menu.background > arrow,
   padding: 0;
 }
 
-/* Symmetrical generous padding for context menu: top matches bottom */
+/* Compact menu padding & neutral translucent gray hover handled canonically by macw1y-components.css */
 popover.menu > contents,
 popover.menu contents,
 popover.context-menu > contents,
 popover > contents,
 .context-menu > contents {
-  border-radius: 20px;
-  padding: 14px 6px 12px 6px;
+  border-radius: 14px;
+  padding: 5px;
 }
 
-popover.menu modelbutton:first-child,
-popover.menu button:first-child,
-popover modelbutton:first-child,
-.context-menu modelbutton:first-child {
-  margin-top: 4px;
-}
-
-popover.menu modelbutton:last-child,
-popover.menu button:last-child,
-popover modelbutton:last-child,
-.context-menu modelbutton:last-child {
-  margin-bottom: 4px;
-}
-
-/* Popover and Menu accent color fix to use system accent color */
-/* Highlight only on hover or explicit keyboard navigation (:focus-visible) */
 popover.menu > contents > .menu-item:hover,
 popover.menu contents > .menu-item:hover,
 popover.menu modelbutton:hover,
@@ -164,23 +148,11 @@ popover modelbutton:focus-visible,
 .popup-menu modelbutton:focus-visible,
 menuitem:focus-visible,
 .menuitem:focus-visible {
-  background-color: @accent_bg_color;
-  background: @accent_bg_color;
-  color: #ffffff;
-  border-radius: 9999px;
+  background-color: alpha(currentColor, 0.14);
+  background: alpha(currentColor, 0.14);
+  color: inherit;
+  border-radius: 8px;
   box-shadow: none;
-}
-
-popover.menu modelbutton:hover label,
-popover.menu modelbutton.flat:hover label,
-popover.menu button:hover label,
-popover modelbutton:hover label,
-.context-menu modelbutton:hover label,
-popover.menu modelbutton:focus-visible label,
-popover.menu button:focus-visible label,
-popover modelbutton:focus-visible label,
-.context-menu modelbutton:focus-visible label {
-  color: #ffffff;
 }
 
 /* Clear sticky selected/focus state when cursor leaves the item */
@@ -198,25 +170,20 @@ popover.menu contents > .menu-item:selected:not(:hover):not(:focus-visible),
 .context-menu > .menu-item:selected:not(:hover):not(:focus-visible) {
   background-color: transparent;
   background: transparent;
-  color: #ffffff;
 }
 
 /* Dropdown selectors (GtkDropDown, GtkComboBox, AdwComboRow) put a listview in a
-   popover.menu, so their items are rows and none of the rules above reach them.
-   Adwaita gives those rows 9px vertical padding, taller than the 32px menu items
-   next to them; 6px lines the two up. */
+   popover.menu, so their items are rows and none of the rules above reach them. */
 popover.menu scrolledwindow > listview > row {
-  padding-top: 6px;
-  padding-bottom: 6px;
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 
-/* :selected marks the current value and keeps Adwaita's checkmark-only look, so
-   only the pointer states get the accent. */
 popover.menu listview > row:hover,
 popover.menu listview > row:active {
-  background-color: @accent_bg_color;
-  color: #ffffff;
-  border-radius: 6px;
+  background-color: alpha(currentColor, 0.14);
+  color: inherit;
+  border-radius: 8px;
 }
 
 /* ============================================================

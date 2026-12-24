@@ -92,14 +92,14 @@ menu.desktopmenu,
 .desktopmenu menu,
 .desktopmenu,
 menu {
-    border-radius: 20px;
+    border-radius: 16px;
     background-color: transparent;
     background: transparent;
     background-image: none;
     border: none;
     box-shadow: none;
     margin: 0;
-    padding: 6px 4px;
+    padding: 5px 4px;
 }
 
 .desktopmenu menuitem,
@@ -107,10 +107,10 @@ window.desktopmenu menuitem,
 menu.desktopmenu menuitem,
 .desktopmenu menu menuitem,
 menu menuitem {
-    border-radius: 9999px;
-    margin: 2px 6px;
-    padding: 4px 12px;
-    min-height: 24px;
+    border-radius: 8px;
+    margin: 1px 2px;
+    padding: 3px 10px;
+    min-height: 22px;
     color: #ffffff;
     background-color: transparent;
     font-size: 13px;
@@ -144,10 +144,10 @@ menu.desktopmenu menuitem:selected,
 menu menuitem:hover,
 menu menuitem:focus,
 menu menuitem:selected {
-    background-color: @accent_bg_color;
+    background-color: rgba(255, 255, 255, 0.16);
     color: #ffffff;
-    border-radius: 9999px;
-    box-shadow: 0 2px 8px alpha(@accent_bg_color, 0.40);
+    border-radius: 8px;
+    box-shadow: none;
 }
 
 .desktopmenu menuitem:hover label,
@@ -162,16 +162,17 @@ menu menuitem:selected label {
 .desktopmenu menuitem:active,
 window.desktopmenu menuitem:active,
 menu menuitem:active {
-    background-color: #0062cc;
+    background-color: rgba(255, 255, 255, 0.22);
     color: #ffffff;
-    border-radius: 9999px;
+    border-radius: 8px;
 }
 
 .desktopmenu separator,
 window.desktopmenu separator,
 menu separator {
     min-height: 1px;
-    background-color: rgba(255, 255, 255, 0.12);
-    margin: 4px 6px;
+    background-color: rgba(255, 255, 255, 0.16);
+    margin: 4px 10px;
+    padding: 0;
     border: none;
 }

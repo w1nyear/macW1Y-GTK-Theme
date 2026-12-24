@@ -1,0 +1,15 @@
+[package]
+name = "mac-icon-normalizer"
+version = "0.11.0"
+edition = "2021"
+
+[dependencies]
+base64 = "0.22"
+image = "0.25"
+rayon = "1.10"
+resvg = "0.44"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

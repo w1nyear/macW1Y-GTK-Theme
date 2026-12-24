@@ -33,8 +33,8 @@ function roundedRectangle(cr, x, y, width, height, radius) {
 
 const AnalogClockFace = GObject.registerClass(
 	class AnalogClockFace extends St.DrawingArea {
-		_init(theme, smooth = false) {
-			super._init({
+		constructor(theme, smooth = false) {
+			super({
 				x_expand: true,
 				y_expand: true,
 				x_align: Clutter.ActorAlign.FILL,
@@ -51,14 +51,7 @@ const AnalogClockFace = GObject.registerClass(
 
 			if (this._smooth) {
 				this._timeline = new Clutter.Timeline({actor: this, duration: 1000, repeat_count: -1});
-				this._lastPaintedSec = -1;
-				this._timeline.connect('new-frame', () => {
-					const sec = Math.floor(Date.now() / 100); // Cap smooth hand redraws to 10 Hz instead of 165 Hz CPU Cairo
-					if (sec !== this._lastPaintedSec) {
-						this._lastPaintedSec = sec;
-						this.queue_repaint();
-					}
-				});
+				this._frameId = this._timeline.connect('new-frame', () => this.queue_repaint());
 				this._repaintTimeoutId = 0;
 				// Clutter's map/unmap are vfuncs, not signals — mirror the
 				// digital clock ring's notify::mapped handling.
@@ -84,7 +77,7 @@ const AnalogClockFace = GObject.registerClass(
 
 		_syncStepTicker() {
 			if (this._repaintTimeoutId) {
-				GLib.Source.remove(this._repaintTimeoutId);
+				GLib.source_remove(this._repaintTimeoutId);
 				this._repaintTimeoutId = 0;
 			};
 			if (!this.mapped)
@@ -100,11 +93,14 @@ const AnalogClockFace = GObject.registerClass(
 
 		_onDestroy() {
 			if (this._repaintTimeoutId) {
-				GLib.Source.remove(this._repaintTimeoutId);
+				GLib.source_remove(this._repaintTimeoutId);
 				this._repaintTimeoutId = 0;
 			};
 
 			if (this._timeline) {
+				if (this._frameId)
+					this._timeline.disconnect(this._frameId);
+				this._frameId = 0;
 				this._timeline.stop();
 				this._timeline = null;
 			};

@@ -412,6 +412,7 @@ export default class GestureImpl {
                     this._dragActor = actor;
                     actor.translation_x = ox;
                     actor.translation_y = oy;
+                    try { globalThis._macStageManagerCheckOverlap?.(); } catch (_) {}
                 } else {
                     this._dragWindow.move_frame(true, Math.round(this._dragTargetX), Math.round(this._dragTargetY));
                 }
@@ -429,6 +430,7 @@ export default class GestureImpl {
             try {
                 this._dragActor.translation_x = 0;
                 this._dragActor.translation_y = 0;
+                globalThis._macStageManagerCheckOverlap?.();
             } catch (_) {}
             this._dragActor = null;
         }
@@ -568,16 +570,21 @@ export default class GestureImpl {
         } else if (phase === Clutter.TouchpadGesturePhase.UPDATE) {
             if (!this._pinchTriggered) {
                 const scale = event.get_gesture_pinch_scale();
-                if (scale <= 0.82) {
-
-                    this._pinchTriggered = true;
-                    this._sendToDaemon('CMD_COPY');
-                    this._showOsd(t('copied', 'Copied'), 'edit-copy-symbolic');
-                } else if (scale >= 1.18) {
-
-                    this._pinchTriggered = true;
-                    this._sendToDaemon('CMD_PASTE');
-                    this._showOsd(t('pasted', 'Pasted'), 'edit-paste-symbolic');
+                if (fingers === 3) {
+                    if (scale <= 0.82) {
+                        this._pinchTriggered = true;
+                        this._sendToDaemon('CMD_COPY');
+                        this._showOsd(t('copied', 'Copied'), 'edit-copy-symbolic');
+                    } else if (scale >= 1.18) {
+                        this._pinchTriggered = true;
+                        this._sendToDaemon('CMD_PASTE');
+                        this._showOsd(t('pasted', 'Pasted'), 'edit-paste-symbolic');
+                    }
+                } else if (fingers === 4) {
+                    if (scale <= 0.82) {
+                        this._pinchTriggered = true;
+                        this._openLaunchpad();
+                    }
                 }
             }
         } else if (phase === Clutter.TouchpadGesturePhase.END || phase === Clutter.TouchpadGesturePhase.CANCEL) {
@@ -585,6 +592,24 @@ export default class GestureImpl {
         }
 
         return Clutter.EVENT_PROPAGATE;
+    }
+
+    _openLaunchpad() {
+        try {
+            if (typeof globalThis.toggleMacApplications === 'function') {
+                globalThis.toggleMacApplications();
+                return;
+            }
+            if (typeof globalThis.toggleApplicationsMenu === 'function') {
+                globalThis.toggleApplicationsMenu();
+                return;
+            }
+            if (typeof Main.overview?.showApps === 'function') {
+                Main.overview.showApps();
+            }
+        } catch (e) {
+            log(`[macW1Y Gestures] _openLaunchpad error: ${e}`);
+        }
     }
 
     _showOsd(label, iconName) {

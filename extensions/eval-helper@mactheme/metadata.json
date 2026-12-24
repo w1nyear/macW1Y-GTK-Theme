@@ -4,7 +4,9 @@
   "uuid": "eval-helper@mactheme",
   "session-modes": [
     "user",
-    "ubuntu"
+    "ubuntu",
+    "unlock-dialog",
+    "gdm"
   ],
   "shell-version": [
     "46",

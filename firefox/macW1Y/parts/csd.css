@@ -5,9 +5,19 @@
 :root[tabsintitlebar], :root[customtitlebar] {
 /* Headerbar top border corners rounded */
 &:root[sizemode="normal"]:not([gtktiledwindow="true"]) {
+  border-radius: 24px !important;
+
+  #main-window,
+  #navigator-toolbox,
+  #titlebar,
+  #toolbar-menubar,
+  #TabsToolbar,
   #nav-bar {
-    border-top-left-radius: env(-moz-gtk-csd-titlebar-radius, 24px) !important;
-    border-top-right-radius: env(-moz-gtk-csd-titlebar-radius, 24px) !important;
+    border-top-left-radius: 24px !important;
+    border-top-right-radius: 24px !important;
+  }
+
+  #nav-bar {
     box-shadow: var(--gnome-headerbar-box-shadow) !important;
   }
 
@@ -22,12 +32,12 @@
     body::backdrop,
     dialog::backdrop {
       /* Use an uniform clip to allow WebRender to optimize it better */
-      border-radius: env(-moz-gtk-csd-titlebar-radius, 24px) !important;
+      border-radius: 24px !important;
     }
 
     window[role="dialog"] {
-      border-bottom-left-radius: env(-moz-gtk-csd-titlebar-radius, 24px) !important;
-      border-bottom-right-radius: env(-moz-gtk-csd-titlebar-radius, 24px) !important;
+      border-bottom-left-radius: 24px !important;
+      border-bottom-right-radius: 24px !important;
     }
   }
 }

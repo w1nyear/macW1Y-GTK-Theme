@@ -2567,12 +2567,12 @@ StEntry StLabel.hint-text {
 
 /* Popovers/Menus */
 .popup-menu-boxpointer {
-  -arrow-border-radius: 20px !important;
+  -arrow-border-radius: 14px !important;
   -arrow-background-color: transparent;
   -arrow-border-width: 0;
   -arrow-border-color: transparent;
-  -arrow-base: 18px;
-  -arrow-rise: 8px;
+  -arrow-base: 0px;
+  -arrow-rise: 0px;
   -arrow-box-shadow: none;
   -boxpointer-gap: 0px;
 }
@@ -2610,27 +2610,38 @@ StEntry StLabel.hint-text {
 }
 
 .popup-menu-content {
-  padding: 6px;
+  padding: 4px !important;
+  margin: 0 !important;
   box-shadow: none !important;
-  margin: 4px 6px 12px 6px;
   background-color: transparent !important;
   background: transparent !important;
   background-image: none !important;
-  border-radius: 16px !important;
+  border-radius: 14px !important;
   border: none !important;
-  min-width: 140px !important; max-width: 480px !important; width: auto !important;
+  min-width: 140px !important;
+  max-width: 480px !important;
+  width: auto !important;
 }
 
 .popup-menu-item {
-  spacing: 6px;
-  padding: 2px 10px;
+  spacing: 6px !important;
+  min-height: 22px !important;
+  padding: 3px 10px !important;
+  margin: 1px 2px !important;
   color: #ffffff !important;
   text-shadow: none !important;
   icon-shadow: none !important;
-  border-radius: 10px !important;
-  font-weight: 500;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
   transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease;
   transition-duration: 150ms;
+}
+
+.input-source-menu,
+.input-source-popup-menu {
+  min-width: 0 !important;
+  max-width: 360px !important;
 }
 
 .popup-menu-item StLabel {
@@ -2649,16 +2660,16 @@ StEntry StLabel.hint-text {
 
 .popup-menu-item:checked:focus, .popup-menu-item:checked:hover, .popup-menu-item:checked:selected {
   color: #ffffff !important;
-  background-color: -st-accent-color !important;
+  background-color: rgba(255, 255, 255, 0.18) !important;
   background-gradient-direction: none !important;
-  border-radius: 10px !important;
+  border-radius: 8px !important;
   transition-duration: 150ms;
 }
 
 .popup-menu-item:checked:active {
   color: #ffffff !important;
-  background-color: -st-accent-color !important;
-  border-radius: 10px !important;
+  background-color: rgba(255, 255, 255, 0.24) !important;
+  border-radius: 8px !important;
 }
 
 .popup-menu-item:checked:insensitive {
@@ -2667,8 +2678,8 @@ StEntry StLabel.hint-text {
 
 .popup-menu-item:focus, .popup-menu-item:hover, .popup-menu-item:selected {
   color: #ffffff !important;
-  background-color: -st-accent-color !important;
-  border-radius: 9999px !important;
+  background-color: rgba(255, 255, 255, 0.16) !important;
+  border-radius: 8px !important;
   box-shadow: none !important;
   transition: background-color 100ms ease, color 100ms ease;
   transition-duration: 100ms !important;
@@ -2676,8 +2687,8 @@ StEntry StLabel.hint-text {
 
 .popup-menu-item:active, .popup-menu-item.selected:active {
   color: #ffffff !important;
-  background-color: -st-accent-color !important;
-  border-radius: 9999px !important;
+  background-color: rgba(255, 255, 255, 0.22) !important;
+  border-radius: 8px !important;
 }
 
 .popup-menu-item:insensitive {
@@ -2699,25 +2710,25 @@ StEntry StLabel.hint-text {
 
 .popup-sub-menu {
   background-color: rgba(255, 255, 255, 0.15) !important;
-  border-radius: 20px !important;
+  border-radius: 12px !important;
   border: none;
   box-shadow: none;
 }
 
 .popup-sub-menu .popup-menu-item {
   margin: 0;
-  border-radius: 9999px !important;
+  border-radius: 8px !important;
   background-color: transparent !important;
 }
 
 .popup-sub-menu .popup-menu-item:focus, .popup-sub-menu .popup-menu-item:hover, .popup-sub-menu .popup-menu-item:selected {
   color: #ffffff !important;
-  background-color: -st-accent-color !important;
+  background-color: rgba(255, 255, 255, 0.16) !important;
 }
 
 .popup-sub-menu .popup-menu-item:active {
   color: #ffffff !important;
-  background-color: st-mix(#dedede, -st-accent-color, 5%) !important;
+  background-color: rgba(255, 255, 255, 0.22) !important;
 }
 
 .popup-ornamented-menu-item:ltr {
@@ -4605,25 +4616,33 @@ StWidget.focused .app-grid-running-dot {
   padding-right: 8px;
 }
 
+.popup-menu-item.popup-separator-menu-item,
 .popup-separator-menu-item {
+  min-height: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: 4px 10px !important;
   border: none !important;
-}
-
-.popup-separator-menu-item:ltr {
-  margin-right: 4px;
-}
-
-.popup-separator-menu-item:rtl {
-  margin-left: 4px;
+  background-color: transparent !important;
 }
 
 .popup-separator-menu-item .popup-separator-menu-item-separator {
-  height: 1px;
-  background-color: rgba(255, 255, 255, 0.12);
+  min-height: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background-color: rgba(255, 255, 255, 0.14) !important;
 }
 
-.popup-separator-menu-item .popup-menu-ornament {
+.popup-separator-menu-item .popup-menu-ornament,
+.popup-separator-menu-item StIcon {
+  icon-size: 0px !important;
   width: 0 !important;
+  min-width: 0 !important;
+  height: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
 }
 
 .popup-sub-menu .popup-separator-menu-item {
@@ -5400,14 +5419,14 @@ StWidget.focused .app-grid-running-dot {
 
 /* Switches */
 .toggle-switch {
-  width: 40px;
-  height: 18px;
+  width: 44px;
+  height: 22px;
   border-radius: 9999px;
-  background: rgba(222, 222, 222, 0.1);
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .toggle-switch:hover {
-  background: rgba(222, 222, 222, 0.2);
+  background: rgba(255, 255, 255, 0.28);
 }
 
 .toggle-switch StIcon {
@@ -5416,20 +5435,20 @@ StWidget.focused .app-grid-running-dot {
 
 .toggle-switch .handle {
   margin: 2px;
-  width: 22px;
-  height: 14px;
-  background: white;
+  width: 24px;
+  height: 18px;
+  background: #ffffff;
   border-radius: 9999px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
-  transition-duration: 300ms;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition-duration: 200ms;
 }
 
 .toggle-switch:active .handle {
-  margin: 0px;
-  width: 28px;
+  margin: 2px;
+  width: 26px;
   height: 18px;
-  background: rgba(255, 255, 255, 0.40);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.30);
   transition-duration: 100ms;
 }
 
@@ -5444,15 +5463,15 @@ StWidget.focused .app-grid-running-dot {
 }
 
 .toggle-switch:checked .handle {
-  background: white;
+  background: #ffffff;
 }
 
 .toggle-switch:checked:active .handle {
-  margin: 0px;
-  width: 28px;
+  margin: 2px;
+  width: 26px;
   height: 18px;
-  background: rgba(255, 255, 255, 0.40);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.30);
   transition-duration: 100ms;
 }
 
@@ -6465,129 +6484,10 @@ StWidget.focused .app-grid-running-dot {
   box-shadow: none !important;
 }
 
-.popup-menu-content {
-  background-color: transparent !important;
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
-  border-radius: 24px !important;
-  padding: 6px !important;
-  min-width: 140px !important; max-width: 480px !important; width: auto !important;
-}
-
-.popup-menu-boxpointer .popup-menu-content {
-  border-radius: 24px !important;
-  border: none !important;
-  min-width: 140px !important; max-width: 480px !important; width: auto !important;
-}
-
-.desktop-widgets-context-menu {
-  border-radius: 20px !important;
-}
-
-.desktop-widgets-context-menu .popup-menu-content {
-  background-color: transparent !important;
-  background: transparent !important;
-  border: none !important;
-  border-radius: 20px !important;
-  box-shadow: none !important;
-  padding: 6px !important;
-  min-width: 140px !important; max-width: 480px !important; width: auto !important;
-}
-
-.popup-sub-menu {
-  border-radius: 24px !important;
-}
-
-
-.popup-menu-item {
-  border-radius: 9999px !important;
-  margin: 1px 4px !important;
-  padding: 4px 10px !important;
-  min-height: 22px !important;
-  font-size: 13px !important;
-  color: #dedede !important;
-  transition: color 100ms ease;
-}
-
-.popup-menu-item:focus,
-.popup-menu-item:hover,
-.popup-menu-item:selected {
-  background-color: transparent !important;
-  background: transparent !important;
-  color: #ffffff !important;
-  border-radius: 9999px !important;
-  box-shadow: none !important;
-}
-
-.popup-menu-item:active,
-.popup-menu-item.selected:active {
-  background-color: transparent !important;
-  background: transparent !important;
-  color: #ffffff !important;
-  border-radius: 9999px !important;
-}
-
-/* AppMenu Menubar Popup Menus */
-.appmenu-popup-menu-content,
-.appmenu-popup-menu .popup-menu-content,
-.appmenu-popup-menu.popup-menu-boxpointer .popup-menu-content {
-  border-radius: 24px !important;
-  padding: 6px !important;
-  border: none !important;
-  background-color: transparent !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  min-width: 140px !important; max-width: 480px !important; width: auto !important;
-}
-
-.appmenu-popup-menu .popup-sub-menu {
-  border-radius: 24px !important;
-}
-
-.appmenu-popup-menu-item,
-.appmenu-popup-menu .popup-menu-item,
-.appmenu-popup-menu-content .popup-menu-item {
-  min-height: 22px !important;
-  padding: 4px 12px !important;
-  margin: 1px 4px !important;
-  font-size: 13px !important;
-  font-weight: 500 !important;
-  border-radius: 9999px !important;
-  spacing: 6px !important;
-  color: #dedede !important;
-  transition: color 80ms ease !important;
-}
-
-.appmenu-popup-menu-item:focus,
-.appmenu-popup-menu-item:hover,
-.appmenu-popup-menu-item:selected,
-.appmenu-popup-menu .popup-menu-item:focus,
-.appmenu-popup-menu .popup-menu-item:hover,
-.appmenu-popup-menu .popup-menu-item:selected,
-.appmenu-popup-menu-content .popup-menu-item:focus,
-.appmenu-popup-menu-content .popup-menu-item:hover,
-.appmenu-popup-menu-content .popup-menu-item:selected {
-  background-color: transparent !important;
-  background: transparent !important;
-  color: #ffffff !important;
-  border-radius: 9999px !important;
-  box-shadow: none !important;
-}
-
-.appmenu-popup-menu-item:active,
-.appmenu-popup-menu-item.selected:active,
-.appmenu-popup-menu .popup-menu-item:active,
-.appmenu-popup-menu-content .popup-menu-item:active {
-  background-color: transparent !important;
-  background: transparent !important;
-  color: #ffffff !important;
-  border-radius: 9999px !important;
-}
-
+/* Global Menu Hover Glide Pill */
 .mac-menu-hover-pill {
-  background-color: -st-accent-color !important;
-  border-radius: 9999px !important;
+  background-color: rgba(255, 255, 255, 0.16) !important;
+  border-radius: 8px !important;
   box-shadow: none !important;
 }
 
@@ -6628,33 +6528,6 @@ StWidget.focused .app-grid-running-dot {
 .mac-menu-hover-glide-active .mac-menu-item-row:focus StIcon,
 .mac-menu-hover-glide-active .mac-menu-item-row:selected StIcon {
   color: #ffffff !important;
-}
-
-.popup-menu-item.popup-separator-menu-item,
-.popup-separator-menu-item,
-.appmenu-popup-menu .popup-menu-item.popup-separator-menu-item,
-.appmenu-popup-menu-content .popup-menu-item.popup-separator-menu-item,
-.appmenu-separator-menu-item,
-.appmenu-popup-menu .popup-separator-menu-item,
-.appmenu-popup-menu-content .popup-separator-menu-item {
-  min-height: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: 3px 8px !important;
-  border: none !important;
-  background-color: transparent !important;
-}
-
-.popup-menu-item.popup-separator-menu-item .popup-separator-menu-item-separator,
-.popup-separator-menu-item .popup-separator-menu-item-separator,
-.appmenu-popup-menu .popup-separator-menu-item-separator,
-.appmenu-popup-menu-content .popup-separator-menu-item-separator,
-.appmenu-separator-menu-item .popup-separator-menu-item-separator {
-  min-height: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  background-color: rgba(255, 255, 255, 0.12) !important;
 }
 
 /* OSD Original Layout & Authentic macW1Y Corner Radius */
@@ -7643,22 +7516,6 @@ StWidget.focused .app-grid-running-dot {
   box-shadow: none !important;
 }
 
-
-/* Popup menu text & icon styling: strictly crisp, pure text without artificial shadow blur */
-.popup-menu-item,
-.popup-menu-item StLabel,
-.popup-menu-item .popup-menu-ornament,
-.popup-menu-item .popup-inactive-menu-item,
-.appmenu-popup-menu-item,
-.appmenu-popup-menu-item StLabel {
-  text-shadow: none !important;
-}
-
-.popup-menu-item StIcon,
-.popup-menu-item .popup-menu-icon,
-.appmenu-popup-menu-item StIcon {
-  icon-shadow: none !important;
-}
 
 /* Quick Settings / Control Center text & icon shadows */
 .quick-toggle .quick-toggle-title,

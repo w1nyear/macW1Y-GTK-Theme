@@ -9321,16 +9321,21 @@ typedef struct {
 } SmoothScrollData;
 
 static gboolean smooth_scroll_tick_cb(GtkWidget *widget G_GNUC_UNUSED,
-                                      GdkFrameClock *frame_clock G_GNUC_UNUSED,
+                                      GdkFrameClock *frame_clock,
                                       gpointer user_data)
 {
     SmoothScrollData *data = (SmoothScrollData *)user_data;
     if (!data || !data->vadj) return G_SOURCE_REMOVE;
 
-    gint64 now = g_get_monotonic_time();
+    gint64 now = frame_clock ? gdk_frame_clock_get_frame_time(frame_clock) : g_get_monotonic_time();
     double dt = (double)(now - data->last_time) / 1000000.0;
     data->last_time = now;
-    if (dt <= 0.0) dt = 0.016;
+    if (dt <= 0.0) {
+        gint64 refresh_interval = 0;
+        if (frame_clock)
+            gdk_frame_clock_get_refresh_info(frame_clock, now, &refresh_interval, NULL);
+        dt = (refresh_interval > 0) ? ((double)refresh_interval / 1000000.0) : (1.0 / 60.0);
+    }
     if (dt > 0.05) dt = 0.05;
 
     double diff = data->target_val - data->current_val;
@@ -9381,7 +9386,8 @@ static gboolean on_scrolled_window_scroll(GtkEventControllerScroll *controller,
     data->target_val = CLAMP(data->target_val + dy * step, lower, max_val);
 
     if (data->tick_id == 0) {
-        data->last_time = g_get_monotonic_time();
+        GdkFrameClock *fc = gtk_widget_get_frame_clock(data->widget);
+        data->last_time = fc ? gdk_frame_clock_get_frame_time(fc) : g_get_monotonic_time();
         data->tick_id = gtk_widget_add_tick_callback(data->widget, smooth_scroll_tick_cb, data, NULL);
     }
 
@@ -10933,10 +10939,30 @@ G_MODULE_EXPORT void on_screenshot_row_clicked(GtkWidget *widget, gpointer user_
 }
 
 
+static void (*orig_settings_scrolled_snapshot)(GtkWidget *widget, GtkSnapshot *snapshot) = NULL;
+
+static void mac_settings_scrolled_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
+    if (!orig_settings_scrolled_snapshot) return;
+    orig_settings_scrolled_snapshot(widget, snapshot);
+}
+
+static void install_mac_settings_scroll_fade_hook(void) {
+    static gboolean installed = FALSE;
+    if (installed) return;
+    installed = TRUE;
+    g_type_ensure(GTK_TYPE_SCROLLED_WINDOW);
+    GtkWidgetClass *sw_klass = GTK_WIDGET_CLASS(g_type_class_ref(GTK_TYPE_SCROLLED_WINDOW));
+    if (sw_klass) {
+        orig_settings_scrolled_snapshot = sw_klass->snapshot;
+        sw_klass->snapshot = mac_settings_scrolled_snapshot;
+    }
+}
+
 static void init_mac_settings_css(void) {
     static gboolean css_inited = FALSE;
     if (css_inited) return;
     css_inited = TRUE;
+    install_mac_settings_scroll_fade_hook();
 
 
     GSettingsSchemaSource *source = g_settings_schema_source_get_default();
@@ -11725,14 +11751,14 @@ static void init_mac_settings_css(void) {
         "  margin: 0px 3px; "
         "  border-radius: 8px; "
         "} "
-        "window.mac-settings-window list.boxed-list row button:not(.text-button):not(.accent-button), "
-        "window.mac-settings-window adwactionrow button:not(.text-button):not(.accent-button), "
-        "window.mac-settings-window list.boxed-list row button.image-button:not(.accent-button), "
-        "window.mac-settings-window adwactionrow button.image-button:not(.accent-button), "
-        "window.mac-settings-window list.boxed-list row button.circular:not(.accent-button), "
-        "window.mac-settings-window adwactionrow button.circular:not(.accent-button), "
-        "window.mac-settings-window list.boxed-list row box.suffixes button:not(.text-button):not(.accent-button), "
-        "window.mac-settings-window adwactionrow box.suffixes button:not(.text-button):not(.accent-button), "
+        "window.mac-settings-window list.boxed-list row button:not(.text-button):not(.accent-button):not(.background-preview-button), "
+        "window.mac-settings-window adwactionrow button:not(.text-button):not(.accent-button):not(.background-preview-button), "
+        "window.mac-settings-window list.boxed-list row button.image-button:not(.accent-button):not(.background-preview-button), "
+        "window.mac-settings-window adwactionrow button.image-button:not(.accent-button):not(.background-preview-button), "
+        "window.mac-settings-window list.boxed-list row button.circular:not(.accent-button):not(.background-preview-button), "
+        "window.mac-settings-window adwactionrow button.circular:not(.accent-button):not(.background-preview-button), "
+        "window.mac-settings-window list.boxed-list row box.suffixes button:not(.text-button):not(.accent-button):not(.background-preview-button), "
+        "window.mac-settings-window adwactionrow box.suffixes button:not(.text-button):not(.accent-button):not(.background-preview-button), "
         "window.mac-settings-window ccwificonnectionrow button, "
         "window.mac-settings-window ccwificonnectionrow button.flat, "
         "window.mac-settings-window ccwificonnectionrow #qr_code_button, "
@@ -11748,10 +11774,10 @@ static void init_mac_settings_css(void) {
         "  border-radius: 9999px; "
         "  background-color: transparent; "
         "} "
-        "window.mac-settings-window list.boxed-list row button:not(.text-button):not(.accent-button):hover, "
-        "window.mac-settings-window adwactionrow button:not(.text-button):not(.accent-button):hover, "
-        "window.mac-settings-window list.boxed-list row button.image-button:not(.accent-button):hover, "
-        "window.mac-settings-window adwactionrow button.image-button:not(.accent-button):hover, "
+        "window.mac-settings-window list.boxed-list row button:not(.text-button):not(.accent-button):not(.background-preview-button):hover, "
+        "window.mac-settings-window adwactionrow button:not(.text-button):not(.accent-button):not(.background-preview-button):hover, "
+        "window.mac-settings-window list.boxed-list row button.image-button:not(.accent-button):not(.background-preview-button):hover, "
+        "window.mac-settings-window adwactionrow button.image-button:not(.accent-button):not(.background-preview-button):hover, "
         "window.mac-settings-window ccwificonnectionrow button:hover, "
         "window.mac-settings-window ccwificonnectionrow button.flat:hover, "
         "window.mac-settings-window ccwificonnectionrow #qr_code_button:hover, "
@@ -11760,10 +11786,10 @@ static void init_mac_settings_css(void) {
         "  border-radius: 9999px; "
         "  background-color: rgba(255, 255, 255, 0.12); "
         "} "
-        "window.mac-settings-window list.boxed-list row button:not(.text-button):not(.accent-button):active, "
-        "window.mac-settings-window adwactionrow button:not(.text-button):not(.accent-button):active, "
-        "window.mac-settings-window list.boxed-list row button.image-button:not(.accent-button):active, "
-        "window.mac-settings-window adwactionrow button.image-button:not(.accent-button):active, "
+        "window.mac-settings-window list.boxed-list row button:not(.text-button):not(.accent-button):not(.background-preview-button):active, "
+        "window.mac-settings-window adwactionrow button:not(.text-button):not(.accent-button):not(.background-preview-button):active, "
+        "window.mac-settings-window list.boxed-list row button.image-button:not(.accent-button):not(.background-preview-button):active, "
+        "window.mac-settings-window adwactionrow button.image-button:not(.accent-button):not(.background-preview-button):active, "
         "window.mac-settings-window ccwificonnectionrow button:active, "
         "window.mac-settings-window ccwificonnectionrow button.flat:active, "
         "window.mac-settings-window ccwificonnectionrow #qr_code_button:active, "
@@ -11771,6 +11797,34 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window ccwificonnectionrow #forget_button:active { "
         "  border-radius: 9999px; "
         "  background-color: rgba(255, 255, 255, 0.20); "
+        "} "
+        "window.mac-settings-window button.background-preview-button, "
+        "button.background-preview-button { "
+        "  min-width: 0px; "
+        "  min-height: 0px; "
+        "  padding: 3px; "
+        "  margin: 0px; "
+        "  border-radius: 10px; "
+        "  background-color: transparent; "
+        "  background-image: none; "
+        "  border: none; "
+        "  box-shadow: none; "
+        "  outline: none; "
+        "  transition: box-shadow 150ms ease-out; "
+        "} "
+        "window.mac-settings-window button.background-preview-button:hover, "
+        "button.background-preview-button:hover { "
+        "  border-radius: 10px; "
+        "  background-color: transparent; "
+        "  box-shadow: 0 0 0 2px alpha(var(--accent-bg-color, @accent_bg_color), 0.55); "
+        "} "
+        "window.mac-settings-window button.background-preview-button:checked, "
+        "button.background-preview-button:checked, "
+        "window.mac-settings-window button.background-preview-button:checked:hover, "
+        "button.background-preview-button:checked:hover { "
+        "  border-radius: 10px; "
+        "  background-color: transparent; "
+        "  box-shadow: 0 0 0 3px var(--accent-bg-color, @accent_bg_color); "
         "} "
         "navigation-split-view .sidebar-pane headerbar windowtitle, "
         "navigation-split-view .sidebar-pane headerbar label.title, "
@@ -12395,34 +12449,14 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window toolbarview.undershoot-top scrolledwindow undershoot.top, "
         "window.mac-settings-window toolbarview.undershoot-top scrolledwindow > undershoot.top, "
         "window.mac-settings-window .panel-has-switcher preferencespage scrolledwindow undershoot.top, "
-        "window.mac-settings-window .panel-has-switcher scrolledwindow undershoot.top { "
-        "  min-height: 48px; "
-        "  background: linear-gradient(to bottom, "
-        "    @window_bg_color 0%, "
-        "    alpha(@window_bg_color, 0.90) 16px, "
-        "    alpha(@window_bg_color, 0.40) 32px, "
-        "    transparent 48px); "
-        "  border: none; "
-        "  box-shadow: none; "
-        "  opacity: 1; "
-        "} "
+        "window.mac-settings-window .panel-has-switcher scrolledwindow undershoot.top, "
         "window.mac-settings-window preferencespage scrolledwindow undershoot.bottom, "
         "window.mac-settings-window preferencespage > scrolledwindow > undershoot.bottom, "
         "window.mac-settings-window .content-pane scrolledwindow undershoot.bottom, "
         "window.mac-settings-window toolbarview.undershoot-bottom scrolledwindow undershoot.bottom, "
         "window.mac-settings-window toolbarview.undershoot-bottom scrolledwindow > undershoot.bottom, "
         "window.mac-settings-window .panel-has-switcher preferencespage scrolledwindow undershoot.bottom, "
-        "window.mac-settings-window .panel-has-switcher scrolledwindow undershoot.bottom { "
-        "  min-height: 28px; "
-        "  background: linear-gradient(to top, "
-        "    @window_bg_color 0%, "
-        "    alpha(@window_bg_color, 0.90) 10px, "
-        "    alpha(@window_bg_color, 0.40) 18px, "
-        "    transparent 28px); "
-        "  border: none; "
-        "  box-shadow: none; "
-        "  opacity: 1; "
-        "} "
+        "window.mac-settings-window .panel-has-switcher scrolledwindow undershoot.bottom, "
         "window.mac-settings-window .sidebar-pane scrolledwindow undershoot.top, "
         "window.mac-settings-window .sidebar-pane scrolledwindow > undershoot.top, "
         "window.mac-settings-window .sidebar-pane scrolledwindow.undershoot-top > undershoot.top, "
@@ -12441,35 +12475,13 @@ static void init_mac_settings_css(void) {
         "navigation-split-view > .sidebar-pane scrolledwindow undershoot.top, "
         "navigation-split-view > .sidebar-pane scrolledwindow > undershoot.top, "
         "navigation-split-view > .sidebar-pane scrolledwindow.undershoot-top > undershoot.top, "
-        "navigation-split-view > .sidebar-pane toolbarview.undershoot-top scrolledwindow > undershoot.top { "
-        "  min-height: 42px; "
-        "  background: linear-gradient(to bottom, "
-        "    #18181a 0%, "
-        "    rgba(24, 24, 26, 0.90) 14px, "
-        "    rgba(24, 24, 26, 0.50) 26px, "
-        "    rgba(24, 24, 26, 0.15) 34px, "
-        "    transparent 42px); "
-        "  border: none; "
-        "  box-shadow: none; "
-        "  opacity: 1; "
-        "} "
+        "navigation-split-view > .sidebar-pane toolbarview.undershoot-top scrolledwindow > undershoot.top, "
         "window.mac-settings-window.mac-theme-light .sidebar-pane scrolledwindow undershoot.top, "
         "window.mac-settings-window.mac-theme-light .sidebar-pane scrolledwindow > undershoot.top, "
         "window.mac-settings-window.mac-theme-light .mac-settings-sidebar scrolledwindow undershoot.top, "
         "window.mac-settings-window.mac-theme-light .mac-settings-sidebar scrolledwindow > undershoot.top, "
         "window.mac-settings-window.mac-theme-light .mac-settings-sidebar toolbarview.undershoot-top scrolledwindow > undershoot.top, "
-        "window.mac-settings-window.mac-theme-light .mac-settings-sidebar-list undershoot.top { "
-        "  min-height: 42px; "
-        "  background: linear-gradient(to bottom, "
-        "    #ffffff 0%, "
-        "    rgba(255, 255, 255, 0.90) 14px, "
-        "    rgba(255, 255, 255, 0.50) 26px, "
-        "    rgba(255, 255, 255, 0.15) 34px, "
-        "    transparent 42px); "
-        "  border: none; "
-        "  box-shadow: none; "
-        "  opacity: 1; "
-        "} "
+        "window.mac-settings-window.mac-theme-light .mac-settings-sidebar-list undershoot.top, "
         "window.mac-settings-window .sidebar-pane scrolledwindow undershoot.bottom, "
         "window.mac-settings-window .sidebar-pane scrolledwindow > undershoot.bottom, "
         "window.mac-settings-window .sidebar-pane scrolledwindow.undershoot-bottom > undershoot.bottom, "
@@ -12488,34 +12500,21 @@ static void init_mac_settings_css(void) {
         "navigation-split-view > .sidebar-pane scrolledwindow undershoot.bottom, "
         "navigation-split-view > .sidebar-pane scrolledwindow > undershoot.bottom, "
         "navigation-split-view > .sidebar-pane scrolledwindow.undershoot-bottom > undershoot.bottom, "
-        "navigation-split-view > .sidebar-pane toolbarview.undershoot-bottom scrolledwindow > undershoot.bottom { "
-        "  min-height: 42px; "
-        "  background: linear-gradient(to top, "
-        "    #18181a 0%, "
-        "    rgba(24, 24, 26, 0.90) 14px, "
-        "    rgba(24, 24, 26, 0.50) 26px, "
-        "    rgba(24, 24, 26, 0.15) 34px, "
-        "    transparent 42px); "
-        "  border: none; "
-        "  box-shadow: none; "
-        "  opacity: 1; "
-        "} "
+        "navigation-split-view > .sidebar-pane toolbarview.undershoot-bottom scrolledwindow > undershoot.bottom, "
         "window.mac-settings-window.mac-theme-light .sidebar-pane scrolledwindow undershoot.bottom, "
         "window.mac-settings-window.mac-theme-light .sidebar-pane scrolledwindow > undershoot.bottom, "
         "window.mac-settings-window.mac-theme-light .mac-settings-sidebar scrolledwindow undershoot.bottom, "
         "window.mac-settings-window.mac-theme-light .mac-settings-sidebar scrolledwindow > undershoot.bottom, "
         "window.mac-settings-window.mac-theme-light .mac-settings-sidebar toolbarview.undershoot-bottom scrolledwindow > undershoot.bottom, "
         "window.mac-settings-window.mac-theme-light .mac-settings-sidebar-list undershoot.bottom { "
-        "  min-height: 42px; "
-        "  background: linear-gradient(to top, "
-        "    #ffffff 0%, "
-        "    rgba(255, 255, 255, 0.90) 14px, "
-        "    rgba(255, 255, 255, 0.50) 26px, "
-        "    rgba(255, 255, 255, 0.15) 34px, "
-        "    transparent 42px); "
+        "  min-height: 0px; "
+        "  min-width: 0px; "
+        "  background: none; "
+        "  background-color: transparent; "
+        "  background-image: none; "
         "  border: none; "
         "  box-shadow: none; "
-        "  opacity: 1; "
+        "  opacity: 0; "
         "} "
         "window.mac-settings-window .sidebar-pane undershoot.left, "
         "window.mac-settings-window .sidebar-pane undershoot.right, "

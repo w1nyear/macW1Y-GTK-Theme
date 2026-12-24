@@ -16,7 +16,7 @@
   padding: 6px 8px;
   spacing: 0px;
   border: none !important;
-  border-radius: 18px !important;
+  border-radius: 14px !important;
   background: transparent !important;
   box-shadow: none !important;
   color: #ffffff !important;
@@ -26,7 +26,7 @@
   margin: 0px;
   spacing: 7px;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   color: #ffffff !important;
   font-size: 13px;
 }
@@ -102,9 +102,9 @@
 .mac-airpods-content .mac-airpods-device:hover,
 .mac-airpods-content .mac-airpods-option:hover,
 .mac-airpods-content .mac-airpods-footer:hover {
-  background-color: -st-accent-color !important;
+  background-color: rgba(255, 255, 255, 0.14) !important;
   color: #ffffff !important;
-  border-radius: 9999px;
+  border-radius: 8px;
 }
 
 .mac-airpods-content .mac-airpods-device:focus,

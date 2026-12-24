@@ -221,6 +221,33 @@ var FileItemMenu = class {
 
             this._addSeparator();
 
+            if (selectedItemsNum == 1 && fileItem.path) {
+                this._addElementToMenu(
+                    _('Pin to Dock'),
+                    () => {
+                        try {
+                            const cfgPath = GLib.build_filenamev([GLib.get_user_config_dir(), 'macW1Y', 'dock-stacks.json']);
+                            GLib.mkdir_with_parents(GLib.path_get_dirname(cfgPath), 0o755);
+                            let arr = [];
+                            if (GLib.file_test(cfgPath, GLib.FileTest.EXISTS)) {
+                                const [ok, bytes] = GLib.file_get_contents(cfgPath);
+                                if (ok && bytes) {
+                                    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+                                    if (Array.isArray(parsed)) arr = parsed;
+                                }
+                            }
+                            if (!arr.includes(fileItem.path)) {
+                                arr.push(fileItem.path);
+                                GLib.file_set_contents(cfgPath, JSON.stringify(arr, null, 2));
+                            }
+                        } catch (e) {
+                            console.error(`[ding] Pin to Dock failed: ${e}`);
+                        }
+                    }
+                );
+                this._addSeparator();
+            }
+
             this._addElementToMenu(
                 _('Move to Trash'),
                 () => {

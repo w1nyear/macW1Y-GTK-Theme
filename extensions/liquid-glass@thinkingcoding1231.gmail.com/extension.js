@@ -124,6 +124,7 @@ export default class LiquidGlassExtension extends Extension {
     setUtilsLogger(this._logger);
 
     this._logger.log(`[Liquid Glass] Enabled. UUID: ${this.uuid}`);
+    this._installUnlockGlassGuard();
 
 
 
@@ -298,6 +299,82 @@ export default class LiquidGlassExtension extends Extension {
     return added > 0;
   }
 
+  _hideOrphanedGlass() {
+    try {
+      const menus = this._panelMenuManager?._menus;
+      if (menus && typeof menus.values === 'function') {
+        for (const entry of menus.values()) {
+          const mgr = entry?.manager;
+          if (!mgr?.bgActor) continue;
+          const open = mgr.menu ? Boolean(mgr.menu.isOpen) : Boolean(mgr.targetActor?.visible && mgr.targetActor?.mapped && mgr.targetActor.opacity > 0);
+          if (!open) {
+            try { mgr.bgActor.hide(); mgr.bgActor.opacity = 0; } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {}
+    try {
+      const osds = this._osdManager?._osdStates;
+      if (Array.isArray(osds)) {
+        for (const st of osds) {
+          if (!st?.bgActor) continue;
+          const open = Boolean(st.osdWindow?.visible && st.targetBox?.visible && st.targetBox.opacity > 0);
+          if (!open) {
+            try { st.bgActor.hide(); st.bgActor.opacity = 0; } catch (_) {}
+          }
+        }
+      }
+    } catch (_) {}
+    try {
+      const spot = globalThis._macSpotlightDialog;
+      if (spot && !spot._isOpen && !spot._isClosing && spot._glass) {
+        try { spot._glass.hide(); spot._glass.opacity = 0; } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  _installUnlockGlassGuard() {
+    this._removeUnlockGlassGuard();
+    this._unlockTimers = [];
+    const scheduleCleanup = () => {
+      this._hideOrphanedGlass();
+      for (const ms of [120, 380]) {
+        const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+          this._unlockTimers = (this._unlockTimers || []).filter(x => x !== id);
+          if (this._active) this._hideOrphanedGlass();
+          return GLib.SOURCE_REMOVE;
+        });
+        this._unlockTimers.push(id);
+      }
+    };
+    if (Main.screenShield) {
+      this._unlockShieldId = Main.screenShield.connect('active-changed', () => {
+        if (!Main.screenShield.active) scheduleCleanup();
+      });
+    }
+    if (Main.sessionMode) {
+      this._unlockModeId = Main.sessionMode.connect('updated', () => {
+        if (!Main.sessionMode.isLocked && Main.sessionMode.currentMode === 'user')
+          scheduleCleanup();
+      });
+    }
+  }
+
+  _removeUnlockGlassGuard() {
+    if (this._unlockShieldId && Main.screenShield) {
+      try { Main.screenShield.disconnect(this._unlockShieldId); } catch (_) {}
+      this._unlockShieldId = 0;
+    }
+    if (this._unlockModeId && Main.sessionMode) {
+      try { Main.sessionMode.disconnect(this._unlockModeId); } catch (_) {}
+      this._unlockModeId = 0;
+    }
+    for (const id of (this._unlockTimers || [])) {
+      try { GLib.source_remove(id); } catch (_) {}
+    }
+    this._unlockTimers = [];
+  }
+
   _releaseDashDock(entry) {
     const index = this._dashDocks.indexOf(entry);
     if (index >= 0)
@@ -346,9 +423,7 @@ export default class LiquidGlassExtension extends Extension {
 
   _installDumpLoopKeybinding() {
     this._dumpLoopId = 0;
-
-
-    this._ringSamplerId = startGlassRingSampler(50);
+    this._ringSamplerId = 0;
     Main.wm.addKeybinding(
       'dump-loop-keybinding',
       this.getSettings('org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com'),
@@ -362,10 +437,17 @@ export default class LiquidGlassExtension extends Extension {
     if (this._dumpLoopId) {
       GLib.source_remove(this._dumpLoopId);
       this._dumpLoopId = 0;
+      if (this._ringSamplerId) {
+        try { GLib.source_remove(this._ringSamplerId); } catch (_) {}
+        this._ringSamplerId = 0;
+      }
       console.log('[Liquid Glass][dump-loop] STOPPED early by Ctrl+Alt+L');
       Main.notify('Liquid Glass', 'Diagnostic dump stopped');
       return;
     }
+
+    if (!this._ringSamplerId)
+      this._ringSamplerId = startGlassRingSampler(50);
 
 
 
@@ -573,6 +655,7 @@ export default class LiquidGlassExtension extends Extension {
     this._windowListService = null;
 
     teardown('logger', () => {
+      this._removeUnlockGlassGuard();
       if (this._logger) {
         setUtilsLogger(null);
         this._logger.cleanup();

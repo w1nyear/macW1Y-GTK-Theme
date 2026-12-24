@@ -160,6 +160,15 @@
     width: auto !important;
 }
 
+.popup-menu-boxpointer .popup-menu-content,
+.popup-menu .popup-menu-content {
+    padding: 12px 6px 8px 6px !important;
+}
+
+.appmenu-popup-menu .popup-menu-content {
+    padding: 5px 5px !important;
+}
+
 /* Global compact macW1Y menu metrics shared by panel menus and context menus. */
 .popup-menu-item {
     min-height: 22px !important;
@@ -172,6 +181,35 @@
 .popup-menu-item StLabel,
 .popup-menu-item StIcon {
     color: #ffffff !important;
+}
+
+.popup-menu-item.popup-separator-menu-item,
+.popup-separator-menu-item {
+    min-height: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: 4px 10px !important;
+    border: none !important;
+    background-color: transparent !important;
+}
+
+.popup-menu-item.popup-separator-menu-item .popup-separator-menu-item-separator,
+.popup-separator-menu-item .popup-separator-menu-item-separator {
+    min-height: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.popup-separator-menu-item .popup-menu-ornament,
+.popup-separator-menu-item StIcon {
+    width: 0 !important;
+    min-width: 0 !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
 }
 
 /* Control Center / Quick Settings outer container must NOT have background borders */

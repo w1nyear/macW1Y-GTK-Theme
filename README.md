@@ -86,7 +86,6 @@ Run `./install.sh` and select **Uninstall** in the installer menu.
 
 - **Gemini 4 Hydrogen**, **Gemini Helium**, **ChatGPT 5.6 Luna** — for agent-developing the project.
 - **Teemo** — for sending macOS screenshots.
-- **Lilithium** — for minor improvement suggestions.
 
 ---
 

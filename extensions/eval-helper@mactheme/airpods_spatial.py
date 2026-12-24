@@ -34,10 +34,11 @@ DEFAULT_PROFILE = {
     "volume": 1.0,
     "gain_multiplier": 1.0,
     "effect_mix": 1.0,
-    "tracking_step_deg": 10.0,
-    "elevation_step_deg": 2.0,
+    "tracking_step_deg": 1.0,
+    "elevation_step_deg": 1.0,
+    "yaw_scale": 0.85,
     "hrtf": {"file": "HRIR_L2702.sofa"},
-    "quality": {"blocksize": 64, "tailsize": 512},
+    "quality": {"blocksize": 32, "tailsize": 128},
     "stage": {"left_azimuth_deg": 30.0, "right_azimuth_deg": 330.0,
               "elevation_deg": 0.0, "gain": 0.55},
 }
@@ -72,7 +73,7 @@ def load_profile():
                                            "distance_m", "reverb_blend", "volume",
                                            "gain_multiplier", "effect_mix", "hrtf",
                                            "quality", "stage", "tracking_step_deg",
-                                           "elevation_step_deg")})
+                                           "elevation_step_deg", "yaw_scale")})
         except (OSError, ValueError, TypeError):
             pass
     profile["name"] = str(profile.get("name", "Default"))[:80] or "Default"
@@ -84,12 +85,13 @@ def load_profile():
     profile["volume"] = _number(profile.get("volume"), 1.0, 0.0, 1.0)
     profile["gain_multiplier"] = _number(profile.get("gain_multiplier"), 1.0, 0.25, 2.0)
     profile["effect_mix"] = _number(profile.get("effect_mix"), 1.0, 0.0, 1.0)
-    profile["tracking_step_deg"] = _number(profile.get("tracking_step_deg"), 10.0, 5.0, 30.0)
-    profile["elevation_step_deg"] = _number(profile.get("elevation_step_deg"), 2.0, 1.0, 10.0)
+    profile["tracking_step_deg"] = _number(profile.get("tracking_step_deg"), 1.0, 0.5, 30.0)
+    profile["elevation_step_deg"] = _number(profile.get("elevation_step_deg"), 1.0, 0.5, 10.0)
+    profile["yaw_scale"] = _number(profile.get("yaw_scale"), 0.85, 0.5, 1.5)
     quality = profile.get("quality") if isinstance(profile.get("quality"), dict) else {}
     profile["quality"] = {
-        "blocksize": int(_number(quality.get("blocksize"), 64, 32, 256)),
-        "tailsize": int(_number(quality.get("tailsize"), 512, 64, 1024)),
+        "blocksize": int(_number(quality.get("blocksize"), 32, 16, 256)),
+        "tailsize": int(_number(quality.get("tailsize"), 128, 64, 1024)),
     }
     stage = profile.get("stage") if isinstance(profile.get("stage"), dict) else {}
     angle = profile["speaker_angle_deg"]
@@ -177,7 +179,8 @@ def _fields(data):
         yield tag >> 3, value
 
 
-def motion_quaternions(packet):
+def motion_samples(packet):
+    """Return [(quat_wxyz, gravity_xyz), ...] from a SensorDataWX packet."""
     if not packet.startswith(WX) or len(packet) < 12:
         return []
     size = struct.unpack_from("<H", packet, 10)[0]
@@ -194,23 +197,115 @@ def motion_quaternions(packet):
             norm = x*x + y*y + z*z
             gravity = struct.unpack_from("<hhh", block, 44)
             if sum(v*v for v in gravity) > 10000 and norm < 1.01:
-                result.append((math.sqrt(max(0, 1 - norm)), x, y, z))
+                q = (math.sqrt(max(0, 1 - norm)), x, y, z)
+                result.append((q, gravity))
     except (ValueError, struct.error):
         return []
     return result
 
 
-def relative_pose(q, origin):
-    """Return independent horizontal yaw and vertical Y-axis pitch."""
-    w, x, y, z = q
-    a, b, c, d = origin
-    rw = w*a + x*b + y*c + z*d
-    rx = -w*b + x*a - y*d + z*c
-    ry = -w*c + x*d + y*a - z*b
-    rz = -w*d - x*c + y*b + z*a
-    yaw = math.degrees(math.atan2(2*(rw*rz + rx*ry), 1-2*(ry*ry + rz*rz)))
-    pitch = math.degrees(math.atan2(2*(rw*ry - rz*rx),
-                                    1 - 2*(rx*rx + ry*ry)))
+def motion_quaternions(packet):
+    return [q for q, _ in motion_samples(packet)]
+
+
+def _qmul(q1, q2):
+    w1, x1, y1, z1 = q1
+    w2, x2, y2, z2 = q2
+    return (
+        w1*w2 - x1*x2 - y1*y2 - z1*z2,
+        w1*x2 + x1*w2 + y1*z2 - z1*y2,
+        w1*y2 - x1*z2 + y1*w2 + z1*x2,
+        w1*z2 + x1*y2 - y1*x2 + z1*w2,
+    )
+
+
+def _qconj(q):
+    return (q[0], -q[1], -q[2], -q[3])
+
+
+def _qrotate(q, v):
+    vx, vy, vz = v
+    _, rx, ry, rz = _qmul(_qmul(q, (0.0, vx, vy, vz)), _qconj(q))
+    return (rx, ry, rz)
+
+
+def _dot(a, b):
+    return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]
+
+
+def _cross(a, b):
+    return (
+        a[1]*b[2] - a[2]*b[1],
+        a[2]*b[0] - a[0]*b[2],
+        a[0]*b[1] - a[1]*b[0],
+    )
+
+
+def _norm3(v):
+    mag = math.sqrt(v[0]*v[0] + v[1]*v[1] + v[2]*v[2])
+    if mag < 1e-9:
+        return (0.0, 0.0, 1.0)
+    return (v[0]/mag, v[1]/mag, v[2]/mag)
+
+
+def qslerp(q1, q2, t):
+    """Shortest-path spherical linear interpolation between unit quaternions."""
+    t = max(0.0, min(1.0, float(t)))
+    dot = q1[0]*q2[0] + q1[1]*q2[1] + q1[2]*q2[2] + q1[3]*q2[3]
+    if dot < 0.0:
+        q2 = (-q2[0], -q2[1], -q2[2], -q2[3])
+        dot = -dot
+    if dot > 0.9995:
+        res = (
+            q1[0] + t * (q2[0] - q1[0]),
+            q1[1] + t * (q2[1] - q1[1]),
+            q1[2] + t * (q2[2] - q1[2]),
+            q1[3] + t * (q2[3] - q1[3]),
+        )
+    else:
+        theta0 = math.acos(min(1.0, dot))
+        sin0 = math.sin(theta0)
+        theta = theta0 * t
+        s0 = math.cos(theta) - dot * math.sin(theta) / sin0
+        s1 = math.sin(theta) / sin0
+        res = (
+            s0 * q1[0] + s1 * q2[0],
+            s0 * q1[1] + s1 * q2[1],
+            s0 * q1[2] + s1 * q2[2],
+            s0 * q1[3] + s1 * q2[3],
+        )
+    mag = math.sqrt(res[0]*res[0] + res[1]*res[1] + res[2]*res[2] + res[3]*res[3])
+    if mag < 1e-9:
+        return q2
+    return (res[0]/mag, res[1]/mag, res[2]/mag, res[3]/mag)
+
+
+def pose_basis(q0, g0):
+    """Build world-up horizontal basis (invert_q, e1, e2, u_world) from gravity."""
+    ga = _norm3(_qrotate(q0, g0))
+    gb = _norm3(_qrotate(_qconj(q0), g0))
+    invert_q = max(abs(c) for c in gb) > max(abs(c) for c in ga)
+    g_world = gb if invert_q else ga
+    u_world = (-g_world[0], -g_world[1], -g_world[2])
+    ref = (1.0, 0.0, 0.0) if abs(u_world[0]) < 0.8 else (0.0, 1.0, 0.0)
+    e1 = _norm3(_cross(ref, u_world))
+    e2 = _norm3(_cross(u_world, e1))
+    return (invert_q, e1, e2, u_world)
+
+
+def relative_pose(q, origin, basis=None):
+    """Return horizontal yaw around true gravity and gimbal-lock-free pitch."""
+    if basis is None:
+        invert_q = False
+        e1, e2, u_world = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
+    else:
+        invert_q, e1, e2, u_world = basis
+    q_eff = _qconj(q) if invert_q else q
+    o_eff = _qconj(origin) if invert_q else origin
+    q_rel = _qmul(q_eff, _qconj(o_eff))
+    f = _qrotate(q_rel, e1)
+    yaw = math.degrees(math.atan2(_dot(f, e2), _dot(f, e1)))
+    pitch = math.degrees(math.asin(max(-1.0, min(1.0, _dot(f, u_world)))))
     return yaw, pitch
 
 
@@ -288,8 +383,8 @@ context.modules = [
       inputs = [ "copyL:In" "copyR:In" ]
       outputs = [ "mixL:Out" "mixR:Out" ]
     }
-    capture.props = { node.name = "%s" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" media.class = Audio/Sink audio.channels = 2 audio.position = [ FL FR ] node.latency = "128/48000" }
-    playback.props = { node.name = "%s.output" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = %s node.dont-fallback = true node.latency = "128/48000" }
+    capture.props = { node.name = "%s" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" media.class = Audio/Sink audio.channels = 2 audio.position = [ FL FR ] node.latency = "64/48000" }
+    playback.props = { node.name = "%s.output" node.icon = "audio-headphones-bluetooth" device.icon-name = "audio-headphones-bluetooth" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = %s node.dont-fallback = true node.latency = "64/48000" }
   } }
 ]
 """ % (quote(sofa), quality["blocksize"], quality["tailsize"], _snap_angle(stage["left_azimuth_deg"]), stage["elevation_deg"],
@@ -317,6 +412,7 @@ class SpatialEngine:
         self.elevation = stage["elevation_deg"]
         self.tracking_step = self.profile["tracking_step_deg"]
         self.elevation_step = self.profile["elevation_step_deg"]
+        self.yaw_scale = self.profile["yaw_scale"]
         self.output_gain = _output_gain(self.profile)
         self._last_pose = None
 
@@ -365,7 +461,8 @@ class SpatialEngine:
                                       output_port.get("port.name", ""))
             old_name = "%s:%s" % (nodes.get(previous, {}).get("node.name", ""),
                                    input_port.get("port.name", ""))
-            channel = "FR" if str(output_port.get("port.name", "")).endswith("FR") else "FL"
+            pname = str(output_port.get("port.name", ""))
+            channel = "FR" if pname.upper().endswith(("FR", "_2", ":2", "_R", "RIGHT")) else "FL"
             new_node, new_port = spatial_ports.get("playback_" + channel, (None, None))
             if not output_name or not old_name or not new_port:
                 continue
@@ -520,14 +617,17 @@ class SpatialEngine:
         now = time.monotonic()
         if not self.cli or self.cli.poll() is not None:
             return
-        self.last_update = now
-        left = (self.left_azimuth - yaw) % 360
-        right = (self.right_azimuth - yaw) % 360
+        if not force and (now - self.last_update) < 0.015:
+            return
+        scaled_yaw = yaw * self.yaw_scale
+        left = (self.left_azimuth - scaled_yaw) % 360
+        right = (self.right_azimuth - scaled_yaw) % 360
         elevation = max(-90.0, min(90.0, self.elevation - pitch))
         pose = (_snap_angle(left, self.tracking_step), _snap_angle(right, self.tracking_step),
                 round(elevation / self.elevation_step) * self.elevation_step)
         if not force and pose == self._last_pose:
             return
+        self.last_update = now
         self._last_pose = pose
         message = ('s %d Props { params = [ "leftSpeaker:Azimuth" %.2f '
                    '"rightSpeaker:Azimuth" %.2f '

@@ -57,8 +57,11 @@ typedef struct {
     char font_weight[32];
     int font_size;
     double line_spacing;
+    gboolean has_formatting;
     gboolean updating_ui;
 } MacTextEditCtx;
+
+static gboolean g_mac_te_has_formatting = FALSE;
 
 static void mac_te_free_ctx(gpointer data)
 {
@@ -73,6 +76,19 @@ static void mac_te_free_ctx(gpointer data)
     g_free(ctx);
 }
 
+static const char *mac_te_tr(const char *uk, const char *ru, const char *en)
+{
+    const char *const *langs = g_get_language_names();
+    if (langs) {
+        for (int i = 0; langs[i]; i++) {
+            if (g_str_has_prefix(langs[i], "uk")) return uk;
+            if (g_str_has_prefix(langs[i], "ru")) return ru;
+            if (g_str_has_prefix(langs[i], "en")) return en;
+        }
+    }
+    return en;
+}
+
 static void mac_te_apply_font_css(MacTextEditCtx *ctx)
 {
     if (!ctx || !ctx->font_provider) return;
@@ -81,15 +97,24 @@ static void mac_te_apply_font_css(MacTextEditCtx *ctx)
     else if (g_strcmp0(ctx->font_weight, "Semibold") == 0) weight_css = "600";
     else if (g_strcmp0(ctx->font_weight, "Bold") == 0) weight_css = "700";
 
-    char css[512];
+    char family_css[256];
+    if (g_strcmp0(ctx->font_family, "American Typewriter") == 0) {
+        snprintf(family_css, sizeof(family_css),
+                 "\"American Typewriter\", \"Nimbus Mono PS\", \"DejaVu Serif\", serif");
+    } else {
+        snprintf(family_css, sizeof(family_css),
+                 "\"%s\", \"Default\", sans-serif", ctx->font_family);
+    }
+
+    char css[640];
     snprintf(css, sizeof(css),
              "window.mac-textedit-window textview,\n"
              "window.mac-textedit-window textview text {\n"
-             "    font-family: \"%s\", \"SF Pro Text\", \"Helvetica\", sans-serif;\n"
+             "    font-family: %s;\n"
              "    font-size: %dpt;\n"
              "    font-weight: %s;\n"
              "}\n",
-             ctx->font_family, ctx->font_size, weight_css);
+             family_css, ctx->font_size, weight_css);
     gtk_css_provider_load_from_string(ctx->font_provider, css);
 }
 
@@ -114,7 +139,9 @@ static void mac_te_sync_title(MacTextEditCtx *ctx)
 {
     if (!ctx || !ctx->window || !ctx->title_label) return;
     const char *raw = gtk_window_get_title(GTK_WINDOW(ctx->window));
-    char clean[256] = "Untitled";
+    const char *untitled = mac_te_tr("Без назви", "Без названия", "Untitled");
+    char clean[256];
+    g_strlcpy(clean, untitled, sizeof(clean));
     if (raw && raw[0]) {
         g_strlcpy(clean, raw, sizeof(clean));
         /* Strip trailing " — Text Editor" / " – Текстовий редактор" / " - ..." */
@@ -125,8 +152,27 @@ static void mac_te_sync_title(MacTextEditCtx *ctx)
         if (g_str_has_prefix(clean, "• ")) {
             memmove(clean, clean + strlen("• "), strlen(clean) - strlen("• ") + 1);
         }
-        if (g_strcmp0(clean, "Новий документ (Чернетка)") == 0 || g_strcmp0(clean, "New Document") == 0) {
-            g_strlcpy(clean, "Без назви", sizeof(clean));
+        /* Strip parenthesized directory path e.g. "README.md (~/Десктоп/macW1Y)" -> "README.md" */
+        size_t len = strlen(clean);
+        if (len > 3 && clean[len - 1] == ')') {
+            char *paren = strrchr(clean, '(');
+            if (paren && paren > clean && *(paren - 1) == ' ') {
+                *(paren - 1) = '\0';
+            }
+        }
+        if (g_strcmp0(clean, "Новий документ (Чернетка)") == 0 ||
+            g_strcmp0(clean, "New Document") == 0 ||
+            g_strcmp0(clean, "Новый документ (Черновик)") == 0 ||
+            clean[0] == '\0') {
+            g_strlcpy(clean, untitled, sizeof(clean));
+        }
+        if (ctx->has_formatting) {
+            size_t clen = strlen(clean);
+            if (clen > 4 && g_ascii_strcasecmp(clean + clen - 4, ".txt") == 0) {
+                g_strlcpy(clean + clen - 4, ".md", 5);
+            } else if (!strchr(clean, '.')) {
+                g_strlcat(clean, ".md", sizeof(clean));
+            }
         }
     }
     gtk_label_set_text(GTK_LABEL(ctx->title_label), clean);
@@ -168,6 +214,16 @@ static GtkTextTag *mac_te_ensure_tag(GtkTextBuffer *buf, const char *name)
     return tag;
 }
 
+static void mac_te_mark_formatted(MacTextEditCtx *ctx)
+{
+    if (!ctx) return;
+    if (!ctx->has_formatting) {
+        ctx->has_formatting = TRUE;
+        g_mac_te_has_formatting = TRUE;
+        mac_te_sync_title(ctx);
+    }
+}
+
 static void mac_te_apply_tag_toggle(MacTextEditCtx *ctx, const char *tag_name, gboolean active)
 {
     if (!ctx || ctx->updating_ui || !ctx->text_view) return;
@@ -186,6 +242,7 @@ static void mac_te_apply_tag_toggle(MacTextEditCtx *ctx, const char *tag_name, g
     } else {
         gtk_text_buffer_remove_tag(buf, tag, &start, &end);
     }
+    mac_te_mark_formatted(ctx);
 }
 
 static void mac_te_on_format_toggled(GtkToggleButton *btn, gpointer user_data)
@@ -215,6 +272,9 @@ static void mac_te_on_align_clicked(GtkToggleButton *btn, gpointer user_data)
 
     GtkJustification just = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(btn), "mac_just"));
     gtk_text_view_set_justification(GTK_TEXT_VIEW(ctx->text_view), just);
+    if (just != GTK_JUSTIFY_LEFT) {
+        mac_te_mark_formatted(ctx);
+    }
 }
 
 static void mac_te_draw_align_icon(GtkDrawingArea *area G_GNUC_UNUSED, cairo_t *cr,
@@ -429,6 +489,7 @@ static void mac_te_on_font_chosen(GSimpleAction *action G_GNUC_UNUSED, GVariant 
         if (lbl) gtk_label_set_text(GTK_LABEL(lbl), family);
     }
     mac_te_apply_font_css(ctx);
+    mac_te_mark_formatted(ctx);
 }
 
 static void mac_te_on_weight_chosen(GSimpleAction *action G_GNUC_UNUSED, GVariant *param, gpointer user_data)
@@ -442,6 +503,7 @@ static void mac_te_on_weight_chosen(GSimpleAction *action G_GNUC_UNUSED, GVarian
         if (lbl) gtk_label_set_text(GTK_LABEL(lbl), w);
     }
     mac_te_apply_font_css(ctx);
+    mac_te_mark_formatted(ctx);
 }
 
 static void mac_te_on_size_chosen(GSimpleAction *action G_GNUC_UNUSED, GVariant *param, gpointer user_data)
@@ -457,6 +519,7 @@ static void mac_te_on_size_chosen(GSimpleAction *action G_GNUC_UNUSED, GVariant 
         if (lbl) gtk_label_set_text(GTK_LABEL(lbl), sz_str);
     }
     mac_te_apply_font_css(ctx);
+    mac_te_mark_formatted(ctx);
 }
 
 static void mac_te_on_spacing_chosen(GSimpleAction *action G_GNUC_UNUSED, GVariant *param, gpointer user_data)
@@ -480,6 +543,9 @@ static void mac_te_on_spacing_chosen(GSimpleAction *action G_GNUC_UNUSED, GVaria
             gtk_label_set_text(GTK_LABEL(lbl), disp);
         }
     }
+    if (val > 1.01) {
+        mac_te_mark_formatted(ctx);
+    }
 }
 
 static void mac_te_on_list_chosen(GSimpleAction *action G_GNUC_UNUSED, GVariant *param, gpointer user_data)
@@ -494,6 +560,69 @@ static void mac_te_on_list_chosen(GSimpleAction *action G_GNUC_UNUSED, GVariant 
     gtk_text_iter_set_line_offset(&iter, 0);
     const char *prefix = (g_strcmp0(kind, "numbered") == 0) ? "1. " : "• ";
     gtk_text_buffer_insert(buf, &iter, prefix, -1);
+    mac_te_mark_formatted(ctx);
+}
+
+static void mac_te_on_highlight_chosen(GSimpleAction *action G_GNUC_UNUSED, GVariant *param, gpointer user_data)
+{
+    MacTextEditCtx *ctx = (MacTextEditCtx *)user_data;
+    const char *color_name = g_variant_get_string(param, NULL);
+    if (!ctx || !color_name || !ctx->text_view) return;
+    GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(ctx->text_view));
+    if (!buf) return;
+    GtkTextIter start, end;
+    if (!gtk_text_buffer_get_selection_bounds(buf, &start, &end)) {
+        gtk_text_buffer_get_bounds(buf, &start, &end);
+    }
+    const char *hl_tags[] = {"mac-hl-yellow", "mac-hl-green", "mac-hl-blue", "mac-hl-pink"};
+    GtkTextTagTable *table = gtk_text_buffer_get_tag_table(buf);
+    for (int i = 0; i < 4; i++) {
+        GtkTextTag *old = gtk_text_tag_table_lookup(table, hl_tags[i]);
+        if (old) gtk_text_buffer_remove_tag(buf, old, &start, &end);
+    }
+    if (g_strcmp0(color_name, "none") == 0) return;
+
+    char tag_name[32];
+    snprintf(tag_name, sizeof(tag_name), "mac-hl-%s", color_name);
+    GtkTextTag *tag = gtk_text_tag_table_lookup(table, tag_name);
+    if (!tag) {
+        const char *hex = "#ffd60a";
+        if (g_strcmp0(color_name, "green") == 0) hex = "#30d158";
+        else if (g_strcmp0(color_name, "blue") == 0) hex = "#0a84ff";
+        else if (g_strcmp0(color_name, "pink") == 0) hex = "#ff375f";
+        GdkRGBA bg;
+        gdk_rgba_parse(&bg, hex);
+        bg.alpha = 0.35f;
+        tag = gtk_text_buffer_create_tag(buf, tag_name, "background-rgba", &bg, NULL);
+    }
+    gtk_text_buffer_apply_tag(buf, tag, &start, &end);
+    mac_te_mark_formatted(ctx);
+}
+
+static void mac_te_on_pen_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
+{
+    MacTextEditCtx *ctx = (MacTextEditCtx *)user_data;
+    if (!ctx || !ctx->text_view) return;
+    GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(ctx->text_view));
+    if (!buf) return;
+    GtkTextIter start, end;
+    if (!gtk_text_buffer_get_selection_bounds(buf, &start, &end)) {
+        gtk_text_buffer_get_bounds(buf, &start, &end);
+    }
+    gtk_text_buffer_remove_all_tags(buf, &start, &end);
+}
+
+static void mac_te_on_circle_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
+{
+    MacTextEditCtx *ctx = (MacTextEditCtx *)user_data;
+    if (!ctx || !ctx->text_view) return;
+    GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(ctx->text_view));
+    if (!buf) return;
+    GtkTextIter iter;
+    gtk_text_buffer_get_iter_at_mark(buf, &iter, gtk_text_buffer_get_insert(buf));
+    gtk_text_iter_set_line_offset(&iter, 0);
+    gtk_text_buffer_insert(buf, &iter, "- [ ] ", -1);
+    mac_te_mark_formatted(ctx);
 }
 
 static void mac_te_on_color_rgba_changed(GObject *obj, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data)
@@ -517,6 +646,7 @@ static void mac_te_on_color_rgba_changed(GObject *obj, GParamSpec *pspec G_GNUC_
         gtk_text_buffer_get_bounds(buf, &start, &end);
     }
     gtk_text_buffer_apply_tag(buf, tag, &start, &end);
+    mac_te_mark_formatted(ctx);
 }
 
 static GtkWidget *mac_te_make_pill_dropdown(const char *label_text, const char *chevron,
@@ -549,6 +679,7 @@ static GtkWidget *mac_te_build_toolbar(MacTextEditCtx *ctx)
         { "size", mac_te_on_size_chosen, "s", NULL, NULL },
         { "spacing", mac_te_on_spacing_chosen, "s", NULL, NULL },
         { "list", mac_te_on_list_chosen, "s", NULL, NULL },
+        { "highlight", mac_te_on_highlight_chosen, "s", NULL, NULL },
     };
     g_action_map_add_action_entries(G_ACTION_MAP(grp), entries, G_N_ELEMENTS(entries), ctx);
     gtk_widget_insert_action_group(ctx->window, "macte", G_ACTION_GROUP(grp));
@@ -558,17 +689,7 @@ static GtkWidget *mac_te_build_toolbar(MacTextEditCtx *ctx)
     gtk_widget_add_css_class(bar, "mac-te-toolbar");
     gtk_widget_set_hexpand(bar, TRUE);
 
-    /* 1. [ ¶ ▾ ] */
-    GMenu *para_menu = g_menu_new();
-    g_menu_append(para_menu, "Normal", "macte.size('12')");
-    g_menu_append(para_menu, "Heading 1", "macte.size('24')");
-    g_menu_append(para_menu, "Heading 2", "macte.size('18')");
-    g_menu_append(para_menu, "Monospace", "macte.font('Default Mono')");
-    GtkWidget *para_btn = mac_te_make_pill_dropdown("¶", "▾", "mac-te-pill", G_MENU_MODEL(para_menu));
-    g_object_unref(para_menu);
-    gtk_box_append(GTK_BOX(bar), para_btn);
-
-    /* 2. [ B | I | U | S ] */
+    /* 1. [ B | I | U | S ] */
     GtkWidget *biu = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_add_css_class(biu, "mac-te-seg");
 
@@ -605,23 +726,31 @@ static GtkWidget *mac_te_build_toolbar(MacTextEditCtx *ctx)
     gtk_box_append(GTK_BOX(bar), color_btn);
 
     /* 4. Highlight / background swatch (A with red slash) */
-    GtkWidget *hl_btn = gtk_button_new();
-    gtk_widget_add_css_class(hl_btn, "mac-te-icon-btn");
+    GMenu *hl_menu = g_menu_new();
+    g_menu_append(hl_menu, mac_te_tr("Без виділення", "Без выделения", "No Highlight"), "macte.highlight('none')");
+    g_menu_append(hl_menu, mac_te_tr("Жовтий", "Желтый", "Yellow"), "macte.highlight('yellow')");
+    g_menu_append(hl_menu, mac_te_tr("Зелений", "Зеленый", "Green"), "macte.highlight('green')");
+    g_menu_append(hl_menu, mac_te_tr("Блакитний", "Голубой", "Blue"), "macte.highlight('blue')");
+    g_menu_append(hl_menu, mac_te_tr("Рожевий", "Розовый", "Pink"), "macte.highlight('pink')");
+    GtkWidget *hl_btn = gtk_menu_button_new();
+    gtk_widget_add_css_class(hl_btn, "mac-te-pill");
+    gtk_menu_button_set_menu_model(GTK_MENU_BUTTON(hl_btn), G_MENU_MODEL(hl_menu));
+    g_object_unref(hl_menu);
     GtkWidget *hl_da = gtk_drawing_area_new();
-    gtk_widget_set_size_request(hl_da, 12, 12);
+    gtk_widget_set_size_request(hl_da, 14, 14);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(hl_da), mac_te_draw_highlight_swatch, NULL, NULL);
-    gtk_button_set_child(GTK_BUTTON(hl_btn), hl_da);
+    gtk_menu_button_set_child(GTK_MENU_BUTTON(hl_btn), hl_da);
     gtk_box_append(GTK_BOX(bar), hl_btn);
 
-    /* 5. [ Helvetica ⌄ ] */
+    /* 5. [ American Typewriter ⌄ ] */
     GMenu *font_menu = g_menu_new();
-    const char *fonts[] = {"Helvetica", "SF Pro", "Default Mono", "Arial", "Georgia", "DejaVu Sans"};
-    for (int i = 0; i < 6; i++) {
+    const char *fonts[] = {"American Typewriter", "Helvetica", "SF Pro", "Default Mono", "Arial", "Georgia", "DejaVu Sans"};
+    for (int i = 0; i < 7; i++) {
         char act[96];
         snprintf(act, sizeof(act), "macte.font('%s')", fonts[i]);
         g_menu_append(font_menu, fonts[i], act);
     }
-    ctx->btn_font = mac_te_make_pill_dropdown("Helvetica", "⌄", "mac-te-pill-font", G_MENU_MODEL(font_menu));
+    ctx->btn_font = mac_te_make_pill_dropdown("American Typewriter", "⌄", "mac-te-pill-font", G_MENU_MODEL(font_menu));
     g_object_unref(font_menu);
     gtk_box_append(GTK_BOX(bar), ctx->btn_font);
 
@@ -716,6 +845,7 @@ static GtkWidget *mac_te_build_toolbar(MacTextEditCtx *ctx)
     gtk_widget_set_size_request(pen_da, 12, 12);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(pen_da), mac_te_draw_pen_icon, NULL, NULL);
     gtk_button_set_child(GTK_BUTTON(pen_btn), pen_da);
+    g_signal_connect(pen_btn, "clicked", G_CALLBACK(mac_te_on_pen_clicked), ctx);
     gtk_box_append(GTK_BOX(rseg), pen_btn);
 
     GtkWidget *rsep = gtk_separator_new(GTK_ORIENTATION_VERTICAL);
@@ -728,6 +858,7 @@ static GtkWidget *mac_te_build_toolbar(MacTextEditCtx *ctx)
     gtk_widget_set_size_request(cir_da, 12, 12);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(cir_da), mac_te_draw_circle_icon, NULL, NULL);
     gtk_button_set_child(GTK_BUTTON(cir_btn), cir_da);
+    g_signal_connect(cir_btn, "clicked", G_CALLBACK(mac_te_on_circle_clicked), ctx);
     gtk_box_append(GTK_BOX(rseg), cir_btn);
     gtk_box_append(GTK_BOX(bar), rseg);
 
@@ -764,9 +895,30 @@ static void clear_headerbar_children(AdwHeaderBar *hb)
     hide_non_controls_recursive(GTK_WIDGET(hb));
 }
 
+static void mac_te_on_banner_revealed(GObject *obj, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data G_GNUC_UNUSED)
+{
+    if (ADW_IS_BANNER(obj) && adw_banner_get_revealed(ADW_BANNER(obj))) {
+        adw_banner_set_revealed(ADW_BANNER(obj), FALSE);
+        gtk_widget_set_visible(GTK_WIDGET(obj), FALSE);
+    }
+}
+
 static void hide_inner_toolbar_views_recursive(GtkWidget *w, AdwToolbarView *outer_tv)
 {
     if (!w) return;
+    if (ADW_IS_TAB_BAR(w)) {
+        gtk_widget_set_visible(w, FALSE);
+        return;
+    }
+    if (ADW_IS_BANNER(w)) {
+        adw_banner_set_revealed(ADW_BANNER(w), FALSE);
+        gtk_widget_set_visible(w, FALSE);
+        if (!g_object_get_data(G_OBJECT(w), "mac_te_banner_hooked")) {
+            g_object_set_data(G_OBJECT(w), "mac_te_banner_hooked", GINT_TO_POINTER(1));
+            g_signal_connect(w, "notify::revealed", G_CALLBACK(mac_te_on_banner_revealed), NULL);
+        }
+        return;
+    }
     if (ADW_IS_TOOLBAR_VIEW(w) && ADW_TOOLBAR_VIEW(w) != outer_tv) {
         adw_toolbar_view_set_reveal_top_bars(ADW_TOOLBAR_VIEW(w), FALSE);
     }
@@ -816,20 +968,29 @@ static gboolean mac_fix_textedit_window(gpointer user_data)
             "    background-color: #ffffff;\n"
             "}\n"
             "window.mac-textedit-window.csd:not(.maximized):not(.fullscreen) {\n"
-            "    border-radius: 12px;\n"
+            "    border-radius: 24px;\n"
             "    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13);\n"
             "}\n"
             "window.mac-textedit-window.mac-theme-light.csd:not(.maximized):not(.fullscreen) {\n"
             "    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.10);\n"
             "}\n"
             "window.mac-textedit-window toolbarview > .top-bar {\n"
-            "    background-color: transparent;\n"
+            "    background-color: #2b2b2d;\n"
             "    background-image: none;\n"
             "    border: none;\n"
             "    box-shadow: none;\n"
             "    min-height: 0px;\n"
             "    padding: 0px;\n"
             "    margin: 0px;\n"
+            "    border-spacing: 0px;\n"
+            "}\n"
+            "window.mac-textedit-window.mac-theme-light toolbarview > .top-bar {\n"
+            "    background-color: #f0f0f3;\n"
+            "}\n"
+            "window.mac-textedit-window toolbarview > .top-bar > box {\n"
+            "    padding: 0px;\n"
+            "    margin: 0px;\n"
+            "    border-spacing: 0px;\n"
             "}\n"
             "window.mac-textedit-window page toolbarview > .top-bar,\n"
             "window.mac-textedit-window page toolbarview > revealer.top-bar {\n"
@@ -841,13 +1002,13 @@ static gboolean mac_fix_textedit_window(gpointer user_data)
             "    background-image: none;\n"
             "    border: none;\n"
             "    box-shadow: none;\n"
-            "    min-height: 30px;\n"
-            "    padding: 0px 8px 0px 0px;\n"
+            "    min-height: 32px;\n"
+            "    padding: 3px 14px 0px 4px;\n"
             "    margin: 0px;\n"
             "}\n"
             "window.mac-textedit-window headerbar > windowhandle,\n"
             "window.mac-textedit-window headerbar > windowhandle > box {\n"
-            "    min-height: 30px;\n"
+            "    min-height: 32px;\n"
             "    padding-top: 0px;\n"
             "    padding-bottom: 0px;\n"
             "    padding-left: 0px;\n"
@@ -856,16 +1017,24 @@ static gboolean mac_fix_textedit_window(gpointer user_data)
             "}\n"
             "window.mac-textedit-window headerbar windowcontrols {\n"
             "    min-height: 30px;\n"
-            "    padding: 0px 6px 0px 10px;\n"
+            "    padding: 0px 8px 0px 12px;\n"
             "    margin: 0px;\n"
-            "    border-spacing: 6px;\n"
+            "    border-spacing: 7px;\n"
             "}\n"
             "window.mac-textedit-window headerbar windowcontrols button {\n"
-            "    min-height: 16px;\n"
-            "    min-width: 16px;\n"
+            "    min-height: 14px;\n"
+            "    min-width: 14px;\n"
             "    padding: 0px;\n"
-            "    margin-top: 7px;\n"
-            "    margin-bottom: 7px;\n"
+            "    margin-top: 6px;\n"
+            "    margin-bottom: 6px;\n"
+            "}\n"
+            "window.mac-textedit-window banner,\n"
+            "window.mac-textedit-window banner > revealer {\n"
+            "    min-height: 0px;\n"
+            "    max-height: 0px;\n"
+            "    opacity: 0;\n"
+            "    margin: 0px;\n"
+            "    padding: 0px;\n"
             "}\n"
             "window.mac-textedit-window.mac-theme-light headerbar {\n"
             "    background-color: #f0f0f3;\n"
@@ -894,7 +1063,8 @@ static gboolean mac_fix_textedit_window(gpointer user_data)
             "}\n"
             "window.mac-textedit-window .mac-te-toolbar {\n"
             "    background-color: #2b2b2d;\n"
-            "    padding: 1px 10px 3px 10px;\n"
+            "    padding: 2px 10px 5px 10px;\n"
+            "    margin: 0px;\n"
             "    min-height: 0px;\n"
             "}\n"
             "window.mac-textedit-window.mac-theme-light .mac-te-toolbar {\n"
@@ -922,17 +1092,17 @@ static gboolean mac_fix_textedit_window(gpointer user_data)
             "window.mac-textedit-window .mac-te-pill-weight > button,\n"
             "window.mac-textedit-window .mac-te-pill-dark > button,\n"
             "window.mac-textedit-window .mac-te-pill-spacing > button {\n"
-            "    min-height: 13px;\n"
+            "    min-height: 20px;\n"
             "    min-width: 0px;\n"
-            "    padding: 0px 5px;\n"
+            "    padding: 1px 6px;\n"
             "    margin: 0;\n"
-            "    border-radius: 4px;\n"
+            "    border-radius: 5px;\n"
             "    background-color: #3a3a3d;\n"
             "    background-image: none;\n"
             "    color: #f5f5f7;\n"
             "    border: 1px solid rgba(255, 255, 255, 0.08);\n"
             "    box-shadow: none;\n"
-            "    font-size: 10px;\n"
+            "    font-size: 11px;\n"
             "}\n"
             "window.mac-textedit-window .mac-te-pill-dark > button {\n"
             "    background-color: #1f1f21;\n"
@@ -953,9 +1123,9 @@ static gboolean mac_fix_textedit_window(gpointer user_data)
             "}\n"
             "window.mac-textedit-window .mac-te-seg {\n"
             "    background-color: #3a3a3d;\n"
-            "    border-radius: 4px;\n"
+            "    border-radius: 5px;\n"
             "    border: 1px solid rgba(255, 255, 255, 0.08);\n"
-            "    min-height: 13px;\n"
+            "    min-height: 20px;\n"
             "    padding: 0;\n"
             "}\n"
             "window.mac-textedit-window.mac-theme-light .mac-te-seg {\n"
@@ -969,25 +1139,25 @@ static gboolean mac_fix_textedit_window(gpointer user_data)
             "}\n"
             "window.mac-textedit-window .mac-te-seg > button.mac-te-seg-btn,\n"
             "window.mac-textedit-window .mac-te-seg > button.toggle.mac-te-seg-btn {\n"
-            "    min-width: 18px;\n"
-            "    min-height: 13px;\n"
-            "    padding: 0 4px;\n"
+            "    min-width: 20px;\n"
+            "    min-height: 20px;\n"
+            "    padding: 0 5px;\n"
             "    margin: 0;\n"
-            "    border-radius: 3px;\n"
+            "    border-radius: 4px;\n"
             "    background: transparent;\n"
             "    background-image: none;\n"
             "    border: none;\n"
             "    box-shadow: none;\n"
             "    color: #e5e5ea;\n"
-            "    font-size: 10px;\n"
+            "    font-size: 11px;\n"
             "}\n"
             "window.mac-textedit-window.mac-theme-light .mac-te-seg > button.mac-te-seg-btn,\n"
             "window.mac-textedit-window.mac-theme-light .mac-te-seg > button.toggle.mac-te-seg-btn {\n"
             "    color: #1d1d1f;\n"
             "}\n"
             "window.mac-textedit-window .mac-te-seg > button.mac-te-seg-btn:checked {\n"
-            "    background-color: #ff9500;\n"
-            "    color: #ffffff;\n"
+            "    background-color: @accent_bg_color;\n"
+            "    color: @accent_fg_color;\n"
             "}\n"
             "window.mac-textedit-window .mac-te-b { font-weight: 800; }\n"
             "window.mac-textedit-window .mac-te-i { font-style: italic; font-family: Georgia, serif; }\n"
@@ -1012,13 +1182,13 @@ static gboolean mac_fix_textedit_window(gpointer user_data)
             "window.mac-textedit-window textview text {\n"
             "    background-color: #1c1c1e;\n"
             "    color: #f5f5f7;\n"
-            "    caret-color: #ff9500;\n"
+            "    caret-color: @accent_bg_color;\n"
             "}\n"
             "window.mac-textedit-window.mac-theme-light textview,\n"
             "window.mac-textedit-window.mac-theme-light textview text {\n"
             "    background-color: #ffffff;\n"
             "    color: #1d1d1f;\n"
-            "    caret-color: #ff9500;\n"
+            "    caret-color: @accent_bg_color;\n"
             "}\n"
             "window.mac-textedit-window textview {\n"
             "    padding: 8px 12px;\n"
@@ -1040,7 +1210,7 @@ static gboolean mac_fix_textedit_window(gpointer user_data)
     MacTextEditCtx *ctx = g_new0(MacTextEditCtx, 1);
     ctx->window = GTK_WIDGET(window);
     ctx->text_view = txt ? GTK_WIDGET(txt) : NULL;
-    g_strlcpy(ctx->font_family, "Helvetica", sizeof(ctx->font_family));
+    g_strlcpy(ctx->font_family, "American Typewriter", sizeof(ctx->font_family));
     g_strlcpy(ctx->font_weight, "Regular", sizeof(ctx->font_weight));
     ctx->font_size = 12;
     ctx->line_spacing = 1.0;
@@ -1052,7 +1222,7 @@ static gboolean mac_fix_textedit_window(gpointer user_data)
     mac_te_apply_font_css(ctx);
     g_object_set_data_full(G_OBJECT(window), "mac_te_ctx", ctx, mac_te_free_ctx);
 
-    /* Configure HeaderBar: traffic lights on left + doc icon + title + "— Edited" */
+    /* Configure HeaderBar: traffic lights on left + title + "— Змінено" */
     adw_header_bar_set_show_title(hb, FALSE);
     adw_header_bar_set_title_widget(hb, NULL);
     adw_header_bar_set_show_start_title_buttons(hb, TRUE);
@@ -1060,9 +1230,9 @@ static gboolean mac_fix_textedit_window(gpointer user_data)
     clear_headerbar_children(hb);
 
     GtkWidget *title_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
-    ctx->title_label = gtk_label_new("Untitled");
+    ctx->title_label = gtk_label_new(mac_te_tr("Без назви", "Без названия", "Untitled"));
     gtk_widget_add_css_class(ctx->title_label, "mac-te-title");
-    ctx->edited_label = gtk_label_new("— Edited");
+    ctx->edited_label = gtk_label_new(mac_te_tr("— Змінено", "— Изменено", "— Edited"));
     gtk_widget_add_css_class(ctx->edited_label, "mac-te-edited");
     gtk_widget_set_visible(ctx->edited_label, FALSE);
 
@@ -1139,5 +1309,30 @@ void gtk_window_present_with_time(GtkWindow *window, guint32 timestamp)
         mac_fix_textedit_window(window);
         g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, mac_fix_textedit_window,
                         g_object_ref(window), g_object_unref);
+    }
+}
+
+static void (*orig_gtk_file_dialog_set_initial_name)(GtkFileDialog *dialog, const char *name) = NULL;
+void gtk_file_dialog_set_initial_name(GtkFileDialog *dialog, const char *name)
+{
+    if (!orig_gtk_file_dialog_set_initial_name) {
+        orig_gtk_file_dialog_set_initial_name = dlsym(RTLD_NEXT, "gtk_file_dialog_set_initial_name");
+    }
+    if (orig_gtk_file_dialog_set_initial_name) {
+        if (is_text_editor() && g_mac_te_has_formatting && name && name[0]) {
+            char buf[256];
+            g_strlcpy(buf, name, sizeof(buf));
+            size_t len = strlen(buf);
+            if (len > 4 && g_ascii_strcasecmp(buf + len - 4, ".txt") == 0) {
+                g_strlcpy(buf + len - 4, ".md", 5);
+                orig_gtk_file_dialog_set_initial_name(dialog, buf);
+                return;
+            } else if (!strchr(buf, '.')) {
+                g_strlcat(buf, ".md", sizeof(buf));
+                orig_gtk_file_dialog_set_initial_name(dialog, buf);
+                return;
+            }
+        }
+        orig_gtk_file_dialog_set_initial_name(dialog, name);
     }
 }

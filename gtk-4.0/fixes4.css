@@ -113,32 +113,16 @@ popover.menu.background > arrow,
   padding: 0;
 }
 
-/* Symmetrical generous padding for context menu: top matches bottom */
+/* Compact menu padding & neutral translucent gray hover handled canonically by macw1y-components.css */
 popover.menu > contents,
 popover.menu contents,
 popover.context-menu > contents,
 popover > contents,
 .context-menu > contents {
-  border-radius: 20px;
-  padding: 14px 6px 12px 6px;
+  border-radius: 14px;
+  padding: 5px;
 }
 
-popover.menu modelbutton:first-child,
-popover.menu button:first-child,
-popover modelbutton:first-child,
-.context-menu modelbutton:first-child {
-  margin-top: 4px;
-}
-
-popover.menu modelbutton:last-child,
-popover.menu button:last-child,
-popover modelbutton:last-child,
-.context-menu modelbutton:last-child {
-  margin-bottom: 4px;
-}
-
-/* Popover and Menu accent color fix to use system accent color */
-/* Highlight only on hover or explicit keyboard navigation (:focus-visible) */
 popover.menu > contents > .menu-item:hover,
 popover.menu contents > .menu-item:hover,
 popover.menu modelbutton:hover,
@@ -164,23 +148,11 @@ popover modelbutton:focus-visible,
 .popup-menu modelbutton:focus-visible,
 menuitem:focus-visible,
 .menuitem:focus-visible {
-  background-color: @accent_bg_color;
-  background: @accent_bg_color;
-  color: #ffffff;
-  border-radius: 9999px;
+  background-color: alpha(currentColor, 0.14);
+  background: alpha(currentColor, 0.14);
+  color: inherit;
+  border-radius: 8px;
   box-shadow: none;
-}
-
-popover.menu modelbutton:hover label,
-popover.menu modelbutton.flat:hover label,
-popover.menu button:hover label,
-popover modelbutton:hover label,
-.context-menu modelbutton:hover label,
-popover.menu modelbutton:focus-visible label,
-popover.menu button:focus-visible label,
-popover modelbutton:focus-visible label,
-.context-menu modelbutton:focus-visible label {
-  color: #ffffff;
 }
 
 /* Clear sticky selected/focus state when cursor leaves the item */
@@ -198,25 +170,20 @@ popover.menu contents > .menu-item:selected:not(:hover):not(:focus-visible),
 .context-menu > .menu-item:selected:not(:hover):not(:focus-visible) {
   background-color: transparent;
   background: transparent;
-  color: #ffffff;
 }
 
 /* Dropdown selectors (GtkDropDown, GtkComboBox, AdwComboRow) put a listview in a
-   popover.menu, so their items are rows and none of the rules above reach them.
-   Adwaita gives those rows 9px vertical padding, taller than the 32px menu items
-   next to them; 6px lines the two up. */
+   popover.menu, so their items are rows and none of the rules above reach them. */
 popover.menu scrolledwindow > listview > row {
-  padding-top: 6px;
-  padding-bottom: 6px;
+  padding-top: 4px;
+  padding-bottom: 4px;
 }
 
-/* :selected marks the current value and keeps Adwaita's checkmark-only look, so
-   only the pointer states get the accent. */
 popover.menu listview > row:hover,
 popover.menu listview > row:active {
-  background-color: @accent_bg_color;
-  color: #ffffff;
-  border-radius: 6px;
+  background-color: alpha(currentColor, 0.14);
+  color: inherit;
+  border-radius: 8px;
 }
 
 /* ============================================================
@@ -433,72 +400,30 @@ toolbarview.undershoot-top scrolledwindow > undershoot.top,
 navigation-view-page toolbarview.undershoot-top scrolledwindow > undershoot.top,
 .content-pane toolbarview.undershoot-top scrolledwindow > undershoot.top,
 .content-pane scrolledwindow.undershoot-top > undershoot.top,
-preferencespage > scrolledwindow.undershoot-top > undershoot.top {
-  min-height: 32px;
-  background: linear-gradient(to bottom,
-    @window_bg_color 0%,
-    alpha(@window_bg_color, 0.85) 30%,
-    alpha(@window_bg_color, 0.40) 65%,
-    transparent 100%);
-  border: none;
-  box-shadow: none;
-}
-
+preferencespage > scrolledwindow.undershoot-top > undershoot.top,
 window.mac-settings-window preferencespage > scrolledwindow.undershoot-top > undershoot.top,
 window.mac-settings-window .content-pane scrolledwindow.undershoot-top > undershoot.top,
 window.mac-settings-window scrolledwindow.undershoot-top > undershoot.top,
 window.mac-settings-window .panel-has-switcher preferencespage > scrolledwindow.undershoot-top > undershoot.top,
-window.mac-settings-window .panel-has-switcher scrolledwindow.undershoot-top > undershoot.top {
-  min-height: 54px;
-  background: linear-gradient(to bottom,
-    @window_bg_color 0%,
-    @window_bg_color 32px,
-    alpha(@window_bg_color, 0.85) 42px,
-    alpha(@window_bg_color, 0.40) 48px,
-    transparent 54px);
-  border: none;
-  box-shadow: none;
-}
-
+window.mac-settings-window .panel-has-switcher scrolledwindow.undershoot-top > undershoot.top,
 scrolledwindow.undershoot-bottom > undershoot.bottom,
 .content-pane scrolledwindow.undershoot-bottom > undershoot.bottom,
 preferencespage > scrolledwindow.undershoot-bottom > undershoot.bottom,
 window.mac-settings-window preferencespage > scrolledwindow.undershoot-bottom > undershoot.bottom,
 window.mac-settings-window .content-pane scrolledwindow.undershoot-bottom > undershoot.bottom,
-window.mac-settings-window scrolledwindow.undershoot-bottom > undershoot.bottom {
-  min-height: 28px;
-  background: linear-gradient(to top,
-    @window_bg_color 0%,
-    alpha(@window_bg_color, 0.85) 30%,
-    alpha(@window_bg_color, 0.40) 65%,
-    transparent 100%);
-  border: none;
-  box-shadow: none;
-}
-
+window.mac-settings-window scrolledwindow.undershoot-bottom > undershoot.bottom,
 .sidebar-pane scrolledwindow.undershoot-top > undershoot.top,
-window.mac-settings-window .sidebar-pane scrolledwindow.undershoot-top > undershoot.top {
-  min-height: 38px;
-  background: linear-gradient(to bottom,
-    @sidebar_bg_color 0%,
-    @sidebar_bg_color 20px,
-    alpha(@sidebar_bg_color, 0.85) 28px,
-    alpha(@sidebar_bg_color, 0.40) 34px,
-    transparent 38px);
-  border: none;
-  box-shadow: none;
-}
-
+window.mac-settings-window .sidebar-pane scrolledwindow.undershoot-top > undershoot.top,
 .sidebar-pane scrolledwindow.undershoot-bottom > undershoot.bottom,
 window.mac-settings-window .sidebar-pane scrolledwindow.undershoot-bottom > undershoot.bottom {
-  min-height: 28px;
-  background: linear-gradient(to top,
-    @sidebar_bg_color 0%,
-    alpha(@sidebar_bg_color, 0.85) 30%,
-    alpha(@sidebar_bg_color, 0.40) 65%,
-    transparent 100%);
+  min-height: 0px;
+  min-width: 0px;
+  background: none;
+  background-color: transparent;
+  background-image: none;
   border: none;
   box-shadow: none;
+  opacity: 0;
 }
 
 undershoot.left,
@@ -529,5 +454,54 @@ columnview ~ undershoot {
   box-shadow: none;
   min-height: 0px;
   min-width: 0px;
+}
+
+/* Appearance panel Light/Dark preview cards: wrap full card cleanly, never a 9999px pill */
+window.mac-settings-window list.boxed-list row button.background-preview-button,
+window.mac-settings-window button.background-preview-button,
+window.mac-settings-window togglebutton.background-preview-button,
+window.mac-settings-window #default_toggle,
+window.mac-settings-window #dark_toggle,
+button.background-preview-button {
+  min-width: 0px !important;
+  min-height: 0px !important;
+  padding: 3px !important;
+  margin: 0px !important;
+  border-radius: 13px !important;
+  border-top-left-radius: 13px !important;
+  border-top-right-radius: 13px !important;
+  border-bottom-left-radius: 13px !important;
+  border-bottom-right-radius: 13px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+window.mac-settings-window list.boxed-list row button.background-preview-button:hover,
+window.mac-settings-window button.background-preview-button:hover,
+window.mac-settings-window #default_toggle:hover,
+window.mac-settings-window #dark_toggle:hover,
+button.background-preview-button:hover {
+  border-radius: 13px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: 0 0 0 2px alpha(var(--accent-bg-color, @accent_bg_color), 0.55) !important;
+}
+
+window.mac-settings-window list.boxed-list row button.background-preview-button:checked,
+window.mac-settings-window list.boxed-list row button.background-preview-button:checked:hover,
+window.mac-settings-window button.background-preview-button:checked,
+window.mac-settings-window button.background-preview-button:checked:hover,
+window.mac-settings-window #default_toggle:checked,
+window.mac-settings-window #dark_toggle:checked,
+button.background-preview-button:checked,
+button.background-preview-button:checked:hover {
+  border-radius: 13px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  box-shadow: 0 0 0 3px var(--accent-bg-color, @accent_bg_color) !important;
 }
 

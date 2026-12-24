@@ -8122,3 +8122,1021 @@ Task #938:
    - extensions/eval-helper@mactheme/airpods_backend.py — прибрано конфліктний запуск і зупинку activity classifier 0x0e; залишено лише devmotion6 0x10 з інтервалом 10 мс.
    - tests/test_airpods_backend.py, docs/airpods.md — додано перевірку та опис правильного SensorDataWX-сервісу.
    - Користувацьку копію синхронізовано; lock hash буде оновлено після перевірки.
+
+1202. 2026-12-21 — Уніфіковано контекстні меню та їхню анімацію:
+   - GTK3/GTK4, GNOME Shell і AirPods — зменшено радіуси контейнерів і пунктів, hover/focus переведено на напівпрозорий світло-сірий фон без акцентної «пігулки».
+   - extensions/eval-helper@mactheme/extension.js — додано розгортання меню зверху вниз через scale/opacity, згортання та коротку анімацію зміни вмісту; hover-підсвітка рухається компактним прямокутником.
+   - config/macw1y-tokens.json, bin/mac-build-theme — параметри меню винесено в SSOT і згенеровано для GTK3, GTK4 та всіх варіантів теми.
+   - Користувацьку копію розширення й теми синхронізовано; lock hash оновлено; перевірки backend/assets, локалізації та integrity пройдено.
+
+1203. 2026-12-21 — Ущільнено Shell-контекстні меню та меню вибору мови:
+   - gnome-shell-theme/gnome-shell.css — зменшено padding/margin глобального popup-menu, додано компактний preset для input-source-menu/input-source-popup-menu та прибрано зайву висоту сепараторів.
+   - Користувацьку Shell-тему синхронізовано й перезавантажено User Themes без перезапуску ПК.
+   - Системний gresource потребує root-синхронізації через команду з handoff, бо root-доступ агента недоступний.
+
+1204. 2026-12-21 — Усунуто самовимкнення AirPods head-tracking:
+   - extensions/eval-helper@mactheme/airpods_backend.py — прибрано 5-секундний тайм-аут, який переводив режим у Off при затримці першого SensorDataWX-пакета; devmotion6 0x10 тепер залишається активним до реального пакета або від’єднання.
+   - tests/test_airpods_backend.py, docs/airpods.md — додано перевірку та опис поведінки без хибного timeout.
+   - Користувацьку копію розширення синхронізовано; lock hash оновлено.
+
+1205. 2026-12-21 — Усунуто втрату перших команд позиції head-tracking:
+   - extensions/eval-helper@mactheme/airpods_spatial.py — після запуску `pw-cli` додано коротке очікування підключення PipeWire remote і перевірку, що control client не завершився; оновлення азимуту та elevation більше не надсилаються в неготовий CLI.
+   - tests/test_airpods_backend.py, config/extensions.lock.json — перевірки та lock hash оновлено.
+   - Користувацьку копію розширення синхронізовано.
+
+1206. 2026-12-21 — Відновлено попередній робочий head-tracking backend:
+   - extensions/eval-helper@mactheme/airpods_backend.py, airpods_spatial.py — скасовано останні зміни з тайм-аутом SensorDataWX та очікуванням `pw-cli`; повернуто стан commit `9ace65d5`.
+   - Lock hash повернуто до відповідного стану розширення; користувацьку копію синхронізовано.
+
+1123. [21.12.2026] Виправлення відстеження голови AirPods та усунення затримки/мертвої зони при різких поворотах (macW1Y 0.11):
+   - `extensions/eval-helper@mactheme/airpods_backend.py` (-> `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/airpods_backend.py`):
+     - Виправлено цикл вичитування сокета `transport.recv(4096)`: тепер обробляються всі пакети (`FEATURES`, `NOTIFICATIONS`, `parse_state`) без взаємного перезапису, а для позиції береться найновіший кватерніон `latest_quat`.
+   - `extensions/eval-helper@mactheme/airpods_spatial.py` та `airpods-spatial-profile.json` (-> `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`):
+     - Зменшено `tracking_step_deg` з `10.0°` до `2.0°` (і нижній ліміт клампа з `5.0` до `1.0`), щоб миттєво реагувати без 10-градусної мертвої зони й згладжування.
+     - Зменшено буфер/затримку конвольвера `blocksize: 64 -> 32`, `tailsize: 512 -> 128` (відповідає `n_samples=128` у `HRIR_L2702.sofa`) та `node.latency: "128/48000" -> "64/48000"` для швидкого відгуку при різких поворотах.
+     - Покращено маршрутизацію каналів у `_move_active_streams` (розпізнавання правих портів `FR`, `_2`, `:2`, `_R`, `RIGHT`).
+   - Оновлено хеш у `config/extensions.lock.json` -> `~/.config/macw1y/extensions.lock.json`, `/usr/share/mactheme/config/extensions.lock.json`.
+   - **Верифікація**: `py_compile`, `mac-extension-guard verify` (21/21 OK), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1124. [21.12.2026] Уніфікація вигляду та анімацій контекстних меню по всій системі (менюбар, док, робочий стіл, GTK3/GTK4 програми):
+   - `gnome-shell-theme/gnome-shell.css` (та синхронізовано у `macW1Y-Dark/`, `macW1Y-Light/`, `~/.themes/macW1Y-Dark/`, `/usr/share/themes/macW1Y-Dark/`) та `appmenu@ChathurangaBW.github.io/stylesheet.css`:
+     - Уніфіковано геометрію всіх контекстних меню за референсом macOS Tahoe: зовнішній `border-radius: 14px`, компактні відступи `padding: 5px`, прибрано стрілку-хвостик `.popup-menu-boxpointer` (`-arrow-rise: 0px`, `-arrow-base: 0px`).
+     - Пункти меню (`.popup-menu-item`, `.appmenu-popup-menu-item`, `.mac-menu-hover-pill`) переведено з `border-radius: 9999px` на `8px`, а колір ховеру/виділення прив’язано до системного акценту `-st-accent-color` замість напівпрозорого сірого.
+   - `liquid-glass@thinkingcoding1231.gmail.com`: оновлено gsettings `panel-menu-corner-radius = 14.0` та `desktop-menu-corner-radius = 14.0`.
+   - `bin/mac-build-theme` (+ перекомпільовано через `mac-build-theme` у `gtk-3.0/`, `gtk-4.0/`, `config/`, `~/.config/gtk-3.0/`, `~/.config/gtk-4.0/`, `~/.themes/`):
+     - Уніфіковано GTK3/GTK4 `popover > contents`, `popover.menu > contents`, `popover.context-menu > contents`, `menu`: `border-radius: 14px`, `padding: 5px`, прибрано стрілки `popover.menu > arrow`, розділювачі `separator` зменшено до `1px` з `margin: 4px 8px`, а `modelbutton:hover` / `menuitem:hover` використовують системний `@accent_bg_color` з `border-radius: 8px`.
+   - `extensions/eval-helper@mactheme/extension.js` (-> `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js`):
+     - `MacMenuHoverGlide._ensurePill()` тепер використовує `getSystemAccentColor()` та `border-radius: 8px`.
+     - У `suppressLeadingSeparator` додано приховування порожніх `item.label` у `PopupSeparatorMenuItem`, щоб усунути великі вертикальні прогалини навколо розділювачів у контекстному меню Дока.
+     - Додано різні анімації відкриття: для менюбару (`_isMenubarMenu()`) — спадання вниз (`translation_y: -10 -> 0`, `scale_y: 0.90 -> 1.0`, `opacity: 0 -> 255`); для Дока та інших меню — поява зі зближенням (`scale: 0.92 -> 1.0`, `opacity: 0 -> 255`); також додано появу зі зближенням у `Main.wm._mapWindow` для `DROPDOWN_MENU`, `POPUP_MENU` та `MENU`.
+   - Оновлено `config/extensions.lock.json` -> `~/.config/macw1y/extensions.lock.json`, `/usr/share/mactheme/config/extensions.lock.json`.
+   - **Верифікація**: `mac-build-theme` (OK), `mac-extension-guard verify` (OK), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1125. [21.12.2026] Виправлення відстеження голови AirPods (горизонтальне обертання навколо голови та фіксація нахилу):
+   - `extensions/eval-helper@mactheme/airpods_spatial.py` та `airpods_backend.py` (-> `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`):
+     - Додано `motion_samples(packet)`, що повертає пару `(quat_wxyz, gravity_xyz)` із `SensorDataWX`.
+     - Додано `pose_basis(q0, g0)`, який автоматично визначає орієнтацію кватерніона (`Body->World` або `World->Body`) та будує ортонормований горизонтальний базис `(e1, e2, u_world)` відносно реального вектора гравітації.
+     - Виправлено `relative_pose(q, origin, basis)`: усунуто помилку формули `pitch` (`atan2(..., 1 - 2*(rx^2 + ry^2))`), через яку висота замикалась у `-90°` (gimbal pole) і блокувала горизонтальне обертання сцени. Тепер `yaw` обчислюється через проєкцію повернутого вектора на горизонтальну площину `atan2(dot(f, e2), dot(f, e1))`, а `pitch` — через `asin(clamp(dot(f, u_world), -1, 1))`.
+   - `bin/mac-build-theme`: прибрано невалідну властивість `height: 1px` у GTK4 `popover separator` (залишено `min-height: 1px`) та перекомпільовано теми.
+   - Оновлено `config/extensions.lock.json` -> `~/.config/macw1y/extensions.lock.json`, `/usr/share/mactheme/config/extensions.lock.json`.
+   - **Верифікація**: `py_compile`, юніт-тести `pose_basis`/`relative_pose` (PASS), `mac-extension-guard verify` (21/21 OK), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1126. [21.12.2026] Калібрування відстеження голови AirPods, прибирання затримки під час руху та авто-центрування через 5 с (як в iOS):
+   - `extensions/eval-helper@mactheme/airpods_spatial.py` та `airpods-spatial-profile.json` (-> `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`):
+     - Додано параметр калібрування `yaw_scale: 0.85` (прибирає легкий переліт при повороті на 90°) та зменшено крок квантування `tracking_step_deg` і `elevation_step_deg` до `1.0°`.
+     - Введено обмеження частоти запису в `pw-cli` (`min_interval = 0.015` с) при миттєвому оновленні позиції без згладжування під час руху, щоб черга команд не створювала затримок.
+     - Додано `qslerp(q1, q2, t)` для сферичної інтерполяції кватерніонів при перецентруванні.
+   - `extensions/eval-helper@mactheme/airpods_backend.py` (-> `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`):
+     - Під час активного руху головою позиція передається миттєво без згладжування (`1:1`).
+     - Якщо користувач утримує голову нерухомо (в межах `5°`) у новому напрямку (відхилення > `8°`) протягом `5.0` секунд, автоматично запускається плавне перецентрування (`0.9` с через `qslerp`) у нову точку відліку, як в iOS.
+   - Оновлено `config/extensions.lock.json` -> `~/.config/macw1y/extensions.lock.json`, `/usr/share/mactheme/config/extensions.lock.json` та скопійовано `done.txt` на Робочий стіл.
+   - **Верифікація**: `py_compile`, юніт-тести `qslerp`/`load_profile` (PASS), `mac-extension-guard verify` (21/21 OK), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1127. [21.12.2026] Повна очистка дублікатів стилів контекстних меню та єдиний глобальний стиль (без нашарування):
+   - `src/mac_nautilus.c` -> `lib/libmac_nautilus.so` (перекомпільовано та синхронізовано у `libmac_settings/`, `~/.local/lib/`, `/usr/local/lib/`, `/usr/lib/`, `/usr/lib/x86_64-linux-gnu/`, `/usr/lib64/`):
+     - Видалено дублюючий блок стилізації `popover > contents`, `popover.menu modelbutton`, `popover separator` (`border-radius: 19px / 9999px`), залишено лише Nautilus-специфічні хелпери зуму; усі контекстні меню тепер беруть єдиний глобальний стиль.
+   - `gnome-shell-theme/gnome-shell.css` (синхронізовано у `macW1Y-Dark/`, `macW1Y-Light/`, `~/.themes/macW1Y-Dark/`, `/usr/share/themes/macW1Y-Dark/`) та `appmenu@ChathurangaBW.github.io/stylesheet.css`:
+     - Видалено дублюючі нашаровані блоки `.popup-menu-content`, `.popup-menu-item`, `.input-source-menu`, `.appmenu-popup-menu*` та `.popup-separator-menu-item`. Залишено один глобальний стиль (`border-radius: 14px`, `padding: 4px`, кнопки `border-radius: 8px`, `padding: 3px 10px`, `min-height: 22px`, розділювачі `1px` з `margin: 3px 8px` і обнуленим `.popup-menu-ornament`).
+   - `appmenu@ChathurangaBW.github.io/menuManager.js` та `extensions/blur-my-shell@aunetx/components/menubar_v29.js` (-> `~/.local/share/gnome-shell/extensions/`):
+     - Заокруглення плаваючої пілюлі `.mac-menu-hover-pill` змінено з `9999px` на `8px` зі збереженням плавного переїзду кнопка-на-кнопку.
+   - `extensions/eval-helper@mactheme/extension.js` (-> `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`):
+     - Для менюбару анімацію відкриття оновлено на розгортання вниз (`scale_y: 0.72 -> 1.0`, `translation_y: -6 -> 0`, `pivot_point(0.5, 0.0)`); у `suppressLeadingSeparator` додано приховування порожнього `_ornamentLabel` у розділювачах.
+   - `bin/mac-build-theme`: ущільнено глобальні відступи GTK3/GTK4 `popover > contents` (`padding: 4px`, `separator margin: 3px 8px`) і додано глобальний стиль `accelerator`.
+   - Оновлено `config/extensions.lock.json` -> `~/.config/macw1y/extensions.lock.json`, `/usr/share/mactheme/config/extensions.lock.json` та скопійовано `done.txt` на Робочий стіл.
+   - **Верифікація**: `gcc` (`libmac_nautilus.so`), `mac-build-theme`, `mac-extension-guard verify` (21/21 OK), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1128. [21.12.2026] Глобальний шорткат F4 для відкриття/закриття Launchpad:
+   - `extensions/eval-helper@mactheme/schemas/org.gnome.shell.extensions.macw1y-shortcuts.gschema.xml` (та `gschemas.compiled` -> `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/schemas/`):
+     - Додано схему `org.gnome.shell.extensions.macw1y-shortcuts` із ключем `toggle-launchpad = ['F4']`.
+   - `extensions/eval-helper@mactheme/extension.js` (-> `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js`):
+     - У `_setupLaunchpadProtection()` зареєстровано глобальний шорткат `Main.wm.addKeybinding('toggle-launchpad', ...)` у режимах `NORMAL | OVERVIEW`, що викликає `toggleLaunchpad()`, а в `disable()` додано `Main.wm.removeKeybinding('toggle-launchpad')`.
+   - Оновлено `config/extensions.lock.json` -> `~/.config/macw1y/extensions.lock.json`, `/usr/share/mactheme/config/extensions.lock.json`.
+   - **Верифікація**: `glib-compile-schemas`, `gsettings get ... toggle-launchpad` (`['F4']`), `mac-extension-guard verify` (21/21 OK), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1129. [21.12.2026] Виправлення специфічності розділювачів GTK4 та перезапуск фонового сервісу Nautilus:
+   - `bin/mac-build-theme`: додано `popover.menu.background > contents`, `popover.background > contents`, `popover.menu.background separator`, `popover.background separator` з `margin: 2px 8px` (щоб перебити правило `popover.menu.background separator { margin: 6px 0 }` у базовому `gtk.css`) та перекомпільовано теми.
+   - `gnome-shell-theme/gnome-shell.css` та `appmenu@ChathurangaBW.github.io/menuManager.js`: зменшено вертикальні відступи `.popup-separator-menu-item` до `margin: 2px 8px` і приховано порожні `label`/`_ornamentLabel` при створенні розділювачів у менюбарі.
+   - Виконано `nautilus -q`, щоб фоновий сервіс Nautilus вивантажив старий `libmac_nautilus.so` і підхопив нову бібліотеку та глобальні GTK4 стилі.
+   - Оновлено `config/extensions.lock.json` -> `~/.config/macw1y/extensions.lock.json`, `/usr/share/mactheme/config/extensions.lock.json`.
+   - **Верифікація**: `mac-build-theme`, `mac-extension-guard verify` (21/21 OK), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1130. [21.12.2026] Глобальний прозорий/розмитий leftbar для програм (Ресурси, Nautilus та всі GTK4/GTK3 додатки) і прив’язка до Мак Стилізації:
+   - `bin/mac-leftbar-wallpaper` (-> `/usr/local/bin/mac-leftbar-wallpaper`, перегенеровано `~/.config/gtk-4.0/macw1y-leftbar.css` і `~/.config/gtk-3.0/macw1y-leftbar.css`):
+     - Додано глобальну прозорість для `window.background.csd` (зокрема Ресурси та інші додатки з `overlay-split-view` / `navigation-split-view`), при цьому `content-pane`, `toolbarview`, `navigation-view` залишаються непрозорими (`content_bg`).
+     - Прибрано внутрішню закруглену картку у `.sidebar-pane` (`.sidebar-pane > *`, `.frame`, `.card`, `.view`, `box`, `scrolledwindow`, `list` -> `background: transparent; border-radius: 0px; box-shadow: none;`).
+     - Тінт `leftbar` береться з `leftbar_tint` у `~/.config/mac-styling/styling.json` (Мак Стилізація).
+   - `bin/mac-build-theme`: у `place_master_imports` додано глобальний `@import url("macw1y-leftbar.css");` для всіх GTK4/GTK3 тем, щоб Ресурси та інші програми автоматично підхоплювали стиль leftbar.
+   - `src/mac_nautilus.c` -> `lib/libmac_nautilus.so` (перекомпільовано, синхронізовано та перезапущено `nautilus -q`):
+     - Видалено захардкоджений колір `.sidebar-pane` (`rgba(24, 24, 28, 0.56)` / `rgba(244, 244, 248, 0.56)`), щоб Nautilus використовував `macw1y-leftbar.css` із Мак Стилізації, та додано `GFileMonitor` для живого оновлення `macw1y-leftbar.css` при зміні повзунка «Затемнення».
+   - **Верифікація**: `gcc` (`libmac_nautilus.so`), `mac-leftbar-wallpaper`, `mac-build-theme`, `mac-extension-guard verify` (21/21 OK), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1131. [21.12.2026] Повернення скляного фону контекстних меню у програмах, зменшення заокруглення кнопок (`8px`) та усунення висоти орнаменту розділювачів у Shell:
+   - `bin/mac-build-theme`:
+     - Повернуто напівпрозорий скляний фон (`rgba(36, 36, 38, 0.72)` у темній / `rgba(255, 255, 255, 0.80)` у світлій темі) для `popover > contents`, `.nautilus-window popover.menu > contents`, `menu`.
+     - Додано селектори вищої специфічності (`popover.menu modelbutton.flat:hover`, `popover.menu modelbutton:active`, `popover.menu modelbutton:first-child/:last-child`), щоб перебити старі `9999px` та `margin-top: 4px` у базовому `gtk.css` / `gtk-Dark.css`.
+   - `gnome-shell-theme/gnome-shell.css` та `extensions/eval-helper@mactheme/extension.js`:
+     - Додано `icon-size: 0px !important;` для `.popup-separator-menu-item .popup-menu-ornament` і `.popup-separator-menu-item StIcon` та приховування `item._ornamentIcon` у `suppressLeadingSeparator`, щоб орнамент не розтягував розділювачі до `16px`.
+   - Перезапущено `nautilus -q`, оновлено `config/extensions.lock.json` -> `~/.config/macw1y/extensions.lock.json`, `/usr/share/mactheme/config/extensions.lock.json`.
+   - **Верифікація**: `mac-build-theme`, `mac-extension-guard verify` (21/21 OK), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1132. [21.12.2026] Усунення перекриття висоти розділювачів контекстних меню в `liquid-glass@thinkingcoding1231.gmail.com/stylesheet.css`:
+   - Замінено правило `.popup-menu-item` (`min-height: 22px !important; padding: 2px 10px !important;`) на `.popup-menu-item:not(.popup-separator-menu-item)` із `border-radius: 8px !important;`.
+   - Додано компактний глобальний стиль `.popup-menu-item.popup-separator-menu-item, .popup-separator-menu-item` (`min-height: 1px !important; height: 1px !important; padding: 0 !important; margin: 2px 8px !important;`) та обнулення орнаменту (`icon-size: 0px !important;`).
+   - Оновлено `config/extensions.lock.json` -> `~/.config/macw1y/extensions.lock.json`, `/usr/share/mactheme/config/extensions.lock.json`.
+   - **Верифікація**: живий замір у GNOME Shell через `EvalHelper` (`sep.get_preferred_height(-1)` змінився з `[26, 26]` на `[1, 1]`), `mac-extension-guard verify` (21/21 OK), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1133. [21.12.2026] Перевірка іконки користувача в інсталяторі (`bin/mac-installer-gui`):
+   - Перевірено весь репозиторій `macW1Y` та `/usr/share/mactheme/`: особистої іконки/фото користувача `vitaliy` (`.face` / `AccountsService`) у файлах проєкту немає (вона вже відсутня в `assets/`, `icons/`, `config/`).
+   - У `bin/mac-installer-gui` (-> `/usr/local/bin/mac-installer-gui`) оновлено `get_user_avatar_path(username)`: тепер у першу чергу читається актуальне поле `Icon=` із `/var/lib/AccountsService/users/{username}` та `/var/lib/AccountsService/icons/{username}`, і лише потім `~/.face` / `~/.face.icon` (з fallback на `avatar-default-symbolic`).
+   - **Верифікація**: `py_compile`, `mac-extension-guard verify` (21/21 OK), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1134. [21.12.2026] Оновлення `AI_INSTRUCTIONS.md`:
+   - Додано пункти 10 і 11 у розділ 1 (`Головні непорушні правила`):
+     - Обов'язкова підтримка світлої та темної тем, системних акцентних кольорів (`@accent_bg_color`, `-st-accent-color`), повна заборона хардкоду та обов'язкова локалізація всіх текстових елементів.
+     - Заборона накладання фонів один на одного, дублювання та нашарування стилів: вимога мати один єдиний глобальний файл вигляду (SSOT) замість кількох суперечливих правил.
+   - Скопійовано `done.txt` на Робочий стіл.
+
+1135. [21.12.2026] Оптимізація рендерингу кадрів під динамічну частоту дисплея (60/120/144/165+ Гц) без зміни вигляду:
+   - `liquid-glass@thinkingcoding1231.gmail.com/dist/glassGate.js` та `uiManager.js`:
+     - Прибрано хардкод `GLASS_REFRESH_60FPS_INTERVAL_US = 16667` та нижній поріг `2000` мкс: інтервал оновлення тепер динамічно відповідає реальній частоті активного монітора (`60/120/144/165+` Гц) і оновлюється при `monitors-changed` та старті анімації.
+     - У `UIManager._startAnimation` прибрано подвійний виклик `_syncGeometry()` на одному кадрі, коли вже запланований `Meta.LaterType.BEFORE_REDRAW`.
+   - `appmenu@ChathurangaBW.github.io/searchDialog.js`:
+     - Збережено кеш сітки програм Launchpad (`_appsDefaultLoaded`) між відкриттями: прибрано примусове скидання кешу на кожному `open('apps')` та `close()`, залишено інвалідацію лише при `installed-changed` або активному пошуку/фільтрі категорії.
+   - `extensions/eval-helper@mactheme/extension.js` (-> `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`):
+     - Відкладено створення `mac-leftbar-blur` (`attachLb`) на `220 мс` після `map`, щоб не навантажувати GPU створенням ефектів під час 200 мс анімації відкриття вікна.
+     - У `syncLbEntry` додано кешування координат/розміру/прозорості (`_lastX`, `_lastY`, `_lastTx`, `_lastTy`, `_lastSw`, `_lastH`, `_lastOp`), прибрано зайві `set_child_below_sibling` на кожному кадрі руху та додано ранній вихід під час `Main.overview.animationInProgress`.
+   - Оновлено `config/extensions.lock.json` -> `~/.config/macw1y/extensions.lock.json`, `/usr/share/mactheme/config/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1136. [21.12.2026] Додаткова оптимізація рендерингу Launchpad і Центру керування:
+   - `appmenu@ChathurangaBW.github.io/searchDialog.js`: у `prewarmSpotlight()` додано фонове прогрівання кнопок категорій (`_buildAppsCategoryButtons()`) та сітки програм Launchpad (`_loadAppsView()`), щоб навіть перше відкриття Launchpad після входу відбувалось миттєво.
+   - `extensions/kiwi@kemma/apps/tahoeControlCenter.js` (-> `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/`): під час анімації відкриття/закриття Центру керування перезйомка бекдропу (`markBackdropDirty()`) обмежена інтервалом `16 мс`, при цьому переміщення скла (`queueGlassRedraw`) продовжує працювати на повній частоті дисплея (60/120/144/165+ Гц).
+   - Оновлено `config/extensions.lock.json` -> `~/.config/macw1y/extensions.lock.json`, `/usr/share/mactheme/config/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1137. [21.12.2026] Завершальна оптимізація простою Центру керування, кешування конфігів та Огляду:
+   - `extensions/kiwi@kemma/apps/tahoeControlCenter.js` (-> `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/`):
+     - У `tick()` припинено постійний перезапуск `Meta.LaterType.BEFORE_REDRAW` після 4 стабільних кадрів (`glass._idleFrames >= 4`), коли Центр керування нерухомий; пробудження відбувається миттєво через `ensureTick()` / `wakeUnsub` при реальних змінах.
+   - `extensions/eval-helper@mactheme/extension.js` (-> `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`):
+     - Додано кешований рідер `getCachedStylingJson()` (`1500 мс` TTL) замість повторних синхронних `GLib.file_get_contents()` у `_macGetAltTabConfig()` та `loadAlertStyling()`.
+     - У `OverviewWallpaperManager` додано `monBin.set_offscreen_redirect(Clutter.OffscreenRedirect.ALWAYS)` для кешування розмитої текстури шпалери в Огляді.
+   - Оновлено `config/extensions.lock.json` -> `~/.config/macw1y/extensions.lock.json`, `/usr/share/mactheme/config/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1138. [22.12.2026] Виправлення крашу при перетягуванні повноекранного вікна вниз та контуру виділення на робочому столі:
+   - `extensions/kiwi@kemma/apps/macWindowManagement.js` (-> `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/`):
+     - У `_onGrabOpBegin` виправлено синхронний виклик `animateExitFullscreen` (`unmake_fullscreen` + `move_resize_frame`) всередині обробника `grab-op-begin` Mutter (що ламало стан захоплення і призводило до крашу GNOME Shell та нерухомого зменшення вікна).
+     - Тепер вихід із повноекранного режиму під час перетягування виконується асинхронно через `GLib.idle_add(GLib.PRIORITY_HIGH, ...)` з позиціонуванням верхнього краю вікна безпосередньо під курсором і без приховування актора під `Clutter.Clone`, а `isNearMenubar` повторно спрацьовує лише після того, як курсор опустився нижче менюбару (`_dragLeftMenubar`).
+   - `extensions/ding@rastersoft.com/app/desktopGrid.js` (-> `~/.local/share/gnome-shell/extensions/ding@rastersoft.com/app/` та `/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/`):
+     - У `_doDrawRubberBand` видалено чорний контур (`this._desktopManager.borderColor`, товщина `2`): тепер малюється тонкий контур `1.0px`, злегка затемнений від системного акцентного кольору (`selectColor * 0.78`, `alpha: 0.65`).
+   - Оновлено `config/extensions.lock.json` -> `~/.config/macw1y/extensions.lock.json`, `/usr/share/mactheme/config/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1139. **Виправлення руху скла модулів та оновлення фону під час анімації відкриття/закриття Центру керування**:
+   - В `extensions/kiwi@kemma/apps/tahoeControlCenter.js`:
+     - У `_restorePanel` виправлено `s.bgActor.translation_x = slideOffset` (було `0`, через що скло при повторному відкритті залишалось на місці, поки елементи виїжджали з правого боку).
+     - У `_buildPanel` перенесено виклик `_startGlass(slideOffset)` перед встановленням `_panelOpening = true`, щоб при першому відкритті `_syncStack` не пропускав ініціалізацію регіонів та клонів, а також видалено дублюючий цикл `s.bgActor.ease`.
+     - У циклі `tick()` під час анімації (`_panelOpening`, `_closing`, `translation_x !== 0`) додано покадрову компенсацію зміщення фонових клонів (`s.mirror`, `s.widgetClone`, `s.wcm`, `s.uiSampler`, `syncGlassCaptureClip`) на величину `s.bgActor.translation_x`, та примусовий `markBackdropDirty()` і `queueGlassRedraw` на кожному кадрі без 16мс обмеження.
+   - Синхронізовано до `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeControlCenter.js` та оновлено `config/extensions.lock.json` і `~/.config/macw1y/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1140. **Оптимізація анімацій системи, прогрів шейдерів/Launchpad та усунення фрізів при великій кількості вікон**:
+   - **Анімація відкриття/закриття програм (`extensions/kiwi@kemma/extension.js`, gsettings)**: безумовно увімкнено `reduceWindowAnimationsEnable()` (та `reduce-window-animations=true`), щоб відкриття/закриття програм використовувало плавне приближення+появу (`0.92 -> 1.0`, `220ms`) та віддалення+зникнення (`1.0 -> 0.93`, `160ms`).
+   - **Спільний кеш скомпільованих Cogl-пайплайнів (`extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/liquidEffect.js`)**: у `_initPipelines` додано `LiquidEffect._sharedPipelineTemplates` (`WeakMap` по Cogl-контексту) із `.copy()` замість повторного парсингу GLSL та створення `Cogl.Snippet` для кожного нового екземпляра діалогу/меню/панелі.
+   - **Фоновий prewarm Launchpad (`extensions/kiwi@kemma/apps/tahoeApps.js`)**: додано фоновий прогрів `_build()` через `GLib.idle` після старту розширення з негайним приховуванням у `_cached`, щоб навіть найперше відкриття Launchpad використовувало `_reopenCached()`.
+   - **Інкрементальний `WindowCloneManager` та фільтрація за робочим столом (`extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/utils.js`)**: `_rebuildClonesNow()` більше не знищує `bgClone` і `windowClonesContainer` з усіма клонами вікон при кожному `restacked`/`map`/`destroy`, а `sync()` пропускає вікна з інших робочих столів.
+   - **Тротлінг інвалідації під час Overview (`extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/glassGate.js`)**: обмежено `_invalidateBackdropScene` для `overview-transition` / `overview-scroll` до разу на 50мс замість кожного кадру.
+   - Синхронізовано до `~/.local/share/gnome-shell/extensions/`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1141. **Оновлення AI_INSTRUCTIONS.md, аудит хардкоду (акценти, 60Гц, дублікати) та пришвидшення запуску програм**:
+   - У `AI_INSTRUCTIONS.md` (Розділ 1, правило 11) додано вимогу: «Завжди надавати перевагу глобальним стилям, щоб вигляд застосовувався не в одному місці, а по всій системі».
+   - Прибрано захардкоджений помаранчевий fallback `#ff6a00` (замінено на `ACCENT_COLOR_MAP['blue']`) у `extensions/kiwi@kemma/apps/tahoeQuickSettings.js`, `extensions/kiwi@kemma/apps/tahoeControlCenter.js`, `extensions/blur-my-shell@aunetx/components/mac_input_switcher_v11.js`, `extensions/blur-my-shell@aunetx/components/mac_menus_shared_v5.js`, `extensions/blur-my-shell@aunetx/components/menubar_v29.js`.
+   - Прибрано захардкоджені 60Гц (`16ms`) інтервали анімацій у `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/quickSettingsManager.js` та `uiManager.js` (і виставлено `0` в GSettings), щоб анімації адаптивно брали частоту екрана через `getGlassRefreshIntervalUs()`.
+   - Додано автозапуск фонового сервісу `~/.config/autostart/macw1y-app-prewarm.desktop` (`/usr/local/bin/nautilus --gapplication-service`) для миттєвого відкриття вікон Nautilus із уже завантаженими `libmac_nautilus.so` та `libmacpopover.so`.
+   - Синхронізовано до `~/.local/share/gnome-shell/extensions/`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1142. **Гладке заокруглення кутів вікон як у Firefox для всіх програм (GTK3/GTK4 + композитор)**:
+   - У `bin/mac-build-theme` та `bin/mac-leftbar-wallpaper` додано `overflow: hidden` та наслідування `border-radius: var(--mac-window-radius, 24px)` для `window.csd` та його прямих контейнерів (`> toolbarview`, `> navigation-split-view`, `> overlay-split-view`, `> box`, `> grid`), перекомпільовано всі варіанти тем GTK3/GTK4.
+   - У `extensions/kiwi@kemma/apps/macWindowManagement.js` додано глобальний шейдер `MacGlobalWindowCornerEffect` (`Clutter.ShaderEffect.new_with_snippet` / `set_shader_source` fallback для GNOME 46–51), який застосовується до всіх звичайних і діалогових вікон (`16px * scale` з антиаліасингом `smoothstep(-0.75, 0.75, dist)`) строго в межах `get_frame_rect()`, зберігаючи зовнішні тіні CSD та вимикаючи заокруглення у розгорнутому/повноекранному/тайловому режимах.
+   - Синхронізовано `macWindowManagement.js` до `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/macWindowManagement.js`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1143. **Виправлення завантаження `kiwi@kemma` (відновлення іконки мови з білим бейджем у менюбарі) та усунення CSS-помилок парсера**:
+   - У `extensions/kiwi@kemma/apps/macWindowManagement.js` видалено два випадкових дублікати блоку `_WINDOW_CORNER_RADIUS_PX` (рядки 382–553 та 948–1119), через які `kiwi@kemma` падав із `SyntaxError: redeclaration of const _WINDOW_CORNER_RADIUS_PX` і не запускався `keyboardIndicator.js` (через що в менюбарі замість білого бейджа `ук` відображався звичайний текст `uk`).
+   - У `bin/mac-build-theme` видалено невалідну для GTK властивість `overflow: hidden`, а в `bin/mac-leftbar-wallpaper` замінено `var(--mac-window-radius, 24px)` на `24px` для сумісності з GTK3/GTK4. Перекомпільовано всі теми.
+   - Синхронізовано `macWindowManagement.js` до `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/macWindowManagement.js`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1144. **Оновлення розміщення кнопок і розділювачів (дескрипторів) у контекстних меню на робочому столі та в програмах**:
+   - У `extensions/ding@rastersoft.com/app/stylesheet.css` оновлено `.desktopmenu menuitem` (`border-radius: 8px`, `margin: 1px 4px`, `padding: 3px 10px`, `min-height: 24px`) та `.desktopmenu separator` (`margin: 4px 12px`, `padding: 0`, `background-color: rgba(255, 255, 255, 0.16)`).
+   - У `bin/mac-build-theme` та `gnome-shell-theme/gnome-shell.css` уніфіковано відступи розділювачів у контекстних меню (`margin: 4px 12px`), перекомпільовано всі теми GTK3/GTK4.
+   - Синхронізовано `ding@rastersoft.com/app/stylesheet.css` до `~/.local/share/gnome-shell/extensions/ding@rastersoft.com/app/stylesheet.css`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1145. **Плаваючий превʼю-віджет скріншотів із Drag-and-Drop та Dock Stacks (закріплення папок/файлів/архівів у правій секції Dock)**:
+   - **Плаваючий віджет скріншота (`extensions/kiwi@kemma/apps/screenshotPreview.js`)**:
+     - Моніторинг директорій скріншотів, поява overlay-превʼю без фокусу клавіатури у правому нижньому куті на ~6.5с із паузою таймера при наведенні.
+     - Клік ЛКМ (`< 6px`) відкриває файл та копіює в буфер; утримання ЛКМ + зсув (`>= 6px`) миттєво перемикає віджет у компактну drag-пілюлю файла.
+     - Drop на закріплену папку в Dock або робочий стіл переміщує/копіює файл; drop на праву секцію Dock закріплює елемент; drop на відкриту програму передає зображення/URI через буфер обміну та вставку без видалення файла; при скасуванні (`Esc` / повернення) файл лишається в папці скріншотів.
+   - **Dock Stacks (`extensions/kiwi@kemma/apps/dockStacks.js`, `extensions/ding@rastersoft.com/app/fileItemMenu.js`)**:
+     - Права секція в Dock (`kiwi-stacks-strip` із розділювачем) зʼявляється лише за наявності закріплених шляхів у `~/.config/macW1Y/dock-stacks.json` і автоматично зникає, коли список порожній.
+     - Підтримка закріплення через DND або пункт контекстного меню «Pin to Dock» на робочому столі; видалення з Dock прибирає лише запис із конфіга.
+     - Клік по папці відкриває віяловий стек (до 11 файлів + кнопка «Відкрити у Finder» зверху праворуч) із можливістю перетягування файлів зі стека та переміщення файлів при drop поверх папки в Dock; підписи елементів зліва використовують стиль «бір тагів» (`applyLabelBlur` + `.dash-label .kiwi-fan-label` із `mac-styling/styling.json`).
+   - Оновлено `extensions/kiwi@kemma/extension.js`, `config/i18n/translations.json` (додано `open_in_finder`, `remove_from_dock`, `pin_to_dock`), синхронізовано розширення та оновлено `config/extensions.lock.json` і `~/.config/macw1y/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1146. **Доопрацювання Stage Manager (`extensions/stage-manager@gnome-stage-manager/extension.js`, `screenshotPreview.js`)**:
+   - У `_isNormal(win)` виключено повноекранні вікна (`win.is_fullscreen()`) та вікно робочого столу `com.rastersoft.ding`.
+   - У `enable()`/`disable()` додано збереження та повне відновлення попередніх позицій, розмірів і стану згортання всіх вікон (`_preStageState`) при вимкненні Stage Manager.
+   - У `sidebar-reserve-space` (GSettings) увімкнено резервування місця під ліву смугу мініатюр.
+   - Додано `Shift + клік` по картці в лівій смузі для додавання групи на поточну сцену без викидання активних вікон.
+   - Додано `globalThis._macStageManagerHoverAt(x, y)` (і виклик із `screenshotPreview.js` під час перетягування) для активації групи при наведенні курсора з перетягуваним файлом на картку зліва (затримка `350ms`).
+   - Синхронізовано `stage-manager@gnome-stage-manager/extension.js` та `kiwi@kemma/apps/screenshotPreview.js` до `~/.local/share/gnome-shell/extensions/`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1147. **Виправлення крашу сесії при перетягуванні вікна на/зі смуги Stage Manager та центрування Dock після запуску**:
+   - У `extensions/stage-manager@gnome-stage-manager/extension.js` (`_wantStruts`, `_applyChrome`): заборонено виклик `Main.layoutManager.removeChrome` / `addChrome` під час активного перетягування вікна (`Meta.GrabOp.NONE`) або активних анімацій панелі (`has_transitions()`), відкладаючи оновлення struts через `GLib.timeout_add` (усунуто краш `SIGABRT` через знищення `St.Adjustment` / `uiGroup` під час drag).
+   - У `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/rendering/backdropGlass.js`: додано перевірки `is_finalized()` / `get_stage()` у `_wakeUnsub`, щоб GC-звільнені екземпляри `macW1YBackdropGlass` не падали під час сигналу.
+   - У `extensions/kiwi@kemma/apps/dockStacks.js`: смуга `kiwi-stacks-strip` більше не додається до `dash._boxContainer`, коли немає жодного закріпленого елемента (`_pinnedPaths.length === 0`), і викликається `queue_relayout()`, щоб Dock після старту сесії був строго по центру екрана.
+   - Синхронізовано файли до `~/.local/share/gnome-shell/extensions/`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1148. **Виправлення drag-and-drop файлів/папок/архівів на Dock (закріплення в правій секції замість порожнього місця)**:
+   - У `extensions/dash2dock-motion@unmade.space/dash.js` (`_extractDropFilePaths`, `handleDragOver`, `acceptDrop`) перехоплено перетягування файлів/папок/архівів на Dock: прибирається `_dragPlaceholder` (порожнє місце перед Кошиком) та виконується або переміщення у закріплену папку під курсором (`_macDockStacksDropFile`), або закріплення в правій секції Dock (`_macDockStacksPinPath`).
+   - У `extensions/kiwi@kemma/apps/dockStacks.js` експортовано `globalThis._macDockStacksPinPath`.
+   - Синхронізовано файли до `~/.local/share/gnome-shell/extensions/`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1149. **Живе тестування та виправлення runtime-помилок у `screenshotPreview.js`, `dockStacks.js` і Wayland DND у `dash.js`**:
+   - У `extensions/kiwi@kemma/apps/screenshotPreview.js`: виправлено визначення локалізованої папки скріншотів у `DIRECTORY_PICTURES` (зокрема `~/Зображення/Знімки екрана` та динамічний пошук підкаталогів) і замінено `imports.gi.Cogl` на ESM `import Cogl from 'gi://Cogl'`.
+   - У `extensions/kiwi@kemma/apps/dockStacks.js`: виправлено виклик `watchDocks({ attach, count, globalSignals, sources })` (раніше передавався callback і падав з `TypeError: globalSignals is undefined`) та замінено `imports.gi.Cogl` на `import Cogl from 'gi://Cogl'`.
+   - У `extensions/dash2dock-motion@unmade.space/dash.js`: додано підтримку Wayland `Meta.SelectionType.SELECTION_DND` (`_isExternalUriDrag`, `sel.transfer_async` для `text/uri-list` і `x-special/gnome-copied-files`) у `handleDragOver`/`acceptDrop`, щоб перетягування файлів із Nautilus чи робочого столу на Dock коректно закріплювало їх у правій секції або переносило в закріплену папку.
+   - Протестовано в живій сесії GNOME Shell через `EvalHelper` (`pinPath`, `unpinPath`, `enable`, відсутність помилок у `journalctl`).
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1150. **Виправлення зсуву Dock, Apple Menu та панельних меню вправо на 220px через struts Stage Manager**:
+   - У `extensions/stage-manager@gnome-stage-manager/extension.js` (`_wantStruts`) вимкнено повернення `true` (та виставлено `sidebar-reserve-space=false` в GSettings), оскільки `affectsStruts: true` на лівій смузі Stage Manager зменшував глобальний `workArea` Mutter (`x: 220, width: 1700`), через що Dock (`dash2dock-motion`) і меню панелі (`BoxPointer` Apple Menu / Finder) зміщувалися праворуч.
+   - Перевірено через `EvalHelper`: `workArea` відновлено до `{ x: 0, y: 34, width: 1920, height: 962 }`.
+   - Синхронізовано до `~/.local/share/gnome-shell/extensions/stage-manager@gnome-stage-manager/extension.js`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1151. **Виправлення Shift+ЛКМ групування, початкової прозорості карток і пропорцій мініатюр у Stage Manager**:
+   - У `extensions/stage-manager@gnome-stage-manager/extension.js`:
+     - У `Shift + клік` по картці: обʼєднання `group.apps` з `focusedApp` через `_appMergeMap` і розгортання (`_expectUnminimize.add(w); w.unminimize()`) без виклику `w.activate()`, щоб поточне активне вікно не згорталося, а формувало єдину групу на сцені.
+     - У `_makeAppCard` встановлено початкову прозорість `card.opacity = CARD_REST_OPACITY` (`190`), щоб новостворені картки одразу мали легку напівпрозорість до наведення курсора.
+     - Розширено діапазон співвідношення сторін (`THUMB_ASPECT_MIN = 0.45`, `THUMB_ASPECT_MAX = 2.4`) та змінено `Clutter.ContentGravity.RESIZE_FILL` на `Clutter.ContentGravity.RESIZE_ASPECT`, щоб мініатюри у смузі зберігали реальні пропорції вікон із 3D-обертом без розтягування.
+   - Синхронізовано до `~/.local/share/gnome-shell/extensions/stage-manager@gnome-stage-manager/extension.js`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1152. **Виправлення подвійного чорного превʼю скріншота та вигляду drag-іконки при перетягуванні**:
+   - У `extensions/kiwi@kemma/apps/screenshotPreview.js`:
+     - У `_onFileCreated` додано перевірку розміру файла (`size > 0`), щоб ігнорувати порожній `CREATED` перед записом файла й не показувати заглушку `image-x-generic`, а також додано глобальний синглтон `globalThis._macActiveScreenshotPreview`, щоб ніколи не зʼявлялись два превʼю одночасно.
+     - У `_buildDragPill` перероблено вигляд при перетягуванні: прибрано темний фон, рамку й горизонтальну пілюлю — тепер показується проста іконка/мініатюра (`52px`) і назва файла внизу під іконкою (`vertical: true`).
+   - Синхронізовано до `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/screenshotPreview.js`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1153. **Підтримка Wayland Meta.Dnd перетягування файлів і папок з робочого столу/Nautilus на Dock (`dockStacks.js`)**:
+   - У `extensions/kiwi@kemma/apps/dockStacks.js` підключено `global.backend.get_dnd()` (`dnd-enter`, `dnd-position-change`, `dnd-leave`) із читанням `text/uri-list` / `x-special/gnome-copied-files` із `Meta.SelectionType.SELECTION_DND`, оскільки при перетягуванні із зовнішніх Wayland-клієнтів (`ding`, `Nautilus`) `DockAppIcon` не приймає не-`.desktop` drops.
+   - При відпусканні кнопки миші над областю Dock перетягнутий файл або папка автоматично закріплюється у правій секції Dock (`pinPath`), або переноситься всередину закріпленої папки під курсором (`_macDockStacksDropFile`).
+   - Перевірено в живій сесії GNOME Shell через `EvalHelper` (`{"ok":true,"pinFn":"function"}`).
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1154. **Виправлення зависаючого порожнього місця (`DragPlaceholderItem`) у Dock після перетягування**:
+   - У `extensions/dash2dock-motion@unmade.space/dash.js` додано `_forceCleanupDragPlaceholder()`, який примусово знищує будь-які залишки `_dragPlaceholder` / `DragPlaceholderItem`, скидає `_dragPlaceholderPos = -1` та `_animatingPlaceholdersCount = 0`, очищує порожню ціль дропу та викликає `queue_relayout()` на `_box` і `_boxContainer` після будь-якого `acceptDrop` (і через 250мс після стандартного дропу програм).
+   - У `extensions/kiwi@kemma/apps/dockStacks.js` додано виклик `info.dash?._forceCleanupDragPlaceholder?.()` після обробки Wayland DND у `dnd-leave`.
+   - Синхронізовано файли до `~/.local/share/gnome-shell/extensions/`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1155. **Виправлення Shift+ЛКМ, напівпрозорості карток та пропорцій мініатюр у Stage Manager**:
+   - У `extensions/stage-manager@gnome-stage-manager/extension.js` додано спільні хелпери `_shiftGroupIntoStage()` та `_isShiftPressed()` і підключено їх до `_makeAppCard()`, `_makeGroupCard()` та `_makeWindowCard()`, щоб затиснутий `Shift + ЛКМ` на картці не згортав/не закривав поточне активне вікно, а розгортав вибрану картку та групував її з вікном у фокусі.
+   - У `_wrapCard()` встановлено `opacity: CARD_REST_OPACITY` (`190`), щоб нові або оновлені картки одразу мали легку напівпрозорість у стані спокою без потреби наводити курсор.
+   - У `_windowAspect()` пріоритетно використано `win.get_frame_rect()` замість `actor.get_size()` (що містить CSD-відступи тіней), а в `_makeStackedThumb()` центрування клону враховує `scale_x`/`scale_y`, завдяки чому мініатюри зберігають реальну форму вікна з 3D-обертом без розтягування.
+   - Синхронізовано `extension.js` до `~/.local/share/gnome-shell/extensions/stage-manager@gnome-stage-manager/extension.js` та перезавантажено розширення (`ACTIVE`).
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1156. **Закріплення файлів і папок при перетягуванні на будь-яку частину Dock (включно з секцією програм)**:
+   - У `extensions/kiwi@kemma/apps/dockStacks.js` прибрано обмеження правої третини (`x >= bx + bw * 0.65`) у `globalThis._macDockStacksPinAt`, щоб дроп файла навіть на секцію програм створював секцію Stacks і закріплював файл.
+   - У `Meta.Dnd` обробнику `dockStacks.js` додано захист `_readingDndSelection` від повторних паралельних читань `SELECTION_DND`, прибрано 350 мс таймаут у `dnd-leave` (який відкидав дроп при затримці курсора над доком) і забезпечено зчитування актуальних `_activeDndPaths` усередині таймера `dnd-leave`.
+   - У `extensions/dash2dock-motion@unmade.space/dash.js` оновлено `_isExternalUriDrag()` та `acceptDrop()` для розпізнавання `Main.xdndHandler` (`XdndHandler`) при зовнішньому Wayland/X11 перетягуванні файлів.
+   - Синхронізовано файли до `~/.local/share/gnome-shell/extensions/`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`.
+   - **Верифікація**: `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS).
+
+1157. **2026-12-22 — Комплексне виправлення Dock Stacks DND, прев'ю скріншота, Stage Manager, контекстних меню та плавних заокруглень вікон**:
+   - **Dock Stacks (`extensions/kiwi@kemma/apps/dockStacks.js`)**: виправлено виклик `makeDashItem(dash, button, labelText)` у `_buildDockItem()` (раніше передавався об'єкт опцій замість `St.Button`, через що кидало `TypeError` у `setChild` і смуга `kiwi-stacks-strip` лишалася порожньою попри збереження шляху у `dock-stacks.json`); прибрано невалідний параметр `affectsInputRegion` з `Main.layoutManager.addChrome()`.
+   - **Єдине прев'ю скріншота з DND (`extensions/kiwi@kemma/extension.js`, `extensions/eval-helper@mactheme/macScreenshotUI.js`)**: видалено дублюючий `screenshotPreview.js` із `kiwi@kemma` та вбудовано повну DND-логіку (пауза таймера при наведенні, клік < 6 px для копіювання/відкриття, drag ≥ 6 px із прозорою іконкою та підписом файла, drop у закріплені папки/Dock Stacks/Робочий стіл/відкриті програми) безпосередньо в існуюче прев'ю `MacScreenshotController._showFloatingThumbnail()`.
+   - **Stage Manager (`extensions/stage-manager@gnome-stage-manager/extension.js`)**: у `_applyPerspective()` використано реальний `_PERSP_ANGLE` і компенсовано перспективний паралакс камери на `previewBox.scale_x`, у `_animateCardsEntrance()` повернуто `CARD_REST_OPACITY` (`190`) і виставлено `scale_z` на картках — мініатюри більше не розтягуються горизонтально та зберігають природну форму з обертом по осі Y.
+   - **Контекстні меню: прозорий сірий hover і компактні відступи (`bin/mac-build-theme`, `gtk-4.0/fixes4.css`, `gtk-3.0/fixes3.css`, `gnome-shell-theme/gnome-shell.css`, `extensions/kiwi@kemma/stylesheet.css`, `extensions/eval-helper@mactheme/extension.js`, `extensions/appmenu@ChathurangaBW.github.io/menuManager.js`, `extensions/appmenu@ChathurangaBW.github.io/stylesheet.css`, `extensions/blur-my-shell@aunetx/components/menubar_v29.js`, `extensions/ding-patches/stylesheet.css`, `~/.local/share/gnome-shell/extensions/ding@rastersoft.com/app/stylesheet.css`)**: прибрано акцентний/оранжевий hover у всіх меню та поповерах на користь нейтрального напівпрозорого сірого (`rgba(255, 255, 255, 0.16)` у темній темі / `rgba(0, 0, 0, 0.08)` у світлій), уніфіковано компактні відступи пунктів (`padding: 3px 10px; margin: 1px 2px; border-radius: 8px;`) і розділювачів (`margin: 4px 10px;`).
+   - **Плавне заокруглення кутів вікон 24px як у Firefox (`extensions/kiwi@kemma/apps/macWindowManagement.js`, `extensions/eval-helper@mactheme/extension.js`, `bin/mac-build-theme`, `src/mac_nautilus.c`, `src/mac_diskutility.c`, `src/mac_textedit.c`)**: прибрано дублюючий `mac-forced-corner-effect` у `eval-helper`, оновлено єдиний `MacGlobalWindowCornerEffect` до `24.0px` із гладким антиаліасингом (`fwidth`), збереженням тіні та пропуском Firefox; уніфіковано CSS-радіус до `24px` (`overflow: hidden` на GTK4 `window.csd`).
+   - **Синхронізація та верифікація**: перезібрано теми через `mac-build-theme`, перекомпільовано `libmac_nautilus.so`, `libmac_textedit.so`, `mac-diskutility`, оновлено `config/extensions.lock.json` і `~/.config/macw1y/extensions.lock.json`; перевірки `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify` (PASS), `/usr/local/bin/mac-integrity-check` (PASS), `mac-audit-sync check` (100% PASS).
+
+1158. **2026-12-22 — Виправлення закріплення файлів і папок у Dock (Dock Stacks), візуального місця drop, відкріплення ЛКМ/ПКМ та блокування випадкового переміщення в Кошик**:
+   - **Порядок секцій та відокремлення Кошика (`extensions/kiwi@kemma/apps/dockStacks.js`, `extensions/dash2dock-motion@unmade.space/dash.js`, `extensions/cupertino-dock-lite@rinzler69-wastaken.github.com/extension.js`)**: додано контейнер `kiwi-trash-strip` (`dash._macTrashStrip`) праворуч від `kiwi-stacks-strip`, щоб закріплені файли/папки завжди відображалися після розділювача програм і перед Кошиком (`[Програми] | [Stacks] [Кошик]`), зі збереженням масштабування та підрахунку іконок у `dash.js` і `cupertino-dock-lite`.
+   - **Збереження оригіналу та усунення перехоплення DND у `cupertino-dock-lite` (`extensions/cupertino-dock-lite@rinzler69-wastaken.github.com/extension.js`)**: виправлено `handleDragOver`, `acceptDrop` та `_initWaylandDndBridge()`, щоб зовнішні перетягування файлів і папок (не `.desktop`) передавалися у `dash2dock-motion`/`dockStacks` із `COPY_DROP` та `pinPath()`, не створювали помилковий `cupertinoDragPlaceholder` серед програм і не викликали `f.trash(null)` поблизу Кошика чи поверх `kiwi-stacks-strip`.
+   - **Візуальне виділення місця під час перетягування (`extensions/kiwi@kemma/apps/dockStacks.js`, `extensions/dash2dock-motion@unmade.space/dash.js`)**: додано `_setHoverState()` (`_macDockStacksHover`), яке під час перетягування файла/папки над Доком плавно відкриває підсвічений слот `kiwi-stacks-drop-placeholder` у `kiwi-stacks-strip` (або підсвічує існуючу закріплену папку при наведенні безпосередньо на неї для переміщення/копіювання всередину), а при виході курсора чисто ховає слот.
+   - **Відкріплення затисканням ЛКМ + перетягуванням і через ПКМ (`extensions/kiwi@kemma/apps/dockStacks.js`)**: у `_buildDockItem()` додано захоплення перетягування ЛКМ (поріг `6px` × `scaleFactor`, плаваюча іконка перетягування; відпускання поза Доком викликає `unpinPath()` лише у `~/.config/macW1Y/dock-stacks.json` без зміни чи видалення оригіналу на диску, а в межах смуги переставляє порядок), а також коректне закриття/зняття modal-захоплення у `_showItemContextMenu()`.
+   - **Синхронізація та верифікація**: синхронізовано файли розширень (`dockStacks.js`, `dash.js`, `extension.js`, `fixes3.css`, `fixes4.css`) у `~/.local/share/gnome-shell/extensions/`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, перевірено `dockStacks` наживо через `EvalHelper`, а також пройдено `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1159. **2026-12-22 — Виправлення перетягування поза Dock для відкріплення та зникнення іконок у `kiwi-stacks-strip`**:
+   - **Перетягування поза межі Dock (`extensions/kiwi@kemma/apps/dockStacks.js`)**: замінено локальне перехоплення подій у `_buildDockItem()` на стандартний `DND.makeDraggable()` + `DND.addDragMonitor()` (`_stackDragMonitor`), завдяки чому при затисканні ЛКМ і виведенні курсора за межі Dock іконка вільно слідує за курсором поверх будь-яких вікон чи робочого стола, а після відпускання поза Dock плавно зникає та відкріплюється (`unpinPath()` з `dock-stacks.json`, без видалення оригіналу з диска).
+   - **Виправлення зникнення іконок і `needs an allocation` (`extensions/kiwi@kemma/apps/dockStacks.js`)**: у `_rebuildDockInfo()`, `_hideDropPlaceholder()` і `_setHoverState()` додано обов’язкове оновлення компонування самої смуги `info.strip.queue_relayout()` та `info.trashStrip?.queue_relayout?.()`, а видимість/масштаб елементів (`visible = true; opacity = 255; set_scale(1, 1)`) виставляється після додавання в `info.strip` замість `item.show(false)` до додавання. Саме відсутність `info.strip.queue_relayout()` спричиняла те, що `Wideo` вже додавався в `dock-stacks.json`, але ширина `kiwi-stacks-strip` лишалася `116px` із `has_allocation() === false` і всі іконки зникали.
+   - **Живе тестування та верифікація**: протестовано наживо через `EvalHelper` + `Clutter.VirtualInputDevice` (перевірено перетягування на `180px` вище Dock і відкріплення без видалення папки на диску, `stripW = 174`, усі 3 елементи мають `has_allocation() === true`, `Main.modalCount === 0`); пройдено `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check`, `mac-audit-sync check` (100% PASS).
+
+1160. **2026-12-22 — Виправлення індивідуального згортання програм із групи Stage Manager без повторного групування в бічній панелі**:
+   - **Stage Manager (`extensions/stage-manager@gnome-stage-manager/extension.js`)**: додано метод `_detachAppFromMerge(appId)` та обробку режиму `sidebar-mode === 'apps'` у `_onWindowMinimize(win)`: при ручному згортанні окремого вікна/програми з активної групи на сцені (коли переключення груп через `_expectMinimize` не відбувається та інших видимих вікон цієї програми на сцені не лишилось) програма від’єднується від `_appMergeMap` (з коректним переключенням решти залежних програм у групі, якщо їх було більше двох). У результаті перша згорнута програма лягає в ліву панель Stage Manager як окрема картка, а наступна згорнута програма зі сцени також лягає окремо і не зливається з попередньою.
+   - **Синхронізація та верифікація**: синхронізовано `~/.local/share/gnome-shell/extensions/stage-manager@gnome-stage-manager/extension.js`, перевірено чистий імпорт модуля через `EvalHelper`, а також пройдено `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1161. **2026-12-22 — Покращення вигляду, позиціонування та гарячих клавіш сітки/списку папки в Dock (`kiwi-stacks-strip`)**:
+   - **Позиціонування та відстеження позиції папки (`extensions/kiwi@kemma/apps/dockStacks.js`)**: у `_showFolderFan()` зменшено інтервал між рядками (`ROW_SPACING = 0.96`), опущено стартову позицію (`baseBottomY = anchorY - 10 * scale - iconPx * 0.45`), а горизонтальне зміщення `targetX` прив’язано до центру натиснутої папки (`anchorX = bx + bw / 2`) із обмеженням по межах монітора, щоб меню рухалося ліворуч/праворуч разом із папкою.
+   - **Згладження та прив’язка до `Мас стилізація → Бірки` (`extensions/kiwi@kemma/apps/dockStacks.js`, `extensions/kiwi@kemma/stylesheet.css`)**: прибрано нахил рядків (`rotation_angle_z`), який спричиняв «драбинки» на тексті й межах пілюлі, видалено захардкоджені фони/тіні з `.kiwi-fan-label` у `stylesheet.css` і додано `_readLabelStyling()` / `_applyFanLabelStyle()` + моніторинг `~/.config/mac-styling/styling.json` (`label_blur`, `label_tint`, `label_shadow`) із живим оновленням при зміні повзунків.
+   - **Виклик Print Screen при відкритому меню папки (`extensions/kiwi@kemma/apps/dockStacks.js`)**: у `key-press-event` для `overlay` додано обробку `KEY_Print` / `KEY_Sys_Req` / `KEY_3270_PrintScreen`, яка закриває віяло (`_closeFan()`) і відкриває `Main.screenshotUI.open()`.
+   - **Синхронізація та верифікація**: синхронізовано `dockStacks.js` і `stylesheet.css` до `~/.local/share/gnome-shell/extensions/kiwi@kemma/`, оновлено `config/extensions.lock.json` і `~/.config/macw1y/extensions.lock.json`, перезавантажено `dockStacks.js` наживо через `EvalHelper`, пройдено `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1162. **2026-12-22 — Миттєве автоприховування Stage Manager під час переміщення вікна жестом трьох пальців на тачпаді**:
+   - **Stage Manager (`extensions/stage-manager@gnome-stage-manager/extension.js`)**: у `_isAreaClear()` до `win.get_frame_rect()` додано живий візуальний зсув композиторного актора (`actor.translation_x`, `actor.translation_y`), а також експортовано `globalThis._macStageManagerCheckOverlap = () => this._checkOverlap()` (з очищенням у `disable()`).
+   - **Жест трьох пальців (`extensions/macw1y-touchpad-gestures@mactheme/gestureImpl.js`)**: у `_flushDragFrame()` після оновлення `actor.translation_x` / `actor.translation_y` та у `_cleanupDragActor()` додано виклик `globalThis._macStageManagerCheckOverlap?.()`, завдяки чому бічна панель Stage Manager ховається миттєво в момент наїзду вікна під час жесту (а не після його завершення) та повертається при відведенні вікна назад.
+   - **Синхронізація та верифікація**: синхронізовано файли у `~/.local/share/gnome-shell/extensions/`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, перевірено імпорт обох модулів через `EvalHelper`, пройдено `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1163. **2026-12-22 — Правий вигин віяла папки, відстеження позиції під час magnify та відновлення magnify при поверненні курсора на Dock**:
+   - **Вигин вправо без «драбинок» і живе відстеження папки (`extensions/kiwi@kemma/apps/dockStacks.js`)**: у `_showFolderFan()` додано плавний горизонтальний вигин вправо (`arcX = Math.round(index * 4.5 * scale + index * index * 0.45 * scale)`) без повороту `rotation_angle_z` (щоб фон і текст лишалися згладженими), а також підключено `global.stage` `'before-update'` (`trackId`, від’єднується в `_closeFan()`), який синхронно оновлює позицію всіх рядків при зміщенні іконки папки через Dock magnification чи перекомпонування.
+   - **Повторне спрацювання magnify при відкритому меню папки (`extensions/kiwi@kemma/apps/dockStacks.js`)**: прибрано `info.container._ignoreHover = true` і додано обробник `'motion-event'` на `overlay`, який при поверненні курсора на межі `info.container` запускає `_startAnimation()` у `cupertino-dock-lite` та `dashContainer.delegate`, щоб збільшення іконок Dock працювало повторно без закриття віяла папки.
+   - **Синхронізація та верифікація**: синхронізовано `dockStacks.js` у `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, перезавантажено `dockStacks.js` наживо через `EvalHelper`, пройдено `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1164. **2026-12-22 — Виправлення відступів і висоти кнопок у контекстному меню менюбара (`appmenu`)**:
+   - **`extensions/appmenu@ChathurangaBW.github.io/stylesheet.css`**: для `.appmenu-popup-menu-content` додано горизонтальний відступ (`padding: 5px 5px !important`), щоб пілюля підсвітки `AppMenuHoverGlide` не прилипала до країв рамки меню; для `.appmenu-popup-menu-item` зменшено висоту й внутрішні відступи (`min-height: 20px !important; padding: 2px 8px !important; margin: 1px 0 !important; border-radius: 7px !important;`) та уніфіковано радіус `:hover`/`:active` до `7px`.
+   - **Синхронізація та верифікація**: синхронізовано `stylesheet.css` у `~/.local/share/gnome-shell/extensions/appmenu@ChathurangaBW.github.io/`, оновлено `searchDialog.js` у репозиторії до актуальної версії, перезавантажено стилі наживо через `EvalHelper`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`; пройдено `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1165. **2026-12-22 — Виправлення різких стрибків прокрутки в Launchpad (`searchDialog.js`)**:
+   - **`extensions/appmenu@ChathurangaBW.github.io/searchDialog.js`**: у `makeSmoothInertialScrollView()` розділено обробку плавного тачпад-скролу (`Clutter.ScrollDirection.SMOOTH`) та дискретного колеса миші: для `SMOOTH` прибрано подвійне інтегрування швидкості (`velocity += delta` на частоті 165 Гц), що спричиняло повільний старт і різкий стрибок у кінець списку; тепер тачпад-дельти застосовуються лінійно 1:1 напряму до `adjustment`, а для дискретного колеса миші використано незалежну від частоти екрана інтерполяцію до цільової позиції `targetVal` (`1 - Math.exp(-18 * dtSec)`).
+   - **Синхронізація та верифікація**: синхронізовано `searchDialog.js` у `~/.local/share/gnome-shell/extensions/appmenu@ChathurangaBW.github.io/`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, перевірено чистий імпорт через `EvalHelper`, пройдено `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1166. **2026-12-22 — Виправлення акцентного кольору, hover та заокруглення карток Світла/Темна у Параметрах → Вигляд**:
+   - **Динамічний системний акцентний колір (`bin/mac-build-theme`)**: у генераторі GTK4/Libadwaita-токенів (`macw1y-tokens.css`) прибрано захардкоджені `@define-color accent_bg_color #ff6a00` та `@define-color accent_color #ff6a00`, а `--mac-accent-bg` прив’язано до `var(--accent-bg-color, @accent_bg_color)`, щоб `gnome-control-center` і всі GTK4-програми використовували реальний вибраний акцентний колір системи (синій тощо) замість оранжевого.
+   - **Прямокутне обрамлення та hover карток `Світла` / `Темна` (`control-center/libmac_settings.c`)**: виключено `.background-preview-button` із загального правила `list.boxed-list row button:not(.text-button):not(.accent-button)` (яке робило її пілюлею `9999px`) та додано явні стилі для `button.background-preview-button` із `border-radius: 10px`, м’яким акцентним hover-контуром (`alpha(var(--accent-bg-color, @accent_bg_color), 0.55)`) та рівним 3px акцентним обведенням вибраної картки.
+   - **Збірка та верифікація**: перезібрано теми через `mac-build-theme`, перекомпільовано `libmac_settings.so` і синхронізовано у `~/.local/lib/libmac_settings.so`, `lib/libmac_settings.so`, `gnome-control-center-overlay/libmac_settings.so`; пройдено `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1167. **2026-12-22 — Глобальне впровадження плавного альфа-шейдера зникнення списків зверху і знизу без затемнення**:
+   - **Параметри — ліва та права частини (`control-center/libmac_settings.c`)**: додано `mac_settings_scrolled_snapshot` (`gtk_snapshot_push_mask(snapshot, GSK_MASK_MODE_ALPHA)` із плавним лінійним градієнтом прозорості зверху й знизу для всіх вертикальних `GtkScrolledWindow`) та прибрано старі кольорові `undershoot`-градієнти з `preferencespage`, `.content-pane` і `.sidebar-pane`.
+   - **Файли / Nautilus та системні GTK4-програми (`src/mac_nautilus.c`, `gtk-4.0/fixes4.css`, `bin/mac-build-theme`)**: у `mac_scrolled_snapshot()` знято обмеження лише на сайдбар — тепер альфа-маска `GSK_MASK_MODE_ALPHA` працює і в правій частині (списки, сітки файлів), крім pathbar та поповерів; прибрано кольорові `undershoot`-накладання з `mac_nautilus.c`, `fixes4.css` і `mac-build-theme`.
+   - **Spotlight, Launchpad, Файли та Буфер обміну (`extensions/appmenu@ChathurangaBW.github.io/gradientBlurFade.js`, `extensions/appmenu@ChathurangaBW.github.io/searchDialog.js`)**: оновлено `GRADIENT_BLUR_FADE_SHADER` на чисте плавне розчинення альфа-каналу (`1.0 - smoothstep(0.0, 1.0, t)`) без розмиття-затемнення краю та підключено `applyGradientBlurFade` також на сітку програм у Launchpad (`_appsScrollWrapper`).
+   - **Збірка та верифікація**: перекомпільовано `libmac_nautilus.so` та `libmac_settings.so`, перезібрано теми через `mac-build-theme`, синхронізовано файли та оновлено `extensions.lock.json`; пройдено `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1168. **2026-12-22 — Повернення дуги з `rotation_angle_z` та згладженням у віялі папки в Dock (`dockStacks.js`)**:
+   - **`extensions/kiwi@kemma/apps/dockStacks.js`**: у `_showFolderFan()` відновлено дуговий поворот `rotation_angle_z: FAN_START + index * FAN_STEP` (`FAN_START = 3`, `FAN_STEP = 1.4`) з опорною точкою `(0.85, 0.5)`, увімкнено `Clutter.ScalingFilter.TRILINEAR` / `LINEAR` на рядках і мініатюрах, а у `_applyFanLabelStyle()` пом’якшено рамку й додано антиаліасинг-тінь по краю пілюлі для усунення «драбинок» під кутом.
+   - **Синхронізація та верифікація**: синхронізовано `dockStacks.js` у `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, перезавантажено `dockStacks.js` наживо через `EvalHelper`, пройдено `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1169. **2026-12-22 — Остаточне виправлення радіусу `13px` для карток Світла/Темна через `fixes4.css` (`!important` поверх `/usr/local/lib/libmac_settings.so`)**:
+   - **`gtk-4.0/fixes4.css`**: додано правило з `!important` для `window.mac-settings-window list.boxed-list row button.background-preview-button`, `#default_toggle`, `#dark_toggle` (`border-radius: 13px !important`, `padding: 3px !important`, `box-shadow: 0 0 0 3px var(--accent-bg-color, @accent_bg_color) !important` на `:checked` та `0 0 0 2px alpha(..., 0.55) !important` на `:hover`), що перебиває не-`!important` правило `border-radius: 9999px` із системного `/usr/local/lib/libmac_settings.so`.
+   - **Синхронізація та верифікація**: синхронізовано `fixes4.css` до `~/.config/gtk-4.0/fixes4.css` і `extensions/kiwi@kemma/css/fixes4.css`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify` (21/21 OK), `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1170. Виправлено глобальне заокруглення кутів вікон (`24px`) для всіх програм та Firefox:
+   - У `extensions/kiwi@kemma/apps/macWindowManagement.js`:
+     * Додано `_setCornerFloatUniform(effect, name, value)` із явним пакуванням через `GObject.Value(GObject.TYPE_FLOAT)` для передачі `float`-уніформів (`buf_w`, `buf_h`, `frame_x`, `frame_y`, `frame_w`, `frame_h`, `corner_r`) у `Clutter.ShaderEffect`, оскільки в GJS передача цілих JS-чисел передавала їх як `gint`, через що шейдер `mac-global-window-corners` не спрацьовував на Electron/Qt/non-GTK вікнах (Antigravity, Telegram тощо).
+     * Прибрано виключення `firefox` у `_isCornerTargetWindow(win)` та прив’язано `corner_r` до логічних `24.0` px (`_WINDOW_CORNER_RADIUS_PX`), щоб усі вікна мали однакове плавне заокруглення.
+     * Додано кешування класу `globalThis.__macWindowCornerShaderClass` у `_createWindowCornerEffect()` для безпечного перезавантаження модуля.
+   - У `firefox/macW1Y/parts/csd.css`: замінено `env(-moz-gtk-csd-titlebar-radius, 24px)` на `24px !important` для `#nav-bar`, `body`, `dialog` та `window[role="dialog"]`, синхронізовано до профілів Firefox (`~/.mozilla/firefox/*/chrome/macW1Y/parts/csd.css` та `~/snap/firefox/common/.mozilla/firefox/*/chrome/macW1Y/parts/csd.css`).
+   - Синхронізовано `kiwi@kemma/apps/macWindowManagement.js` у `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/macWindowManagement.js`, оновлено хеші в `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`.
+   - Перевірено на живій сесії через `EvalHelper` (`mac-global-window-corners` активний на `org.gnome.Settings`, `telegram-desktop_telegram-desktop`, `firefox_firefox`, `antigravity`) і візуально на скріншоті кута Antigravity (`/tmp/ag_corner2.png`), а також пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check`.
+
+1171. Виправлено плаваючу мініатюру скріншота/запису екрана та drag-and-drop у `eval-helper@mactheme`:
+   - У `extensions/eval-helper@mactheme/macScreenshotUI.js`:
+     * Додано плавну анімацію перетворення (`180ms`, `EASE_OUT_CUBIC`) картки мініатюри у перетягувану іконку файла при утриманні ЛКМ (`120ms` hold-таймер або зсув `>= 5px`), а також плавне відновлення картки при скасуванні.
+     * У `_buildDragIcon()` прибрано текстову назву файла під іконкою під час перетягування (залишено лише саму іконку/мініатюру; для відеофайлів додано `video-x-generic` і в прев’ю-картці, і в drag-іконці).
+     * Додано `global.stage.grab(thumbBtn)` на час затискання ЛКМ (із обов’язковим `grab.dismiss()` у `releaseInputCapture` / `finishDrop` / `Escape` / `_cleanupFloatingThumb`), завдяки чому події `MOTION` і `BUTTON_RELEASE` більше не губляться й іконка не зависає при наведенні на вікна Wayland-програм.
+     * У `_copyFileToClipboard()` для відеофайлів прибрано помилковий MIME-тип `image/png` (залишено `text/uri-list`).
+   - У `extensions/eval-helper@mactheme/extension.js`: додано виклик `ctrl._showFloatingThumbnail(p)` після завершення запису екрана (коли увімкнено `floating_thumbnail`).
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено хеші в `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` та `mac-audit-sync check` (100% PASS).
+
+1172. Виправлено повне зависання системи при затисканні ЛКМ на плаваючій мініатюрі скріншота у `extensions/eval-helper@mactheme/macScreenshotUI.js`:
+   - Замінено сирий `global.stage.grab(thumbBtn)` на стандартний механізм GNOME Shell `Main.pushModal(Main.layoutManager.uiGroup, { actionMode: Shell.ActionMode.SYSTEM_MODAL })` та `Main.popModal(this._thumbGrab)` (з обов’язковим зняттям на `destroy`, `Escape`, `BUTTON_RELEASE` і `TOUCH_END`).
+   - У `captured-event` для `MOTION` та `TOUCH_UPDATE` змінено повернення з `Clutter.EVENT_STOP` на `Clutter.EVENT_PROPAGATE` (як у `DND._Draggable`), щоб не блокувати диспетчеризацію подій вказівника та не заморожувати сесію GNOME Shell.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, пропатчено живий контролер через `EvalHelper`, оновлено хеші у `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` та `mac-audit-sync check` (100% PASS).
+
+1173. Переведено перетягування плаваючої мініатюри скріншота на штатний `DND.makeDraggable` у `extensions/eval-helper@mactheme/macScreenshotUI.js`:
+   - Замість ручного `Main.pushModal` + `global.stage.connect('captured-event')` використано вбудований у GNOME Shell `DND.makeDraggable(thumbBtn, { restoreOnSuccess: false, dragActorOpacity: 255 })` (який обробляє події через `_getEventHandlerActor()` і ніколи не залишає захоплену сесію чи завислу іконку).
+   - Збережено `180ms` анімацію перетворення мініатюри в іконку без підпису знизу (`drag-begin`), а також обробку drop на Dock (`_macDockStacksDropFile` / `_macDockStacksPinAt`), вікна програм (`Ctrl+V`) та Робочий стіл (`drag-cancelled` / `drag-end`).
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, пропатчено живий контролер через `EvalHelper`, оновлено хеші в `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` та `mac-audit-sync check` (100% PASS).
+
+1174. Виправлено позицію drop на Робочому столі, підсвітку/закріплення на Dock та курсор перетягування мініатюри скріншота у `extensions/eval-helper@mactheme/macScreenshotUI.js`:
+   - У `_moveOrCopyFile(srcPath, destDir, dropX, dropY)` додано запис атрибутів `metadata::nautilus-drop-position` і `metadata::nautilus-icon-position` на цільовий файл (`Gio.FileInfo` + `set_attributes_from_info`), щоб `ding@rastersoft.com` розміщував іконку саме в точці скидання на Робочому столі, а не в куті.
+   - Додано `DND.addDragMonitor(dragMonitor)` на час перетягування:
+     * `dragMotion` викликає `globalThis._macDockStacksHover(x, y, true)` для підсвічування вільного слота/папки на Dock і повертає `DND.DragMotionResult.MOVE_DROP` (або `NO_DROP` лише над самою карткою прев’ю), прибираючи заборонений курсор.
+     * `dragDrop` викликає `handleCustomDrop(dropX, dropY)` для закріплення на Dock (`_macDockStacksDropFile` / `_macDockStacksPinAt`), вставки у вікно програми або переміщення на Робочий стіл.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, пропатчено живий контролер через `EvalHelper`, оновлено хеші в `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` та `mac-audit-sync check` (100% PASS).
+
+1175. Збільшено вертикальний відступ між елементами у меню папки на Dock (`extensions/kiwi@kemma/apps/dockStacks.js`):
+   - Змінено `ROW_SPACING` з `0.96` на `1.12`, щоб іконки та підписи в розкритому віялі папки не торкалися одна одної.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/dockStacks.js`, перезавантажено модуль через `EvalHelper`, оновлено хеші в `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` та `mac-audit-sync check` (100% PASS).
+
+1176. Виправлено анімації закріплення/відкріплення файлів на Dock та прибрано дублювання і зависання іконки на курсорі:
+   - У `extensions/kiwi@kemma/apps/dockStacks.js`:
+     * Додано `_justPinnedPath` у `pinPath()` та `_rebuildDockInfo()`, щоб новозакріплений файл/папка плавно з’являвся на Dock зі зміною масштабу (`0.35 -> 1.0`, `220ms`, `EASE_OUT_BACK`), а не лише прозорістю.
+     * У `_buildDockItem()` при `drag-begin` кнопка на Dock плавно ховається (`opacity: 0, scale: 0.35`, `150ms`) замість напівпрозорого дубліката (`opacity = 65`), а перетягуваний `dragActor` плавно збільшується (`0.85 -> 1.08`).
+     * У `_stackDragMonitor.dragDrop` очищено `draggable._dragActor = null`, використано `onComplete` для знищення `actor` і перенесено виклик `unpinPath()` / `pinPath()` у `GLib.idle_add`, щоб `DND._Draggable` завершував `_dragActorDropped` і відпускав захоплення вводу без зависання іконки на курсорі.
+   - У `extensions/ding@rastersoft.com/app/desktopIconItem.js` та `extensions/ding-patches/desktopIconItem.js`: у обробнику `drag-failed` повернено `true`, щоб GTK3 не програвав зворотну анімацію польоту іконки назад на Робочий стіл після перетягування на Dock.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/`, перезавантажено `dockStacks.js` наживо через `EvalHelper`, оновлено хеші в `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1177. Виправлено очищення Кошика через контекстне меню / діалог «Спорожнити смітник?» у `extensions/eval-helper@mactheme/extension.js`:
+   - У `emptyTrashInternal()` замінено ненадійний DBus-виклик `org.gnome.Nautilus.FileOperations2.EmptyTrashRemote` і поверхневий цикл `child.delete(null)` (який пропускав непусті каталоги) на прямий виклик `gio trash --empty` через `Gio.Subprocess` (із fallback на `trash:///` перебір).
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js`, оновлено `globalThis.showMacEmptyTrashDialog` наживо через `EvalHelper`, оновлено хеші в `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1178. Остаточно виправлено зависання/залипання іконки на курсорі при відкріпленні з Dock і перетягуванні скріншота (`extensions/kiwi@kemma/apps/dockStacks.js`, `extensions/eval-helper@mactheme/macScreenshotUI.js`):
+   - Прибрано повернення `DND.DragDropResult.SUCCESS` з `dragDrop` у `_stackDragMonitor` (`dockStacks.js`) та `dragMonitor` (`macScreenshotUI.js`), оскільки в `DND._Draggable._dragActorDropped` повернення `SUCCESS` з монітора робить ранній `return` без виклику `_dragComplete()` та `Main.popModal(this._grab)`, через що GNOME Shell зависав, а іконка залишалася на курсорі.
+   - Перенесено обробку відкріплення/перестановки на Dock у `drag-cancelled` (`finishStackDrag(true)` у `dockStacks.js`) із очищенням `draggable._dragActor = null`, щоб `_cancelDrag` гарантовано викликав `_updateCursor(DEFAULT)` і `_dragComplete()`, а також посилено анімацію появи новозакріпленого елемента (`scale: 0.25 -> 1.0`, `240ms`, `EASE_OUT_BACK`) та зникнення кнопки на Dock під час перетягування (`opacity: 0, scale: 0.25`, `150ms`).
+   - Перезапущено фоновий процес `ding.js` (щоб підхопився `drag-failed` -> `return true` без зворотної анімації), перезавантажено `dockStacks.js` і `macScreenshotUI.js` через `EvalHelper`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1179. Виправлено відкриття файлів і папок при кліку в меню папки на Dock (`extensions/kiwi@kemma/apps/dockStacks.js`):
+   - У `buildRow()` підписку на `captured-event` перенесено з `global.stage` на модальний `overlay` (із підтримкою `TOUCH_END` і `BUTTON_RELEASE`), оскільки при активному `Main.pushModal(overlay)` події відпускання кнопки миші маршрутизуються через `overlay`, а не `global.stage`.
+   - У `_openUri()` додано передачу `global.create_app_launch_context(0, -1)` у `Gio.AppInfo.launch_default_for_uri` та fallback на `gio open` через `Gio.Subprocess`.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/dockStacks.js`, перезавантажено наживо через `EvalHelper`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1180. Прив’язано живий фон лівої панелі (Nautilus, Параметри, Ресурси, Диски) до обох параметрів `leftbar_blur` і `leftbar_tint` із `mac-styling/styling.json` у `extensions/eval-helper@mactheme/extension.js`:
+   - Додано `readLbConfig()` та `applyLbStyleToEntry(ent)`: `bgActor` (`mac-leftbar-blur`) тепер отримує і `blurEffect` (`enabled = lbBlur > 0`, `radius = Math.max(1, Math.round(lbBlur * 0.7))`), і `background-color` з прозорістю `leftbar_tint / 100.0` (для темної/світлої теми), та оновлюється наживо при зміні `~/.config/mac-styling/styling.json`.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js`, оновлено живі `mac-leftbar-blur` актори у поточній сесії через `EvalHelper`, оновлено хеші в `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1181. Виправлено появу подвійного розділювача (`||`) на Dock перед закріпленими файлами після відкриття/закриття незакріпленої програми (`extensions/kiwi@kemma/apps/dockStacks.js`):
+   - Додано `_syncSeparator(info)` та `scheduleSepSync()` на сигналах `child-added` і `child-removed` у `dash._box`: якщо `dash._box` уже закінчується на `dash-separator`, власний `info.separator` у `kiwi-stacks-strip` автоматично видаляється, а якщо ні — створюється.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/dockStacks.js`, перезавантажено наживо через `EvalHelper`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1182. Збережено розмиття лівої панелі під час анімацій відкриття/закриття/розгортання вікон і в Огляді (`extensions/eval-helper@mactheme/extension.js`):
+   - У `syncLbEntry()` прибрано умову `ent.actor.opacity < 250`, через яку `mac-leftbar-blur` ховався протягом усієї анімації відкриття, закриття або розгортання вікна, та додано синхронізацію `scale_x`/`scale_y` і `pivot_point` відносно центра вікна (на сигналах `notify::scale-x` та `notify::scale-y`).
+   - Додано перехоплення `WindowPreview.prototype._addWindow` (`mac-leftbar-overview-blur`), яке вставляє розмитий і затонований за `leftbar_blur` / `leftbar_tint` бекдроп під `Clutter.Clone` вікна в Огляді (для Параметрів, Nautilus, Ресурсів, Дисків) із точним масштабуванням за `clone` наживо.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js`, активовано `WindowPreview` хук наживо через `EvalHelper`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1183. Виправлено відображення розмиття лівої панелі в Огляді (`extensions/eval-helper@mactheme/extension.js`):
+   - Перенесено `mac-leftbar-overview-blur` (`ovBg`) із `this.window_container` (`Shell.WindowPreviewLayout`, який не алокує сторонніх дочірніх акторів) безпосередньо в `WindowPreview` (`this.insert_child_below(ovBg, wc)`) із прив’язкою координат до `wc.x + clone.x` і `wc.y + clone.y` та підпискою на `wc.connect('notify::allocation', ...)`.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js`, оновлено `WindowPreview` хук наживо через `EvalHelper`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1184. Зафіксовано постійний білий колір тексту та значків у менюбарі (`extensions/kiwi@kemma/apps/tahoeInk.js`, `extensions/kiwi@kemma/apps/panelTransparency.js`):
+   - У `tahoeInk.js` `_topbarInk` і `_applyPanelClass()` завжди встановлюють `tahoe-ink-light` (`#ffffff`) на `#panel` незалежно від яскравості шпалер чи теми системи.
+   - У `panelTransparency.js` `updateForegroundContrast()` завжди застосовує `kiwi-panel-light-text` і `'lighten'` замість `'darken'`/`kiwi-panel-dark-text`.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/`, перезавантажено `tahoeInk.js` наживо через `EvalHelper` (`gradient-panel tahoe-ink-light`), оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1185. Зафіксовано постійний білий колір усіх іконок у менюбарі та оновлено іконку зарядки батареї (`extensions/kiwi@kemma/apps/`):
+   - У `keyboardIndicator.js` (`_badgeFill`), `topbarStatusIcons.js` (`_syncIconTheme`) та `tahoeOSD.js` (`_restoreCcIcon`) зафіксовано білий стиль значків (`[1, 1, 1, 0.95]`, `AIR_WHITE`/`FOCUS_WHITE`, `controlcenter.png`) незалежно від теми/яскравості шпалер.
+   - У `topbarButtons.js` (`_onBatteryRepaint`, `_updateBattery`):
+     * Під час зарядки (`charging`) заповнення акумулятора змінено із зеленого на біле (`1.0, 1.0, 1.0, 1.0`), а іконку блискавки (флеш) змінено з білої на зелену (`40/255, 205/255, 65/255`).
+     * Додано плавну анімацію появи флеша за непрозорістю (`_startBoltFadeIn`, `280ms`, кубічний ease-out) при підключенні зарядки.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/`, перезавантажено `keyboardIndicator.js`, `topbarButtons.js` та `topbarStatusIcons.js` наживо через `EvalHelper`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1186. Збільшено блискавку зарядки батареї та виправлено білий колір іконки Центру керування в менюбарі:
+   - У `extensions/kiwi@kemma/apps/topbarButtons.js` збільшено координати `boltPath` (`cy - 7.0` .. `cy + 7.0`, ширина `cx - 3.6` .. `cx + 3.6`), щоб зелений флеш злегка виступав за верхній і нижній краї білого акумулятора.
+   - У `extensions/run-cmd@custom.extension/extension.js` (`themedIconPath`) та `extensions/kiwi@kemma/apps/tahoeOnScreenDisplay.js` (`_restoreCcIcon`) прибрано перемикання на `controlcenter-dark.png`, щоб кнопка Центру керування (`ydotool-trigger-button`) завжди використовувала білу іконку `/usr/share/mactheme/icons/controlcenter.png`.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/`, оновлено наживо через `EvalHelper` і візуально перевірено на скріншоті `/tmp/cc_icon_check3.png`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1187. Допрацьовано візуальний вигляд і поведінку закріплення/відкріплення файлів і програм на Dock:
+   - У `extensions/kiwi@kemma/apps/dockStacks.js`:
+     * Прибрано заливку й контур у `#kiwi-stacks-drop-placeholder` та у `hoveredFolder` (залишено чисте порожнє місце при наведенні на Dock та легке збільшення папки без темного квадрата).
+     * У `unpinPath()` додано плавну анімацію стискання ширини елемента (`width: 0, opacity: 0, scale: 0.25`, `180ms`, `EASE_OUT_CUBIC`) перед видаленням із конфіга й перебудовою, щоб ширина Dock зменшувалася плавно.
+   - У `extensions/eval-helper@mactheme/extension.js`: вимкнено `AppFavorites.prototype._showNotification`, щоб прибрати системні сповіщення про закріплення/відкріплення програм у Dock.
+   - У `extensions/cupertino-dock-lite@rinzler69-wastaken.github.com/extension.js` та `extensions/appmenu@ChathurangaBW.github.io/searchDialog.js`:
+     * Замінено `DND.DragMotionResult.COPY_DROP` на `MOVE_DROP` (без плюсика біля курсора при закріпленні програми), приховано `actor` у `acceptDrop` і встановлено `restoreOnSuccess: false` у `searchDialog.js`, щоб іконка не з’являлася на екрані після відпускання.
+   - Синхронізовано також `/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/desktopIconItem.js` (`drag-failed` -> `return true`) і перезапущено `ding.js` (прибирає зворотну анімацію польоту файла на Робочий стіл).
+   - Синхронізовано всі розширення у `~/.local/share/gnome-shell/extensions/`, оновлено `dockStacks.js` і `AppFavorites` наживо через `EvalHelper`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` та `mac-audit-sync check` (100% PASS).
+
+1188. Виправлено появу завислих скляних підкладок (меню мови, OSD-пілюля зміни мови, Launchpad) після блокування та розблокування екрана:
+   - У `extensions/liquid-glass@thinkingcoding1231.gmail.com/extension.js` додано `_installUnlockGlassGuard()`, `_hideOrphanedGlass()` та `_removeUnlockGlassGuard()`, які при розблокуванні екрана (`Main.screenShield` `active-changed` і `Main.sessionMode` `updated`) примусово ховають усі `bgActor` закритих меню (`_panelMenuManager._menus`), закритих OSD (`_osdManager._osdStates`) і закритого Launchpad (`_macSpotlightDialog._glass`).
+   - У `extensions/appmenu@ChathurangaBW.github.io/searchDialog.js` у `_syncGlass()` додано примусове приховування `this._glass`, якщо `!this._isOpen && !this._isClosing`.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/`, оновлено хеші в `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1189. Усунено подвійне заокруглення кутів у Firefox (`firefox/macW1Y/parts/csd.css`):
+   - Задано `border-radius: 24px !important` на `:root[sizemode="normal"]:not([gtktiledwindow="true"])` та `border-top-left-radius: 24px !important; border-top-right-radius: 24px !important;` на `#main-window`, `#navigator-toolbox`, `#titlebar`, `#toolbar-menubar`, `#TabsToolbar` і `#nav-bar`, щоб зовнішні контейнери не малювали менший кут позаду `#nav-bar`.
+   - Синхронізовано у профілі Firefox (`~/.mozilla/firefox/*/chrome/macW1Y/parts/csd.css` та `~/snap/firefox/common/.mozilla/firefox/*/chrome/macW1Y/parts/csd.css`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1190. Виправлено кнопку модуля показу екрана в Центрі керування та помилкову появу значків польоту й «Не турбувати» в меню-барі після розблокування:
+   - У `extensions/kiwi@kemma/apps/tahoeControlCenter.js` реалізовано `_openScreenMirrorSubmenu()` (через `org.gnome.Mutter.DisplayConfig` `GetCurrentState` / `ApplyMonitorsConfig`) із пунктами «Дублювання екранів», «Розширення екранів», «Лише вбудований екран», «Лише зовнішній екран» та «Параметри дисплеїв…», і перепідключено кнопку з іконкою двох перекритих екранів (`tahoe-lock2.png`) замість `_systemAction('lock')` на відкриття цього підменю.
+   - У `extensions/kiwi@kemma/apps/mac_i18n.js` додано ключі перекладу `screen_mirror_header`, `mirror_displays`, `extend_displays`, `builtin_only`, `external_only`, `no_external_display` для `en` та `uk`.
+   - У `extensions/kiwi@kemma/apps/topbarStatusIcons.js` додано захист `notify::visible`, початкову синхронізацію `_syncFocus()` / `_syncAir()` у `enable()` та повторну синхронізацію при `Main.screenShield` `active-changed` і `Main.sessionMode` `updated`, щоб значки польоту (`_airBin`) та «Не турбувати» (`_focusBin`) не з’являлися в меню-барі після розблокування, коли вони вимкнені.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/`, перевірено наживо через `EvalHelper`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1191. Оновлено шейдер Liquid Glass (`extensions/liquid-glass@thinkingcoding1231.gmail.com/shaders/glass.frag` і `LQ-OPTIMIZED.frag`) для плавного з’єднання рефракції на кутах:
+   - У функції `sdRoundRectDir()` замінено різкий перехід `max(q.x, q.y) < 0.0` (де нормаль стрибком перемикалася між осями) на неперервний $C^1$-гладкий градієнт через `smoothstep(span, 0.0, dEdge)` із зоною переходу `span = clamp(max(r * 1.65, max_z * 1.35), 4.0, max(min(b.x, b.y), 4.0))`. Завдяки цьому вектор рефракції біля кутів плавно завертає між двома суміжними сторонами, з’єднуючи темну рефракцію обох сторін без розриву на три окремі зони (сторона 1, окрема точка на куті, сторона 2).
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/liquid-glass@thinkingcoding1231.gmail.com/shaders/`, перезавантажено `liquid-glass@thinkingcoding1231.gmail.com` наживо через `EvalHelper` без жодних помилок компіляції шейдера, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1192. Увімкнено захоплення файлів на робочому столі (DING) та віджетів робочого столу у шейдері скла (`extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/utils.js`):
+   - У `WindowCloneManager.sync()` прибрано фільтр `metaWindow.get_window_type?.() === 1 || metaWindow.get_gtk_application_id?.() === 'com.rastersoft.ding'`, який виключав вікно файлів робочого столу `Desktop Icons 1`.
+   - Замість лише `getWindowActors()` тепер обходиться `global.window_group.get_children()` у точному порядку накладання (із виключенням `_backgroundGroup`, `mac-leftbar-blur`, `liquid-glass-bg-actor` та власних контейнерів скла), завдяки чому в `windowClonesContainer` клонуються і `Meta.WindowType.DESKTOP` (файли на робочому столі), і `St_Widget` віджетів робочого столу, і звичайні вікна.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/utils.js`, перевірено наживо через `EvalHelper` (`test-dc-winclone:Desktop Icons 1`, `test-dc-winclone:St_Widget`), оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1193. Оновлено UI та відступи Текстового редактора (`src/mac_textedit.c`, перекомпільовано `lib/libmac_textedit.so` та `libmac_settings/libmac_textedit.so`):
+   - Прибрано порожній проміжок між тітл-баром і панеллю інструментів (`hide_inner_toolbar_views_recursive()` тепер приховує `AdwTabBar`, обнулено `padding`/`margin`/`border-spacing` для `toolbarview > .top-bar`, зменшено висоту `headerbar` до `28px` і вирівняно висоту/відступи кнопок панелі інструментів до `20px`).
+   - Оновлено `mac_te_sync_title()`: прибрано шлях у дужках (залишається лише назва файлу), локалізовано «Без назви» та «— Змінено» через `mac_te_tr()`, сірий напис `— Змінено` показується лише при наявності незбережених змін.
+   - Замінено типовий шрифт редактора на `"American Typewriter"` (з fallback на встановлений `"Nimbus Mono PS"` / `"DejaVu Serif"`), а також прибрано захардкоджений `#ff9500` на `@accent_bg_color` / `@accent_fg_color`.
+   - Примітка: для системного оновлення `/usr/local/lib/libmac_textedit.so` і `/usr/lib/libmac_textedit.so` потрібні права `sudo`.
+
+1194. Виправлено згладження кутів усіх вікон і доопрацьовано Текстовий редактор (`macWindowManagement.js`, `corner.glsl`, `src/mac_textedit.c`):
+   - У `extensions/kiwi@kemma/apps/macWindowManagement.js` та `extensions/blur-my-shell@aunetx/effects/corner.glsl` виправлено антиаліасинг кутового SDF (`fw = max(fwidth(dist), 1.5); alpha = 1.0 - smoothstep(-1.25 * fw, 0.25, dist);` та застосування `alpha` лише у `in_corner_quad`), що прибирає сходинки/зубці на кутах усіх вікон.
+   - У `src/mac_textedit.c` прибрано банер відновлення чернетки (`ADW_IS_BANNER` + CSS `banner`), збільшено відступи світлофора та тітл-бара від країв вікна (`headerbar { min-height: 32px; padding: 3px 14px 0px 4px; }`, `windowcontrols { padding: 0px 8px 0px 12px; border-spacing: 7px; }`), видалено кнопку зміни стилю абзацу `[ ¶ ▾ ]`, підключено всі кнопки панелі інструментів (виділення кольором `macte.highlight`, очищення форматування на `pen_btn`, вставка чекбокса `- [ ] ` на `cir_btn`) та додано автоматичне перемикання формату `.txt` -> `.md` у заголовку й `gtk_file_dialog_set_initial_name()`, якщо застосовано форматування.
+   - Перекомпільовано `lib/libmac_textedit.so` і `libmac_settings/libmac_textedit.so`, синхронізовано розширення у `~/.local/share/gnome-shell/extensions/`, оновлено хеші у `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1195. Виправлено верхній відступ кнопок у контекстних меню правого меню-бара (`extensions/liquid-glass@thinkingcoding1231.gmail.com/stylesheet.css`):
+   - Додано правило `.popup-menu-boxpointer .popup-menu-content, .popup-menu .popup-menu-content { padding: 8px 5px 6px 5px !important; }` (із збереженням `padding: 5px 5px !important;` для `.appmenu-popup-menu .popup-menu-content`), щоб перший пункт меню не прилипав до верхнього краю скляного попапу й не заходив під фаску/заокруглення.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/liquid-glass@thinkingcoding1231.gmail.com/stylesheet.css`, перезавантажено `liquid-glass@thinkingcoding1231.gmail.com` наживо через `EvalHelper`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1196. Прибрано системні бірки на Робочому столі (DING) та переведено GTK-тултіпи на компактний вигляд бірок macW1Y:
+   - У `extensions/ding@rastersoft.com/app/desktopIconItem.js` (синхронізовано до `/usr/share/gnome-shell/extensions/ding@rastersoft.com/app/desktopIconItem.js` і перезапущено `ding.js`) у `_setLabelName()` прибрано `this._eventBox.set_tooltip_text(text)` та вимкнено `has-tooltip`, щоб при наведенні на файл/папку на робочому столі не спливала дублююча системна бірка поверх іконки.
+   - У `gtk-3.0/gtk.css`, `gtk-4.0/gtk.css`, `config/gtk-3.0/gtk.css`, `config/gtk-4.0/gtk.css`, `~/.config/gtk-3.0/gtk.css`, `~/.config/gtk-4.0/gtk.css`, `gtk-Dark.css` і `gtk-Light.css` оновлено стиль `tooltip` / `tooltip.background` / `tooltip.background.csd` на компактну скляну бірку macW1Y (`padding: 3px 10px`, `border-radius: 999px`, `font-size: 11.5px`, `font-weight: 600`, `padding: 0` на `label`).
+   - Пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1197. Зменшено нижню висоту меню Alt+Tab без зміни верхнього відступу до іконок (`extensions/eval-helper@mactheme/extension.js`):
+   - У `_macCalcAltTabMetrics()` зменшено `lblGap` (`-1`), `lblMaxH` (`Math.max(11, fontPx + 2)`) і `botMargin` (`2`), залишивши `scrollY1` без змін.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1198. Виправлено анімацію мінімізації та синхронне перемикання у Stage Manager (`extensions/stage-manager@gnome-stage-manager/extension.js`):
+   - У `_onWindowMinimize()` обчислено точну позицію Slot 0 на основі реального `this._cards[0].get_transformed_position()` (`c0y - shiftSlot` або `c0y` при синхронному розгортанні наступного вікна) та вирівняно зсув існуючих карток (`0 -> shiftSlot`), щоб нова картка не приземлялася занадто високо й не стрибала.
+   - Додано плавне проявлення іконки програми (`opacity: 0 -> 255` за 280 мс) разом із анімацією зменшення вікна.
+   - Скасовано вбудовану анімацію мінімізації GNOME Shell (`Main.wm._minimizing` / `completed_minimize`) і прибрано повторне `actor.opacity = 255` у `onComplete` для згорнутого вікна, щоб вікно більше не мигало й не запускало другу анімацію мінімізації.
+   - Якщо після мінімізації на робочому столі не лишається відкритих вікон, верхня картка зі смуги Stage Manager синхронно й плавно розгортається на екран паралельно зі згортанням поточного вікна.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/stage-manager@gnome-stage-manager/extension.js`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1199. Виправлено перетягування програм із Launchpad на Dock (`extensions/dash2dock-motion@unmade.space/dash.js`):
+   - У `_onItemDragMotion()` плейсхолдер більше не скидається при наведенні на допоміжні контейнери Dock (`this.contains(targetActor)`), що усуває мигання та зникнення місця при першому наведенні.
+   - У `handleDragOver()` координати обчислюються відносно `this._box`, плейсхолдер плавно розширюється (`0 -> iconSize`, 180 мс) і переміщується без знищення/повторного створення при зміні індексу.
+   - У `acceptDrop()` і `_redisplay()` при відпусканні іконка не зникає, а плавно примагнічується до позиції слота в Dock (180 мс `EASE_OUT_QUAD`), плейсхолдер синхронно замінюється новою іконкою без стрибка ширини Dock та без зайвої анімації масштабування.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/dash2dock-motion@unmade.space/dash.js`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1200. Видалено бліки (світлі й темні контурні/поверхневі бліки) у шейдері Liquid Glass (`extensions/liquid-glass@thinkingcoding1231.gmail.com/shaders/glass.frag` і `LQ-OPTIMIZED.frag`):
+   - Прибрано `specFlat`, `sheenFlat`, крайове затемнення `ao` та `finalRim`, `specBevel`, `sheen`.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/liquid-glass@thinkingcoding1231.gmail.com/shaders/`, перезавантажено `liquid-glass@thinkingcoding1231.gmail.com` наживо через `EvalHelper`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1201. Реалізовано нові бліки й бічну тінь у шейдері Liquid Glass та додано команду `macW1Y LQ-Blick`:
+   - У `extensions/liquid-glass@thinkingcoding1231.gmail.com/shaders/glass.frag` (та `LQ-OPTIMIZED.frag`) додано напівпрозорий білий верхній/нижній бордер (`topBottomMask * inwardBorder`), що зникає за ~3.5px усередину й на кінцях заокруглення кутів, та чітку 1px тінь зліва й справа з ~1px відступом від краю (`sideMask * sideShadowBand`), яка також зникає на кінцях кутів.
+   - Створено `bin/mac-lq-blick` (GTK4 + `Gtk.GLArea` із поточними шпалерами робочого столу, круглою кнопкою `<`, полем вводу, пілюлею, кнопкою та карткою) і додано аргумент `LQ-Blick` до `bin/macW1Y` (синхронізовано до `~/.local/bin/`).
+   - Синхронізовано шейдери, оновлено наживо 39 активних екземплярів `LiquidEffect`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1202. Виправлено рендер скла у `bin/mac-lq-blick`:
+   - Переведено `Gtk.GLArea` на desktop OpenGL (`#version 330 core`, `set_use_es(False)`, `glPixelStorei(GL_UNPACK_ALIGNMENT, 1)`, `glViewport(0, 0, w * scale, h * scale)`) і додано пріоритетний CSS `GTK_STYLE_PROVIDER_PRIORITY_USER + 900` для прозорості `entry` і `button` поверх скла.
+   - Синхронізовано у `/home/vitaliy/.local/bin/mac-lq-blick` і перевірено запуск `macW1Y LQ-Blick` без жодних помилок компіляції шейдера.
+
+1203. Виправлено GLES3-контекст і світлофор у `bin/mac-lq-blick`:
+   - Замінено `libGL.so.1` на `libGLESv2.so.2` + `set_allowed_apis(Gdk.GLAPI.GLES)` / `set_required_version(3, 0)` (`#version 300 es`), щоб `Gtk.GLArea` рендерив безпосередньо в EGL/GLES3-контексті Wayland.
+   - Обмежено прозорий CSS на `.lq-blick-overlay entry, .lq-blick-overlay button`, щоб кнопки світлофора в заголовку вікна залишалися видимими.
+   - Синхронізовано у `/home/vitaliy/.local/bin/mac-lq-blick`.
+
+1204. Виправлено `ctypes.ArgumentError` у `bin/mac-lq-blick`:
+   - Оголошено явні `argtypes`/`restype` через `_gl_proc` для всіх OpenGL-функцій (`glClearColor`, `glViewport`, `glEnable`, `glBlendFunc`, `glClear`, `glDrawArrays`, `glGenTextures`, `glBindTexture`, `glPixelStorei`, `glTexParameteri`, `glTexImage2D`).
+   - Синхронізовано у `/home/vitaliy/.local/bin/mac-lq-blick`, перевірено реальний запуск `macW1Y LQ-Blick` (3 с) — без жодних винятків чи помилок рендера.
+
+1205. Оновлено розсіювання білого бліку, винесено бічну тінь строго під скло (`d > 0`) і зроблено вікно `macW1Y LQ-Blick` прозорим:
+   - У `shaders/glass.frag` (та `LQ-OPTIMIZED.frag`) і `bin/mac-lq-blick`:
+     * Прибрано затемнення всередині скла; 1px ліва/права бічна тінь (`outerSideShadow`) тепер рендериться лише зовні/під склом (`d > 0`, `* (1.0 - insideMask)`).
+     * Верхній/нижній білий блік зроблено м’якшим і більш розсіяним (`pow(1.0 - clamp(-d / 7.5, 0.0, 1.0), 2.4)`, `smoothstep(0.10, 0.90, abs(normal2D.y))`).
+   - У `bin/mac-lq-blick` вікно й `headerbar` зроблено прозорими (`glClearColor(0,0,0,0)` без фонового прямокутника шпалер).
+   - Синхронізовано та наживо оновлено 39 активних `LiquidEffect`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1206. Зроблено чіткіші верхні/нижні білі бліки, жорстку тінь лише під гранями та чисті елементи скла у `macW1Y LQ-Blick`:
+   - У `shaders/glass.frag` (та `LQ-OPTIMIZED.frag`) і `bin/mac-lq-blick`:
+     * Верхній/нижній білий блік зроблено жорсткішим і чіткішим (`clamp(-d / 2.6, 0.0, 1.0)`, `pow(..., 1.8)`, інтенсивність `0.38..0.68`).
+     * Зовнішню тінь стиснуто до `tightRad = min(effShadowRad, 5.0)` із чіткою бічною тінню `outerSideShadow` лише під гранями (`d > 0`).
+   - У `bin/mac-lq-blick` зменшено тінт до `0.04–0.05` та очищено зайвий текст у картці.
+   - Синхронізовано й перезавантажено 39 активних `LiquidEffect`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1207. Посилено білі бліки на верхніх і нижніх гранях скла (`shaders/glass.frag`, `LQ-OPTIMIZED.frag`, `bin/mac-lq-blick`):
+   - Піднято інтенсивність `whiteRim` (`clamp(rim_intensity * 1.15, 0.72, 0.96)` у `glass.frag` та `0.88` у `mac-lq-blick`).
+   - Синхронізовано, перезавантажено 39 активних `LiquidEffect` наживо через `EvalHelper`, оновлено `extensions.lock.json`, пройдено всі 4 перевірки (`100% PASS`).
+
+1208. Обмежено бічну тінь скла так, щоб вона зникала ще на початку заокруглення кутів (`shaders/glass.frag`, `LQ-OPTIMIZED.frag`, `bin/mac-lq-blick`):
+   - Посилено поріг `sideMaskOut` до `smoothstep(0.84, 0.985, abs(edgeDirOut.x))` і `shadowContribution * smoothstep(0.72, 0.98, abs(edgeDirOut.x))` (аналогічно `normal2D.x` у `mac-lq-blick`).
+   - Синхронізовано, перезавантажено 39 активних `LiquidEffect` наживо через `EvalHelper`, оновлено `extensions.lock.json`, пройдено всі 4 перевірки (`100% PASS`).
+
+1209. Налаштовано плавне зникнення бічної тіні скла до половини заокруглення кутів (`shaders/glass.frag`, `LQ-OPTIMIZED.frag`, `bin/mac-lq-blick`):
+   - Встановлено `sideMaskOut = smoothstep(0.68, 0.96, abs(edgeDirOut.x))` і `shadowContribution * smoothstep(0.55, 0.92, abs(edgeDirOut.x))` (`normal2D.x` у `mac-lq-blick`), щоб тінь було видно до ~45° заокруглення з плавним згасанням.
+   - Синхронізовано, перезавантажено 38 активних `LiquidEffect` наживо через `EvalHelper`, оновлено `extensions.lock.json`, пройдено всі 4 перевірки (`100% PASS`).
+
+1210. Виправлено прозорість вікна Термінала (`org.gnome.Ptyxis`):
+   - **Причина**: у `bin/mac-leftbar-wallpaper` глобальне правило `window.background.csd` (разом із `> dialog-host`, `> toastoverlay`, `breakpoint-bin`) робило прозорими всі CSD-вікна GTK4, а в `Ptyxis` (`vte-terminal { background: none; }`) `toolbarview` вкладений у `dialog-host`/`breakpoint-bin`, через що фон вікна повністю зникав.
+   - **Виправлення**: у `bin/mac-leftbar-wallpaper` виключено `.ptyxis-window` із прозорих селекторів (`window.background.csd:not(.ptyxis-window)` тощо), перегенеровано `~/.config/gtk-4.0/macw1y-leftbar.css` та `~/.config/gtk-3.0/macw1y-leftbar.css` і перезавантажено CSS (`touch ~/.config/gtk-4.0/gtk.css`).
+   - **Перевірка**: рендер `ptyxis --standalone` (`MAC_TERMINAL_SCREENSHOT=1`) підтвердив непрозорий фон `(32, 32, 34, 255)` по центру, у верхній та нижній частинах вікна; пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1211. Адаптовано колір та яскравість білого бліку скла під колір середовища (`shaders/glass.frag`, `LQ-OPTIMIZED.frag`, `bin/mac-lq-blick`):
+   - **Колір середовища**: обчислюється нормалізований відтінок `envHue = baseColor / max(baseColor.r, max(baseColor.g, baseColor.b))` і змішується з білим (`rimColor = mix(vec3(1.0), envHue, 0.42)`), тож над блакитним тлом блік стає злегка блакитним, над зеленим — злегка зеленим тощо.
+   - **Яскравість середовища**: через `envLuma = dot(baseColor, vec3(0.2126, 0.7152, 0.0722))` та `envLightScale = mix(0.42, 1.0, smoothstep(0.04, 0.75, envLuma))` блік приглушується на темних ділянках і залишається яскравим на світлих.
+   - **Синхронізація та перевірка**: скопійовано шейдери в `~/.local/share/gnome-shell/extensions/liquid-glass@thinkingcoding1231.gmail.com/shaders/` та `bin/mac-lq-blick` у `~/.local/bin/mac-lq-blick`, оновлено 36 активних `LiquidEffect` наживо через `EvalHelper`, оновлено `extensions.lock.json` (`98e2ea2a3433`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1212. Знижено яскравість бліку на темних фонах, посилено забарвлення у колір середовища та виправлено живе перекомпілювання GPU-пайплайнів `LiquidEffect`:
+   - У `shaders/glass.frag`, `shaders/LQ-OPTIMIZED.frag` та `bin/mac-lq-blick` змінено `rimColor = mix(vec3(1.0), envHue, 0.70)` і `envLightScale = mix(0.14, 1.0, smoothstep(0.02, 0.70, envLuma))`, щоб на темному тлі блік був м'яким і не перебивав фон білою лінією, а на кольорових і світлих ділянках чітко переймав відтінок середовища.
+   - Очищено `LiquidEffect._sharedPipelineTemplates` і перекомпільовано 39 активних пайплайнів наживо через `EvalHelper`, оновлено `extensions.lock.json` (`b71424322993`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1213. Зменшено видимість бліку скла наполовину (`shaders/glass.frag`, `shaders/LQ-OPTIMIZED.frag`, `bin/mac-lq-blick`):
+   - У `glass.frag` та `LQ-OPTIMIZED.frag` інтенсивність `whiteRim` знижено вдвічі (`clamp(rim_intensity * 0.58, 0.36, 0.48)` замість `clamp(rim_intensity * 1.15, 0.72, 0.96)`), а в `bin/mac-lq-blick` — `0.44` замість `0.88`.
+   - Синхронізовано, перекомпільовано 39 активних `LiquidEffect` наживо через `EvalHelper`, оновлено `extensions.lock.json` (`b1bf96ee88d1`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1214. Повернуто попередню інтенсивність бліку скла (`shaders/glass.frag`, `shaders/LQ-OPTIMIZED.frag`, `bin/mac-lq-blick`):
+   - Відновлено `whiteRim = topBottomMask * inwardBorder * clamp(rim_intensity * 1.15, 0.72, 0.96) * surface_light_enabled` у `glass.frag` / `LQ-OPTIMIZED.frag` та `0.88` у `bin/mac-lq-blick` зі збереженням адаптації під колір та яскравість середовища.
+   - Синхронізовано, перекомпільовано 39 активних `LiquidEffect` наживо через `EvalHelper`, оновлено `extensions.lock.json` (`b71424322993`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1215. Повернуто шейдери скла до стану до змін адаптації бліку під колір середовища (`shaders/glass.frag`, `shaders/LQ-OPTIMIZED.frag`, `bin/mac-lq-blick`):
+   - Відновлено класичний чистий білий блік (`addedLight = vec3(whiteRim + touchGlow)` у `glass.frag` / `LQ-OPTIMIZED.frag` та `vec3(whiteRim)` у `bin/mac-lq-blick`) без `envHue` / `envLightScale`.
+   - Синхронізовано, перекомпільовано 29 активних `LiquidEffect` наживо через `EvalHelper`, відновлено вихідний хеш `extensions.lock.json` (`59f913038b02`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1216. Оновлено скло в Центрі керування (`tahoe-qs-*`), залишено один канонічний варіант скла та застосовано оновлений шейдер до прев'ю групи Liquid Glass у «Мак-стилізації» (`libmac_settings.c`):
+   - У `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/liquidEffect.js` та `src/liquidEffect.ts` прибрано перемикання на `LQ-OPTIMIZED.frag` / `optimized-glass`, залишено єдиний канонічний шейдер `glass.frag`, а також додано `LiquidEffect.clearShaderCache()` для скидання кешу `_cachedGlassSources` та `_sharedPipelineTemplates`.
+   - У `gnome-control-center-overlay/libmac_settings.c`:
+     * Прибрано другий варіант скла (`"Оригінальне скло"` / `g_liquid_use_optimized`) у підписах прев'ю `liquid_preview_draw_func` — залишено лише єдиний варіант `"Liquid Glass"`.
+     * Оновлено `draw_repo_glass_element` під актуальний шейдер скла (`glass.frag`): чіткий верхній/нижній білий блік (`topBottomMask`, затухання на `2.6px` усередину та на краях заокруглень) і 1px зовнішня бічна тінь, що плавно зникає до половини заокруглення кутів.
+   - Перекомпільовано `libmac_settings.so` і синхронізовано в `lib/`, `control-center/` та `~/.local/lib/`, перекомпільовано всі 36 активних `LiquidEffect` (зокрема `tahoe-qs-backdrop`, `tahoe-qs-pill`, `tahoe-qs-disc`, `tahoe-qs-card`, `tahoe-qs-music`, `tahoe-qs-priv`, `tahoe-qs-edit` і `dock`, `envHue: false`), оновлено `extensions.lock.json` (`67c67f535f13`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1217. Застосовано актуальний шейдер скла macW1Y до віджетів робочого столу (`extensions/desktop-widgets@r3nhick/lib/glass.js`):
+   - У `lg_glass` додано канонічний верхній/нижній білий блік (`topBottomMask = smoothstep(0.18, 0.86, abs(ndir.y))`, затухання на `2.6px` усередину) та 1px зовнішню бічну тінь, що плавно зникає до половини заокруглення кутів (`sideMaskOut = smoothstep(0.68, 0.96, abs(ndir.x))`).
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/desktop-widgets@r3nhick/lib/glass.js`, перезапущено розширення `desktop-widgets@r3nhick`, оновлено `extensions.lock.json` (`4c36b310a15c`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1218. Виправлено анімацію мінімізації вікон у Stage Manager (`extensions/stage-manager@gnome-stage-manager/extension.js`):
+   - **Точна позиція картки в смузі**: замість фіксованих `105x72` та `c0y - shiftSlot` (які саджали картку надто високо при заповненій смузі або при розгортанні сусіднього вікна) використано реальні розміри `_thumbSize(1, aspect)` і позицію `c0._frontLayer`, а зсув `shiftSlot` застосовується лише коли смуга реально росте (`!willUnfoldNext && cardCount < MAX_GROUPS`).
+   - **Іконка застосунка з плавною появою**: розмір (`36 * sf`), `St.Icon` (`stage-app-icon-badge`) і позиція бейджа (`destX + 4 * sf`, `destY + fitH - badgeSize + 6 * sf`) синхронізовано з `_makeStackedThumb`, з плавним з'явленням `opacity: 0 -> 255`.
+   - **Усунено мигання й повторні анімації мінімізації**: підключено `minimize` через `connect_after`, додано повторне приглушення вбудованої анімації GNOME Shell у `GLib.idle_add(GLib.PRIORITY_HIGH)` та для `nWin` при синхронному розгортанні (`_unminimizing`), а також оновлення `_activeIds` до завершення анімації.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/stage-manager@gnome-stage-manager/extension.js`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1219. Вимкнено авто-розгортання іншого вікна при ручному згортанні вікна до Stage Manager (`extensions/stage-manager@gnome-stage-manager/extension.js`):
+   - У `_onWindowMinimize` прибрано блок `willUnfoldNext`, щоб при ручному згортанні вікна воно плавно ховалося до смуги Stage Manager і відкривало чистий робочий стіл, не витягуючи автоматично попередню групу/вікно.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/stage-manager@gnome-stage-manager/extension.js`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1220. Виправлено Z-порядок віджетів та вікон програм у склі Launchpad і Spotlight (`extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/utils.js`):
+   - У `WindowCloneManager.sync()` усі шари робочого столу (`!metaWindow` — віджети `desktop-widgets`, іконки `com.rastersoft.ding`) завжди впорядковуються перед вікнами програм (`desktopLayers` -> `appWindows`).
+   - Перевірка Z-індексу тепер звіряє реальний порядок дочірнього актора (`windowClonesContainer.get_child_at_index(zIndex) !== clone`) замість кешованого `_lgZIndex`, щоб віджети ніколи не опинялися вище вікон програм при відкритті/розгортанні або зміні `cullRect`.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/utils.js`, оновлено `extensions.lock.json` (`5f0edb331ed0`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1221. Виправлено зсув скла 3 кнопок Spotlight після видалення тексту (`extensions/appmenu@ChathurangaBW.github.io/searchDialog.js`):
+   - При поверненні `_buttonsBox` (`ease` `scale_x: 0.85 -> 1.0`, `140ms`) запущено покадровий цикл синхронізації `_startSyncLoop(180)` через `Meta.LaterType.BEFORE_REDRAW` та додано `onComplete` зі скиданням `_lastGeometryKey` й повторним викликом `_syncGlass()`.
+   - У `_syncGlass()` враховано `this._buttonsBox.scale_x/scale_y` при розрахунку `b1W..b3H`, щоб скляні кола точно повторювали позицію та розмір кнопок під час і після анімації.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/appmenu@ChathurangaBW.github.io/searchDialog.js`, оновлено `extensions.lock.json` (`bd7076ac7bee`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1222. Посилено та вирівняно рефракцію на кутах у шейдері скла (`shaders/glass.frag`, `shaders/LQ-OPTIMIZED.frag`, `bin/mac-lq-blick`):
+   - Додано кутовий коефіцієнт `cornerFactor = clamp(1.0 - abs(abs(normal2D.x) - abs(normal2D.y)), 0.0, 1.0)`: на прямих гранях рефракція не змінюється, а до 45° кута ширина фаски (`effBevelW = bevelWidth * (1.0 + 0.35 * cornerFactor)`) та сила зміщення (`effDispScale * (1.0 + 0.30 * cornerFactor)`) плавно підсилюються, щоб кутова рефракція не виглядала тоншою за сторони.
+   - Синхронізовано, перекомпільовано 40 активних `LiquidEffect` наживо через `EvalHelper`, оновлено `extensions.lock.json` (`1f16452bb45a`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1223. Реалізовано 4-пальцеві жести тачпада для Launchpad і показу Робочого столу (`extensions/macw1y-touchpad-gestures@mactheme/gestureImpl.js`):
+   - **Зведення 4 пальців до центру** (`fingers === 4 && scale <= 0.82`): відкриває Launchpad (`globalThis.toggleMacApplications()` / `toggleApplicationsMenu()`), а якщо вікна перед цим були розсунуті — плавно повертає їх на місце.
+   - **Розведення 4 пальців від центру** (`fingers === 4 && scale >= 1.18`): плавно розсуває всі видимі вікна до найближчих країв екрана (`_spreadWindowsToEdges()`, 280мс `EASE_OUT_CUBIC`) для відкриття Робочого столу, а повторне розведення/зведення або фокус іншої програми повертає вікна (`_restoreFromDesktop()`).
+   - 3-пальцевий щипок (`fingers === 3`) залишено для копіювання/вставки (`CMD_COPY` / `CMD_PASTE`).
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/macw1y-touchpad-gestures@mactheme/gestureImpl.js`, оновлено `extensions.lock.json` (`4862b4dbad6e`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1224. Видалено 4-пальцевий жест розведення пальців для показу Робочого столу (`extensions/macw1y-touchpad-gestures@mactheme/gestureImpl.js`):
+   - Прибрано гілку `fingers === 4 && scale >= 1.18`, `_spreadWindowsToEdges()` та `_restoreFromDesktop()`.
+   - Залишено зведення 4 пальців до центру (`scale <= 0.82`) для відкриття Launchpad та 3-пальцевий щипок для копіювання/вставки.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/macw1y-touchpad-gestures@mactheme/gestureImpl.js`, оновлено `extensions.lock.json` (`a49ed8823f8d`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1225. Виправлено фон, анімаційне оновлення скла та кнопку закриття у сповіщеннях і Центрі сповіщень (`tahoeNotifications.js`, `tahoeNotificationCard.js`):
+   - **Прибрано дубльований бордер/фон на вхідних повідомленнях**: у `_getToastContentStyle(false)` залишено прозорий фон без CSS-бордерів і тіней, щоб рендерилося лише скло (`LiquidEffect`) із розмиттям і тінтом з параметрів «Мак-стилізація → Повідомлення».
+   - **Живе оновлення фону в реальному часі та під час анімацій**: у `_syncGlass()` та `_syncCards()` прибрано блокування оновлення при `isSliding` (відкриття/закриття Центру сповіщень), тож `uiSampler`, `wcm`, `markBackdropDirty()` і `queueGlassRedraw()` оновлюються на кожному кадрі анімації, як у Центрі керування.
+   - **Виправлено обрізання справа та кнопку закриття сповіщень**: у `tahoeNotificationCard.js` прибрано дубльований `Shell.BlurEffect` поверх `nc-cards`, обгорнуто `mainBox` і `closeBtn` у `Clutter.BinLayout` (`binWrapper` з `clip_to_allocation: false`) замість прямого `St.Button.add_child()`, активовано `closeBtn.reactive = hovered` при наведенні та вирівняно відступи списку (`padding: 10px 12px 12px 12px`).
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/`, оновлено `extensions.lock.json` (`655a2d3baf01`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1226. Уніфіковано іконки програм під компактний формат macOS (`bin/mac-icon-normalizer`):
+   - **Біла заливка для іконок без фону**: у `generate_squircle_svg` і `generate_squircle_png` для вирізаних/прозорих іконок завжди використовується світла біла плитка (`#ffffff` → `#f4f4f6`, `56.002×56.002` у `64×64`, `rx=13.002`) з акуратним внутрішнім відступом (~68%) та інверсією чисто білих монохромних гліфів для читабельності.
+   - **Строга перевірка форми та розміру (`is_already_squircle` і `is_native_macw1y_icon`)**: відбраковуються іконки з неправильним заповненням (замалі чи повнорозмірні 64×64) або гострими кутами (перевірка `fill_w/fill_h ∈ [0.81, 0.92]` та прозорості на `5.5%` від кута), а повноформатні іконки обрізаються по `bbox` і вписуються в єдиний сквіркл.
+   - Прибрано `numpy`-залежність (чистий `PIL`) і розширено пошук у `resolve_icon_path` (`512x512`, `64x64`, `32x32`).
+   - Нормалізовано 39 іконок програм (зокрема `Grand Theft Auto V Enhanced`, `World of Tanks`, `DeepSeek`, `ChatGPT Desktop`, `TeXInfo`, `Transmission`, `NVIDIA X Server`, `Antigravity` тощо), оновлено кеші іконок, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1227. Виправлено зникнення розмиття leftbar (Наутілус, Параметри тощо) під час анімацій відкриття/закриття та в Огляді (`extensions/eval-helper@mactheme/extension.js`):
+   - **Відкриття/закриття програм**: прибрано 220мс затримку при `map` (`attachLb` викликається миттєво з першого кадра), а при `unmanaged` `bgActor` не знищується одразу — він зберігає кешовані `ent._lastFr` / `ent._lastSw` і супроводжує анімацію закриття (`opacity`, `scale`, `translation`) до `actor` `destroy`.
+   - **Огляд (Overview)**: у `WindowPreview._addWindow` `ovBg` (`mac-leftbar-overview-blur`) обгорнуто в `Clutter.Actor` (`ovWrap`), щоб `Clutter.BinLayout` у `WindowPreview` не скидав `set_position`/`set_size`, підключено синхронізацію до `this` `notify::allocation` + `GLib.idle_add`, а `syncLbEntry` більше не ховає `bgActor` завчасно при `Main.overview.animationInProgress`.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js`, оновлено `extensions.lock.json` (`577623ba1e00`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1228. Виправлено рендеринг розмиття leftbar при масштабуванні/анімаціях та в Огляді (`extensions/eval-helper@mactheme/extension.js`):
+   - У `syncLbEntry` замість масштабування `bgActor` (`set_pivot_point` / `set_scale`, що ламало `Blur.BlurEffect` при `pivot_point > 1.0`) `bgActor` завжди залишається в масштабі `1.0×1.0`, а його екранні координати `(rx, ry, rw, rh)` та `corner_radius` обчислюються напряму з `actor.scale_x/scale_y` і `pivot_point`.
+   - У `WindowPreview._addWindow` (Огляд) використано нативний `Shell.BlurEffect` (`BlurMode.BACKGROUND`) + `cornerEffect` (`loadCornerEffect().then(...)`) замість `GbBlur.BlurEffect`, щоб розмиття стабільно працювало всередині масштабованих контейнерів Огляду.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js`, оновлено `extensions.lock.json` (`b344f7bcf7cd`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1229. Увімкнено магніфай (збільшення іконок) Доку в режимі Огляду (`extensions/dash2dock-motion@unmade.space/magnifier.js`):
+   - У `Main.overview` (`showing`) прибрано `this._setSuspended(true)` і додано `shown` → `this._setSuspended(false); this._syncTarget();`.
+   - У `_isPointerOverDock()` прибрано блокування `if (Main.overview.visibleTarget || Main.overview.visible) return false;`, тож наведення курсора на Док в Огляді плавно масштабує іконки, як на Робочому столі.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/dash2dock-motion@unmade.space/magnifier.js`, оновлено `extensions.lock.json` (`b6dd1adc6f6a`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1230. Замінено анімацію відкриття та закриття Центру керування (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`) на анімацію від Spotlight:
+   - Прибрано горизонтальний виїзд/заїзд (`translation_x: slideOffset`) у `_buildPanel()`, `_restorePanel()`, `_startGlass()` та `_closePanel()`.
+   - Застосовано симетричне віддалення+появу (`scale_x/scale_y: 1.04 -> 1.0`, `translation_y: -6 -> 0`, `opacity: 0 -> 255`, `240 мс`, `EASE_OUT_CUBIC`) при відкритті та віддалення+зникнення (`1.0 -> 1.04`, `translation_y: 0 -> -6`, `opacity: 255 -> 0`, `200 мс`, `EASE_OUT_CUBIC`) при закритті з `pivot_point(0.5, 0.5)` на панелі та синхронізованим `_computeCCStackPivot()` для скляного стеку `s.bgActor`.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeControlCenter.js`, оновлено `extensions.lock.json` (`d7b80db2`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1231. Оновлено анімацію відкриття підменю у Центрі керування (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`) за референсом macOS:
+   - У `_attachSubmenuGlass()` для всіх 7 підменю (`wifi`, `bluetooth`, `sound`, `display`, `screenmirror`, `focus`, `power`) додано синхронний морфінг прямо з прямокутника натиснутої кнопки (`srcX, srcY, srcW, srcH`) у верхню праву позицію під менюбаром (`dstX, dstY, dstW, dstH`, `280 мс`, `EASE_OUT_CUBIC`, з плавним переходом радіусу скруглення до `28px` та обрізанням контенту без спотворення тексту).
+   - Синхронно при відкритті підменю весь Центр керування плавно зникає (`opacity: 255 -> 0`, `200 мс`) і ховається (`_hidePanel`), старі елементи кнопки плавно зникають (`140 мс`) усередині контейнера, що трансформується, а нові елементи підменю плавно зʼявляються (`opacity: 0 -> 255`, `220 мс`, `delay: 30 мс`).
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeControlCenter.js`, оновлено `extensions.lock.json` (`c648b845`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1232. Оновлено вигляд підменю Центру керування та уніфіковано широкі перемикачі з акцентним кольором по всій системі:
+   - У `extensions/kiwi@kemma/apps/tahoeControlCenter.js` та `extensions/kiwi@kemma/stylesheet.css` підменю переведено на параметри контекст-меню й меню AirPods: заокруглення береться з `desktop-menu-corner-radius` (`_getContextMenuGlassParams().cornerRadius`, замість жорстких `28px`), тінь не обмежується `30px` (`Math.max(30.0, p.shadowRadius)`), ширина `290px`, компактний `padding: 8px 10px` і hover-рядки `border-radius: 10px`.
+   - У `extensions/blur-my-shell@aunetx/components/mac_menus_shared_v5.js` оновлено структуру підменю за референсом: тонкий роздільник `1px`, вирівняний лівий край без порожньої колонки під галочку і без зайвого заголовка секції пристроїв, чіткіші круглі іконки пристроїв і компактні відступи.
+   - У `mac_menus_shared_v5.js`, `menubar_v29.js`, `gnome-shell-theme/gnome-shell.css`, `gtk-4.0/macw1y-components.css`, `gtk-3.0/macw1y-components.css` та `gtk-3.0/gtk.css` замінено перемикачі на єдиний широкий macOS Tahoe перемикач (`44x22px` трек, `24x18px` білий овальний повзунок, системний акцентний колір `@accent_bg_color` / `-st-accent-color` / `getSystemAccentColor()`).
+   - Синхронізовано всі файли в `~/.local/share/gnome-shell/extensions/`, `~/.themes/macW1Y-Dark*`, `~/.config/gtk-3.0/` та `~/.config/gtk-4.0/`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1233. Виправлено падіння деінсталятора з кодом 1 (`Process exited with code 1`, issue #10 на Fedora 44 / `libexec/macw1y-uninstall`):
+   - Замінено небезпечні під `set -e` однорядкові вирази `[ -z "$var" ] || [[ "$var" =~ macW1Y ]] && var="..."` на коректні `if ...; then ...; fi` у `restore_ui()` та `restore_system()` (раніше за будь-якої стандартної теми типу `Adwaita` чи `Yaru` у `backup_theme_state.conf` умова повертала статус `1`, і `set -e` миттєво переривав деінсталяцію з кодом `1`).
+   - У `run_as_user()` передано `XDG_RUNTIME_DIR="/run/user/${TARGET_UID}"` поруч із `DBUS_SESSION_BUS_ADDRESS`.
+   - Зроблено нефатальними `update-grub`, `systemctl daemon-reload` і `macw1y_rebuild_initramfs` (`|| log_warning ...`), щоб попередження генератора initramfs (наприклад `dracut` на Fedora) не зривали видалення.
+   - У `run_full_uninstall()` додано рядки `PROGRESS:<pct>:<msg>` для прогрес-бару GUI-деінсталятора та прибрано повернення `1` при часткових попередженнях відкату `macw1y-state.py`, якщо `restore_ui` та `restore_system` успішно очистили систему.
+   - Перевірено `bash -n libexec/macw1y-uninstall`, `libexec/macw1y-uninstall --help`, `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1234. Уніфіковано логування встановлення, оновлення та деінсталяції в один файл на одну сесію відкриття:
+   - У `bin/mac-installer-gui` при старті сесії створюється єдиний `SESSION_LOG_FILE` (`$SCRIPT_DIR/log_YYYY-MM-DD_HH-MM-SS.txt` або `/tmp/macw1y_log_...`), експортується в `MACW1Y_LOG_FILE`, передається через `sudo -S env MACW1Y_LOG_FILE=...` у `install.sh` та `libexec/macw1y-uninstall`, а при помилці (`rc != 0`) точний шлях до лог-файлу показується у вікні помилки.
+   - У `libexec/macw1y-uninstall` додано підтримку `MACW1Y_LOG_FILE` через `exec > >(tee -a "$MACW1Y_LOG_FILE") 2>&1` (пише у сесійний лог від GUI або створює власний `log_*.txt` при прямому запуску з термінала).
+   - Перевірено `py_compile`, `bash -n`, `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` та `mac-audit-sync check` (100% PASS).
+
+1235. Збільшено заокруглення модуля музики у Центрі керування (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`, `extensions/kiwi@kemma/stylesheet.css`):
+   - Радіус скляного стеку `{name: 'music', radius: 30}` (замість `22`) та `.tahoe-qs-music { border-radius: 30px; }` (замість `28px`), щоб заокруглення кутів картки музики збігалося з кнопками Центру керування.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/`, оновлено `extensions.lock.json` (`8741e5df`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1236. Перенесено критичні до швидкодії системні компоненти macW1Y на Rust (`rustc 1.100.1` / `cargo 1.100.1`):
+   - **Блок 1 (Жести тачпада)**: створено `rust/mac-touchpad-daemon/` (`Cargo.toml`, `src/main.rs`) з прямою роботою через `evdev`/`uinput` та `UnixStream` без зовнішніх crate-залежностей. Пройдено `cargo test` (2/2) та зібрано release-бінарник `bin/mac-touchpad-daemon` / `touchpad/mac-touchpad-daemon`.
+   - **Блок 2 (Паралельне хешування та верифікація)**: створено `rust/mac-fast-hash/` (`sha2` + `rayon` + `serde_json`), зібрано `bin/mac-fast-hash` (перевіряє всі 21 розширень за `0.019s`) та інтегровано в `bin/mac-extension-guard` (`dir_hash` та `cmd_verify` з fallback на Python).
+   - **Блок 3 (Монітор-демон Wayland)**: переписано `bin/mac-monitor-persist` на Rust (`rust/mac-monitor-persist/`, `zbus` + `sha2` + `serde_json`) із повною сумісністю `save` / `restore` / `watch` / `status` і відбитків `org.gnome.Mutter.DisplayConfig` (`1d806992718ec26d`), оновлено `~/.local/bin/mac-monitor-persist` та перезапущено `mac-monitor-persist.service`.
+   - Пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1237. Завершено Блок 2 (пакетна обробка зображень на Rust): переписано `bin/mac-icon-normalizer` на Rust (`rust/mac-icon-normalizer/`, `resvg 0.44` + `image 0.25` + `rayon 1.10` + `base64`):
+   - Реалізовано чистий Rust-рендеринг SVG (`usvg`/`tiny-skia`) без залежності від `GdkPixbuf`, багатопоточну перевірку squircle-геометрії (`is_already_squircle`, `analyze_icon_geometry`), генерацію SVG + 256px PNG для `macW1Y` та `macW1Y-dark`, оновлення `.desktop` і GTK-кешів.
+   - Пакетна нормалізація 55 іконок застосунків виконується за `0.786 с` (`3.535 с` паралельного CPU часу).
+   - Пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1238. Завершено Блок 3 (фоновий буфер обміну та сервісні демони на Rust):
+   - **`mac-clipboard`** (`rust/mac-clipboard/`, `zbus 4.4`): переписано нативний D-Bus-тригер `EvalHelper.Eval` для `toggleMacClipboard` без запуску `bash` + `gdbus` → `bin/mac-clipboard`.
+   - **`mac-theme-watch`** (`rust/mac-theme-watch/`, `zbus 4.4`): створено легкий Rust-демон, що слухає `ca.desrt.dconf.Writer.Notify` (`color-scheme` та `picture-uri`) і інтегровано в `bin/mac-theme-sync` (`run_daemon()`), замінивши резидентний процес Python+PyGObject.
+   - У парі з `bin/mac-monitor-persist` (Rust `zbus` + `sha2` + `serde_json`, перенесено в Блоці 3 раніше) усі три сервісні компоненти працюють на нативному Rust.
+   - Пройдено `mac-clipboard --version`, `mac-theme-watch --version`, `mac-monitor-persist status`, `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1239. Повністю переписано двигун обробки скріншотів і відео на нову Rust-логіку (`rust/mac-screenshot-process/`, `bin/mac-screenshot-process`):
+   - **Повна привʼязка до параметрів (`~/.config/mac-styling/screenshot.json`)**: `processing_enabled`, `processing_target` (Native / 1080p / 2K / 4K), `processing_algorithm` (Lanczos3 / CatmullRom / Unsharp+CAS), `processing_scope` (обидва / скріншоти / відео), `image_format` (PNG/JPEG/WebP), `image_quality`, `video_container` (MP4/WebM/MKV), `video_codec` (H.264/VP9/AV1), `video_fps` (60/30), `keep_original`.
+   - **Скріншоти (SIMD + CAS)**: `fast_image_resize 5.1` (AVX2/SSE4.1 Lanczos3/CatmullRom) + паралельний `rayon` Contrast Adaptive Sharpening (CAS) для чіткості тексту на дрібних областях (`135×105 → 1080×840` за `15.3 мс`).
+   - **Відео (GPU NVENC + CAS)**: конвеєр `ffmpeg` із автодетектом `h264_nvenc` / `av1_nvenc` (з fallback на `libx264` / `libvpx-vp9` / `libsvtav1`), фільтром `scale=...:flags=lanczos,cas=0.5`, парними розмірами й мікшуванням аудіо `--audio-file`.
+   - **Демон і тригери**: нативний `inotify` (`notify 6.1`) у `--daemon`, а в `extensions/eval-helper@mactheme/macScreenshotUI.js` виклики `--pick-folder` та `--record-audio` переведено напряму на бінарник `mac-screenshot-process` (синхронізовано з `extensions.lock.json`: `e87aec63`).
+   - Пройдено тест апскейлу (`15.3 мс`), `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1240. Очищено сторінку «Параметри → Система → Скріншот» (`control-center/cc-screenshot-panel.ui` та всі локалі `de, en, es, fr, it, pl, uk`):
+   - Видалено 6 зайвих/дублюючих пунктів: `screenshot_quality_row`, `screenshot_delay_row`, `screencast_codec_row`, `screencast_audio_row`, `processing_algorithm_row`, `processing_keep_original_row`.
+   - Залишено лише потрібні параметри (формат фото, курсор на фото, звук затвора; контейнер відео, FPS, курсор на відео; автоматична постобробка Rust, цільова роздільність, область застосування; папки збереження та скидання).
+   - Перевірено XML-валідність усіх 8 `.ui` файлів, синхронізовано з `~/.local/share/gnome-control-center-overlay/`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1241. Додано підтримку локальної папки з `install.sh` у `macW1Y fakeUpdate "<шлях>"` (`bin/macW1Y`, `bin/mac-update-checker`):
+   - Якщо передано шлях до папки з `install.sh` (або до самого `install.sh`), `macW1Y fakeUpdate` зчитує версію з `version`/`info.json` і записує `local_source` у `fake-update.json` (`one_shot: true`).
+   - У Параметрах («Оновлення macW1Y») оновлення відображається й готується штатно за логікою `fakeUpdate`, а при перезапуску `reboot_and_install()` копіює локальну папку у `/var/lib/macw1y/staged-update` (без `.git` і `target`) із прапорцем `local_apply: true`, після чого `boot_apply()` у Plymouth реально виконує `bash install.sh --mac-update` і одноразово очищає прапорці після завершення.
+   - Перевірено `bash -n bin/macW1Y`, `py_compile bin/mac-update-checker`, `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1242. Проведено повний аудит відповідності файлів проєкту, хардкодів і мультидистрибутивної підтримки (Debian, Fedora, Arch, CachyOS, Ubuntu):
+   - Видалено захардкоджений шлях `/home/vitaliy/...` у `rust/mac-theme-watch/src/main.rs` (замінено на динамічне визначення через `current_exe().parent()` + `/usr/local/bin/mac-theme-sync`) та перезібрано `bin/mac-theme-watch`.
+   - У `install.sh` та `libexec/macw1y-uninstall` додано встановлення й коректне видалення нових бінарників `mac-fast-hash`, `mac-theme-watch`, `mac-lq-blick` у `/usr/local/bin/`.
+   - Перевірено `dependencies/install-deps.sh` і `dependencies/*-packages.txt` (`apt`, `dnf`, `pacman`): підтримка Debian, Ubuntu, Fedora, Arch та CachyOS (включно з `ffmpeg` / `ffmpeg-free` і `zenity`) активна.
+   - Синхронізовано `gtk-4.0/gtk-Light.css` у `~/.config/gtk-4.0/gtk-Light.css`.
+   - Пройдено `bash -n install.sh`, `bash -n libexec/macw1y-uninstall`, `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` та `mac-audit-sync check` (100% PASS).
+
+1243. Виправлено відкриття підменю Центру керування (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - Відвʼязано `menu._boxPointer` від `sourceActor` (`setPosition = () => {}`, `_reposition = () => {}`, `_sourceActor = null`) до `menu.open()`, щоб підменю не зʼявлялось спочатку зліва від кнопки та не закривалось автоматично при приховуванні `_panel.overlay`.
+   - Залишено `menu.actor.opacity = 255` та `menu.box.opacity = 255` під час `menu.open()` (анімація появи застосовується до дочірніх елементів `menu.box.get_children()`), щоб `panelMenuManager` і `QuickSettingsManager` не ховали скляний фон `mgr.bgActor`.
+   - Додано перехоплювач `captured-event` на `global.stage` для чистого закриття підменю по кліку поза його межами або по `Escape`.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeControlCenter.js`, оновлено `extensions.lock.json` (`0773c93e`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1244. Остаточно виправлено автозакриття підменю Центру керування після анімації (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - Додано `_createSubmenuPopup(PopupMenu, sourceActor)`, який створює окремий 1×1 `anchor` безпосередньо на `Main.uiGroup` і передає його в `new PopupMenu.PopupMenu(anchor, 0.0, St.Side.TOP)` для всіх 7 підменю (`wifi`, `bluetooth`, `sound`, `display`, `screenmirror`, `focus`, `power`).
+   - Завдяки цьому сам `PopupMenu` більше не підписаний на `notify::mapped` кнопки `sourceActor` всередині `_panel.overlay` і не закривається, коли `_hidePanel()` ховає Центр керування після завершення анімації.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeControlCenter.js`, оновлено `extensions.lock.json` (`6b44c058`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1245. Переведено підменю Центру керування на власний скляний шейдер `_makeStack()` Центру керування (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - Замість стороннього `QuickSettingsManager` (`panelMenuManager.ts`, який не захоплював `desktop-widgets` і перебивав параметри), підменю тепер використовує власний стек `_makeStack('submenu', ...)` із `widgetClone`, `mirror`, `WindowCloneManager`, `UILayerSampler` та параметрами `_ccStyling.blur` / `_ccStyling.tint`.
+   - Додано `_syncSubmenuStack()` (оновлює скло під час кожного кадру морфінгу та по 200 мс у відкритому стані) і `_destroySubmenuStack()` у `_closeActiveSubmenu()`.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeControlCenter.js`, оновлено `extensions.lock.json` (`e165a14c`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1246. Оновлено параметри Liquid Glass у `_syncSubmenuStack()` (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - Підключено параметри контекст-меню з `_getContextMenuGlassParams()` (`tintColor`, `brightness`, `contrast`, `saturation`, `shadowIntensity`, `shadowRadius`), а також посилене розмиття `Math.max(18.0, p.blurRadius * 4.0, _ccStyling.blur)` та тінт `Math.max(0.22, p.tintStrength)` (оскільки `cc_blur` у `styling.json` дорівнює `3` і розрахований на поєднання з `24.0` бекдропом).
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeControlCenter.js`, оновлено `extensions.lock.json` (`3a2c40c0`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1247. Виправлено створення та ініціалізацію Liquid Glass стеку для підменю Центру керування (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - У `_attachSubmenuGlass()` виправлено виклик неіснуючої функції `_makeStack('submenu', targetCornerR, monitor, false, 0)` (який кидав `ReferenceError` у `try/catch` і залишав `subStack = null`) на правильний `_makeGlassStack(monitor, targetCornerR, 'submenu', false, 0)`.
+   - У `_syncSubmenuStack()` додано обов'язкову ініціалізацію розміру `bgActor` та `liquidBox` (`monitor.width`, `monitor.height`), `effect.setResolution(monitor.width, monitor.height)`, `ensureGlassAllocated(subStack.bgActor)` і `subStack.bgActor.show()`, щоб шейдер скла одразу алокував FBO і малював розмиття, тінт і рефракцію під час морф-анімації та після відкриття.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeControlCenter.js`, оновлено `extensions.lock.json` (`ade30b3f`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1248. Повністю перероблено підменю Центру керування з Liquid Glass та морф-анімацією (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - У `_syncSubmenuStack()` виправлено виклик `subStack.effect.setRegions(...)` (якого не існувало і який кидав виняток у `try/catch`, блокуючи рендер скла, `syncGlassCaptureClip` і `queueGlassRedraw`) на `subStack.effect.setGlassRegions(...)`, додано `subStack.wcm?.rebuildClones?.()`, `subStack.uiSampler?.refresh?.()` та виключення акторів панелі ЦК із `uiSampler`, щоб розмиття, тінт і рефракція коректно захоплювали фон, вікна і віджети позаду підменю.
+   - У `_attachSubmenuGlass()` повністю прибрано мутацію `srcActor` (`srcActor.set_size(...)`, виймання/повернення дочірніх елементів у `oldOverlay` і `srcActor.set_size(-1, -1)`), через яку при наступних відкриттях Центру керування модулі змінювали висоту. Морф-анімація тепер лише читає геометрію `srcActor`, плавно перетворює скляну картку підменю в правий верхній кут під менюбаром, синхронно приховує ЦК і показує елементи підменю.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeControlCenter.js`, оновлено `extensions.lock.json` (`1970d921`), гарячо перезавантажено `tahoeControlCenter.js` у запущеному GNOME Shell через `EvalHelper` (`?v=...`) без перезапуску сесії, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1249. Виправлено блокування збільшення (magnify) доку в режимі огляду (`extensions/eval-helper@mactheme/extension.js`):
+   - У `setupDockMagnifierGuard()` видалено умову `if (Main.overview.visibleTarget || Main.overview.visible) return false;` з перевизначеного `DockMagnifier.prototype._isPointerOverDock`, яка повністю забороняла збільшення іконок при наведенні курсора на док в огляді.
+   - Додано підписку `Main.overview.connect('shown', syncMag)` у `_dockMagSignals`, щоб після відкриття огляду магніфікація одразу синхронізувалась із позицією курсора.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js`, оновлено `extensions.lock.json` (`e960a5ab`), гарячо оновлено `DockMagnifier.prototype._isPointerOverDock` у запущеному GNOME Shell через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1250. Виправлено відступи та висоту розділювачів у контекстних меню правого менюбару та доку (`extensions/liquid-glass@thinkingcoding1231.gmail.com/stylesheet.css`):
+   - Додано явні правила для `.popup-menu-item.popup-separator-menu-item` та `.popup-separator-menu-item` (`min-height: 1px !important; height: 1px !important; padding: 0 !important; margin: 4px 10px !important;`) та скинуто розміри їхніх орнаментів/іконок (`0px`), щоб правило `.popup-menu-item { min-height: 22px !important; padding: 2px 10px !important; }` не роздувало тонкі полоски-розділювачі до ~26px.
+   - Збільшено верхній відступ у `.popup-menu-boxpointer .popup-menu-content, .popup-menu .popup-menu-content` з `8px 5px 6px 5px` до `12px 6px 8px 6px !important`, щоб верхня кнопка в контекстних меню правого менюбару не зміщувалась надто високо до заокругленого краю скла.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/liquid-glass@thinkingcoding1231.gmail.com/stylesheet.css`, оновлено `extensions.lock.json` (`0bcdabca`), гарячо перезавантажено `stylesheet.css` у запущеному GNOME Shell через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1251. Виправлено закриття контекстного меню доку (ПКМ по іконці), PrintScreen та плавне відстеження іконки при зміні magnify (`extensions/dash2dock-motion@unmade.space/appIcons.js`, `magnifier.js`):
+   - У `DockAppIconMenu` (`appIcons.js`) при відкритті меню встановлюється `global.stage.connect('captured-event', ...)` для закриття по кліку поза меню та по `Escape`, а при натисканні `Print` / `Sys_Req` меню закривається та подія передається далі для спрацювання `PrintScreen`.
+   - Додано `_syncPositionToSource()` у `DockAppIconMenu` та оновлення позиції `globalThis._activeDockAppMenu?._syncPositionToSource?.()` на кожному кадрі `DockMagnifier.update()` і `_clearTransforms()` (`magnifier.js`), а в обробнику налаштувань `magnify-*` замінено миттєвий виклик `this.update()` на плавний запуск `_startTimeline()`, щоб контекстне меню плавно рухалось над іконкою при зміні параметрів magnify без різких стрибків.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/dash2dock-motion@unmade.space/{appIcons.js,magnifier.js}`, оновлено `extensions.lock.json` (`072804bc`), гарячо застосовано патч у запущеному GNOME Shell через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1252. Прив'язано параметри Liquid Glass підменю Центру керування безпосередньо до налаштувань «Мак стилізація -> Контекстні меню» (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - У `_syncSubmenuStack()` прибрано штучне обмеження `Math.max(18.0, p.blurRadius * 4.0, _ccStyling.blur)` та `Math.max(0.22, p.tintStrength)` — тепер використовуються точні значення `p.blurRadius`, `p.tintStrength`, `p.tintColor`, `p.brightness`, `p.contrast`, `p.saturation`, `p.cornerRadius`, `p.shadowIntensity` і `p.shadowRadius` із `_getContextMenuGlassParams()`.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeControlCenter.js`, оновлено `extensions.lock.json` (`9015fc46` / оновлений хеш), гарячо перезавантажено `tahoeControlCenter.js` у запущеному GNOME Shell через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1253. Уніфіковано читання затемнення (тінту), яскравості та радіусу кутів у `_getContextMenuGlassParams()` (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - `_getContextMenuGlassParams()` тепер читає `menu-tint-color`, `menu-tint-strength`, `menu-blur-radius`, `menu-brightness`, `menu-contrast`, `menu-saturation` і `menu-corner-radius` (`20.0`) із `liquid-glass` (з fallback на `desktop-menu-*` та `~/.config/mac-styling/styling.json` `menu_tint` / `menu_tint_strength` / `menu_tint_mode` / `menu_shadow_strength` / `menu_shadow_blur`), щоб затемнення, тінт і розмиття підменю ЦК повністю збігалися з пунктом «Мак стилізація -> Контекстні меню».
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeControlCenter.js`, оновлено `extensions.lock.json`, гарячо перезавантажено `tahoeControlCenter.js` через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1254. Прибрано подвійне затемнення (тінт) у підменю Центру керування (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - У `_syncSubmenuStack()` змінено `baseStrength: effTint` на `baseStrength: 0.0` у `setGlassRegions(...)`, оскільки `setTintStrength(effTint)` вже задає основний тінт у `LiquidEffect`, а `baseStrength` додається поверх нього (що подвоювало затемнення порівняно з контекстним меню).
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeControlCenter.js`, оновлено `extensions.lock.json`, гарячо перезавантажено `tahoeControlCenter.js` через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1255. Оновлено UI підменю (ліве вирівнювання) та виправлено підключення Bluetooth/аудіо пристроїв (`extensions/blur-my-shell@aunetx/components/mac_menus_shared_v5.js`, `extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - У `mac_menus_shared_v5.js` додано `_stripOrnament(item)` (видаляє як `_ornamentLabel`, так і `_ornamentIcon`), вирівняно лівий відступ у `createMacSectionHeader` та `createMacStatusText` до `6px`, а також прибрано зайву галочку `emblem-ok-symbolic`/`spacer` перед круглим бейджем у `populateUniversalWifiContent`, щоб усі елементи вирівнювалися ліворуч як у Bluetooth та на референсі macOS.
+   - У `populateUniversalBluetoothContent()` виправлено підключення/відключення пристроїв: замість неіснуючого `btClient.connect_service(...)` тепер викликається `btClient.toggleDevice(dev)` (із fallback на `btClient._client?.connect_service(...)` та `bluetoothctl`).
+   - У `_openSoundSubmenu()` (`tahoeControlCenter.js`) застосовано `createMacSectionHeader`, `createCircleBadge`, `createMacFooterButton` і `button-press-event`, а `_getSharedMenusMod()` додано `?v=${Date.now()}` для коректного гарячого перезавантаження.
+   - Синхронізовано обидва розширення, оновлено `extensions.lock.json`, гарячо перезавантажено `tahoeControlCenter.js` через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1256. Покращено швидкодію анімацій, постійне кешування в пам'яті та двофазну появу (спочатку завантаження/розмітка, потім анімація):
+   - У `extensions/eval-helper@mactheme/macAnimationCache.js`: вимкнено витіснення ресурсів за таймером простою (`IDLE_CLEANUP_TTL_MS = 0` замість 60 с), збільшено ліміт кешу до `192 МБ` (`CACHE_MAX_BYTES = 192 * 1024 * 1024`) та відновлено поетапний `schedulePrewarm()` (Spotlight, Control Center, Notification Center, Overview, OSD, Dock), щоб кеш тримався в пам'яті постійно.
+   - У `extensions/eval-helper@mactheme/extension.js` (`Main.wm._mapWindow`): для вікон програм та меню спочатку виконується `actor.show()` з `opacity = 0` і початковим масштабом, а сама `ease()`-анімація появи запускається на наступному кадрі через `Meta.LaterType.BEFORE_REDRAW`, коли поверхня й розмиття вже готові.
+   - У `extensions/appmenu@ChathurangaBW.github.io/searchDialog.js` (`open()`) та `extensions/kiwi@kemma/apps/tahoeControlCenter.js` (`_restorePanel()`): запуск `ease()`-анімації для Spotlight/Launchpad і Центру керування перенесено на `Meta.LaterType.BEFORE_REDRAW` після завершення компонування та синхронізації скла, щоб усунути пропуск кадрів при відкритті.
+   - Синхронізовано всі 3 розширення, оновлено `extensions.lock.json`, гарячо застосовано зміни в запущеному GNOME Shell через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1257. Налаштовано ліміт кешу та автокешування анімацій після входу в сесію (`extensions/eval-helper@mactheme/macAnimationCache.js`, `extension.js`):
+   - Ліміт `CACHE_MAX_BYTES` збільшено до `512 МБ`, щоб усі анімаційні ресурси гарантовано вміщувались у пам'яті без взаємного витіснення.
+   - У `extension.js` додано прив'язку до `Main.layoutManager` `'startup-complete'`, а в `_prewarmBlockedByUserActivity()` враховано `Main.layoutManager?._startingUp`, щоб одразу після входу в сесію (після завершення стартової ініціалізації всіх розширень) автоматично прогрівалися та кешувалися всі компоненти (Spotlight, Launchpad, Control Center, Notification Center, Overview, QuickSettings, OSD, Dock).
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/{macAnimationCache.js,extension.js}`, оновлено `extensions.lock.json`, оновлено ліміт у запущеному GNOME Shell через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1258. Переведено анімації на вертикальну синхронізацію частоти екрана користувача (165 Гц / 60 Гц без хардкоду) та усунуто кадрові затримки:
+   - У `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/uiManager.js` та `dist/quickSettingsManager.js` замінено таймери `GLib.timeout_add(..., this._animationInterval, ...)` на `Meta.LaterType.BEFORE_REDRAW`, щоб усі пружинні анімації меню, контекстних меню та панелей працювали строго з частотою оновлення дисплея користувача (60 Гц -> 60 FPS, 165 Гц -> 165 FPS).
+   - У `extensions/appmenu@ChathurangaBW.github.io/searchDialog.js` прибрано `targetOpacity` з кеш-ключа `_syncGlass()` та вимкнено зайві перерахунки `_syncGlass()` під час закриття (`_isClosing`), щоб Spotlight і Launchpad не робили зайвий shader/clip-синк на кожному кадрі.
+   - У `extensions/eval-helper@mactheme/extension.js` (`animateDingFade`) клони іконок робочого столу при відкритті/закритті огляду ховаються (`visible = false`) замість постійного знищення й перестворення `Clutter.Clone` на кожному кадрі.
+   - Синхронізовано всі 3 розширення, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1259. Виправлено автоматичне попереднє кешування (prewarm) усіх меню та анімацій під час GDM/екрану блокування та при вході в сесію (`extensions/eval-helper@mactheme/metadata.json`, `macAnimationCache.js`, `extension.js`):
+   - У `eval-helper@mactheme/metadata.json` додано `"unlock-dialog"` і `"gdm"` до `session-modes`, щоб `MacAnimationCache` працював уже під час екрану блокування/GDM.
+   - У `macAnimationCache.js` `prewarmSpotlight()` тепер викликає `globalThis._macPrewarmSpotlight()` (який створює діалог, ініціалізує скло та попередньо будує сітку Launchpad), а всі `prewarm*()` реєструють `static:*` записи в `MacAnimationCache`.
+   - У `extension.js` додано підписку на `Main.sessionMode.connect('updated', ...)` для автоматичного перезапуску `MacAnimationCache.schedulePrewarm(400)` при розблокуванні та переході в сесію.
+   - Синхронізовано `eval-helper@mactheme`, оновлено `extensions.lock.json`, гарячо перезавантажено `MacAnimationCache` через `EvalHelper` (перевірено `cacheItems: 7`, `schedulerState: READY`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1260. Оптимізовано плавність прогортання списків та переглядів у GTK4-програмах під частоту екрана користувача (`src/mac_nautilus.c`, `control-center/libmac_settings.c`, `~/.config/gtk-4.0/gtk.css`):
+   - У `mac_scrolled_snapshot` (`mac_nautilus.c`) та `mac_settings_scrolled_snapshot` (`libmac_settings.c`) прибрано `gtk_snapshot_push_mask(..., GSK_MASK_MODE_ALPHA)` на кожному кадрі прокрутки, який змушував GSK створювати два проміжні offscreen FBO-буфери для всього списку та різав FPS до ~10.
+   - У `smooth_scroll_tick_cb()` обох бібліотек переведено час кадру на `gdk_frame_clock_get_frame_time(frame_clock)` та динамічний крок інтервалу через `gdk_frame_clock_get_refresh_info(...)` замість хардкоду `0.016` (60 Гц), щоб прокрутка працювала рівно під частоту монітора користувача (60 Гц -> 60 FPS, 165 Гц -> 165 FPS).
+   - У `~/.config/gtk-4.0/gtk.css` замінено `transition: all` на `transition-property: color, background-color` для `.view` і `.view:selected`, щоб при прокручуванні великих списків не запускався перерахунок усіх CSS-властивостей.
+   - Перекомпільовано `libmac_nautilus.so` і `libmac_settings.so`, синхронізовано до `~/.local/lib/`, `lib/`, `src/`, `control-center/`, `gnome-control-center-overlay/`.
+
+1261. Уніфіковано тітл-бар та заокруглення кутів у всіх системних GTK3-програмах і діалогах крашу (`bin/mac-build-theme`, `gtk-3.0/macw1y-components.css`):
+   - У генераторі `gtk3_components` (`bin/mac-build-theme`) для `headerbar`, `headerbar.titlebar`, `.titlebar`, `dialog headerbar`, `messagedialog headerbar` задано єдиний стиль як у GTK4 (Термінал / Текстовий редактор): `min-height: 42px`, `background-color: transparent`, `border: none`, `box-shadow: none`, а нижні кути тітл-бару обнулено (`border-bottom-left-radius: 0px; border-bottom-right-radius: 0px`), щоб прибрати залом/виріз між тітл-баром і тілом вікна (як у Remmina).
+   - Для `window.csd`, `decoration`, `decoration-overlay`, `dialog.csd`, `messagedialog.csd` та верхніх кутів `headerbar` виставлено єдиний гладкий радіус `24px`, щоб верх і низ вікон у системних програмах та діалогах збоїв мали однакове гладке заокруглення.
+   - Запущено `mac-build-theme` (оновлено repo, `~/.config/gtk-3.0/`, `~/.local/share/themes/`, `/usr/share/themes/`), пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1262. Виправлено причину пропуску кадрів на першому відкритті Launchpad та Центру керування після перезавантаження ПК (`extensions/appmenu@ChathurangaBW.github.io/searchDialog.js`, `extensions/kiwi@kemma/apps/tahoeControlCenter.js`, `extensions/eval-helper@mactheme/macAnimationCache.js`):
+   - У `prewarmSpotlight()` (`searchDialog.js`) та `ensurePrewarmed()` (`tahoeControlCenter.js`) додано 1-кадрове приховане монтування на сцену (`opacity = 0`, `reactive = false`, 32 мс), щоб St CSS, гліфи шрифтів, іконки Launchpad та FBO-буфери Liquid Glass завантажувались у GPU VRAM одразу під час автопрогріву, а не при першому кліку користувача.
+   - У `MacAnimationCache.invalidate()` (`macAnimationCache.js`) прибрано скидання `this._prewarmed.clear()` при `workareas-changed` (який спрацьовував 4 рази поспіль під час старту доку/панелі), щоб автокеш не очищався одразу після входу в сесію.
+   - Синхронізовано всі 3 розширення, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1263. Усунено краш-луп `mac-monitor-persist.service` та прискорено відкриття Центру керування (`~/.config/systemd/user/mac-monitor-persist.service`, `systemd/mac-monitor-persist.service`, `extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - У системних логах (`journalctl --user`) виявлено, що `mac-monitor-persist.service` кожні 3 секунди падав із `SyntaxError: source code cannot contain null bytes`, оскільки запускав скомпільований Rust ELF-бінарник через `/usr/bin/python3`. Виправлено `ExecStart=%h/.local/bin/mac-monitor-persist watch` у юніті та репозиторії, перезапущено сервіс (`active`).
+   - У `_restorePanel()` (`tahoeControlCenter.js`) змінено `_invalidateCCGlass(p, true)` на `_invalidateCCGlass(p, false)`, щоб при кожному відкритті Центру керування не перезбиралися всі віконні клони на всіх 4 скляних стеках синхронно.
+   - Синхронізовано `tahoeControlCenter.js`, оновлено `extensions.lock.json`, гарячо перезавантажено через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1264. Додано попередній прогрів та двофазну `BEFORE_REDRAW`-появу для `ModalDialog` і 2-кадровий буфер для відкриття програм (`extensions/eval-helper@mactheme/extension.js`, `macAnimationCache.js`):
+   - У `ModalDialog.prototype._fadeOpen` (`extension.js`) старт `glass.ease(...)` та `content.ease(...)` перенесено на `Meta.LaterType.BEFORE_REDRAW` після завершення компонування та `syncDialogGlass()`, а в `MacAnimationCache` (`macAnimationCache.js`) додано `prewarmModalDialog()` (попередній імпорт `BackdropGlass` та підключення `Main.endSessionDialog`).
+   - У `Main.wm._mapWindow` (`extension.js`) для `isAppWindow` додано 2-кадрове очікування `BEFORE_REDRAW` (~12 мс на 165 Гц), щоб Wayland-буфер вікна та клони ефектів встигли завантажитись до старту анімації появи.
+   - Синхронізовано `eval-helper@mactheme`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1265. Прибрано фантомну скляну пілюлю приватності, яка з'являлась поверх Wi-Fi/Музики під час анімації відкриття Центру керування (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - У `_syncStack()` для групи `'priv'` вимкнено 12-кадровий grace-період `s.lastRegions`: якщо `regions.length === 0`, `bgActor` одразу ховається і скидає `opacity = 0` та `lastRegions = null`.
+   - У `_restorePanel()` додано виклик `_privacySync()` до `_invalidateCCGlass()` та пропуск `s.bgActor.ease({ opacity: 255 })` для `'priv'`, коли `p.priv?.btn?.visible === false`.
+   - Синхронізовано `tahoeControlCenter.js`, оновлено `extensions.lock.json`, гарячо перезавантажено через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1266. Оновлено підменю Центру керування (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - Частоту оновлення шейдера скла підменю (`subStack._pulseId`) переведено з фіксованих `200 ms` (5 FPS) на динамічний інтервал із `liquid_fps` (`~/.config/mac-styling/styling.json`) / `globalThis._macGlassRefreshRateHz` (наприклад, `120 FPS` -> `8 ms`, `165 Hz` -> `6 ms`).
+   - Додано фоновий шар розмиття `subBackdropStack` (`_makeGlassStack(..., 'submenu-backdrop', true, 0)` із `blurRadius = 24.0` без тінту) безпосередньо під скляним стеком підменю та синхронізовано його в `_syncSubmenuBackdrop()` і `_closeActiveSubmenu()`, щоб під підменю було таке саме глибоке розмиття, як під кнопками-модулями в Центрі керування.
+   - Додано повноекранний прозорий `catcher` (`reactive: true`) у `Main.uiGroup` під підменю, щоб клік у будь-якому місці екрана поза межами підменю миттєво закривав його.
+   - Синхронізовано `tahoeControlCenter.js`, оновлено `extensions.lock.json`, гарячо перезавантажено через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1267. Виправлено фоновий шар розмиття під підменю Центру керування (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - У `_syncSubmenuBackdrop()` додано `edge_smoothing = BACKDROP_PAD`, `displacement_scale = 0`, `surface_light_enabled = 0.0` (як у `backdrop`-стеку Центру керування) та обмежено верхній край `ry` по `Main.layoutManager.panelBox.height + 4`, щоб м'яке розмиття під підменю не накладалося на менюбар і не робило його прозорішим.
+   - Синхронізовано `tahoeControlCenter.js`, оновлено `extensions.lock.json`, гарячо перезавантажено через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1268. Збільшено розмиття фонового шару під підменю Центру керування (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - У `_syncSubmenuBackdrop()` збільшено `subBd.effect.setBlurRadius(40.0)` (замість `24.0`).
+   - Синхронізовано `tahoeControlCenter.js`, оновлено `extensions.lock.json`, гарячо перезавантажено через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1269. Видалено стрілки (`go-next-symbolic`) у модулях Центру керування, що відкривають підменю (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - Прибрано створення й додавання кнопки `endBtn` (`tahoe-qs-endbtn` з іконкою `go-next-symbolic`) у `_makePill()` та `_makeSliderCard()` (`Wi-Fi`, `Bluetooth`, `Режим`, `Зосередження`, `Дисплей`, `Звук`).
+   - Синхронізовано `tahoeControlCenter.js`, оновлено `extensions.lock.json`, гарячо перезавантажено через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1270. Видалено підменю у кнопці «Зосередження» (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`) — тепер вона працює як простий перемикач:
+   - Видалено функції `_openFocusSubmenu()` і `testOpenFocusSubmenu()`.
+   - У модулі `focus` передано `withEndBtn = false` у `_makePill()` і залишено лише перемикання `show-banners` (`toggleFocusDnd`) по кліку на `focus.btn` та `focus.circle`.
+   - Синхронізовано `tahoeControlCenter.js`, оновлено `extensions.lock.json`, гарячо перезавантажено `kiwi@kemma` через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1271. Переведено розмиття й тінт підменю Центру керування на параметри «Центр керування» з Mac-стилізації (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - У `_syncSubmenuStack()` замість параметрів контекстного меню (`_getContextMenuGlassParams()` `blurRadius`, `tintStrength`, `tintColor`, `brightness`, `contrast`, `saturation`) використано `_ccStyling.blur` (`cc_blur`) та `_ccStyling.tint / 100.0` (`cc_tint`) з `styling.json` і значення `setTintColor(0.0, 0.0, 0.0)`, `brightness = 1.03`, `contrast = 1.02`, `saturation = 1.04`, як у самому Центрі керування.
+   - У `_applyCCStylingToActiveStacks()` додано миттєве оновлення `_submenuGlassStack.effect` при зміні `styling.json`.
+   - Синхронізовано `tahoeControlCenter.js`, оновлено `extensions.lock.json`, гарячо перезавантажено `kiwi@kemma` через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1272. Узгоджено скло підменю Центру керування з модулями Центру керування (`extensions/kiwi@kemma/apps/tahoeControlCenter.js`):
+   - У `_syncSubmenuStack()` передано в `setGlassRegions()` параметри поверхні модулів `_surf()` (`tintR/G/B = 1.0`, `baseStrength = 0.04`) замість `0.0` і прибрано перевизначення `shadow_intensity`/`shadow_radius` від контекстного меню.
+   - У `_syncSubmenuBackdrop()` змінено розмиття підкладки з `40.0` на `24.0`, як у `backdrop`-групи Центру керування.
+   - Синхронізовано `tahoeControlCenter.js`, оновлено `extensions.lock.json`, гарячо перезавантажено `kiwi@kemma` через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1273. Виправлено визначення версії macW1Y (причина показу `0.8.1` після оновлення) та переведено всі компоненти на читання з файлу `version` біля `install.sh` (fallback `0.11`):
+   - `install.sh`: `get_project_version()` тепер першочергово читає `$base_dir/version` (і системні `version`), а `save_version()` також записує та копіює `version` у `/usr/share/mactheme/version` і `/etc/macW1Y/version` (раніше `/usr/share/mactheme/version` не оновлювався при `save_version()`, через що `mac-update-checker` відкочувався на старий fallback `"0.8.1"`). Оновлено fallback у `get_debug_installed_version()` і коментар на `0.11`.
+   - `bin/mac_info.py`: додано `find_version_file()` для читання `version` біля `install.sh` та системних шляхів перед `info.json`; `DEFAULT_VERSION` оновлено до `"0.11"`.
+   - `bin/mac-update-checker`: розширено `LOCAL_VERSION_CANDIDATES` (`version` біля `install.sh`, `/usr/share/mactheme/version`, `/etc/macW1Y/version`, `~/.local/share/macW1Y/version`, `~/.config/mac-styling/version`), а fallback у `get_installed_version()` переведено на `mac_info.get_version()` / `"0.11"`.
+   - `bin/macW1Y`, `bin/mac-lowspec-optimizer`, `bin/mac-theme-sync`, `bin/mac-i18n-verify`: переведено на читання `version` біля `install.sh` та fallback `"0.11"`.
+   - `bin/mac-build-theme`, `config/gtk-3.0/macw1y-tokens.css`, `config/gtk-3.0/macw1y-components.css`: оновлено заголовки `macW1Y 0.8.1` на `macW1Y 0.11`.
+   - Пройдено `bash -n`, `py_compile`, `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1274. Оновлено `extensions/desktop-widgets@r3nhick` до останньої версії з `https://github.com/r3nhick/desktop-widgets` (`2.4.1`) та вирізано всі меню/контекстні меню/режим редагування (залишено лише UI віджетів):
+   - Синхронізовано модулі віджетів, `controller/glass.js`, `controller/shared.js`, `lib/`, `utils/`, `subprocess/`, `schemas/` (перекомпільовано `gschemas.compiled`), `icons/`, `assets/`, `po/`, `locale/`, `workspaceIntegration.js`, `layoutDoc.js`, `logger.js`, `paths.js`, `stylesheet.css`, `utils.js`.
+   - Видалено `prefs.js`, `prefs/`, `controller/contextMenu.js`, `controller/editMode.js` та старі невикористовувані `lib/canvasButton.js`, `lib/musicControls.js`, `lib/widgetGlass.js`.
+   - У `metadata.json` оновлено `version: 17`, `version-name: "2.4.1"` і збережено `shell-version` `46..51`.
+   - У `lib/glass.js` збережено канонічний macW1Y Liquid Glass блік (верхній/нижній білий край і жорстка 1px бічна тінь) та `prepareShaderDeclarations()` для сумісності з GNOME 46–51.
+   - У `extension.js` вирізано індикатор у верхній панелі (`_indicator`, `PanelMenu`, `PopupMenu`), контекстні меню (`_onStageEventForMenu`, `_hideContextMenus`, `contextMenuMethods`) та режим редагування (`editModeMethods`, `arrangeMethods`, перетягування/рамки/кнопки редагування).
+   - Синхронізовано до `~/.local/share/gnome-shell/extensions/desktop-widgets@r3nhick/`, оновлено хеші в `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1275. Реалізовано нову логіку додавання, видалення та вільного розміщення віджетів (macOS 1:1 Widget Gallery + Liquid Glass + кешування):
+   - Створено `extensions/desktop-widgets@r3nhick/widgetGallery.js`:
+     - Вікно галереї віджетів з реальним Liquid Glass шейдером (`LiquidEffect` + `UILayerSampler` + `WindowCloneManager`), кешоване в пам'яті.
+     - Ліва панель із круглим полем пошуку (`Пошук віджетів`) та списком категорій (`Усі віджети` + типи віджетів з іконками).
+     - Права частина з прев'ю-картками віджетів: при наведенні у верхньому лівому куті картки з'являється зелена кругла кнопка `+`; при затисканні ЛКМ віджет береться в курсор, вікно галереї плавно зникає за прозорістю (`opacity -> 0`) до моменту відпускання ЛКМ, після чого віджет вільно закріплюється на робочому столі без сітки.
+     - Нижня суцільна смуга на всю ширину вікна: текст зліва («Перемістіть віджет і закріпіть на робочому столі…») та кругла кнопка «Готово» з динамічним акцентним кольором системи справа.
+   - Оновлено `extensions/desktop-widgets@r3nhick/extension.js`:
+     - Додано вільне розміщення без примусової сітки (`free: true, pinned: true`), `addWidgetAt()`, `removeWidgetAnimated()` (плавне зникнення прозорості) та `setGalleryEditMode()` із майже непрозорою сірою круглою кнопкою `-` у верхньому лівому куті кожного віджета на робочому столі.
+     - Підключено `open-widget-picker` GSettings і `globalThis.__macWidgetGallery`.
+   - У Центрі сповіщень (`extensions/kiwi@kemma/apps/tahoeNotifications.js`) знизу додано скляну пілюлю «Редагувати віджети» з кешованим Liquid Glass стеком (`_syncEditPillGlass`).
+   - У контекстному меню робочого столу (`extensions/ding@rastersoft.com/app/desktopManager.js`) під «Змінити тло…» додано пункт «Редагувати віджети…».
+   - У `extensions/eval-helper@mactheme/macAnimationCache.js` додано `prewarmWidgetGallery()` для завчасного прогріву та кешування галереї віджетів і її Liquid Glass стеку.
+   - Синхронізовано всі 4 розширення, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify` та `mac-audit-sync check` (100% PASS).
+
+1276. Виправлено відображення кнопки «Редагувати віджети» у Центрі сповіщень та запуск галереї віджетів + протестовано зі скріншотами:
+   - `extensions/kiwi@kemma/apps/tahoeNotifications.js`: прибрано подвійний CSS-бордер і фон із `editWidgetsBtn`, щоб рендерилась лише одна чиста скляна пілюля `Liquid Glass` із бліком; додано прямий fallback-імпорт `widgetGallery.js` при кліку, якщо `desktop-widgets@r3nhick` ще очікує перелогіну.
+   - `extensions/desktop-widgets@r3nhick/widgetGallery.js`: виправлено `backdrop.opacity = 255` при відкритті (через що вікно лишалося невидимим) та безпечне форматування назв розмірів без `gettext` при динамічному імпорті.
+   - Підтверджено реальними скріншотами (`nc_test.png` та `gallery_test.png`) роботу кнопки у Центрі сповіщень і відкриття галереї віджетів.
+   - Виявлено, що DING запущений із системної теки `/usr/share/gnome-shell/extensions/ding@rastersoft.com/` (потребує `sudo` для оновлення `desktopManager.js`).
+
+1277. Оновлено меню галереї віджетів (`extensions/desktop-widgets@r3nhick/widgetGallery.js`):
+   - Додано анімацію відкриття й закриття в стилі Spotlight (`scale 1.06 → 1.0` + `opacity 0 → 255` за `200ms EASE_OUT_CUBIC`, закриття `1.0 → 0.96` + `opacity → 0` за `150ms`).
+   - Підключено покадрове оновлення скла через `Meta.LaterType.BEFORE_REDRAW` (`_startGlassTick()` / `_stopGlassTick()`) із прибраним затемненим CSS-фоном на `root`, щоб Liquid Glass оновлювався в реальному часі.
+   - Переведено розмиття, тінт, яскравість, контраст, насиченість і тінь на параметри «Контекстне меню» (`getContextMenuGlassParams()`).
+   - У правій частині замість заглушок підключено рендеринг реальних віджетів (`_renderRealWidgetPreview()` через `mod.render(...)` із масштабуванням і коректною темою `text`/`muted`/`accent`).
+   - Синхронізовано, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `mac-audit-sync check` (100% PASS) та перевірено реальним скріншотом (`gallery_v3_test.png`).
+
+1278. Виправлено перетягування, позицію `+`, стилі карток, розмір пошуку, фіксовану ширину сайдбара та запуск галереї з ПКМ робочого столу:
+   - `extensions/desktop-widgets@r3nhick/widgetGallery.js`:
+     - Підвантажено `stylesheet.css` і таблиці стилів усіх віджетів (`ensureWidgetStylesLoaded()`) + застосовано `mod.style(theme)` та фон картки, щоб у галереї показувалися реальні віджети.
+     - Розмір контейнера картки (`holder`) прив'язано до точних розмірів прев'ю (`preview.w + 10`, `preview.h + 10`), щоб зелена кнопка `+` сиділа рівно у верхньому лівому куті самого віджета, а не в повітрі.
+     - Додано глобальне захоплення вводу (`Main.pushModal`) під час перетягування віджета з галереї на робочий стіл, щоб перетягування працювало за межами вікна галереї та поверх інших вікон Wayland, і fallback-запис у `layout-json` (`addWidgetToSettingsFallback`).
+     - Додано переміщення самого вікна галереї за сайдбар, нижню панель або порожню область (`_startWindowDrag()`).
+     - Зменшено висоту поля пошуку до `26px` і зафіксовано ширину лівої панелі (`224px`).
+   - `extensions/kiwi@kemma/apps/tahoeNotifications.js` та `extensions/ding@rastersoft.com/app/desktopManager.js`: додано завантаження схеми `desktop-widgets@r3nhick/schemas` через `Gio.SettingsSchemaSource.new_from_directory` і слухач `changed::open-widget-picker` для відкриття галереї з ПКМ робочого столу.
+   - Синхронізовано, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `mac-audit-sync check` (100% PASS) та перевірено скріншотом (`gallery_v5_test.png`).
+
+1279. Виправлено перетягування віджетів і вікна галереї на Wayland (`extensions/desktop-widgets@r3nhick/widgetGallery.js`):
+   - Замінено `Main.pushModal(ui.backdrop)` на `global.stage.grab(global.stage)` + `createHoldWatch(BUTTON1_MASK)` і перевірку `MOTION || MOTION_NOTIFY` у `_startGalleryDrag()` та `_startWindowDrag()` (як у `editMode.js`), щоб перетягування не зависало і вільно проходило за межі меню поверх будь-яких вікон.
+   - Перевірено `global.stage.grab(global.stage)` та `_placeWidget('clock', 'small', 120, 120)` через `EvalHelper`, синхронізовано, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify` та `mac-audit-sync check` (100% PASS).
+
+1280. Виправлено закриття меню віджетів та кліки в лівій панелі (`extensions/desktop-widgets@r3nhick/widgetGallery.js`):
+   - У `attachWinDrag()` додано перевірку `isInteractiveChild(src)`, щоб перетягування вікна не перехоплювало натискання на кнопку «Готово», поле пошуку та кнопки категорій у лівій панелі.
+   - У `_attachStageCloseHandler()` додано закриття галереї при кліку поза її межами (а також по `Escape` і «Готово») зі Spotlight-анімацією закриття (`scale 1.0 → 0.94`, `opacity 255 → 0`, `160ms EASE_OUT_CUBIC`).
+   - Перевірено через `EvalHelper` (`opened: true`, вибір категорії в сайдбарі `selCat`, закриття по `doneBtn`: `afterDone: false`), синхронізовано, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify` та `mac-audit-sync check` (100% PASS).
+
+1281. Виправлено синтаксичну помилку та `_spaceOut` у `extensions/desktop-widgets@r3nhick/extension.js`, через які розширення віджетів не запускалося після перелогіну:
+   - Видалено зайві коми після методів класу `WidgetController` (`_createIndicator() {};`, `_syncPanelIcon() {};`, `_updatePanelEditModeState() {};`, `_hideContextMenus() {};`).
+   - Видалено виклик видаленого `this._spaceOut(...)` у `_resolveLayout()`.
+   - Синхронізовано до `~/.local/share/gnome-shell/extensions/desktop-widgets@r3nhick/`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify` та `mac-audit-sync check` (100% PASS), оновлено `globalThis.__macWidgetGallery` у поточній сесії.
+
+1282. Підключено параметри розмиття й затемнення віджетів із Mac-стилізації (`styling.json`) та прибрано автозакриття меню віджетів:
+   - `extensions/desktop-widgets@r3nhick/controller/glass.js`: додано читання `widget_blur`, `widget_tint` і `widget_radius` із `~/.config/mac-styling/styling.json` та `Gio.FileMonitor` для миттєвого оновлення параметрів скла всіх віджетів на робочому столі (`_updateAllGlassParams()`).
+   - `extensions/desktop-widgets@r3nhick/widgetGallery.js`: прибрано закриття вікна галереї при кліку поза межами (або по `Escape`) — тепер меню закривається лише кнопкою «Готово».
+   - Синхронізовано, оновлено `extensions.lock.json`, оновлено `globalThis.__macWidgetGallery` у поточній сесії, пройдено `mac-extension-guard verify`, `mac-i18n-verify` та `mac-audit-sync check` (100% PASS).
+
+1283. Переведено віджети робочого столу (`extensions/desktop-widgets@r3nhick/lib/glass.js`) на канонічний macW1Y шейдер `LiquidEffect` (`liquid-glass@thinkingcoding1231.gmail.com`):
+   - У `LiquidGlass` (`DesktopWidgets_LiquidGlassV5`) підключено `LiquidEffect` + `Clutter.Clone(Main.layoutManager._backgroundGroup)` із підтримкою `widget_blur`, `widget_tint` і `widget_radius` із `~/.config/mac-styling/styling.json` (та fallback на вбудований шейдер).
+   - Усунено пунктирну рамку й відсутність розмиття/затемнення на віджетах робочого столу.
+   - Перевірено `LiquidGlass` (`sharedLiquidEffect: true`) через `EvalHelper`, синхронізовано, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1284. Виправлено обрізання кнопки `-`, масштаб 1:1 у галереї, гальмування системи та закриття по кнопці «Готово»:
+   - `extensions/desktop-widgets@r3nhick/extension.js`: вимкнено `clip_to_allocation` на `this._layer` та `view.actor` у `_syncGalleryRemoveButtons()`, щоб кругла кнопка `-` у куті віджета не обрізалася зверху та зліва.
+   - `extensions/desktop-widgets@r3nhick/widgetGallery.js`:
+     - Замінено нескінченний `BEFORE_REDRAW` цикл на легкий `85ms` (~12 Hz) таймер фонового оновлення скла, що усунуло гальмування системи при відкритому меню віджетів.
+     - Задано єдиний фіксований масштаб (`0.72`) для всіх карток у галереї (малі, середні, великі мають однакові пропорції 1:1) та фон картки на `previewSlot`.
+     - Додано прямий `button-press-event` (`Clutter.EVENT_STOP`) + `clicked` на `doneBtn`, щоб кнопка «Готово» гарантовано закривала меню.
+   - Синхронізовано, оновлено `extensions.lock.json`, оновлено `globalThis.__macWidgetGallery`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1285. Допрацьовано верстку, навігацію, перетягування живих віджетів, продуктивність і анімації меню віджетів (`extensions/desktop-widgets@r3nhick/`):
+   - `widgetGallery.js`:
+     - Замінено фіксовану сітку по 3 елементи на ширино-орієнтований bin-packing (`_packCardsIntoRows()`): якщо віджет не вміщується у рядок — переноситься, а менші віджети підставляються у вільне місце попередніх рядків.
+     - Додано прямий `button-press-event` (`Clutter.EVENT_STOP`) на кнопки категорій у лівій панелі для миттєвого перемикання режимів.
+     - Повністю прибрано фоновий таймер `markBackdropDirty()`, що викликав гальмування системи (скло тепер оновлюється лише при відкритті й переміщенні вікна).
+     - Оновлено анімації: відкриття — поява + віддалення (`scale 1.08 → 1.0`, `opacity 0 → 255`, `220ms`, запуск на `GLib.idle_add` після побудови сітки), закриття — зникнення + приближення (`scale 1.0 → 1.08`, `opacity 255 → 0`, `180ms`).
+   - `extension.js`:
+     - Додано `_attachDesktopWidgetDrag(view)` для вільного переміщення вже розміщених віджетів на робочому столі утримуванням ЛКМ у режимі редагування (`galleryEditMode`).
+     - Оновлено `removeWidgetAnimated()` на зникнення + віддалення (`scale 1.0 → 0.85`, `opacity 255 → 0`, `180ms`).
+   - Синхронізовано, оновлено `extensions.lock.json`, перевірено через `EvalHelper`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1286. Виправлено натискання кнопки `-` для видалення віджетів на робочому столі (`extensions/desktop-widgets@r3nhick/extension.js`):
+   - У `_syncGalleryRemoveButtons()` переміщено кнопку `removeButton` всередину меж `view.actor` (`x: 4, y: 4`) для коректного Clutter hit-testing (`pick`) та додано прямий `button-press-event` (`Clutter.EVENT_STOP`) на виклик `removeWidgetAnimated()`.
+   - Синхронізовано, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1287. Виправлено клік по кнопці `-` і повернено її на кут віджета (`extensions/desktop-widgets@r3nhick/extension.js`):
+   - Додано stage-рівневий перехоплювач `_syncGalleryEditModeCapture()` (`global.stage.connect('captured-event', ...)`), який при `_galleryEditMode` перевіряє попадання ЛКМ у `removeButton` (`-`) або у віджет для перетягування (`_beginDesktopWidgetDrag()`) незалежно від `DING` / `window_group` та `clip_to_allocation`.
+   - Повернуто позицію `removeButton` на верхній лівий кут віджета (`x: -6, y: -6`) та додано очищення `_galleryEditCaptureId` у `destroy()`.
+   - Синхронізовано, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1288. Додано подієве оновлення живого фону меню віджетів без гальмувань (`extensions/desktop-widgets@r3nhick/widgetGallery.js`):
+   - У `_startGlassTick()` підключено слухачі `global.display` (`restacked`, `window-created`, `grab-op-end`), `global.window_group` (`child-added`, `child-removed`) і `Main.layoutManager._backgroundGroup` (`child-added`) з debounce `32ms`, а також легкий `250ms` фоновий sync (`wcm.sync()` + `markBackdropDirty()`), та підключено виклик `_startGlassTick()` у `open()`.
+   - Синхронізовано, оновлено `extensions.lock.json`, оновлено `globalThis.__macWidgetGallery` та `ctrl._gallery` у поточній сесії, пройдено `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+1289. Впроваджено системні та композитні оптимізації швидкодії перед релізом нової версії:
+   - `systemd/*.service` (`mac-app-manager`, `mac-theme-sync`, `mac-monitor-persist`, `mac-screenshot-daemon`): додано `Nice=10`, `IOSchedulingClass=idle`, `Slice=background.slice` (синхронізовано в `~/.config/systemd/user/` + `daemon-reload`), щоб фонові демони не забирали ресурси у відкритих програм.
+   - `extensions/liquid-glass@thinkingcoding1231.gmail.com/extension.js`: прибрано постійний 50ms діагностичний семплер `_ringSamplerId` у простої (тепер запускається лише при `Ctrl+Alt+L`), вимкнено в поточній сесії через `EvalHelper`.
+   - `bin/mac-lowspec-optimizer`: додано команду `tune-memory` (ZRAM `zstd` + `sysctl` для плавної багатозадачності без вимкнення візуальних ефектів).
+   - Пройдено `py_compile`, `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).

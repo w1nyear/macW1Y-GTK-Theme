@@ -52,35 +52,9 @@ const GRADIENT_BLUR_FADE_SHADER = `
             return;
         }
 
-        // Dynamic progressive single-pass blur:
-        // As content reaches the boundary (t: 0 -> 1), blur radius expands smoothly from 0 to 5.0px.
-        // Bilinear texture filtering merges the tightly spaced 16 Vogel taps into a continuous optical blur
-        // without discrete echo rings or ghost images.
-        vec2 px_step = vec2(1.0 / max(1.0, width), 1.0 / max(1.0, height));
-        vec2 blur_r = px_step * (t * 5.0);
-
-        vec4 blurred = vec4(0.0);
-        blurred += texture2D(tex, clamp(uv + V_00 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_01 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_02 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_03 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_04 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_05 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_06 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_07 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_08 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_09 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_10 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_11 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_12 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_13 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_14 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred += texture2D(tex, clamp(uv + V_15 * blur_r, vec2(0.0), vec2(1.0)));
-        blurred *= 0.0625; // 1.0 / 16.0
-
-        // Smooth opacity dissolve at the very edge (dissolves cleanly into the background)
-        float alpha_fade = 1.0 - smoothstep(0.40, 1.0, t);
-        cogl_color_out = blurred * clamp(alpha_fade, 0.0, 1.0);
+        // Smooth pure alpha transparency dissolve without darkening
+        float alpha_fade = 1.0 - smoothstep(0.0, 1.0, t);
+        cogl_color_out = sharp * clamp(alpha_fade, 0.0, 1.0);
     }
 `;
 

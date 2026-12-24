@@ -65,7 +65,9 @@ def main(address):
               "SpatialAvailable": spatial.available(), "SpatialMode": 0})
         incoming = b""
         engine = spatial.SpatialEngine()
-        mode, origin, tracking_deadline, sequence = 0, None, None, 64
+        mode, origin, basis, tracking_deadline, sequence = 0, None, None, None, 64
+        recenter_anchor, recenter_hold_start, recenter_anim = None, None, None
+        latest_sample = None
 
         def sensor(service, interval):
             nonlocal sequence
@@ -74,50 +76,83 @@ def main(address):
 
         try:
           while True:
-            ready, _, _ = select.select([transport, sys.stdin], [], [], 0.25)
+            timeout = 0.016 if recenter_anim is not None else 0.25
+            ready, _, _ = select.select([transport, sys.stdin], [], [], timeout)
+            now = time.monotonic()
+            if recenter_anim is not None and mode == 2 and latest_sample is not None:
+                start_t, dur, start_q, target_q, target_g = recenter_anim
+                t = (now - start_t) / dur
+                if t >= 1.0:
+                    origin = target_q
+                    basis = spatial.pose_basis(origin, target_g)
+                    recenter_anim = None
+                    recenter_anchor = None
+                    recenter_hold_start = None
+                else:
+                    smooth_t = t * t * (3.0 - 2.0 * t)
+                    origin = spatial.qslerp(start_q, target_q, smooth_t)
+                yaw, pitch = spatial.relative_pose(latest_sample[0], origin, basis)
+                engine.update_pose(yaw, pitch, force=True)
             if tracking_deadline and time.monotonic() > tracking_deadline:
                 tracking_deadline = None
                 mode = 0
                 sensor(0x10, 0)
                 emit({"SpatialMode": 0, "HeadTrackingAvailable": False})
             if transport in ready:
-                # Bluetooth can queue several SensorDataWX frames while the
-                # renderer is handling one. Drop stale poses and render only
-                # the newest frame; otherwise pw-cli receives old orientations
-                # and head tracking visibly lags behind by hundreds of ms.
-                packet = transport.recv(4096)
+                packets = []
+                first = transport.recv(4096)
+                if not first:
+                    break
+                packets.append(first)
                 while True:
                     try:
                         newer = transport.recv(4096)
                     except BlockingIOError:
                         break
                     if not newer:
-                        packet = b""
+                        packets = []
                         break
-                    packet = newer
-                if not packet:
+                    packets.append(newer)
+                if not packets:
                     break
-                if packet.startswith(bytes.fromhex("01000400")):
-                    transport.sendall(FEATURES)
-                elif packet.startswith(bytes.fromhex("040004002b00")):
-                    transport.sendall(NOTIFICATIONS)
-                if mode == 2:
-                    # A single Bluetooth frame may contain a history of
-                    # quaternions. Render only the newest pose; sending the
-                    # whole history to PipeWire makes a fast turn visibly
-                    # catch up instead of following the head immediately.
-                    quaternions = spatial.motion_quaternions(packet)
-                    if quaternions:
-                        quaternion = quaternions[-1]
-                        if origin is None:
-                            origin = quaternion
-                            tracking_deadline = None
-                            emit({"HeadTrackingAvailable": True})
-                        yaw, pitch = spatial.relative_pose(quaternion, origin)
-                        engine.update_pose(yaw, pitch)
-                state = parse_state(packet)
-                if state:
-                    emit(state)
+                latest_sample = None
+                for packet in packets:
+                    if packet.startswith(bytes.fromhex("01000400")):
+                        transport.sendall(FEATURES)
+                    elif packet.startswith(bytes.fromhex("040004002b00")):
+                        transport.sendall(NOTIFICATIONS)
+                    if mode == 2:
+                        samples = spatial.motion_samples(packet)
+                        if samples:
+                            latest_sample = samples[-1]
+                    state = parse_state(packet)
+                    if state:
+                        emit(state)
+                if mode == 2 and latest_sample is not None:
+                    latest_quat, latest_gravity = latest_sample
+                    if origin is None:
+                        origin = latest_quat
+                        basis = spatial.pose_basis(origin, latest_gravity)
+                        tracking_deadline = None
+                        recenter_anchor = None
+                        recenter_hold_start = None
+                        recenter_anim = None
+                        emit({"HeadTrackingAvailable": True})
+                    yaw, pitch = spatial.relative_pose(latest_quat, origin, basis)
+                    engine.update_pose(yaw, pitch)
+                    now = time.monotonic()
+                    if recenter_anim is None:
+                        if abs(yaw) > 8.0 or abs(pitch) > 8.0:
+                            if (recenter_anchor is None or
+                                    abs(yaw - recenter_anchor[0]) > 5.0 or
+                                    abs(pitch - recenter_anchor[1]) > 5.0):
+                                recenter_anchor = (yaw, pitch)
+                                recenter_hold_start = now
+                            elif recenter_hold_start is not None and (now - recenter_hold_start) >= 5.0:
+                                recenter_anim = (now, 0.9, origin, latest_quat, latest_gravity)
+                        else:
+                            recenter_anchor = None
+                            recenter_hold_start = None
             if sys.stdin in ready:
                 chunk = os.read(sys.stdin.fileno(), 4096)
                 if not chunk:
@@ -137,7 +172,9 @@ def main(address):
                         elif method == "SetSpatialMode" and type(value) is int and value in (0, 1, 2):
                             if mode == 2:
                                 sensor(0x10, 0)
-                            origin, tracking_deadline = None, None
+                            origin, basis, tracking_deadline = None, None, None
+                            recenter_anchor, recenter_hold_start, recenter_anim = None, None, None
+                            latest_sample = None
                             try:
                                 if value:
                                     engine.start(address)

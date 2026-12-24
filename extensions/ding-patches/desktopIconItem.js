@@ -727,7 +727,7 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
         });
         this.connectSignal(widget, 'drag-failed', (w, context, result) => {
             this._desktopManager.onDragEnd();
-            return false;
+            return true;
         });
     }
 

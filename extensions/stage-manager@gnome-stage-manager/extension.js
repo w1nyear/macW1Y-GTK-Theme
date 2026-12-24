@@ -32,8 +32,8 @@ const CARD_MARGIN = 8;
 const SCROLL_STEP = 55;
 const PERSP_HEADROOM = 0.18;
 
-const THUMB_ASPECT_MIN = 0.85;
-const THUMB_ASPECT_MAX = 1.55;
+const THUMB_ASPECT_MIN = 0.45;
+const THUMB_ASPECT_MAX = 2.4;
 const CARD_REST_OPACITY = 190;
 const CARD_HOVER_OPACITY = 255;
 
@@ -67,6 +67,10 @@ function _isNormal(win) {
     if (win.get_window_type() !== Meta.WindowType.NORMAL) return false;
     if (win.skip_taskbar || win.is_attached_dialog()) return false;
     if (win.is_always_on_all_workspaces()) return false;
+    if (typeof win.is_fullscreen === 'function' && win.is_fullscreen()) return false;
+    const appId = win.get_gtk_application_id?.() || '';
+    const wmClass = win.get_wm_class?.() || '';
+    if (appId === 'com.rastersoft.ding' || wmClass === 'com.rastersoft.ding') return false;
     return true;
 }
 
@@ -150,7 +154,13 @@ class MaximizeToWorkspace {
         this._origin.clear();
     }
 
-    _sig(o, s, cb) {
+    _sig(o, s, cb, after = false) {
+        if (after && typeof o.connect_after === 'function') {
+            const id = o.connect_after(s, cb);
+            if (!this._afterSigIds) this._afterSigIds = [];
+            this._afterSigIds.push([o, id]);
+            return;
+        }
         o.connectObject(s, cb, this);
         this._sigSources.add(o);
     }
@@ -396,7 +406,12 @@ class StageSidebar {
                 if (win.is_fullscreen && win.is_fullscreen()) return false;
                 const r = win.get_frame_rect();
                 if (!r || r.width <= 0 || r.height <= 0) continue;
-                if (r.x < px2 && r.x + r.width > px1 && r.y < py2 && r.y + r.height > py1) {
+                const actor = win.get_compositor_private?.();
+                const tx = actor ? Math.round(actor.translation_x || 0) : 0;
+                const ty = actor ? Math.round(actor.translation_y || 0) : 0;
+                const wx = r.x + tx;
+                const wy = r.y + ty;
+                if (wx < px2 && wx + r.width > px1 && wy < py2 && wy + r.height > py1) {
                     return false;
                 }
             }
@@ -490,6 +505,53 @@ class StageSidebar {
     enable() {
         globalThis._stageManager = this;
         globalThis._stageManagerEnabled = true;
+        this._preStageState = new Map();
+        try {
+            const wsm = global.workspace_manager;
+            const n = wsm.get_n_workspaces();
+            for (let i = 0; i < n; i++) {
+                for (const w of wsm.get_workspace_by_index(i).list_windows()) {
+                    if (_isNormal(w)) {
+                        this._preStageState.set(w, {
+                            rect: w.get_frame_rect(),
+                            minimized: !!w.minimized,
+                        });
+                    }
+                }
+            }
+        } catch (_) {}
+
+        this._dndHoverCard = null;
+        this._dndHoverTimerId = 0;
+        globalThis._macStageManagerCheckOverlap = () => this._checkOverlap();
+        globalThis._macStageManagerHoverAt = (x, y) => {
+            if (!this._cards || this._cards.length === 0) return;
+            let hit = null;
+            for (const c of this._cards) {
+                if (!c.visible) continue;
+                const [cx, cy] = c.get_transformed_position();
+                const [cw, ch] = c.get_transformed_size();
+                if (x >= cx && x <= cx + cw && y >= cy && y <= cy + ch) {
+                    hit = c;
+                    break;
+                }
+            }
+            if (hit === this._dndHoverCard) return;
+            if (this._dndHoverTimerId) {
+                try { GLib.source_remove(this._dndHoverTimerId); } catch (_) {}
+                this._dndHoverTimerId = 0;
+            }
+            this._dndHoverCard = hit;
+            if (hit && hit._group) {
+                this._dndHoverTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 350, () => {
+                    this._dndHoverTimerId = 0;
+                    if (this._dndHoverCard === hit && hit._group)
+                        this._activateApp(hit._group, hit);
+                    return GLib.SOURCE_REMOVE;
+                });
+            }
+        };
+
         this._recomputeScale();
         this._recomputeThemeClass();
         this._loadAppMergeMap();
@@ -511,6 +573,32 @@ class StageSidebar {
     disable() {
         globalThis._stageManager = null;
         globalThis._stageManagerEnabled = false;
+        delete globalThis._macStageManagerCheckOverlap;
+        delete globalThis._macStageManagerHoverAt;
+        if (this._dndHoverTimerId) {
+            try { GLib.source_remove(this._dndHoverTimerId); } catch (_) {}
+            this._dndHoverTimerId = 0;
+        }
+        this._dndHoverCard = null;
+
+        if (this._preStageState) {
+            for (const [w, st] of this._preStageState) {
+                try {
+                    if (!w || w.is_finalized?.()) continue;
+                    if (!st.minimized && w.minimized)
+                        w.unminimize();
+                    if (st.rect && !w.is_fullscreen?.()) {
+                        const cur = w.get_frame_rect();
+                        if (cur && (cur.x !== st.rect.x || cur.y !== st.rect.y ||
+                            cur.width !== st.rect.width || cur.height !== st.rect.height)) {
+                            w.move_resize_frame(true, st.rect.x, st.rect.y, st.rect.width, st.rect.height);
+                        }
+                    }
+                } catch (_) {}
+            }
+            this._preStageState.clear();
+            this._preStageState = null;
+        }
 
         this._killRefreshTimer();
         this._killHideTimer();
@@ -730,18 +818,31 @@ class StageSidebar {
 
 
     _wantStruts() {
-        return this._settings.get_boolean('sidebar-reserve-space') &&
-               !this._settings.get_boolean('sidebar-auto-hide') &&
-               this._visible && !this._fullscreen() &&
-               !Main.overview.visible && !Main.overview.visibleTarget;
+        // Never set affectsStruts: true on the Stage Manager strip — Mutter struts
+        // shrink the global workArea, shifting the Dock, Apple Menu, and panel
+        // BoxPointers 220px to the right.
+        return false;
     }
-
-
 
     _applyChrome() {
         if (!this._panel) return;
         const wanted = this._wantStruts();
         if (this._chromeAdded && this._chromeStruts === wanted) return;
+
+        // Never removeChrome/addChrome mid-grab or mid-transition: mutating uiGroup/struts
+        // while dragging a window or easing St.ScrollView corrupts Mutter/St.Adjustment.
+        const inGrab = global.display?.get_grab_op && global.display.get_grab_op() !== Meta.GrabOp.NONE;
+        if (this._chromeAdded && (inGrab || this._panel.has_transitions?.())) {
+            if (!this._chromeDeferId) {
+                this._chromeDeferId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 120, () => {
+                    this._chromeDeferId = 0;
+                    if (this._panel) this._applyChrome();
+                    return GLib.SOURCE_REMOVE;
+                });
+                this._timers.push(this._chromeDeferId);
+            }
+            return;
+        }
 
         if (this._chromeAdded)
             Main.layoutManager.removeChrome(this._panel);
@@ -865,11 +966,35 @@ class StageSidebar {
         box.set_transform(null);
         if (!this._VERTICAL || factor <= 0) {
             box.rotation_angle_y = 0;
+            box.scale_x = 1.0;
+            box.scale_z = 1.0;
             return;
         }
+        const angleDeg = (this._PERSP_ANGLE > 0 ? this._PERSP_ANGLE : 24) * factor;
+        const angleRad = (angleDeg * Math.PI) / 180;
         const pivotX = (this._POS === 'right') ? 1.0 : 0.0;
         box.set_pivot_point(pivotX, 0.5);
-        box.rotation_angle_y = this._ROT_SIGN * 26 * factor;
+        box.rotation_angle_y = this._ROT_SIGN * angleDeg;
+
+        // Compensate Clutter stage-center vanishing-point parallax so Y-rotated cards
+        // preserve their natural window shape without horizontal stretching.
+        let compX = 1.0;
+        try {
+            const persp = global.stage.get_perspective();
+            const stageW = global.stage.width || 1920;
+            const stageH = global.stage.height || 1080;
+            const fovyRad = ((persp?.fovy || 60) * Math.PI) / 180;
+            const distD = stageH / (2 * Math.tan(fovyRad / 2));
+            const cardOffsetX = Math.max(0, (stageW / 2) - (card._marginPx || 16));
+            const cosA = Math.cos(angleRad);
+            const sinA = Math.abs(Math.sin(angleRad));
+            if (distD > 0 && cosA > 0.1) {
+                compX = Math.max(0.55, Math.min(1.0, cosA / (cosA + (cardOffsetX / distD) * sinA)));
+            }
+        } catch (_) {}
+        box.scale_x = compX;
+        box.scale_y = 1.0;
+        box.scale_z = 1.0;
     }
 
 
@@ -986,7 +1111,7 @@ class StageSidebar {
             const win = actor?.meta_window;
             if (win) this._onWindowMinimize(win);
             this._checkOverlap();
-        });
+        }, true);
         this._sig(global.window_manager, 'unminimize', (_wm, actor) => {
             const win = actor?.meta_window;
             if (win) this._onWindowUnminimize(win);
@@ -1425,6 +1550,28 @@ class StageSidebar {
         this._saveAppMergeMap();
     }
 
+    _detachAppFromMerge(appId) {
+        if (!appId || !this._appMergeMap) return;
+        let changed = this._appMergeMap.delete(appId);
+        const dependents = [];
+        for (const [srcId, targetKey] of this._appMergeMap) {
+            if (targetKey === appId) dependents.push(srcId);
+        }
+        if (dependents.length > 0) {
+            changed = true;
+            if (dependents.length === 1) {
+                this._appMergeMap.delete(dependents[0]);
+            } else {
+                const newRoot = dependents[0];
+                this._appMergeMap.delete(newRoot);
+                for (let i = 1; i < dependents.length; i++)
+                    this._appMergeMap.set(dependents[i], newRoot);
+            }
+        }
+        if (changed)
+            this._saveAppMergeMap();
+    }
+
     _workspaceOf(win) {
         return win.get_workspace();
     }
@@ -1476,6 +1623,19 @@ class StageSidebar {
                 this._groups.push({ id: this._nextGid++, ws: group.ws, windows: new Set([win]) });
                 this._cleanupEmptyGroups();
             }
+        } else if (this._settings.get_string('sidebar-mode') === 'apps') {
+            const tracker = Shell.WindowTracker.get_default();
+            const app = tracker ? tracker.get_window_app(win) : null;
+            const appId = app ? app.get_id() : null;
+            const ws = this._workspaceOf(win);
+            if (appId && ws) {
+                const stillVisibleSameApp = ws.list_windows().some(w =>
+                    w !== win && _isNormal(w) && !w.minimized &&
+                    tracker.get_window_app(w)?.get_id() === appId
+                );
+                if (!stillVisibleSameApp)
+                    this._detachAppFromMerge(appId);
+            }
         }
 
         const rect = win.get_frame_rect();
@@ -1487,30 +1647,57 @@ class StageSidebar {
             const mon = _getMon();
             const topH = Main.panel ? Main.panel.height : 0;
             const sf = this._scaleFactor || 1;
-            const stdCardW = Math.round(105 * sf);
-            const stdCardH = Math.round(72 * sf);
+            const aspect = this._windowAspect(win);
+            const [fitW, fitH] = this._thumbSize(1, aspect);
             const spacing = Math.round(10 * sf);
-            const cardX = this._POS === 'right' ? (mon.x + mon.width - stdCardW - 4 * sf) : (mon.x + 4 * sf);
+            const vertical = this._VERTICAL;
+            const slotStep = vertical ? (fitH + spacing) : (fitW + spacing);
+
+            const cardCount = this._cards ? this._cards.length : 0;
+            const growsStrip = cardCount > 0 && cardCount < MAX_GROUPS;
+            const shiftSlot = growsStrip ? Math.round(slotStep / 2) : 0;
+
+            let cardX = this._POS === 'right' ? (mon.x + mon.width - fitW - 4 * sf) : (mon.x + 4 * sf);
+            let slot0Y = mon.y + topH + Math.max(Math.round(24 * sf), Math.round((mon.height - topH - fitH) / 2));
+            if (cardCount > 0) {
+                try {
+                    const c0 = this._cards[0];
+                    const frontLayer = c0._frontLayer;
+                    const [c0x, c0y] = frontLayer ? frontLayer.get_transformed_position() : c0.get_transformed_position();
+                    if (Number.isFinite(c0x) && Number.isFinite(c0y)) {
+                        cardX = c0x;
+                        slot0Y = c0y - shiftSlot;
+                    }
+                } catch (_) {}
+            }
 
             const winW = (bufRect && bufRect.width > 0) ? bufRect.width : rect.width;
             const winH = (bufRect && bufRect.height > 0) ? bufRect.height : rect.height;
             const winX = (bufRect && bufRect.width > 0) ? bufRect.x : rect.x;
             const winY = (bufRect && bufRect.height > 0) ? bufRect.y : rect.y;
 
-            // In Stage Manager, any minimized window always lands in Slot 0 (the top slot)
-            const nCards = Math.max(1, (this._cards ? this._cards.length : 0) + 1);
-            const totalH = nCards * stdCardH + (nCards - 1) * spacing;
-            const availH = mon.height - topH;
-            const slot0Y = mon.y + topH + Math.max(10 * sf, Math.round((availH - totalH) / 2));
+            const destScale = Math.min(fitW / winW, fitH / winH);
+            const destX = cardX;
+            const destY = slot0Y;
 
-            const destScale = Math.min(stdCardW / winW, stdCardH / winH);
-            const fitW = winW * destScale;
-            const fitH = winH * destScale;
-            const destX = cardX + Math.round((stdCardW - fitW) / 2);
-            const destY = slot0Y + Math.round((stdCardH - fitH) / 2);
-
-            actor.remove_all_transitions();
-            actor.opacity = 0;
+            // Cancel GNOME Shell's built-in minimize transition immediately so it never flashes or replays
+            const suppressBuiltinMinimize = () => {
+                try {
+                    actor.remove_all_transitions();
+                    actor.opacity = 0;
+                    actor.hide();
+                    if (Main.wm?._minimizing?.has?.(actor)) {
+                        Main.wm._minimizing.delete(actor);
+                        Main.wm._shellwm?.completed_minimize?.(actor);
+                    }
+                } catch (_) {}
+            };
+            suppressBuiltinMinimize();
+            GLib.idle_add(GLib.PRIORITY_HIGH, () => {
+                if (win.minimized && !win.is_finalized?.())
+                    suppressBuiltinMinimize();
+                return GLib.SOURCE_REMOVE;
+            });
 
             let content = this._snapshots.get(win)?.content;
             const clone = content
@@ -1526,16 +1713,44 @@ class StageSidebar {
             Main.uiGroup.add_child(clone);
             this._activeClones?.add(clone);
 
+            // Smoothly fade in the app icon badge at the exact _makeStackedThumb corner
+            let appBadge = null;
+            try {
+                const app = Shell.WindowTracker.get_default()?.get_window_app(win);
+                if (app && this._settings.get_boolean('show-app-icons')) {
+                    const badgeSize = Math.round(36 * sf);
+                    const pad = Math.round(4 * sf);
+                    const gicon = app.get_icon?.();
+                    const iconActor = gicon
+                        ? new St.Icon({ gicon, icon_size: badgeSize, style_class: 'stage-app-icon-badge' })
+                        : app.create_icon_texture(badgeSize);
+                    if (iconActor) {
+                        iconActor.set_content_scaling_filters?.(Clutter.ScalingFilter.TRILINEAR, Clutter.ScalingFilter.LINEAR);
+                        appBadge = new St.Bin({
+                            style_class: 'stage-app-icon-badge',
+                            child: iconActor,
+                            opacity: 0,
+                        });
+                        appBadge.set_size(badgeSize, badgeSize);
+                        appBadge.set_position(
+                            Math.round(destX + pad),
+                            Math.round(destY + fitH - badgeSize + 6 * sf)
+                        );
+                        Main.uiGroup.add_child(appBadge);
+                        this._activeClones?.add(appBadge);
+                        appBadge.ease({
+                            opacity: 255,
+                            duration: 280,
+                            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                        });
+                    }
+                }
+            } catch (_) {}
+
             this._isSwitching = true;
 
-            // Existing cards smoothly slide DOWN by half-slot to their new centered positions in (N+1) layout.
-            // Expand _box allocation to (N+1) layout immediately so that cards sliding down
-            // are never clipped by _box's boundary during the transition.
-            const vertical = this._VERTICAL;
-            const slotStep = vertical ? (stdCardH + spacing) : (stdCardW + spacing);
-            const shiftSlot = Math.round(slotStep / 2);
-
-            if (this._cards && this._cards.length > 0) {
+            if (growsStrip && this._cards && this._cards.length > 0) {
+                // Existing cards smoothly slide DOWN from their current position (0 -> shiftSlot)
                 if (this._box) {
                     if (vertical) {
                         const origBoxH = this._box.height;
@@ -1549,17 +1764,17 @@ class StageSidebar {
                 }
                 for (const c of this._cards) {
                     if (vertical) {
-                        c.translation_y = shiftSlot;
+                        c.translation_y = 0;
                         c.ease({
                             translation_x: 0,
-                            translation_y: slotStep,
+                            translation_y: shiftSlot,
                             duration: 280,
                             mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
                         });
                     } else {
-                        c.translation_x = shiftSlot;
+                        c.translation_x = 0;
                         c.ease({
-                            translation_x: slotStep,
+                            translation_x: shiftSlot,
                             translation_y: 0,
                             duration: 280,
                             mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
@@ -1581,7 +1796,14 @@ class StageSidebar {
                 onComplete: () => {
                     clone.destroy();
                     this._activeClones?.delete(clone);
-                    actor.opacity = 255;
+                    if (appBadge) {
+                        appBadge.destroy();
+                        this._activeClones?.delete(appBadge);
+                    }
+                    if (!win.minimized) {
+                        actor.show();
+                        actor.opacity = 255;
+                    }
                     this._isSwitching = false;
                     this._signature = null;
                     if (this._box) {
@@ -2384,6 +2606,62 @@ class StageSidebar {
     }
 
 
+    _shiftGroupIntoStage(windows, apps = []) {
+        const ws = this._activeWs();
+        let focused = global.display.focus_window;
+        if (!focused || !_isNormal(focused) || focused.minimized) {
+            focused = ws?.list_windows().find(w => _isNormal(w) && !w.minimized) ?? null;
+        }
+        const mode = this._settings.get_string('sidebar-mode');
+        if (mode === 'apps' && focused && apps.length > 0) {
+            const tracker = Shell.WindowTracker.get_default();
+            const focusedApp = tracker.get_window_app(focused);
+            if (focusedApp) {
+                const targetKey = this._appMergeMap.get(focusedApp.get_id()) ?? focusedApp.get_id();
+                for (const app of apps)
+                    this._applyMerge(app.get_id(), targetKey);
+                this._saveAppMergeMap();
+            }
+        } else if (mode === 'groups' && ws) {
+            const targetGroup = (focused ? this._findGroupForWindow(focused) : null) ?? this._ensureActiveGroup(ws);
+            for (const w of windows) {
+                const srcGroup = this._findGroupForWindow(w);
+                if (srcGroup && srcGroup !== targetGroup)
+                    srcGroup.windows.delete(w);
+                targetGroup.windows.add(w);
+            }
+            this._cleanupEmptyGroups();
+        }
+        for (const w of windows) {
+            try {
+                w._stageSwitching = true;
+                if (w.minimized) {
+                    this._expectUnminimize.add(w);
+                    w.unminimize();
+                }
+                w.raise?.();
+                GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                    try { w._stageSwitching = false; } catch (_) {}
+                    return GLib.SOURCE_REMOVE;
+                });
+            } catch (_) {}
+        }
+        if (focused && typeof focused.raise === 'function') {
+            try { focused.raise(); } catch (_) {}
+        }
+        this._scheduleRefresh();
+    }
+
+    _isShiftPressed(card, event) {
+        const evtMask = event?.get_state?.() ?? 0;
+        const ptrMask = global.get_pointer?.()[2] ?? 0;
+        return Boolean(
+            card?._shiftPressed ||
+            (evtMask & Clutter.ModifierType.SHIFT_MASK) ||
+            (ptrMask & Clutter.ModifierType.SHIFT_MASK)
+        );
+    }
+
     _makeWindowCard(win) {
         const windows = [win];
         const card = this._wrapCard();
@@ -2399,8 +2677,18 @@ class StageSidebar {
         this._applyPerspective(card, 1.0);
         const idx = this._cards.length;
         this._wireCardEvents(card, thumb, windows, idx);
-        this._cardSig(card, 'button-release-event', () => {
+        this._cardSig(card, 'button-press-event', (_a, event) => {
+            card._shiftPressed = Boolean(event && (event.get_state() & Clutter.ModifierType.SHIFT_MASK));
+            return Clutter.EVENT_PROPAGATE;
+        });
+        this._cardSig(card, 'button-release-event', (_a, event) => {
             this._destroyPreview();
+            const shift = this._isShiftPressed(card, event);
+            card._shiftPressed = false;
+            if (shift) {
+                this._shiftGroupIntoStage(windows, app ? [app] : []);
+                return Clutter.EVENT_STOP;
+            }
             this._activateWindow(win, card);
             return Clutter.EVENT_STOP;
         });
@@ -2457,10 +2745,11 @@ class StageSidebar {
             const card = this._cards[i];
 
             card.remove_all_transitions();
-            card.set_opacity(255);
+            card.set_opacity(CARD_REST_OPACITY);
             card.translation_y = 0;
             card.translation_x = 0;
             card.set_scale(base, base);
+            card.scale_z = base;
             card.rotation_angle_y = 0;
             card.rotation_angle_x = 0;
             this._applyPerspective(card, 1.0);
@@ -2474,6 +2763,8 @@ class StageSidebar {
     _wrapCard() {
         const card = new St.BoxLayout({
             reactive: true,
+            opacity: CARD_REST_OPACITY,
+            scale_z: this._BASE_SCALE,
             x_align: this._POS === 'right' ? Clutter.ActorAlign.END : Clutter.ActorAlign.START,
             style_class: this._cls('stage-card'),
         });
@@ -2497,6 +2788,7 @@ class StageSidebar {
         const card = this._wrapCard();
         card._group = group;
         card._windows = windows;
+        card._group = group;
         const tracker = Shell.WindowTracker.get_default();
         const seenApps = new Set();
         const apps = [];
@@ -2518,8 +2810,19 @@ class StageSidebar {
         const idx = this._cards.length;
         this._wireCardEvents(card, thumb, windows, idx);
 
-        this._cardSig(card, 'button-release-event', () => {
+        this._cardSig(card, 'button-press-event', (_a, event) => {
+            card._shiftPressed = Boolean(event && (event.get_state() & Clutter.ModifierType.SHIFT_MASK));
+            return Clutter.EVENT_PROPAGATE;
+        });
+
+        this._cardSig(card, 'button-release-event', (_a, event) => {
             this._destroyPreview();
+            const shift = this._isShiftPressed(card, event);
+            card._shiftPressed = false;
+            if (shift) {
+                this._shiftGroupIntoStage(windows, apps);
+                return Clutter.EVENT_STOP;
+            }
             this._swapToGroup(group, card);
             return Clutter.EVENT_STOP;
         });
@@ -2530,6 +2833,7 @@ class StageSidebar {
     _makeAppCard(group) {
         const { windows } = group;
         const card = this._wrapCard();
+        card.opacity = CARD_REST_OPACITY;
 
         card._group = group;
         card._windows = windows;
@@ -2544,15 +2848,24 @@ class StageSidebar {
         this._wireCardEvents(card, thumb, windows, idx);
 
         this._cardSig(card, 'button-press-event', (_a, event) => {
+            card._shiftPressed = Boolean(event && (event.get_state() & Clutter.ModifierType.SHIFT_MASK));
             if (event.get_button() === 3 && group.apps.length > 1) {
                 this._unmergeGroup(group);
                 return Clutter.EVENT_STOP;
             }
-            if (event.get_button() === 1) this._startAppDragCandidate(group, card);
+            if (event.get_button() === 1 && !card._shiftPressed)
+                this._startAppDragCandidate(group, card);
             return Clutter.EVENT_PROPAGATE;
         });
-        this._cardSig(card, 'button-release-event', () => {
+        this._cardSig(card, 'button-release-event', (_a, event) => {
             this._destroyPreview();
+            const shift = this._isShiftPressed(card, event);
+            card._shiftPressed = false;
+            if (shift) {
+                this._cancelAppDrag();
+                this._shiftGroupIntoStage(group.windows, group.apps);
+                return Clutter.EVENT_STOP;
+            }
             if (this._endAppDragCandidate()) return Clutter.EVENT_STOP;
             this._activateApp(group, card);
             return Clutter.EVENT_STOP;
@@ -2592,7 +2905,7 @@ class StageSidebar {
                 width: w,
                 height: h,
             });
-            inner.set_content_gravity?.(Clutter.ContentGravity.RESIZE_FILL);
+            inner.set_content_gravity?.(Clutter.ContentGravity.RESIZE_ASPECT);
             inner.set_content_scaling_filters?.(Clutter.ScalingFilter.TRILINEAR, Clutter.ScalingFilter.LINEAR);
             inner.set_size(w, h);
             return inner;
@@ -2652,11 +2965,11 @@ class StageSidebar {
 
 
     _windowAspect(win) {
-        const geom = this._windowGeometry(win) ?? this._snapshots.get(win);
-        if (geom) return this._clampAspect(geom.aw / geom.ah);
-        const r = win.get_frame_rect();
+        const r = win.get_frame_rect?.();
         if (r && r.width > 0 && r.height > 0)
             return this._clampAspect(r.width / r.height);
+        const geom = this._windowGeometry(win) ?? this._snapshots.get(win);
+        if (geom) return this._clampAspect(geom.aw / geom.ah);
         return null;
     }
 
@@ -2754,9 +3067,11 @@ class StageSidebar {
 
             const content = this._makeWindowClone(win, tw, th);
             if (content) {
+                const cw = content.width * (content.scale_x ?? 1);
+                const ch = content.height * (content.scale_y ?? 1);
                 content.set_position(
-                    Math.round((tw - content.width) / 2),
-                    Math.round((th - content.height) / 2));
+                    Math.round((tw - cw) / 2),
+                    Math.round((th - ch) / 2));
                 layer.add_child(content);
             } else {
                 this._addIconFallback(layer, win, tw, th);
@@ -2880,7 +3195,7 @@ class StageSidebar {
         const base = this._BASE_SCALE;
         for (const card of this._cards) {
             card.ease({
-                scale_x: base, scale_y: base,
+                scale_x: base, scale_y: base, scale_z: base,
                 opacity: CARD_REST_OPACITY,
                 duration: 150,
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
@@ -2907,6 +3222,7 @@ class StageSidebar {
             card.ease({
                 scale_x: base * 1.05,
                 scale_y: base * 1.05,
+                scale_z: base * 1.05,
                 opacity: CARD_HOVER_OPACITY,
                 duration: 150,
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
@@ -2928,6 +3244,7 @@ class StageSidebar {
             card.ease({
                 scale_x: base,
                 scale_y: base,
+                scale_z: base,
                 opacity: CARD_REST_OPACITY,
                 duration: 150,
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
@@ -4215,6 +4532,32 @@ export default class StageManagerExtension extends Extension {
     disable() {
         globalThis._stageManager = null;
         globalThis._stageManagerEnabled = false;
+        delete globalThis._macStageManagerCheckOverlap;
+        delete globalThis._macStageManagerHoverAt;
+        if (this._dndHoverTimerId) {
+            try { GLib.source_remove(this._dndHoverTimerId); } catch (_) {}
+            this._dndHoverTimerId = 0;
+        }
+        this._dndHoverCard = null;
+
+        if (this._preStageState) {
+            for (const [w, st] of this._preStageState) {
+                try {
+                    if (!w || w.is_finalized?.()) continue;
+                    if (!st.minimized && w.minimized)
+                        w.unminimize();
+                    if (st.rect && !w.is_fullscreen?.()) {
+                        const cur = w.get_frame_rect();
+                        if (cur && (cur.x !== st.rect.x || cur.y !== st.rect.y ||
+                            cur.width !== st.rect.width || cur.height !== st.rect.height)) {
+                            w.move_resize_frame(true, st.rect.x, st.rect.y, st.rect.width, st.rect.height);
+                        }
+                    }
+                } catch (_) {}
+            }
+            this._preStageState.clear();
+            this._preStageState = null;
+        }
 
         if (this._side) this._side.disable();
         if (this._max) this._max.disable();

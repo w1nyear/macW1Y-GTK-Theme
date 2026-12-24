@@ -57,8 +57,8 @@ void main(void) {
     bool has_shadow_margin = (clip_x0 > 1.0 || clip_y0 > 1.0);
     bool in_corner_quad = (abs(local_p.x) > half_size.x - r_active) && (abs(local_p.y) > half_size.y - r_active);
 
-    float fw = max(fwidth(dist), 1.25);
-    float alpha = 1.0 - smoothstep(-0.75 * fw, 0.75 * fw, dist - 0.5);
+    float fw = max(fwidth(dist), 1.5);
+    float alpha = 1.0 - smoothstep(-1.25 * fw, 0.25, dist);
 
     if (has_shadow_margin && !in_corner_quad) {
         alpha = 1.0;

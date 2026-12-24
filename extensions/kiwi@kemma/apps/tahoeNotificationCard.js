@@ -239,18 +239,11 @@ export function buildNotificationCard(source, notification, options = {}) {
         try { banner.set_width(width); } catch (_) {}
     }
 
-    try {
-        const blurRadius = (typeof globalThis._macNotifBlurRadius === 'number')
-            ? globalThis._macNotifBlurRadius
-            : 15;
-        const blurEffect = new Shell.BlurEffect({
-            mode: Shell.BlurMode.BACKGROUND,
-            radius: blurRadius,
-        });
-        blurEffect.name = 'mac-notif-card-blur';
-        banner.add_effect(blurEffect);
-    } catch (_) {}
-
+    const binWrapper = new Clutter.Actor({
+        layout_manager: new Clutter.BinLayout(),
+        clip_to_allocation: false,
+    });
+    banner.set_child(binWrapper);
 
     const mainBox = new St.BoxLayout({
         orientation: Clutter.Orientation.HORIZONTAL,
@@ -261,7 +254,7 @@ export function buildNotificationCard(source, notification, options = {}) {
             ? 'padding: 10px 10px !important; border-radius: 18px !important;'
             : 'padding: 14px 10px 16px 14px !important; border-radius: 18px !important;',
     });
-    banner.set_child(mainBox);
+    binWrapper.add_child(mainBox);
 
 
     let gicon = null;
@@ -513,7 +506,7 @@ export function buildNotificationCard(source, notification, options = {}) {
     rightRail.x_expand = false;
     rightRail.add_child(timeLabel);
     mainBox.add_child(rightRail);
-    banner.add_child(closeBtn);
+    binWrapper.add_child(closeBtn);
 
 
     const cardData = {
@@ -582,6 +575,7 @@ export function buildNotificationCard(source, notification, options = {}) {
 
             if (hovered) {
                 closeBtn.visible = true;
+                closeBtn.reactive = true;
                 closeBtn.ease({
                     opacity: 255,
                     duration: 150,
@@ -600,6 +594,7 @@ export function buildNotificationCard(source, notification, options = {}) {
                 }
                 measureCard(true, true);
             } else {
+                closeBtn.reactive = false;
                 timeLabel.opacity = 255;
                 timeLabel.visible = true;
                 closeBtn.ease({

@@ -4,4 +4,8 @@ __pycache__/
 *.bak
 .archive/
 scratch/
+rust/*/target/
+lookatme/
+log_*.txt
+
 

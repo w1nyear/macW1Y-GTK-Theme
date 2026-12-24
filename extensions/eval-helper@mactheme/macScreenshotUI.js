@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
+import * as DND from 'resource:///org/gnome/shell/ui/dnd.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as Volume from 'resource:///org/gnome/shell/ui/status/volume.js';
@@ -826,8 +831,9 @@ class MacScreenshotController {
 
     _glideOptionPillTo(row) {
         if (!this._optHoverPill || !row) return;
-        const accent = getAccentHex();
-        this._optHoverPill.style = `background-color: ${accent}; border-radius: 7px;`;
+        const dark = isDarkTheme();
+        const hoverBg = dark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.08)';
+        this._optHoverPill.style = `background-color: ${hoverBg}; border-radius: 7px;`;
         const box = row.get_allocation_box();
         const x = Math.round(box.x1);
         const y = Math.round(box.y1);
@@ -959,7 +965,7 @@ class MacScreenshotController {
         ui.close(true);
         try {
             const proc = Gio.Subprocess.new(
-                ['python3', '/usr/local/bin/mac-screenshot-process', '--pick-folder'],
+                ['/usr/local/bin/mac-screenshot-process', '--pick-folder'],
                 Gio.SubprocessFlags.STDOUT_PIPE
             );
             proc.communicate_utf8_async(null, null, (_p, res) => {
@@ -1820,7 +1826,7 @@ class MacScreenshotController {
         }
         try {
             const outPath = `/tmp/macw1y_audio_${Date.now()}.wav`;
-            const argv = ['python3', '/usr/local/bin/mac-screenshot-process', '--record-audio', '--out', outPath];
+            const argv = ['/usr/local/bin/mac-screenshot-process', '--record-audio', '--out', outPath];
             if (this._state.mic_device) {
                 argv.push('--mic', this._state.mic_device);
             }
@@ -1941,39 +1947,212 @@ class MacScreenshotController {
         return candidate;
     }
 
+    _copyFileToClipboard(filePath) {
+        try {
+            const cb = St.Clipboard.get_default();
+            const file = Gio.File.new_for_path(filePath);
+            const uri = `${file.get_uri()}\r\n`;
+            cb.set_text(St.ClipboardType.CLIPBOARD, filePath);
+            if (typeof cb.set_content === 'function') {
+                cb.set_content(St.ClipboardType.CLIPBOARD, 'text/uri-list', new GLib.Bytes(uri));
+                if (/\.(png|jpe?g|webp)$/i.test(filePath)) {
+                    const [ok, bytes] = GLib.file_get_contents(filePath);
+                    if (ok && bytes) {
+                        const mime = /\.jpe?g$/i.test(filePath) ? 'image/jpeg' : 'image/png';
+                        cb.set_content(St.ClipboardType.CLIPBOARD, mime, new GLib.Bytes(bytes));
+                    }
+                }
+            }
+        } catch (_) {}
+    }
+
+    _moveOrCopyFile(srcPath, destDir, dropX = null, dropY = null) {
+        try {
+            const src = Gio.File.new_for_path(srcPath);
+            if (!src.query_exists(null))
+                return false;
+            const baseName = src.get_basename();
+            let dest = Gio.File.new_for_path(GLib.build_filenamev([destDir, baseName]));
+            let idx = 1;
+            while (dest.query_exists(null) && idx < 100) {
+                const dot = baseName.lastIndexOf('.');
+                const stem = dot > 0 ? baseName.slice(0, dot) : baseName;
+                const ext = dot > 0 ? baseName.slice(dot) : '';
+                dest = Gio.File.new_for_path(GLib.build_filenamev([destDir, `${stem} (${idx++})${ext}`]));
+            }
+            const applyDropPos = () => {
+                if (dropX === null || dropY === null)
+                    return;
+                try {
+                    const pos = `${Math.round(dropX)},${Math.round(dropY)}`;
+                    const info = new Gio.FileInfo();
+                    info.set_attribute_string('metadata::nautilus-drop-position', pos);
+                    info.set_attribute_string('metadata::nautilus-icon-position', pos);
+                    dest.set_attributes_from_info(info, Gio.FileQueryInfoFlags.NONE, null);
+                } catch (_) {}
+            };
+            try {
+                if (src.move(dest, Gio.FileCopyFlags.NONE, null, null)) {
+                    applyDropPos();
+                    return true;
+                }
+            } catch (_) {
+                if (src.copy(dest, Gio.FileCopyFlags.NONE, null, null)) {
+                    applyDropPos();
+                    try { src.delete(null); } catch (_d) {}
+                    return true;
+                }
+            }
+        } catch (_) {}
+        return false;
+    }
+
+    _topWindowAt(x, y) {
+        try {
+            const actors = global.compositor?.get_window_actors?.() ?? global.get_window_actors?.() ?? [];
+            for (let i = actors.length - 1; i >= 0; i--) {
+                const a = actors[i];
+                const w = a.meta_window;
+                if (!w || w.minimized || !a.visible)
+                    continue;
+                const wt = w.get_window_type?.();
+                if (wt !== Meta.WindowType.NORMAL && wt !== Meta.WindowType.DIALOG)
+                    continue;
+                const appId = (w.get_gtk_application_id?.() || '').toLowerCase();
+                const wmCls = (w.get_wm_class?.() || '').toLowerCase();
+                if (appId === 'com.rastersoft.ding' || wmCls === 'com.rastersoft.ding')
+                    continue;
+                const r = w.get_frame_rect?.();
+                if (!r) continue;
+                if (x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height)
+                    return { actor: a, window: w };
+            }
+        } catch (_) {}
+        return null;
+    }
+
+    _sendCtrlV() {
+        try {
+            const seat = Clutter.get_default_backend?.()?.get_default_seat?.() ?? Clutter.get_default_seat?.();
+            const vkbd = seat?.create_virtual_device?.(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+            if (!vkbd)
+                return;
+            const now = Clutter.get_current_event_time?.() || (GLib.get_monotonic_time() / 1000);
+            vkbd.notify_keyval(now, Clutter.KEY_Control_L, Clutter.KeyState.PRESSED);
+            vkbd.notify_keyval(now, Clutter.KEY_v, Clutter.KeyState.PRESSED);
+            vkbd.notify_keyval(now + 10, Clutter.KEY_v, Clutter.KeyState.RELEASED);
+            vkbd.notify_keyval(now + 10, Clutter.KEY_Control_L, Clutter.KeyState.RELEASED);
+        } catch (_) {}
+    }
+
+    _buildDragIcon(filePath, scale) {
+        const pill = new St.Bin({
+            reactive: false,
+            style: 'background-color: transparent; border: none; box-shadow: none; padding: 0;',
+        });
+        pill.set_pivot_point(0.5, 0.5);
+        const thumbSize = Math.round(52 * scale);
+        let thumbActor = null;
+        try {
+            const pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(filePath, thumbSize, thumbSize, true);
+            if (pb) {
+                const img = St.ImageContent.new_with_preferred_size(pb.get_width(), pb.get_height());
+                img.set_bytes(pb.read_pixel_bytes(),
+                    pb.get_has_alpha() ? Cogl.PixelFormat.RGBA_8888 : Cogl.PixelFormat.RGB_888,
+                    pb.get_width(), pb.get_height(), pb.get_rowstride());
+                thumbActor = new St.Bin({
+                    x_align: Clutter.ActorAlign.CENTER,
+                    style: 'border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,0.45);',
+                    child: new St.Widget({
+                        width: pb.get_width(),
+                        height: pb.get_height(),
+                        content: img,
+                    }),
+                });
+            }
+        } catch (_) {}
+        if (!thumbActor) {
+            const isVideo = /\.(mp4|webm|mkv|mov)$/i.test(filePath);
+            thumbActor = new St.Icon({
+                icon_name: isVideo ? 'video-x-generic' : 'image-x-generic',
+                icon_size: thumbSize,
+                x_align: Clutter.ActorAlign.CENTER,
+                style: 'icon-shadow: 0 6px 18px rgba(0,0,0,0.45);',
+            });
+        }
+        pill.set_child(thumbActor);
+        return pill;
+    }
+
+    _cleanupFloatingThumb() {
+        if (this._thumbTimeoutId) {
+            try { GLib.source_remove(this._thumbTimeoutId); } catch (_) {}
+            this._thumbTimeoutId = 0;
+        }
+        if (this._floatingThumb) {
+            try { this._floatingThumb.destroy(); } catch (_) {}
+            this._floatingThumb = null;
+        }
+    }
+
     _showFloatingThumbnail(filePath) {
         try {
-            if (this._thumbTimeoutId) {
-                GLib.source_remove(this._thumbTimeoutId);
-                this._thumbTimeoutId = 0;
-            }
-            if (this._floatingThumb) {
-                try { this._floatingThumb.destroy(); } catch (_) {}
-                this._floatingThumb = null;
-            }
+            this._cleanupFloatingThumb();
             const mon = Main.layoutManager.primaryMonitor;
             if (!mon || !GLib.file_test(filePath, GLib.FileTest.EXISTS)) return;
 
-            const thumbBtn = new St.Button({
+            const scale = St.ThemeContext.get_for_stage(global.stage).scaleFactor || 1;
+            const dark = isDarkTheme();
+            const posX = mon.x + mon.width - 186;
+            const posY = mon.y + mon.height - 200;
+            const cardW = 166;
+            const cardH = 106;
+
+            const thumbBtn = new St.Widget({
                 reactive: true,
-                style: 'background-color: rgba(34, 34, 38, 0.88); border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 12px; padding: 5px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);',
+                track_hover: true,
+                can_focus: false,
+                layout_manager: new Clutter.BinLayout(),
+                style: dark
+                    ? 'background-color: rgba(34, 34, 38, 0.88); border: 1px solid rgba(255, 255, 255, 0.24); border-radius: 12px; padding: 5px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);'
+                    : 'background-color: rgba(248, 248, 252, 0.90); border: 1px solid rgba(0, 0, 0, 0.14); border-radius: 12px; padding: 5px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);',
             });
+            const isVideo = /\.(mp4|webm|mkv|mov)$/i.test(filePath);
             const preview = new St.Bin({
-                style: `background-image: url("file://${filePath}"); background-size: cover; background-position: center; width: 156px; height: 96px; border-radius: 8px;`,
+                style: isVideo
+                    ? 'width: 156px; height: 96px; border-radius: 8px; background-color: rgba(0, 0, 0, 0.25);'
+                    : `background-image: url("file://${filePath}"); background-size: cover; background-position: center; width: 156px; height: 96px; border-radius: 8px;`,
+                child: isVideo ? new St.Icon({
+                    icon_name: 'video-x-generic',
+                    icon_size: 48,
+                    x_align: Clutter.ActorAlign.CENTER,
+                    y_align: Clutter.ActorAlign.CENTER,
+                }) : null,
             });
-            thumbBtn.set_child(preview);
-            thumbBtn.set_position(mon.x + mon.width - 186, mon.y + mon.height - 200);
+            thumbBtn.add_child(preview);
+            thumbBtn.set_pivot_point(0.5, 0.5);
+            thumbBtn.set_position(posX, posY);
             thumbBtn.opacity = 0;
             Main.layoutManager.uiGroup.add_child(thumbBtn);
             this._floatingThumb = thumbBtn;
 
-            const dismiss = () => {
+            const state = {
+                dragging: false,
+                dropHandled: false,
+            };
+
+            const dismiss = (instantly = false) => {
                 if (this._thumbTimeoutId) {
-                    GLib.source_remove(this._thumbTimeoutId);
+                    try { GLib.source_remove(this._thumbTimeoutId); } catch (_) {}
                     this._thumbTimeoutId = 0;
                 }
                 if (this._floatingThumb === thumbBtn) {
                     this._floatingThumb = null;
+                    if (instantly) {
+                        try { thumbBtn.destroy(); } catch (_) {}
+                        return;
+                    }
+                    thumbBtn.reactive = false;
                     thumbBtn.ease({
                         opacity: 0,
                         translation_x: 30,
@@ -1984,14 +2163,170 @@ class MacScreenshotController {
                 }
             };
 
-            thumbBtn.connect('clicked', () => {
+            const scheduleHide = () => {
+                if (this._thumbTimeoutId) {
+                    try { GLib.source_remove(this._thumbTimeoutId); } catch (_) {}
+                    this._thumbTimeoutId = 0;
+                }
+                if (state.dragging)
+                    return;
+                this._thumbTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 6000, () => {
+                    this._thumbTimeoutId = 0;
+                    if (this._floatingThumb === thumbBtn && !state.dragging)
+                        dismiss(false);
+                    return GLib.SOURCE_REMOVE;
+                });
+            };
+
+            const restorePreviewCard = () => {
+                thumbBtn.remove_all_transitions();
+                thumbBtn.ease({
+                    opacity: 255,
+                    scale_x: 1.0,
+                    scale_y: 1.0,
+                    duration: 160,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                });
+                scheduleHide();
+            };
+
+            const handleCustomDrop = (dropX, dropY) => {
+                if (globalThis._macDockStacksDropFile?.(dropX, dropY, filePath))
+                    return true;
+                if (globalThis._macDockStacksPinAt?.(dropX, dropY, filePath))
+                    return true;
+                if (dropX >= posX && dropX <= posX + cardW && dropY >= posY && dropY <= posY + cardH)
+                    return false;
+                const topWin = this._topWindowAt(dropX, dropY);
+                if (!topWin) {
+                    const desktopDir = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP);
+                    if (desktopDir && this._moveOrCopyFile(filePath, desktopDir, dropX, dropY))
+                        return true;
+                    return false;
+                }
+                this._copyFileToClipboard(filePath);
+                try { topWin.window.activate(global.get_current_time?.() || 0); } catch (_) {}
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
+                    this._sendCtrlV();
+                    return GLib.SOURCE_REMOVE;
+                });
+                return true;
+            };
+
+            thumbBtn._delegate = {
+                getDragActor: () => this._buildDragIcon(filePath, scale),
+                getDragActorSource: () => thumbBtn,
+            };
+
+            const draggable = DND.makeDraggable(thumbBtn, {
+                restoreOnSuccess: false,
+                dragActorOpacity: 255,
+            });
+
+            const dragMonitor = {
+                dragMotion: (dragEvent) => {
+                    if (dragEvent.source !== thumbBtn._delegate)
+                        return DND.DragMotionResult.CONTINUE;
+                    try { globalThis._macDockStacksHover?.(dragEvent.x, dragEvent.y, true); } catch (_) {}
+                    if (dragEvent.x >= posX && dragEvent.x <= posX + cardW &&
+                        dragEvent.y >= posY && dragEvent.y <= posY + cardH)
+                        return DND.DragMotionResult.NO_DROP;
+                    return DND.DragMotionResult.MOVE_DROP;
+                },
+            };
+            let monitorActive = false;
+            const detachDragMonitor = () => {
+                if (monitorActive) {
+                    monitorActive = false;
+                    try { DND.removeDragMonitor(dragMonitor); } catch (_) {}
+                    try { globalThis._macDockStacksHover?.(0, 0, false); } catch (_) {}
+                }
+            };
+            thumbBtn.connect('destroy', detachDragMonitor);
+
+            draggable.connect('drag-begin', () => {
+                state.dragging = true;
+                state.dropHandled = false;
+                if (!monitorActive) {
+                    monitorActive = true;
+                    try { DND.addDragMonitor(dragMonitor); } catch (_) {}
+                }
+                if (this._thumbTimeoutId) {
+                    try { GLib.source_remove(this._thumbTimeoutId); } catch (_) {}
+                    this._thumbTimeoutId = 0;
+                }
+                thumbBtn.remove_all_transitions();
+                thumbBtn.ease({
+                    opacity: 0,
+                    scale_x: 0.35,
+                    scale_y: 0.35,
+                    duration: 180,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                });
+                const da = draggable._dragActor;
+                if (da) {
+                    da.set_pivot_point(0.5, 0.5);
+                    da.scale_x = 1.85;
+                    da.scale_y = 1.85;
+                    da.opacity = 0;
+                    da.ease({
+                        opacity: 255,
+                        scale_x: 1.0,
+                        scale_y: 1.0,
+                        duration: 180,
+                        mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                    });
+                }
+            });
+
+            draggable.connect('drag-cancelled', () => {
+                detachDragMonitor();
+                const [dropX, dropY] = global.get_pointer();
+                if (handleCustomDrop(dropX, dropY)) {
+                    state.dropHandled = true;
+                    if (draggable._dragActor) {
+                        try { draggable._dragActor.destroy(); } catch (_) {}
+                        draggable._dragActor = null;
+                    }
+                    dismiss(true);
+                }
+            });
+
+            draggable.connect('drag-end', (_d, _time, success) => {
+                detachDragMonitor();
+                state.dragging = false;
+                if (success || state.dropHandled) {
+                    dismiss(true);
+                } else {
+                    restorePreviewCard();
+                }
+            });
+
+            thumbBtn.connect('enter-event', () => {
+                if (this._thumbTimeoutId) {
+                    try { GLib.source_remove(this._thumbTimeoutId); } catch (_) {}
+                    this._thumbTimeoutId = 0;
+                }
+                return Clutter.EVENT_PROPAGATE;
+            });
+            thumbBtn.connect('leave-event', () => {
+                if (!state.dragging)
+                    scheduleHide();
+                return Clutter.EVENT_PROPAGATE;
+            });
+
+            thumbBtn.connect('button-release-event', (_a, ev) => {
+                if (ev.get_button() !== 1 || state.dragging)
+                    return Clutter.EVENT_PROPAGATE;
+                this._copyFileToClipboard(filePath);
                 try {
                     Gio.app_info_launch_default_for_uri(
                         Gio.File.new_for_path(filePath).get_uri(),
                         global.create_app_launch_context(0, -1)
                     );
                 } catch (_) {}
-                dismiss();
+                dismiss(false);
+                return Clutter.EVENT_STOP;
             });
 
             thumbBtn.ease({
@@ -1999,11 +2334,7 @@ class MacScreenshotController {
                 duration: 200,
                 mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             });
-            this._thumbTimeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 4, () => {
-                this._thumbTimeoutId = 0;
-                dismiss();
-                return GLib.SOURCE_REMOVE;
-            });
+            scheduleHide();
         } catch (_) {}
     }
 
@@ -2061,10 +2392,14 @@ class MacScreenshotController {
             }
         }
 
-        for (const actor of [this._bar, this._tooltip, this._optionsPopup, this._countdownBox, this._toolbarGlass, this._optionsGlass, this._floatingThumb, this._winHighlight, this._winHoverHighlight]) {
+        for (const actor of [this._bar, this._tooltip, this._optionsPopup, this._countdownBox, this._toolbarGlass, this._optionsGlass, this._thumbDragActor, this._floatingThumb, this._winHighlight, this._winHoverHighlight]) {
             if (actor) {
                 try { actor.destroy(); } catch (_) {}
             }
+        }
+        if (this._thumbStageCaptureId) {
+            try { global.stage.disconnect(this._thumbStageCaptureId); } catch (_) {}
+            this._thumbStageCaptureId = 0;
         }
         if (globalThis._macSyncScreenshotStyling) {
             delete globalThis._macSyncScreenshotStyling;

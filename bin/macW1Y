@@ -82,7 +82,8 @@ show_help() {
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-capcut-fix" "[capcut]" "Fix CapCut video editor hardware acceleration & rendering"
 
     echo -e "\n ${C_BOLD}${C_BLUE}▶ Debug & Maintenance:${C_RESET}"
-    printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "fakeUpdate [ver|stop]" "[fake-update]" "Simulate one-shot macW1Y update flow (UI + Plymouth boot)"
+    printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "fakeUpdate [ver|dir|stop]" "[fake-update]" "Simulate one-shot macW1Y update flow (version, local folder, or stop)"
+    printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "LQ-Blick" "[lq-blick]" "Open Liquid Glass highlight & shadow preview window"
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "eval <javascript>" "[js]" "Execute JavaScript directly inside GNOME Shell"
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "version" "[-v, --version]" "Display macW1Y system release and build version"
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "help" "[-?, -h, --help]" "Show this comprehensive command reference"
@@ -258,6 +259,10 @@ fi
 
 # Fake Update demo controller (macW1Y fakeUpdate [version|stop])
 _cmd_lower="$(echo "${1:-}" | tr '[:upper:]' '[:lower:]')"
+if [ "$_cmd_lower" = "lq-blick" ] || [ "$_cmd_lower" = "lqblick" ]; then
+    shift
+    exec python3 "$(dirname "${BASH_SOURCE[0]}")/mac-lq-blick" "$@"
+fi
 if [ "$_cmd_lower" = "fakeupdate" ] || [ "$_cmd_lower" = "fake-update" ]; then
     shift
     ARG="${1:-}"
@@ -287,16 +292,43 @@ if arg_lower == "stop":
     raise SystemExit(0)
 
 # Determine installed version
-installed = "0.8.1"
-for vp in (pathlib.Path("/usr/share/mactheme/version"),):
+installed = "0.11"
+for vp in (
+    pathlib.Path(__file__).resolve().parent.parent / "version",
+    pathlib.Path("/usr/share/mactheme/version"),
+    pathlib.Path("/etc/macW1Y/version"),
+    pathlib.Path.home() / ".local/share/macW1Y/version",
+):
     if vp.is_file():
         t = vp.read_text(encoding="utf-8").strip()
         if t:
             installed = t
             break
 
+local_source = ""
 if arg:
-    target_ver = arg
+    cand = pathlib.Path(arg).expanduser()
+    if cand.is_file() and cand.name == "install.sh":
+        cand = cand.parent
+    if cand.is_dir() and (cand / "install.sh").is_file():
+        local_source = str(cand.resolve())
+        ver_file = cand / "version"
+        info_file = cand / "info.json"
+        target_ver = ""
+        if ver_file.is_file():
+            target_ver = ver_file.read_text(encoding="utf-8").strip()
+        elif info_file.is_file():
+            try:
+                target_ver = str(json.loads(info_file.read_text(encoding="utf-8")).get("version") or "").strip()
+            except Exception:
+                pass
+        if not target_ver:
+            target_ver = installed
+    elif "/" in arg or "\\" in arg or arg.startswith("."):
+        print(f"Error: '{arg}' does not contain install.sh", file=sys.stderr)
+        raise SystemExit(1)
+    else:
+        target_ver = arg
 else:
     parts = [int(x) for x in re.findall(r"\d+", installed)]
     if not parts:
@@ -315,6 +347,8 @@ payload = {
     "one_shot": True,
     "created_at": int(time.time()),
 }
+if local_source:
+    payload["local_source"] = local_source
 user_fake.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 if progress_file.is_file():
     progress_file.unlink()
@@ -330,7 +364,11 @@ subprocess.run(["/usr/local/bin/mac-update-checker", "--fetch-details"],
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 subprocess.run(["/usr/local/bin/mac-update-checker", "--notify"],
                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-print(f"Fake update enabled: macW1Y {installed} -> {target_ver} (one-shot demo).")
+if local_source:
+    print(f"Fake update enabled from local folder: {local_source}")
+    print(f"Target version: macW1Y {installed} -> {target_ver} (one-shot local install on reboot).")
+else:
+    print(f"Fake update enabled: macW1Y {installed} -> {target_ver} (one-shot demo).")
 print("Run 'macW1Y fakeUpdate stop' to cancel.")
 PYEOF
     exit $?

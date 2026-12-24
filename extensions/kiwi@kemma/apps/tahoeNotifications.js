@@ -128,13 +128,13 @@ function _getCardBaseStyle() {
 
 function _getToastContentStyle(noglass = false) {
     _loadNotifStyling();
-    const tintVal = _notifStyling.tint / 100.0;
-    const shadowVal = _notifStyling.shadow / 100.0;
     const radius = _notifStyling.radius || 18;
 
-    let bg = noglass ? 'rgba(28, 30, 36, 0.92)' : ('rgba(25, 28, 35, ' + (tintVal * 0.40).toFixed(2) + ')');
-    if (!noglass && tintVal <= 0.01) bg = 'transparent';
+    if (!noglass) {
+        return `background-color: transparent !important; padding: 13px 10px 15px 14px !important; border-radius: ${radius}px !important; border: none !important; box-shadow: none !important;`;
+    }
 
+    const shadowVal = _notifStyling.shadow / 100.0;
     let shadow = 'none';
     if (shadowVal > 0.02) {
         const sAlpha = (shadowVal * 0.45).toFixed(2);
@@ -143,7 +143,7 @@ function _getToastContentStyle(noglass = false) {
         shadow = `0 ${sY}px ${sBlur}px rgba(0, 0, 0, ${sAlpha})`;
     }
 
-    return `background-color: ${bg} !important; padding: 13px 10px 15px 14px !important; border-radius: ${radius}px !important; border: 1px solid rgba(255, 255, 255, 0.16) !important; border-top: 1px solid rgba(255, 255, 255, 0.22) !important; border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important; box-shadow: ${shadow} !important;`;
+    return `background-color: rgba(28, 30, 36, 0.92) !important; padding: 13px 10px 15px 14px !important; border-radius: ${radius}px !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; box-shadow: ${shadow} !important;`;
 }
 
 function _getSlabStyle(i, radius = 18) {
@@ -1510,14 +1510,16 @@ function _syncToastGlass(monitor, s) {
 
 
         let doHeavy = true;
-        try {
-            doHeavy = glassRefreshDue ? glassRefreshDue(s.bgActor, extraH) : true;
-        } catch (_) {
-            doHeavy = true;
+        if (!isSliding) {
+            try {
+                doHeavy = glassRefreshDue ? glassRefreshDue(s.bgActor, extraH) : true;
+            } catch (_) {
+                doHeavy = true;
+            }
         }
         if (!doHeavy)
             return;
-        const needStruct = !s._syncedOnce || s._structureDirty ||
+        const needStruct = isSliding || !s._syncedOnce || s._structureDirty ||
             (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true);
         s._structureDirty = false;
         s._syncedOnce = true;
@@ -2786,14 +2788,16 @@ function _syncCards(p, monitor, s) {
         ensureGlassAllocated(s.bgActor);
 
         let doHeavy = true;
-        try {
-            doHeavy = glassRefreshDue ? glassRefreshDue(s.bgActor, extraH) : true;
-        } catch (_) {
-            doHeavy = true;
+        if (!isSliding) {
+            try {
+                doHeavy = glassRefreshDue ? glassRefreshDue(s.bgActor, extraH) : true;
+            } catch (_) {
+                doHeavy = true;
+            }
         }
         if (!doHeavy)
             return;
-        const needStruct = !s._syncedOnce || s._structureDirty ||
+        const needStruct = isSliding || !s._syncedOnce || s._structureDirty ||
             (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true);
         s._structureDirty = false;
         s._syncedOnce = true;
@@ -2816,6 +2820,70 @@ function _syncCards(p, monitor, s) {
             queueGlassRedraw(s.liquidBox, s.bgActor);
             glassRefreshDone(s.bgActor, extraH);
         } catch (_) {}
+    } catch (_) {}
+}
+
+function _syncEditPillGlass(p, monitor, s) {
+    if (!s || !p?.editWidgetsBtn)
+        return;
+    try {
+        const [bx, by] = p.editWidgetsBtn.get_transformed_position();
+        const bw = p.editWidgetsBtn.width, bh = p.editWidgetsBtn.height;
+        if (!(bw > 0) || !(bh > 0) || !isFinite(bx) || !isFinite(by)) {
+            if (s.bgActor.visible)
+                s.bgActor.hide();
+            return;
+        }
+        const m = 12;
+        const [ovX, ovY] = p.overlay.get_transformed_position();
+        const bgPosX = monitor.x - ovX;
+        const bgPosY = monitor.y - ovY;
+        if (s.bgActor.x !== bgPosX || s.bgActor.y !== bgPosY)
+            s.bgActor.set_position(bgPosX, bgPosY);
+
+        const alpha = Math.round(Math.min(255, Math.max(0, p.box.opacity * _stackFadeK(s))));
+        if (alpha > 0 && !s.bgActor.visible)
+            s.bgActor.show();
+        else if (alpha === 0 && s.bgActor.visible)
+            s.bgActor.hide();
+        if (s.bgActor.opacity !== alpha)
+            s.bgActor.opacity = alpha;
+        if (s._lastResW !== monitor.width || s._lastResH !== monitor.height) {
+            s.liquidBox.set_position(0, 0);
+            s.liquidBox.set_size(monitor.width, monitor.height);
+            s._lastResW = monitor.width;
+            s._lastResH = monitor.height;
+            s.effect.setResolution?.(monitor.width, monitor.height);
+        }
+
+        const rx = (bx - monitor.x) - m;
+        const ry = (by - monitor.y) - m;
+        const rw = bw + m * 2;
+        const rh = bh + m * 2;
+        setClipIfChanged(s.bgActor, rx - 30, ry - 30, rw + 60, rh + 60);
+        const extraH = (((bw || 0) * 73856093) ^ ((bh || 0) * 19349663) ^
+            (Math.round(rx) * 83492791) ^ (Math.round(ry) * 2654435761)) | 0;
+        if (s._lastExtraH !== extraH) {
+            s._lastExtraH = extraH;
+            s._structureDirty = true;
+            s.effect.setCornerRadius?.(Math.round(bh / 2));
+            s.effect.setGlassRegions([{
+                x: rx, y: ry,
+                w: rw, h: rh,
+                tintR: 1, tintG: 1, tintB: 1, baseStrength: 0.08,
+            }]);
+        }
+        syncGlassCaptureClip({
+            cloneContainer: s.cloneContainer,
+            effect: s.effect,
+            originX: monitor.x,
+            originY: monitor.y,
+            uiSampler: s.uiSampler,
+            windowCloneManager: s.wcm,
+        });
+        s.uiSampler?.refresh?.();
+        s.effect.markBackdropDirty?.();
+        queueGlassRedraw(s.liquidBox, s.bgActor);
     } catch (_) {}
 }
 
@@ -2890,26 +2958,26 @@ function _syncGlass(p, monitor, s) {
             const clipMinX = Math.min(rx, targetX) - 120;
             const clipMaxX = Math.max(rx + rw, targetX + rw) + 120;
             setClipIfChanged(s.bgActor, clipMinX, ry - 120, clipMaxX - clipMinX, rh + 240);
-            ensureGlassAllocated(s.bgActor);
-            return;
+        } else {
+            const clip = [rx - 200, ry - 200, rw + 400, rh + 400];
+            setClipIfChanged(s.bgActor, clip[0], clip[1], clip[2], clip[3]);
         }
-
-        const clip = [rx - 200, ry - 200, rw + 400, rh + 400];
-        setClipIfChanged(s.bgActor, clip[0], clip[1], clip[2], clip[3]);
         ensureGlassAllocated(s.bgActor);
 
 
 
 
         let doHeavy = true;
-        try {
-            doHeavy = glassRefreshDue ? glassRefreshDue(s.bgActor, extraH) : true;
-        } catch (_) {
-            doHeavy = true;
+        if (!isSliding) {
+            try {
+                doHeavy = glassRefreshDue ? glassRefreshDue(s.bgActor, extraH) : true;
+            } catch (_) {
+                doHeavy = true;
+            }
         }
         if (!doHeavy)
             return;
-        const needStruct = !s._syncedOnce || s._structureDirty ||
+        const needStruct = isSliding || !s._syncedOnce || s._structureDirty ||
             (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true);
         s._structureDirty = false;
         s._syncedOnce = true;
@@ -3058,13 +3126,40 @@ function _buildPanel(merges = null) {
     const list = new St.BoxLayout({
         orientation: Clutter.Orientation.VERTICAL,
         style_class: 'tahoe-nc-list',
-        style: 'padding: 8px 16px 12px 10px;',
+        style: 'padding: 10px 12px 12px 12px;',
         clip_to_allocation: false,
         x_expand: true,
         y_expand: false,
     });
     scroll.add_child(list);
     box.add_child(scroll);
+
+    const editFooter = new St.BoxLayout({
+        orientation: Clutter.Orientation.HORIZONTAL,
+        x_expand: true,
+        x_align: Clutter.ActorAlign.CENTER,
+        style: 'padding: 6px 0 2px 0;',
+    });
+    const EDIT_PILL_STYLE = 'background: none !important; background-color: transparent !important; border: none !important; border-radius: 9999px !important; padding: 5px 16px !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; box-shadow: none !important;';
+    const EDIT_PILL_HOVER = 'background: none !important; background-color: rgba(255, 255, 255, 0.12) !important; border: none !important; border-radius: 9999px !important; padding: 5px 16px !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; box-shadow: none !important;';
+    const editWidgetsBtn = new St.Button({
+        style_class: 'tahoe-nc-edit-widgets',
+        label: t('edit_widgets', 'Редагувати віджети'),
+        reactive: true,
+        can_focus: true,
+        style: EDIT_PILL_STYLE,
+    });
+    editWidgetsBtn.connect('notify::hover', () => {
+        try {
+            editWidgetsBtn.set_style(editWidgetsBtn.hover ? EDIT_PILL_HOVER : EDIT_PILL_STYLE);
+        } catch (_) {}
+    });
+    editWidgetsBtn.connect('clicked', async () => {
+        try { _close(true); } catch (_) {}
+        await _openWidgetGallery();
+    });
+    editFooter.add_child(editWidgetsBtn);
+    box.add_child(editFooter);
 
     Main.layoutManager.uiGroup.add_child(overlay);
     try {
@@ -3079,6 +3174,7 @@ function _buildPanel(merges = null) {
         panelBg,
         list,
         scroll,
+        editWidgetsBtn,
         gbfEffect,
         stacks: [],
         trayIds: [],
@@ -3105,6 +3201,8 @@ function _buildPanel(merges = null) {
                 for (const s of p.stacks) {
                     if (s.kind === 'cards')
                         _syncCards(p, monitor, s);
+                    else if (s.kind === 'editPill')
+                        _syncEditPillGlass(p, monitor, s);
                     else
                         _syncGlass(p, monitor, s);
                 }
@@ -3167,6 +3265,15 @@ function _buildPanel(merges = null) {
         cards.bgActor.translation_y = 0;
 
         p.stacks = [bd, cards];
+        try {
+            const editPill = _makeGlassStack(monitor, 14, 'nc-edit-widgets', false);
+            editPill.kind = 'editPill';
+            overlay.insert_child_at_index(editPill.bgActor, 3);
+            _setupNcStack(p, editPill, monitor);
+            editPill.bgActor.opacity = 0;
+            editPill.bgActor.visible = false;
+            p.stacks.push(editPill);
+        } catch (_) {}
         _invalidateNcStacks(p, true);
         _hookNcWake(p);
 
@@ -3207,6 +3314,8 @@ function _buildPanel(merges = null) {
                 for (const s of p.stacks) {
                     if (s.kind === 'cards')
                         _syncCards(p, monitor, s);
+                    else if (s.kind === 'editPill')
+                        _syncEditPillGlass(p, monitor, s);
                     else
                         _syncGlass(p, monitor, s);
                 }
@@ -3684,9 +3793,62 @@ export function enable(settings, gettextFunc) {
             _syncNotificationStyling();
         });
     } catch (_) {}
+
+    try {
+        _dwPickerSettings = _getDesktopWidgetsSettings();
+        if (_dwPickerSettings) {
+            if (_dwPickerSettings.get_boolean('open-widget-picker'))
+                _dwPickerSettings.set_boolean('open-widget-picker', false);
+            _dwPickerSigId = _dwPickerSettings.connect('changed::open-widget-picker', () => {
+                if (_dwPickerSettings.get_boolean('open-widget-picker')) {
+                    _dwPickerSettings.set_boolean('open-widget-picker', false);
+                    _openWidgetGallery();
+                }
+            });
+        }
+    } catch (_) {}
+}
+
+let _dwPickerSettings = null;
+let _dwPickerSigId = 0;
+
+function _getDesktopWidgetsSettings() {
+    try {
+        const schemaDir = resolveExtPath('desktop-widgets@r3nhick', 'schemas');
+        const src = Gio.SettingsSchemaSource.new_from_directory(schemaDir, Gio.SettingsSchemaSource.get_default(), false);
+        const schema = src?.lookup('org.gnome.shell.extensions.desktop-widgets-r3nhick', true);
+        if (schema)
+            return new Gio.Settings({ settings_schema: schema });
+        return new Gio.Settings({ schema_id: 'org.gnome.shell.extensions.desktop-widgets-r3nhick' });
+    } catch (_) {
+        return null;
+    }
+}
+
+async function _openWidgetGallery() {
+    try {
+        if (globalThis.__macWidgetGallery?.open) {
+            await globalThis.__macWidgetGallery.open();
+            return;
+        }
+        const galUri = `${resolveExtUri('desktop-widgets@r3nhick', 'widgetGallery.js')}?v=${Date.now()}`;
+        const { WidgetGallery } = await import(galUri);
+        const dwExt = Main.extensionManager?.lookup?.('desktop-widgets@r3nhick');
+        const ctrl = dwExt?.stateObj?._controller || null;
+        const gal = new WidgetGallery(ctrl);
+        globalThis.__macWidgetGallery = gal;
+        await gal.open();
+    } catch (e) {
+        console.warn(`[tahoe-nc] _openWidgetGallery error: ${e}`);
+    }
 }
 
 export function disable() {
+    if (_dwPickerSettings && _dwPickerSigId) {
+        try { _dwPickerSettings.disconnect(_dwPickerSigId); } catch (_) {}
+    }
+    _dwPickerSigId = 0;
+    _dwPickerSettings = null;
     if (_stylingMonitor) {
         try { _stylingMonitor.cancel(); } catch (_) {}
         _stylingMonitor = null;

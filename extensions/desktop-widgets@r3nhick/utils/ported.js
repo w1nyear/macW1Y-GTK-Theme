@@ -56,11 +56,12 @@ export function loadJsonFromFileAsync(filePath, callback) {
 				contents = bytes;
 			}
 		} catch (error) {
-			if (!error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
+			if (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
+				callback(null);
+			} else {
 				warn('json-load', `Error reading ${filePath}: ${error}`);
+				callback(null, error);
 			}
-
-			callback(null);
 			return;
 		}
 
@@ -69,12 +70,15 @@ export function loadJsonFromFileAsync(filePath, callback) {
 			return;
 		}
 
+		let parsed;
 		try {
-			callback(JSON.parse(new TextDecoder('utf-8').decode(contents)));
+			parsed = JSON.parse(new TextDecoder('utf-8').decode(contents));
 		} catch (parseError) {
 			warn('json-load', `Corrupt JSON in ${filePath}; ignoring saved data: ${parseError}`);
 			callback(null, parseError);
+			return;
 		}
+		callback(parsed);
 	});
 }
 
@@ -82,22 +86,28 @@ function encodeJson(data) {
 	return new TextEncoder().encode(JSON.stringify(data, null, 2));
 }
 
-// Synchronous counterpart for tiny per-widget files: a render that must
-// *start* on the saved page (system monitor swipe position) can't afford
-// the one-frame default-page flip the async loader lets through.
-export function loadJsonFromFileSync(filePath) {
-	try {
-		const [, bytes] = Gio.File.new_for_path(filePath).load_contents(null);
-		if (!bytes || bytes.length === 0) {
-			return null;
+// Writes a recoloured copy of a bundled SVG into the cache without blocking
+// the shell: callers use the cached file from the next render on.
+export function cacheTintedSvg(sourcePath, cachePath, transform) {
+	const source = Gio.File.new_for_path(sourcePath);
+	source.load_contents_async(null, (_file, result) => {
+		try {
+			const [, contents] = source.load_contents_finish(result);
+			const svg = transform(new TextDecoder().decode(contents));
+			GLib.mkdir_with_parents(GLib.path_get_dirname(cachePath), 0o755);
+			const target = Gio.File.new_for_path(cachePath);
+			target.replace_contents_bytes_async(new GLib.Bytes(new TextEncoder().encode(svg)),
+				null, false, Gio.FileCreateFlags.NONE, null, (_t, res) => {
+					try {
+						target.replace_contents_finish(res);
+					} catch (error) {
+						warn('svg-cache', `Cannot write ${cachePath}: ${error}`);
+					}
+				});
+		} catch (error) {
+			warn('svg-cache', `Cannot tint ${sourcePath}: ${error}`);
 		}
-		return JSON.parse(new TextDecoder('utf-8').decode(bytes));
-	} catch (error) {
-		if (!error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND)) {
-			warn('json-load', `Error reading ${filePath}: ${error}`);
-		}
-		return null;
-	}
+	});
 }
 
 function ensureParent(filePath) {
@@ -139,6 +149,17 @@ function flushWriteQueue(filePath) {
 				warn('json-save', `Error saving JSON to ${filePath}: ${error}`);
 			}
 
+			// A synchronous flush may have overtaken this write. Restore that
+			// snapshot before processing any newer queued saves.
+			if (entry.afterSync) {
+				try {
+					Gio.File.new_for_path(filePath).replace_contents(
+						entry.afterSync, null, false, Gio.FileCreateFlags.NONE, null);
+				} catch (error) {
+					warn('json-save', `Error restoring ${filePath}: ${error}`);
+				}
+				entry.afterSync = null;
+			}
 			entry.running = false;
 			flushWriteQueue(filePath);
 		});
@@ -159,8 +180,14 @@ export function saveJsonToFile(filePath, data) {
 export function saveJsonToFileSync(filePath, data) {
 	try {
 		ensureParent(filePath);
+		const bytes = encodeJson(data);
+		const entry = writeQueues.get(filePath);
+		if (entry?.running) {
+			entry.data = null;
+			entry.afterSync = bytes;
+		}
 		Gio.File.new_for_path(filePath).replace_contents(
-			encodeJson(data), null, false, Gio.FileCreateFlags.NONE, null);
+			bytes, null, false, Gio.FileCreateFlags.NONE, null);
 	} catch (error) {
 		warn('json-save', `Error saving JSON to ${filePath}: ${error}`);
 	}

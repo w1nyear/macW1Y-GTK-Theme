@@ -32,10 +32,19 @@ if command -v locale >/dev/null 2>&1 && ! locale -a 2>/dev/null | grep -Fxqi "${
     export LC_ALL=C.UTF-8
 fi
 
-# Version Constants (loaded dynamically from info.json)
+# Version Constants (loaded dynamically from version file next to install.sh, fallback info.json)
 get_project_version() {
     local base_dir="${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
     local v=""
+    for vfile in "$base_dir/version" "$TARGET_HOME/macW1Y/version" "$TARGET_HOME/MACTHEMEFILES/version" "/usr/share/mactheme/version" "/etc/macW1Y/version"; do
+        if [ -f "$vfile" ]; then
+            v="$(tr -d ' \t\r\n' < "$vfile" 2>/dev/null || true)"
+            if [ -n "$v" ]; then
+                echo "$v"
+                return 0
+            fi
+        fi
+    done
     for candidate in "$base_dir/info.json" "$TARGET_HOME/macW1Y/info.json" "$TARGET_HOME/MACTHEMEFILES/info.json" "/usr/share/mactheme/info.json"; do
         if [ -f "$candidate" ]; then
             v=$(grep -Po '"version":\s*"\K[^"]+' "$candidate" 2>/dev/null || sed -n 's/.*"version"[^"]*"\([^"]*\)".*/\1/p' "$candidate" 2>/dev/null)
@@ -69,8 +78,8 @@ if [ "${1:-}" = "--mac-update" ]; then
         done
     fi
     # Update /usr/share/mactheme assets, version, config, overlay
-    mkdir -p /usr/share/mactheme
-    [ -f "$SRC_ROOT/version" ] && cp -f "$SRC_ROOT/version" /usr/share/mactheme/version
+    mkdir -p /usr/share/mactheme /etc/macW1Y
+    [ -f "$SRC_ROOT/version" ] && cp -f "$SRC_ROOT/version" /usr/share/mactheme/version && cp -f "$SRC_ROOT/version" /etc/macW1Y/version
     [ -f "$SRC_ROOT/info.json" ] && cp -f "$SRC_ROOT/info.json" /usr/share/mactheme/info.json
     [ -d "$SRC_ROOT/assets" ] && cp -rf "$SRC_ROOT/assets/"* /usr/share/mactheme/assets/ 2>/dev/null || true
     [ -d "$SRC_ROOT/config" ] && cp -rf "$SRC_ROOT/config/"* /usr/share/mactheme/config/ 2>/dev/null || true
@@ -107,6 +116,10 @@ if [ "${1:-}" = "--mac-update" ]; then
             chown "$_un:$_un" "$_uh/.local/lib/"*.so 2>/dev/null || true
         fi
         [ -f "$SRC_ROOT/config/extensions.lock.json" ] && mkdir -p "$_uh/.config/macw1y" && cp -f "$SRC_ROOT/config/extensions.lock.json" "$_uh/.config/macw1y/extensions.lock.json" && chown "$_un:$_un" "$_uh/.config/macw1y/extensions.lock.json" 2>/dev/null || true
+        if [ -d "$SRC_ROOT/systemd" ] && [ -d "$_uh/.config/systemd/user" ]; then
+            cp -f "$SRC_ROOT/systemd/"*.service "$SRC_ROOT/systemd/"*.timer "$_uh/.config/systemd/user/" 2>/dev/null || true
+            chown "$_un:$_un" "$_uh/.config/systemd/user/"* 2>/dev/null || true
+        fi
     done
     # Update Plymouth script
     if [ -d "$SRC_ROOT/plymouth/macw1y-boot" ] && [ -d "/usr/share/plymouth/themes/macw1y-boot" ]; then
@@ -165,7 +178,7 @@ fi
 
 source "$SCRIPT_DIR/dependencies/boot-tools.sh"
 
-# Default component selection: preserve full macW1Y v0.8.1 installation flow by default,
+# Default component selection: preserve full macW1Y v0.11 installation flow by default,
 # while allowing modular --only-components / --no-* / --with-* overrides and --dry-run planning.
 OPT_GTK="true"
 OPT_EXTENSIONS="true"
@@ -622,7 +635,12 @@ save_version() {
     if [ -w "/etc" ] || [ "$EUID" -eq 0 ] || sudo -n true 2>/dev/null; then
         sudo mkdir -p /etc/macW1Y /usr/share/mactheme
         echo "$ver" | sudo tee /etc/macW1Y/version >/dev/null
+        echo "$ver" | sudo tee /usr/share/mactheme/version >/dev/null
         echo "1" | sudo tee /etc/macW1Y/macSetupWizard >/dev/null
+        if [ -f "$SCRIPT_DIR/version" ]; then
+            sudo install -Dm644 "$SCRIPT_DIR/version" /usr/share/mactheme/version 2>/dev/null || true
+            sudo install -Dm644 "$SCRIPT_DIR/version" /etc/macW1Y/version 2>/dev/null || true
+        fi
         if [ -f "$SCRIPT_DIR/info.json" ]; then
             sudo install -Dm644 "$SCRIPT_DIR/info.json" /usr/share/mactheme/info.json 2>/dev/null || true
             sudo install -Dm644 "$SCRIPT_DIR/info.json" /etc/macW1Y/info.json 2>/dev/null || true
@@ -1389,6 +1407,12 @@ install_themes() {
         sudo cp -f "$SCRIPT_DIR/bin/mac-icon-normalizer" /usr/local/bin/mac-icon-normalizer
         sudo chmod 755 /usr/local/bin/mac-icon-normalizer
     fi
+    for extra_bin in mac-fast-hash mac-theme-watch mac-lq-blick; do
+        if [ -f "$SCRIPT_DIR/bin/$extra_bin" ]; then
+            sudo cp -f "$SCRIPT_DIR/bin/$extra_bin" "/usr/local/bin/$extra_bin"
+            sudo chmod 755 "/usr/local/bin/$extra_bin"
+        fi
+    done
     if [ -f "$SCRIPT_DIR/bin/mac-uninstall-app" ]; then
         sudo cp -f "$SCRIPT_DIR/bin/mac-uninstall-app" /usr/local/bin/mac-uninstall-app
         sudo chmod 755 /usr/local/bin/mac-uninstall-app
@@ -3947,7 +3971,7 @@ get_debug_installed_version() {
     elif [ -f "$TARGET_HOME/.local/share/macW1Y/debug.version" ]; then
         cat "$TARGET_HOME/.local/share/macW1Y/debug.version" 2>/dev/null | tr -d 'v \n\r'
     elif [ -x "/usr/local/bin/macW1Y" ] || [ -x "/usr/bin/macW1Y" ]; then
-        echo "0.8.1"
+        echo "${NEW_VERSION:-0.11}"
     fi
 }
 

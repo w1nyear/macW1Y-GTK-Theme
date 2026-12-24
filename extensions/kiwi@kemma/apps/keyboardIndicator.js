@@ -63,17 +63,6 @@ function _badgeInk(text, cr) {
 }
 
 function _badgeFill() {
-
-    try {
-        const ink = getTopbarInk();
-        if (ink === 'dark')
-            return [0, 0, 0, 0.85];
-    } catch (_) {
-
-    }
-    const panel = Main.panel;
-    if (panel?.has_style_class_name?.('kiwi-panel-dark-text'))
-        return [0, 0, 0, 0.85];
     return [1, 1, 1, 0.95];
 }
 

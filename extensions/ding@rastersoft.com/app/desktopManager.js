@@ -1427,6 +1427,36 @@ var DesktopManager = class {
         });
         this._menu.add(this._changeBackgroundMenuItem);
 
+        const _isUk = (GLib.getenv('LC_ALL') || GLib.getenv('LC_MESSAGES') || GLib.getenv('LANG') || '').toLowerCase().startsWith('uk');
+        this._editWidgetsMenuItem = new Gtk.MenuItem({label: _isUk ? 'Редагувати віджети…' : _('Edit Widgets…')});
+        this._editWidgetsMenuItem.connect('activate', () => {
+            try {
+                if (!this._desktopWidgetsSettings) {
+                    const userSchemaDir = GLib.build_filenamev([GLib.get_user_data_dir(), 'gnome-shell', 'extensions', 'desktop-widgets@r3nhick', 'schemas']);
+                    const sysSchemaDir = '/usr/share/gnome-shell/extensions/desktop-widgets@r3nhick/schemas';
+                    let schema = Gio.SettingsSchemaSource.get_default()?.lookup('org.gnome.shell.extensions.desktop-widgets-r3nhick', true);
+                    if (!schema && GLib.file_test(userSchemaDir, GLib.FileTest.IS_DIR)) {
+                        const src = Gio.SettingsSchemaSource.new_from_directory(userSchemaDir, Gio.SettingsSchemaSource.get_default(), false);
+                        schema = src?.lookup('org.gnome.shell.extensions.desktop-widgets-r3nhick', true);
+                    }
+                    if (!schema && GLib.file_test(sysSchemaDir, GLib.FileTest.IS_DIR)) {
+                        const src = Gio.SettingsSchemaSource.new_from_directory(sysSchemaDir, Gio.SettingsSchemaSource.get_default(), false);
+                        schema = src?.lookup('org.gnome.shell.extensions.desktop-widgets-r3nhick', true);
+                    }
+                    if (schema)
+                        this._desktopWidgetsSettings = new Gio.Settings({ settings_schema: schema });
+                }
+                if (this._desktopWidgetsSettings) {
+                    if (this._desktopWidgetsSettings.get_boolean('open-widget-picker'))
+                        this._desktopWidgetsSettings.set_boolean('open-widget-picker', false);
+                    this._desktopWidgetsSettings.set_boolean('open-widget-picker', true);
+                }
+            } catch (e) {
+                console.error(`[ding] Edit Widgets failed: ${e}`);
+            }
+        });
+        this._menu.add(this._editWidgetsMenuItem);
+
         this._menu.add(new Gtk.SeparatorMenuItem());
 
         this._settingsMenuItem = new Gtk.MenuItem({label: _('Desktop Icons Settings')});

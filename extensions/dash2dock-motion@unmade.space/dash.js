@@ -9,6 +9,7 @@ import {
     Gio,
     GLib,
     GObject,
+    Meta,
     Shell,
     St,
 } from './dependencies/gi.js';
@@ -421,8 +422,19 @@ export const DockDash = GObject.registerClass({
         return Dash.Dash.prototype._endItemDrag.call(this, ...args);
     }
 
-    _onItemDragMotion(...args) {
-        return Dash.Dash.prototype._onItemDragMotion.call(this, ...args);
+    _onItemDragMotion(dragEvent) {
+        const app = Dash.getAppFromSource(dragEvent.source);
+        if (app == null)
+            return DND.DragMotionResult.CONTINUE;
+        const showAppsHovered = this._showAppsIcon?.contains?.(dragEvent.targetActor) ?? false;
+        const insideDock = (this.contains?.(dragEvent.targetActor) || this._box?.contains?.(dragEvent.targetActor)) ?? false;
+        if (!insideDock || showAppsHovered)
+            this._clearDragPlaceholder();
+        if (showAppsHovered)
+            this._showAppsIcon?.setDragApp?.(app);
+        else
+            this._showAppsIcon?.setDragApp?.(null);
+        return DND.DragMotionResult.CONTINUE;
     }
 
     _appIdListToHash(...args) {
@@ -449,8 +461,168 @@ export const DockDash = GObject.registerClass({
         return Dash.Dash.prototype._clearEmptyDropTarget.call(this, ...args);
     }
 
+    _extractDropFilePaths(source, _actor) {
+        if (!source || source.app)
+            return [];
+        const paths = [];
+        const pushUriOrPath = val => {
+            if (!val || typeof val !== 'string') return;
+            for (const line of val.split(/\r?\n/)) {
+                const s = line.trim();
+                if (!s || s.startsWith('#')) continue;
+                let p = s;
+                if (s.startsWith('file://')) {
+                    try {
+                        [p] = GLib.filename_from_uri(s);
+                    } catch (_) {
+                        p = decodeURIComponent(s.slice(7));
+                    }
+                }
+                if (p && p.startsWith('/') && GLib.file_test(p, GLib.FileTest.EXISTS)) {
+                    if (!paths.includes(p)) paths.push(p);
+                }
+            }
+        };
+        try { pushUriOrPath(source.path); } catch (_) {}
+        try { pushUriOrPath(source.uri); } catch (_) {}
+        try { pushUriOrPath(source.file?.get_path?.()); } catch (_) {}
+        try { pushUriOrPath(source.item?.path); } catch (_) {}
+        try {
+            if (typeof source.get_uris === 'function') {
+                for (const u of (source.get_uris() || []))
+                    pushUriOrPath(u);
+            }
+        } catch (_) {}
+        try {
+            if (Array.isArray(source._uris)) {
+                for (const u of source._uris)
+                    pushUriOrPath(u);
+            }
+        } catch (_) {}
+        try { pushUriOrPath(source.text); } catch (_) {}
+        return paths;
+    }
+
+    _isExternalUriDrag(source) {
+        if (!source || source.app)
+            return false;
+        if (this._extractDropFilePaths(source, null).length > 0)
+            return true;
+        if (source._isDndDragActor || source === Main.xdndHandler || source?.constructor?.name === 'XdndHandler') {
+            try {
+                const sel = global.display?.get_selection?.();
+                const mimes = sel?.get_mimetypes?.(Meta.SelectionType.SELECTION_DND) || [];
+                return mimes.includes('text/uri-list') || mimes.includes('x-special/gnome-copied-files');
+            } catch (_) {}
+        }
+        return false;
+    }
+
+    _handleDroppedPaths(paths, sx, sy) {
+        let handled = false;
+        const insertIdx = typeof globalThis._macDockStacksGetHoverIndex === 'function'
+            ? globalThis._macDockStacksGetHoverIndex() : -1;
+        for (const p of paths) {
+            if (typeof globalThis._macDockStacksDropFile === 'function' &&
+                globalThis._macDockStacksDropFile(sx, sy, p)) {
+                handled = true;
+            } else if (typeof globalThis._macDockStacksPinPath === 'function' &&
+                globalThis._macDockStacksPinPath(p, insertIdx)) {
+                handled = true;
+            }
+        }
+        try { globalThis._macDockStacksHover?.(0, 0, false); } catch (_) {}
+        return handled;
+    }
+
     handleDragOver(source, actor, x, y, time) {
+        if (this._isExternalUriDrag(source)) {
+            try { this._clearDragPlaceholder?.(); } catch (_) {}
+            try {
+                const [px, py] = global.get_pointer();
+                globalThis._macDockStacksHover?.(px, py, true);
+            } catch (_) {}
+            return DND.DragMotionResult.COPY_DROP;
+        }
         let ret;
+        const dragApp = Dash.getAppFromSource(source);
+        if (this._isHorizontal && dragApp && !dragApp.is_window_backed() && global.settings.is_writable('favorite-apps')) {
+            const favorites = AppFavorites.getAppFavorites().getFavorites();
+            const numFavorites = favorites.length;
+            const favPos = favorites.indexOf(dragApp);
+
+            const children = this._box.get_children();
+            let numChildren = children.length;
+            let boxWidth = this._box.width;
+            if (this._dragPlaceholder) {
+                boxWidth -= this._dragPlaceholder.width;
+                numChildren--;
+            }
+            if (this._separator) {
+                boxWidth -= this._separator.width;
+                numChildren--;
+            }
+
+            let localX = x;
+            try {
+                const [dx] = this.get_transformed_position();
+                const [bx] = this._box.get_transformed_position();
+                localX = x + dx - bx;
+            } catch (_) {}
+            localX = Math.max(0, Math.min(Math.max(1, boxWidth), localX));
+
+            let pos = numChildren > 0
+                ? Math.floor(localX * numChildren / Math.max(1, boxWidth))
+                : 0;
+            if (this.text_direction === Clutter.TextDirection.RTL && numChildren > 0)
+                pos = numChildren - pos;
+            if (pos > numFavorites)
+                pos = numFavorites;
+            pos = Math.max(0, pos);
+
+            if (favPos !== -1 && (pos === favPos || pos === favPos + 1)) {
+                this._clearDragPlaceholder();
+                return DND.DragMotionResult.CONTINUE;
+            }
+
+            if (pos !== this._dragPlaceholderPos) {
+                this._dragPlaceholderPos = pos;
+                if (this._dragPlaceholder) {
+                    const maxIdx = Math.max(0, this._box.get_n_children() - 1);
+                    this._box.set_child_at_index(this._dragPlaceholder, Math.min(pos, maxIdx));
+                } else {
+                    const phInner = new St.Widget({
+                        style_class: 'placeholder',
+                        width: 0,
+                        height: this.iconSize,
+                    });
+                    const ph = new St.Bin({
+                        style_class: 'dash-item-container',
+                        child: phInner,
+                        x_align: Clutter.ActorAlign.CENTER,
+                        y_align: Clutter.ActorAlign.CENTER,
+                    });
+                    ph.show = () => {};
+                    ph.animateOutAndDestroy = () => {
+                        phInner.remove_all_transitions();
+                        phInner.ease({
+                            width: 0,
+                            duration: 160,
+                            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                            onComplete: () => { try { ph.destroy(); } catch (_) {} },
+                        });
+                    };
+                    this._dragPlaceholder = ph;
+                    this._box.insert_child_at_index(ph, Math.min(pos, this._box.get_n_children()));
+                    phInner.ease({
+                        width: this.iconSize,
+                        duration: 180,
+                        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                    });
+                }
+            }
+            return this._dragPlaceholder ? DND.DragMotionResult.MOVE_DROP : DND.DragMotionResult.NO_DROP;
+        }
         if (this._isHorizontal) {
             ret = Dash.Dash.prototype.handleDragOver.call(this, source, actor, x, y, time);
 
@@ -510,8 +682,137 @@ export const DockDash = GObject.registerClass({
         return ret;
     }
 
-    acceptDrop(...args) {
-        return Dash.Dash.prototype.acceptDrop.call(this, ...args);
+    _forceCleanupDragPlaceholder() {
+        try { globalThis._macDockStacksHover?.(0, 0, false); } catch (_) {}
+        try { this._clearDragPlaceholder?.(); } catch (_) {}
+        try { this._clearEmptyDropTarget?.(); } catch (_) {}
+        if (this._dragPlaceholder) {
+            try { this._dragPlaceholder.destroy(); } catch (_) {}
+            this._dragPlaceholder = null;
+        }
+        this._dragPlaceholderPos = -1;
+        this._animatingPlaceholdersCount = 0;
+        try {
+            for (const c of (this._box?.get_children?.() || [])) {
+                if (c?.constructor?.name === 'DragPlaceholderItem')
+                    c.destroy();
+            }
+        } catch (_) {}
+        try { this._box?.queue_relayout?.(); } catch (_) {}
+        try { this._boxContainer?.queue_relayout?.(); } catch (_) {}
+    }
+
+    acceptDrop(source, actor, x, y, time) {
+        let sx = x, sy = y;
+        try {
+            const [dx, dy] = this.get_transformed_position();
+            sx = dx + x;
+            sy = dy + y;
+        } catch (_) {}
+
+        const dropPaths = this._extractDropFilePaths(source, actor);
+        if (dropPaths.length > 0) {
+            this._forceCleanupDragPlaceholder();
+            return this._handleDroppedPaths(dropPaths, sx, sy);
+        }
+
+        if (source?._isDndDragActor || source === Main.xdndHandler || source?.constructor?.name === 'XdndHandler') {
+            try {
+                const sel = global.display?.get_selection?.();
+                const mimes = sel?.get_mimetypes?.(Meta.SelectionType.SELECTION_DND) || [];
+                const mime = mimes.includes('text/uri-list')
+                    ? 'text/uri-list'
+                    : (mimes.includes('x-special/gnome-copied-files') ? 'x-special/gnome-copied-files' : null);
+                if (sel && mime) {
+                    this._forceCleanupDragPlaceholder();
+                    const out = Gio.MemoryOutputStream.new_resizable();
+                    sel.transfer_async(Meta.SelectionType.SELECTION_DND, mime, -1, out, null, (_s, res) => {
+                        try {
+                            sel.transfer_finish(res);
+                            out.close(null);
+                            const bytes = out.steal_as_bytes();
+                            const text = new TextDecoder().decode(bytes.get_data());
+                            const uris = this._extractDropFilePaths({ text }, null);
+                            if (uris.length > 0)
+                                this._handleDroppedPaths(uris, sx, sy);
+                        } catch (e) {
+                            console.warn(`[dash2dock] DND transfer failed: ${e}`);
+                        }
+                    });
+                    return true;
+                }
+            } catch (_) {}
+        }
+
+        const dropApp = Dash.getAppFromSource(source);
+        if (dropApp && !dropApp.is_window_backed() && global.settings.is_writable('favorite-apps')) {
+            const id = dropApp.get_id();
+            const favorites = AppFavorites.getAppFavorites().getFavoriteMap();
+            const srcIsFavorite = id in favorites;
+            let favPos = 0;
+            const children = this._box.get_children();
+            const limit = this._dragPlaceholderPos >= 0 ? Math.min(this._dragPlaceholderPos, children.length) : children.length;
+            for (let i = 0; i < limit; i++) {
+                if (this._dragPlaceholder && children[i] === this._dragPlaceholder)
+                    continue;
+                const childId = children[i]?.child?._delegate?.app?.get_id?.();
+                if (!childId || childId === id)
+                    continue;
+                if (childId in favorites)
+                    favPos++;
+            }
+
+            if (!this._dragPlaceholder)
+                return true;
+
+            let ax = sx, ay = sy;
+            try {
+                if (actor && !actor.is_finalized?.()) {
+                    [ax, ay] = actor.get_transformed_position();
+                }
+            } catch (_) {}
+            let px = sx, py = sy;
+            try {
+                [px, py] = this._dragPlaceholder.get_transformed_position();
+            } catch (_) {}
+
+            try { this._dragPlaceholder.destroy(); } catch (_) {}
+            this._dragPlaceholder = null;
+            this._dragPlaceholderPos = -1;
+            this._animatingPlaceholdersCount = 0;
+
+            try {
+                const magnetIcon = dropApp.create_icon_texture(this.iconSize);
+                if (magnetIcon) {
+                    magnetIcon.set_position(Math.round(ax), Math.round(ay));
+                    Main.uiGroup.add_child(magnetIcon);
+                    magnetIcon.ease({
+                        x: Math.round(px),
+                        y: Math.round(py),
+                        duration: 180,
+                        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                        onComplete: () => {
+                            try { magnetIcon.destroy(); } catch (_) {}
+                        },
+                    });
+                }
+            } catch (_) {}
+
+            this._suppressAnimateForAppId = id;
+            const appFavorites = AppFavorites.getAppFavorites();
+            if (srcIsFavorite)
+                appFavorites.moveFavoriteToPos(id, favPos);
+            else
+                appFavorites.addFavoriteAtPos(id, favPos);
+            return true;
+        }
+
+        const res = Dash.Dash.prototype.acceptDrop.call(this, source, actor, x, y, time);
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+            this._forceCleanupDragPlaceholder();
+            return GLib.SOURCE_REMOVE;
+        });
+        return res;
     }
 
     _onWindowDragBegin(...args) {
@@ -677,7 +978,10 @@ export const DockDash = GObject.registerClass({
 
 
 
-        const iconChildren = this._box.get_children().filter(actor => {
+        const iconChildren = [
+            ...this._box.get_children(),
+            ...(this._macTrashStrip?.get_children?.() ?? []),
+        ].filter(actor => {
             return actor.child &&
                    !!actor.child.icon &&
                    !actor.animatingOut;
@@ -917,7 +1221,10 @@ export const DockDash = GObject.registerClass({
                 AppIcons.getInterestingWindows(app.get_windows(), monitorIndex).length);
         }
 
-        const children = this._box.get_children().filter(actor => {
+        const children = [
+            ...this._box.get_children(),
+            ...(this._macTrashStrip?.get_children?.() ?? []),
+        ].filter(actor => {
             return actor.child &&
                    actor.child._delegate &&
                    actor.child._delegate.app;
@@ -1052,8 +1359,12 @@ export const DockDash = GObject.registerClass({
         }
 
         for (let i = 0; i < addedItems.length; i++) {
-            this._box.insert_child_at_index(addedItems[i].item,
-                addedItems[i].pos);
+            if (addedItems[i].app?.isTrash && this._macTrashStrip?.visible) {
+                this._macTrashStrip.add_child(addedItems[i].item);
+            } else {
+                this._box.insert_child_at_index(addedItems[i].item,
+                    addedItems[i].pos);
+            }
         }
 
         for (let i = 0; i < removedActors.length; i++) {
@@ -1125,7 +1436,23 @@ export const DockDash = GObject.registerClass({
         if (!this._shownInitially)
             this._shownInitially = true;
 
-        addedItems.forEach(({item}) => item.show(animate));
+        addedItems.forEach(({item}) => {
+            const appId = item?.child?._delegate?.app?.get_id?.();
+            if (appId && appId === this._suppressAnimateForAppId) {
+                this._suppressAnimateForAppId = null;
+                item.show(false);
+                item.opacity = 0;
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 175, () => {
+                    try {
+                        if (!item.is_finalized?.())
+                            item.opacity = 255;
+                    } catch (_) {}
+                    return GLib.SOURCE_REMOVE;
+                });
+            } else {
+                item.show(animate);
+            }
+        });
 
 
 

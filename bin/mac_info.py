@@ -7,8 +7,23 @@ import json
 from pathlib import Path
 
 DEFAULT_NAME = "macW1Y"
-DEFAULT_VERSION = "0.8.1"
+DEFAULT_VERSION = "0.11"
 DEFAULT_CODENAME = "Tahoe"
+
+def find_version_file():
+    candidates = [
+        Path(__file__).resolve().parent.parent / "version",
+        Path(__file__).resolve().parent / "version",
+        Path.cwd() / "version",
+        Path("/usr/share/mactheme/version"),
+        Path("/etc/macW1Y/version"),
+        Path.home() / ".local/share/macW1Y/version",
+        Path.home() / ".config/mac-styling/version",
+    ]
+    for c in candidates:
+        if c.is_file():
+            return c
+    return None
 
 def find_info_json():
     candidates = [
@@ -39,6 +54,14 @@ def get_info():
     }
 
 def get_version():
+    vf = find_version_file()
+    if vf:
+        try:
+            txt = vf.read_text(encoding="utf-8").strip()
+            if txt:
+                return txt
+        except Exception:
+            pass
     return get_info().get("version", DEFAULT_VERSION)
 
 def get_name():

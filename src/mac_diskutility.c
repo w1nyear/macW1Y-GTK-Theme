@@ -1587,10 +1587,10 @@ static void on_activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
 
     GtkCssProvider *prov = gtk_css_provider_new();
     const char *css =
-        "window.mac-du-window, window.mac-du-window.background, window.mac-du-window.background.csd { background-color: transparent; background: transparent; background-image: none; color: #f5f5f7; border-radius: 22px; }\n"
+        "window.mac-du-window, window.mac-du-window.background, window.mac-du-window.background.csd { background-color: transparent; background: transparent; background-image: none; color: #f5f5f7; border-radius: 24px; }\n"
         ".mac-du-sidebar { background-color: rgba(24, 24, 28, 0.56); border-right: 1px solid rgba(0,0,0,0.55); border-radius: 0px; margin: 0px; }\n"
         ".mac-du-sidebar scrolledwindow, .mac-du-sidebar viewport, .mac-du-sb-list, .mac-du-sb-list row:not(:selected) { background-color: transparent; background: transparent; background-image: none; }\n"
-        ".mac-du-right { background-color: #1e1e20; border-top-right-radius: 22px; border-bottom-right-radius: 22px; }\n"
+        ".mac-du-right { background-color: #1e1e20; border-top-right-radius: 24px; border-bottom-right-radius: 24px; }\n"
         ".mac-du-sb-top { min-height: 0; padding: 10px 10px 6px 10px; background: transparent; }\n"
         ".mac-du-sb-top windowcontrols { padding: 0; margin: 0; border-spacing: 6px; }\n"
         ".mac-du-sb-top windowcontrols button { min-width: 16px; min-height: 16px; margin: 0; }\n"

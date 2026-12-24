@@ -6,15 +6,15 @@
       <summary>Serialized widget layout</summary>
       <description>Stores widget types, sizes, and desktop positions as JSON.</description>
     </key>
+    <key name="layout-json-backup" type="s">
+      <default>''</default>
+      <summary>Backup of an invalid widget layout</summary>
+      <description>Preserves the last invalid serialized layout for manual recovery.</description>
+    </key>
     <key name="edit-mode" type="b">
       <default>false</default>
       <summary>Edit mode</summary>
       <description>Enable widget edit mode to move and remove widgets on the desktop.</description>
-    </key>
-    <key name="custom-photo" type="s">
-      <default>''</default>
-      <summary>Custom photo path</summary>
-      <description>Absolute path to a photo to display in the Photos widget instead of the automatic selection. Leave empty to use the automatic rotating photos.</description>
     </key>
     <key name="photo-size" type="s">
       <default>'cover'</default>
@@ -201,6 +201,26 @@
       <summary>Background Color</summary>
       <description>Custom CSS background color. Leave empty for default.</description>
     </key>
+    <key name="style-background-gradient" type="s">
+      <default>''</default>
+      <summary>Background gradient</summary>
+      <description>JSON {"dir": "t|tr|r|br|b|bl|l|tl|radial", "colors": ["#rrggbb", ...]} with 2–6 colours; empty = off. Widgets can override it in the layout (background).</description>
+    </key>
+    <key name="quicktoggles-items" type="as">
+      <default>['wifi', 'bluetooth', 'dnd', 'dark', 'nightlight', 'sound']</default>
+      <summary>Quick Toggles: shown toggles</summary>
+      <description>Toggle ids in display order: wifi, bluetooth, dnd, dark, nightlight, keepawake, mic, sound, power.</description>
+    </key>
+    <key name="quicktoggles-use-accent-color" type="b">
+      <default>false</default>
+      <summary>Quick Toggles: accent color</summary>
+      <description>Fill active toggles with the accent color instead of the text color.</description>
+    </key>
+    <key name="gradient-edit-target" type="s">
+      <default>''</default>
+      <summary>Gradient editor target</summary>
+      <description>Widget id whose own gradient the prefs editor should open on (set by the widget context menu, consumed by prefs).</description>
+    </key>
     <key name="style-border-color" type="s">
       <default>''</default>
       <summary>Border Color</summary>
@@ -234,20 +254,36 @@
     <key name="style-mode" type="i">
       <default>0</default>
       <summary>Style mode</summary>
-      <description>0 = Glass (transparent with refraction), 1 = Solid (opaque background)</description>
+      <description>0 = Glass (transparent with refraction), 1 = Solid (opaque background), 2 = Gradient (opaque card painted by the gradient)</description>
+    </key>
+    <key name="widget-tint" type="s">
+      <default>''</default>
+      <summary>Widget tint</summary>
+      <description>'' = off (widgets keep their own colours), 'custom' = widget-tint-custom, otherwise a tint id (white, black, bluegray, blue, turquoise, green, yellow, orange, red, pink, purple). Ignored while widget-tint-use-accent is on.</description>
+    </key>
+    <key name="widget-tint-custom" type="s">
+      <default>''</default>
+      <summary>Custom tint colour</summary>
+      <description>The colour picked with the + swatch, as #rrggbb.</description>
+    </key>
+    <key name="widget-tint-use-accent" type="b">
+      <default>false</default>
+      <summary>Tint with the accent colour</summary>
+      <description>Tint widgets with the accent colour: the custom accent from Widget Styling when it is on, otherwise the system accent.</description>
     </key>
     <key name="appearance" type="i">
       <default>2</default>
       <summary>Appearance</summary>
       <description>0 = Dark, 1 = Light, 2 = Follow system</description>
     </key>
-    <key name="roundness-x10" type="i">
-      <default>75</default>
-      <summary>Roundness (×10)</summary>
-      <description>Squircle roundness parameter (20-200). Higher values make corners more circular.</description>
+    <key name="glass-lens-pct" type="i">
+      <range min="-1" max="25"/>
+      <default>-1</default>
+      <summary>Glass lens magnification</summary>
+      <description>Central magnification in percent for Crystal and Liquid. -1 preserves classic refraction.</description>
     </key>
     <key name="refract-thickness" type="i">
-      <default>55</default>
+      <default>30</default>
       <summary>Refraction thickness</summary>
       <description>Edge refraction band thickness in pixels (0-100).</description>
     </key>
@@ -257,27 +293,47 @@
       <description>Index of refraction (100-300). 100 = no refraction, 170 = glass-like.</description>
     </key>
     <key name="refract-scale" type="i">
-      <default>65</default>
+      <default>60</default>
       <summary>Refraction scale</summary>
       <description>Refraction displacement strength (0-200).</description>
     </key>
     <key name="tint-alpha-pct" type="i">
-      <default>10</default>
+      <default>6</default>
       <summary>Tint opacity (%)</summary>
       <description>Glass tint opacity percentage (0-100). 0 = fully transparent tint, 100 = opaque.</description>
     </key>
     <key name="chroma-strength-pct" type="i">
-      <default>30</default>
+      <default>25</default>
       <summary>Chromatic aberration (%)</summary>
       <description>Chromatic aberration strength percentage (0-100).</description>
     </key>
     <key name="spec-strength-pct" type="i">
-      <default>70</default>
+      <default>85</default>
       <summary>Specular highlights (%)</summary>
       <description>Specular highlight strength percentage (0-100).</description>
     </key>
+    <key name="glass-adaptive" type="b">
+      <default>true</default>
+      <summary>Adaptive glass contrast</summary>
+      <description>Dim the glass over bright wallpapers (light text) or lift it over dark ones (dark text), like Apple's Liquid Glass, so text stays readable.</description>
+    </key>
+    <key name="tint-dark-card" type="b">
+      <default>false</default>
+      <summary>Dark card behind tinted widgets</summary>
+      <description>On = tinted widgets sit on a dark tile. Off = the card stays transparent glass.</description>
+    </key>
+    <key name="glass-carry-over" type="b">
+      <default>true</default>
+      <summary>Glass takes the Solid colour / Gradient</summary>
+      <description>When on, switching to Glass tints it with the Solid colour or the Gradient you used before. Off = always plain glass.</description>
+    </key>
+    <key name="glass-follow" type="i">
+      <default>0</default>
+      <summary>What Glass carries over</summary>
+      <description>Set when switching to Glass: 0 = nothing, 1 = the Solid colour, 2 = the Gradient.</description>
+    </key>
     <key name="blur-radius-px" type="i">
-      <default>6</default>
+      <default>3</default>
       <summary>Blur radius</summary>
       <description>Background blur radius in pixels (0-60).</description>
     </key>

@@ -45,10 +45,6 @@ function _onBatteryRepaint(area) {
     const pct = Math.max(0, Math.min(1.0, percentage / 100.0));
 
     let isDarkInk = false;
-    try {
-        if (typeof getTopbarInk === 'function')
-            isDarkInk = (getTopbarInk() === 'dark');
-    } catch (_) {}
 
     const bw = 22.0;
     const bh = 11.5;
@@ -105,8 +101,7 @@ function _onBatteryRepaint(area) {
         cr.rectangle(bx, by, fillW, bh);
 
         if (charging) {
-
-            cr.setSourceRGBA(40 / 255, 205 / 255, 65 / 255, 1.0);
+            cr.setSourceRGBA(1.0, 1.0, 1.0, 1.0);
         } else if (pct <= 0.10) {
             cr.setSourceRGBA(255 / 255, 59 / 255, 48 / 255, 1.0);
         } else if (pct <= 0.20) {
@@ -121,32 +116,30 @@ function _onBatteryRepaint(area) {
     }
 
 
-    if (charging) {
+    if (charging && _boltAlpha > 0.01) {
         cr.save();
         const cx = bx + bw / 2.0;
         const cy = by + bh / 2.0;
 
         const boltPath = () => {
             cr.newPath();
-            cr.moveTo(cx + 0.2, cy - 4.6);
-            cr.lineTo(cx - 2.5, cy - 0.5);
-            cr.lineTo(cx + 0.1, cy + 0.7);
-            cr.lineTo(cx - 0.2, cy + 4.6);
-            cr.lineTo(cx + 2.5, cy + 0.5);
-            cr.lineTo(cx - 0.1, cy - 0.7);
+            cr.moveTo(cx + 0.4, cy - 7.0);
+            cr.lineTo(cx - 3.6, cy - 0.6);
+            cr.lineTo(cx + 0.2, cy + 0.8);
+            cr.lineTo(cx - 0.4, cy + 7.0);
+            cr.lineTo(cx + 3.6, cy + 0.6);
+            cr.lineTo(cx - 0.2, cy - 0.8);
             cr.closePath();
         };
 
-
         boltPath();
-        cr.setLineWidth(1.2);
+        cr.setLineWidth(1.0);
         cr.setLineJoin(Cairo.LineJoin.ROUND);
-        cr.setSourceRGBA(0.0, 0.0, 0.0, 0.75);
+        cr.setSourceRGBA(0.0, 0.0, 0.0, 0.20 * _boltAlpha);
         cr.stroke();
 
-
         boltPath();
-        cr.setSourceRGBA(1.0, 1.0, 1.0, 1.0);
+        cr.setSourceRGBA(40 / 255, 205 / 255, 65 / 255, _boltAlpha);
         cr.fill();
 
         cr.restore();
@@ -157,6 +150,35 @@ function _onBatteryRepaint(area) {
 }
 
 let _batteryLastShowPercentage = undefined;
+let _boltAlpha = 1.0;
+let _boltAnimId = 0;
+let _lastChargingState = null;
+
+function _stopBoltAnim() {
+    if (_boltAnimId) {
+        try { GLib.source_remove(_boltAnimId); } catch (_) {}
+        _boltAnimId = 0;
+    }
+}
+
+function _startBoltFadeIn() {
+    _stopBoltAnim();
+    _boltAlpha = 0.0;
+    const startUs = GLib.get_monotonic_time();
+    const durationUs = 280000;
+    _boltAnimId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 8, () => {
+        const elapsed = GLib.get_monotonic_time() - startUs;
+        const t = Math.max(0.0, Math.min(1.0, elapsed / durationUs));
+        _boltAlpha = 1.0 - Math.pow(1.0 - t, 3);
+        try { _batteryDrawingArea?.queue_repaint(); } catch (_) {}
+        if (t >= 1.0) {
+            _boltAlpha = 1.0;
+            _boltAnimId = 0;
+            return GLib.SOURCE_REMOVE;
+        }
+        return GLib.SOURCE_CONTINUE;
+    });
+}
 
 function _syncBatteryPercentageVisibility() {
     if (!_batteryLabel && _batteryButton) {
@@ -302,6 +324,16 @@ function _updateBattery() {
             return;
         const percentage = pctProp.unpack();
         const state = stateProp.unpack();
+        const charging = (state === 1 || state === 5);
+        if (_lastChargingState === null) {
+            _boltAlpha = charging ? 1.0 : 0.0;
+        } else if (charging && !_lastChargingState) {
+            _startBoltFadeIn();
+        } else if (!charging && _lastChargingState) {
+            _stopBoltAnim();
+            _boltAlpha = 0.0;
+        }
+        _lastChargingState = charging;
         _currentBatteryPercentage = percentage;
         _currentBatteryState = state;
         let showPercentage = false;
@@ -542,6 +574,8 @@ export function enable() {
 }
 
 export function disable() {
+    _stopBoltAnim();
+    _lastChargingState = null;
     if (_inkUnwatch) {
         try { _inkUnwatch(); } catch (_) {}
         _inkUnwatch = null;

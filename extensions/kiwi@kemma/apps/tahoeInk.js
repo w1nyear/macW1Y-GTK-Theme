@@ -205,14 +205,10 @@ function _poll() {
 
 
     try {
-        const tr = _topbarRect();
-        if (tr) {
-            const next = _pushInk(_wallLum(tr), _topbarInk);
-            if (next !== _topbarInk) {
-                _topbarInk = next;
-                _applyPanelClass();
-                _notify();
-            }
+        if (_topbarInk !== 'light') {
+            _topbarInk = 'light';
+            _applyPanelClass();
+            _notify();
         }
     } catch (_) {
 
@@ -237,8 +233,7 @@ function _applyPanelClass() {
             return;
         panel.remove_style_class_name('tahoe-ink-dark');
         panel.remove_style_class_name('tahoe-ink-light');
-        panel.add_style_class_name(
-            _topbarInk === 'light' ? 'tahoe-ink-light' : 'tahoe-ink-dark');
+        panel.add_style_class_name('tahoe-ink-light');
     } catch (_) {
 
     }

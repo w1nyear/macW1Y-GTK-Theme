@@ -1,6 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: desktop-widgets@r3nhick\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-17 19:30+0200\n"
 "PO-Revision-Date: \n"
 "Last-Translator: \n"
 "Language-Team: Turkish\n"
@@ -8,159 +10,179 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "X-Generator: Poedit 3.10\n"
 
-msgid "%s commits"
-msgstr "%s commit"
+#: extension.js:735 prefs.js:191 prefs.js:485
+msgid "Desktop Widgets"
+msgstr "Masaüstü Araçları"
 
-msgid "%sh %sm"
-msgstr "%s sa %s dk"
+#: extension.js:741
+msgid "Edit Mode"
+msgstr "Düzenleme Modu"
 
-msgid "%sm"
-msgstr "%s dk"
-
-msgid ""
-"- [ ] Task 1\n"
-"- [x] Task 2\n"
-"\n"
-"**Click edit to start**"
-msgstr ""
-"- [ ] Görev 1\n"
-"- [x] Görev 2\n"
-"\n"
-"**Başlamak için düzenle’ye tıklayın**"
-
-msgid "12-hour"
-msgstr "12 saatlik"
-
-msgid "1×1"
-msgstr "1×1"
-
-msgid "1×1 mini"
-msgstr "1×1 mini"
-
-msgid "1×2"
-msgstr "1×2"
-
-msgid "1×2 mini"
-msgstr "1×2 mini"
-
-msgid "24-hour"
-msgstr "24 saatlik"
-
-msgid "2×1"
-msgstr "2×1"
-
-msgid "2×1 mini"
-msgstr "2×1 mini"
-
-msgid "2×2"
-msgstr "2×2"
-
-msgid "2×2 mini"
-msgstr "2×2 mini"
-
-msgid "2×4"
-msgstr "2×4"
-
-msgid "4×2"
-msgstr "4×2"
-
-msgid "4×4"
-msgstr "4×4"
-
-msgid "AM"
-msgstr "ÖÖ"
-
-msgid "About"
-msgstr "Hakkında"
-
-msgid "Accent Color"
-msgstr "Vurgu Rengi"
-
-msgid "Add"
-msgstr "Ekle"
-
-msgid "Add Applications"
-msgstr "Uygulama Ekle"
-
-msgid "Add Apps"
-msgstr "Uygulamalar Ekle"
-
-msgid "Add Folder"
-msgstr "Klasör Ekle"
-
-msgid "Add Widget"
+#: extension.js:750
+msgid "Add Widgets"
 msgstr "Araç Ekle"
 
-msgid "Add a Folder Launcher widget from the General page first"
-msgstr "Önce Genel sayfasından bir Klasör Başlatıcı aracını ekleyin"
+#: extension.js:759
+msgid "Arrange Widgets"
+msgstr "Araçları Düzenle"
 
-msgid "Add a new widget to your desktop."
-msgstr "Masaüstünüze yeni bir araç ekleyin."
+#: extension.js:2423
+msgid "Unknown widget"
+msgstr "Bilinmeyen araç"
 
-msgid "Add an App Launcher widget from the General page first"
-msgstr "Önce Genel sayfasından bir Uygulama Başlatıcı aracını ekleyin"
+#: prefs.js:92
+msgid "Cover"
+msgstr "Kapla"
 
-msgid ""
-"Adjust the visual size of the device indicators displayed inside the battery "
-"charge rings."
-msgstr ""
-"Pil şarj halkalarının içinde görüntülenen cihaz göstergelerinin boyutunu "
-"ayarlayın."
+#: prefs.js:92
+msgid "Contain"
+msgstr "Sığdır"
 
-msgid "Align all widgets into a grid of columns and rows"
-msgstr "Tüm araçları satır ve sütunlardan oluşan bir ızgaraya hizalayın"
+#: prefs.js:92
+msgid "Stretch"
+msgstr "Uzat"
 
-msgid "All day"
-msgstr "Tüm gün"
+#: prefs.js:92 prefs.js:95 prefs/quickTogglesPage.js:30
+msgid "Small"
+msgstr "Küçük"
 
-msgid "Animation shown when no track is playing"
-msgstr "Hiçbir parça çalmadığında gösterilen animasyon"
+#: prefs.js:95 prefs/quickTogglesPage.js:30
+msgid "Medium"
+msgstr "Orta"
 
-msgid "App Launcher"
-msgstr "Uygulama Başlatıcı"
+#: prefs.js:95
+msgid "Large"
+msgstr "Büyük"
 
+#: prefs.js:252
+msgid "General"
+msgstr "Genel"
+
+#. Every per-widget page lives under one collapsible sidebar section.
+#: prefs.js:259 controller/contextMenu.js:163
+msgid "Widget settings"
+msgstr "Araç ayarları"
+
+#: prefs.js:263 prefs.js:1391
+msgid "Photos Widget"
+msgstr "Fotoğraflar Aracı"
+
+#: prefs.js:270 prefs.js:1415
+msgid "Battery Widget"
+msgstr "Pil Aracı"
+
+#: prefs.js:277 prefs.js:1477
+msgid "Screen Time Widget"
+msgstr "Ekran Süresi Aracı"
+
+#: prefs.js:284 prefs.js:1512
+msgid "Music Widget"
+msgstr "Müzik Aracı"
+
+#: prefs.js:291 prefs.js:1636
+msgid "Calendar Widget"
+msgstr "Takvim Aracı"
+
+#: prefs.js:298 prefs.js:1756
+msgid "Weather Widget"
+msgstr "Hava Durumu Aracı"
+
+#: prefs.js:305 prefs.js:1799
+msgid "Analog Clock Widget"
+msgstr "Analog Saat Aracı"
+
+#: prefs.js:312 prefs.js:1823
+msgid "Digital Clock Widget"
+msgstr "Dijital Saat Aracı"
+
+#: prefs.js:319 prefs.js:1881
+msgid "Binary Clock Widget"
+msgstr "İkili Saat Aracı"
+
+#: prefs.js:326 prefs.js:1905
+msgid "GitHub Widget"
+msgstr "GitHub Aracı"
+
+#: prefs.js:333 prefs.js:2679
 msgid "App Launcher Widget"
 msgstr "Uygulama Başlatıcı Aracı"
 
-msgid ""
-"App launched when the widget is clicked. Takes priority over built-in players"
-msgstr ""
-"Araca tıklandığında başlatılan uygulama. Yerleşik oynatıcılara öncelik verir"
+#: prefs.js:340
+msgid "Folder Launcher Widget"
+msgstr "Klasör Başlatıcı Aracı"
 
+#: prefs.js:347 prefs.js:1978
+msgid "Notes Widget"
+msgstr "Notlar Aracı"
+
+#: prefs.js:354 prefs.js:2022
+msgid "Pomodoro Widget"
+msgstr "Pomodoro Aracı"
+
+#: prefs.js:361 prefs/quickTogglesPage.js:35
+msgid "Quick Toggles Widget"
+msgstr "Hızlı Anahtarlar Aracı"
+
+#: prefs.js:368 prefs.js:2098
+msgid "System Monitor Widget"
+msgstr "Sistem Monitörü Aracı"
+
+#: prefs.js:375 prefs.js:2133
+msgid "Lava Lamp Widget"
+msgstr "Lav Lambası Aracı"
+
+#: prefs.js:382
 msgid "Appearance"
 msgstr "Görünüm"
 
-msgid "Appearance of the clock on your desktop."
-msgstr "Masaüstünüzdeki saatin görünümü."
+#: prefs.js:389
+msgid "About"
+msgstr "Hakkında"
 
-msgid "Application to open folders with"
-msgstr "Klasörleri açmak için kullanılacak uygulama"
+#: prefs.js:626
+msgid "Widgets"
+msgstr "Araçlar"
 
-msgid "Applied to all GitHub widgets. Empty to set a username per widget"
+#: prefs.js:627
+msgid "Configure desktop widgets. Changes apply immediately."
+msgstr "Masaüstü araçlarını yapılandırın. Değişiklikler hemen uygulanır."
+
+#: prefs.js:632
+msgid "Edit mode"
+msgstr "Düzenleme modu"
+
+#: prefs.js:633
+msgid "Enable to move and remove widgets on the desktop"
+msgstr "Masaüstündeki araçları taşımak ve kaldırmak için etkinleştirin"
+
+#: prefs.js:640
+msgid "Widget gap (px)"
+msgstr "Araç aralığı (px)"
+
+#: prefs.js:641
+msgid "Space between widgets and screen edges"
+msgstr "Araçlar ile ekran kenarları arasındaki boşluk"
+
+#: prefs.js:664
+msgid "Show placement grid"
+msgstr "Yerleşim ızgarasını göster"
+
+#: prefs.js:665
+msgid ""
+"While dragging a widget in edit mode, show the free 1×1 cells and drop it "
+"onto the highlighted ones"
 msgstr ""
-"Tüm GitHub araçlarına uygulanır. Her araç için ayrı kullanıcı adı belirlemek "
-"üzere boş bırakın"
+"Düzenleme modunda araç sürüklerken boş 1×1 hücreleri gösterir ve "
+"bırakabileceğiniz hücreleri vurgular"
 
-msgid "Apply a glass effect with transparency and blur to all widgets"
-msgstr "Tüm araçlara şeffaflık ve bulanıklık içeren cam efekti uygulayın"
+#: prefs.js:672
+msgid "Pause animations in fullscreen"
+msgstr "Tam ekranda animasyonları duraklat"
 
-msgid "Apps"
-msgstr "Uygulamalar"
-
-msgid "Apps shown on this widget, in grid order"
-msgstr "Bu araçta ızgara sırasıyla gösterilen uygulamalar"
-
-msgid "Apr"
-msgstr "Nis"
-
-msgid "Arrange widgets"
-msgstr "Araçları düzenle"
-
-msgid "Aug"
-msgstr "Ağu"
-
+#: prefs.js:673
 msgid ""
 "Automatically pause widget animations when a window is fullscreen to save "
 "resources"
@@ -168,108 +190,261 @@ msgstr ""
 "Kaynak tasarrufu için bir pencere tam ekran olduğunda araç animasyonlarını "
 "otomatik duraklatın"
 
-msgid "Available with the 12-hour format"
-msgstr "12 saatlik biçimde kullanılabilir"
+#: prefs.js:680
+msgid "Show panel icon"
+msgstr "Panel simgesini göster"
 
-msgid "Background Color"
-msgstr "Arka Plan Rengi"
+#: prefs.js:681
+msgid "Display icon in top panel for quick access to edit mode"
+msgstr "Düzenleme moduna hızlı erişim için üst panelde simge göster"
 
-msgid "Battery"
-msgstr "Pil"
+#: prefs.js:689
+msgid "Widget theme settings"
+msgstr "Araç teması ayarları"
 
-msgid "Battery Widget"
-msgstr "Pil Aracı"
+#: prefs.js:690
+msgid "Configure custom theme for widgets"
+msgstr "Araçlar için özel tema yapılandır"
 
-msgid "Battery icon size"
-msgstr "Pil simgesi boyutu"
+#: prefs.js:754
+msgid "Custom"
+msgstr "Özel"
 
-msgid "Battery slot count"
-msgstr "Pil yuvası sayısı"
+#: prefs.js:754 prefs.js:782 prefs.js:799 widgets/quicktoggles/widget.js:74
+msgid "Dark"
+msgstr "Koyu"
 
-msgid "Binary Clock"
-msgstr "İkili Saat"
+#: prefs.js:754 prefs.js:782 prefs.js:799 widgets/quicktoggles/widget.js:74
+msgid "Light"
+msgstr "Açık"
 
-msgid "Bluetooth"
-msgstr "Bluetooth"
+#: prefs.js:774
+msgid "Widget theme"
+msgstr "Araç teması"
 
-msgid "Blur radius of the glass effect"
-msgstr "Cam efektinin bulanıklık yarıçapı"
+#: prefs.js:775
+msgid "Theme for widgets"
+msgstr "Araçlar için tema"
 
-msgid "Blur radius of the shadow"
-msgstr "Gölgenin bulanıklık yarıçapı"
+#: prefs.js:792
+msgid "For light system theme"
+msgstr "Açık sistem teması için"
 
-msgid "Border Color"
-msgstr "Kenarlık Rengi"
+#: prefs.js:809
+msgid "For dark system theme"
+msgstr "Koyu sistem teması için"
 
-msgid "Border Radius"
-msgstr "Kenarlık Yarıçapı"
+#: prefs.js:820
+msgid "Dot"
+msgstr "Nokta"
 
-msgid "Border Width"
-msgstr "Kenarlık Kalınlığı"
+#: prefs.js:820
+msgid "Dash"
+msgstr "Çizgi"
 
-msgid "Box Shadow"
-msgstr "Kutu Gölgesi"
+#: prefs.js:829
+msgid "Page indicator"
+msgstr "Sayfa göstergesi"
 
-msgid "Break"
-msgstr "Mola"
+#: prefs.js:830
+msgid "Swipe-page markers in the calendar and system monitor"
+msgstr "Takvim ve sistem monitöründeki kaydırmalı sayfa işaretleri"
 
+#: prefs.js:865 prefs.js:2364 prefs.js:2816
+msgid "Remove"
+msgstr "Kaldır"
+
+#: prefs.js:869 prefs.js:1305
+msgid "Edit Mode Shortcut"
+msgstr "Düzenleme Modu Kısayolu"
+
+#: prefs.js:892
+msgid "Add Widget"
+msgstr "Araç Ekle"
+
+#: prefs.js:893
+msgid "Add a new widget to your desktop."
+msgstr "Masaüstünüze yeni bir araç ekleyin."
+
+#: prefs.js:899
+msgid "Quick add"
+msgstr "Hızlı ekle"
+
+#: prefs.js:900
+msgid "Select widget type from dropdown"
+msgstr "Açılır menüden araç türünü seçin"
+
+#: prefs.js:911 prefs.js:2629 prefs/widgetPickerDialog.js:424
+msgid "Add"
+msgstr "Ekle"
+
+#: prefs.js:933
+msgid "Widget gallery"
+msgstr "Araç galerisi"
+
+#: prefs.js:934
 msgid "Browse all widgets with icons and search"
 msgstr "Tüm araçlara simgelerle göz atın ve arayın"
 
-msgid "Cached"
-msgstr "Önbelleğe alındı"
+#: prefs.js:953
+msgid "Reset default widgets"
+msgstr "Varsayılan araçları sıfırla"
 
-msgid "Calendar"
-msgstr "Takvim"
+#: prefs.js:954
+msgid "Restore the default widget layout"
+msgstr "Varsayılan araç düzenini geri yükle"
 
-msgid "Calendar Widget"
-msgstr "Takvim Aracı"
+#: prefs.js:963
+msgid "Arrange widgets"
+msgstr "Araçları düzenle"
 
+#: prefs.js:964
+msgid "Align all widgets into a grid of columns and rows"
+msgstr "Tüm araçları satır ve sütunlardan oluşan bir ızgaraya hizalayın"
+
+#: prefs.js:973 prefs.js:1083
+msgid "Export layout"
+msgstr "Düzeni dışa aktar"
+
+#: prefs.js:974
+msgid "Save the current widget layout to a JSON file"
+msgstr "Geçerli araç düzenini JSON dosyasına kaydedin"
+
+#: prefs.js:983 prefs.js:1110
+msgid "Import layout"
+msgstr "Düzeni içe aktar"
+
+#: prefs.js:984
+msgid "Load a widget layout from a JSON file"
+msgstr "Bir JSON dosyasından araç düzeni yükleyin"
+
+#: prefs.js:996
+msgid "Saved Layouts"
+msgstr "Kaydedilmiş Düzenler"
+
+#: prefs.js:997
+msgid "Save the current widget positions under a name and restore them later."
+msgstr ""
+"Geçerli araç konumlarını bir adla kaydedin ve daha sonra geri yükleyin."
+
+#: prefs.js:1001
+msgid "Preset name"
+msgstr "Ön ayar adı"
+
+#: prefs.js:1003
+msgid "Save layout"
+msgstr "Düzeni kaydet"
+
+#: prefs.js:1018
+msgid "Saved presets"
+msgstr "Kaydedilmiş ön ayarlar"
+
+#: prefs.js:1019
+msgid "Pick a saved layout to restore or delete"
+msgstr "Geri yüklemek veya silmek için kaydedilmiş bir düzen seçin"
+
+#: prefs.js:1024
+msgid "Restore"
+msgstr "Geri yükle"
+
+#: prefs.js:1026 prefs.js:1275
+msgid "Delete"
+msgstr "Sil"
+
+#: prefs.js:1038
+msgid "Restore or delete the selected preset"
+msgstr "Seçili ön ayarı geri yükleyin veya silin"
+
+#: prefs.js:1065
+msgid "No saved layout selected"
+msgstr "Kaydedilmiş düzen seçilmedi"
+
+#: prefs.js:1086
+msgid "Export"
+msgstr "Dışa aktar"
+
+#: prefs.js:1087 prefs.js:1114 prefs.js:1207 prefs.js:1275 prefs.js:2432
+#: prefs.js:3859
 msgid "Cancel"
 msgstr "İptal"
 
-msgid "Centiseconds"
-msgstr "Santisaniye"
+#: prefs.js:1101
+msgid "Could not export the layout"
+msgstr "Düzen dışa aktarılamadı"
 
-msgid "Change photo"
-msgstr "Fotoğrafı değiştir"
+#: prefs.js:1113
+msgid "Import"
+msgstr "İçe aktar"
 
-msgid "Choose application"
-msgstr "Uygulama seç"
+#: prefs.js:1128 prefs.js:1253
+msgid "Could not read the file"
+msgstr "Dosya okunamadı"
 
-msgid "Choose background color"
-msgstr "Arka plan rengini seç"
+#: prefs.js:1135
+msgid "This file is not a valid layout"
+msgstr "Bu dosya geçerli bir düzen değil"
 
-msgid "Choose border color"
-msgstr "Kenarlık rengini seç"
+#: prefs.js:1142
+msgid "Unknown widget type"
+msgstr "Bilinmeyen araç türü"
 
-msgid "Choose shadow color. Leave unset for default."
-msgstr "Gölge rengini seçin. Varsayılan için boş bırakın."
+#: prefs.js:1148
+msgid "Could not import the layout"
+msgstr "Düzen içe aktarılamadı"
 
-msgid "Clear"
-msgstr "Temizle"
+#: prefs.js:1205
+msgid "Overwrite existing layout?"
+msgstr "Mevcut düzenin üzerine yazılsın mı?"
 
-msgid "Click to set username"
-msgstr "Kullanıcı adını ayarlamak için tıklayın"
+#: prefs.js:1207
+msgid "Overwrite"
+msgstr "Üzerine yaz"
 
-msgid "Click username to configure"
-msgstr "Yapılandırmak için kullanıcı adına tıklayın"
+#: prefs.js:1237
+msgid "Could not write the file"
+msgstr "Dosyaya yazılamadı"
 
-msgid "Clock"
-msgstr "Saat"
+#: prefs.js:1242
+msgid "Could not save the layout"
+msgstr "Düzen kaydedilemedi"
 
+#: prefs.js:1260
+msgid "Not a valid widget layout"
+msgstr "Geçerli bir araç düzeni değil"
+
+#: prefs.js:1266
+msgid "Could not restore the layout"
+msgstr "Düzen geri yüklenemedi"
+
+#: prefs.js:1273
+msgid "Delete saved layout?"
+msgstr "Kaydedilmiş düzen silinsin mi?"
+
+#: prefs.js:1289
+msgid "Could not delete the layout"
+msgstr "Düzen silinemedi"
+
+#: prefs.js:1298 prefs.js:2516
 msgid "Close"
 msgstr "Kapat"
 
-msgid "Completed:"
-msgstr "Tamamlandı:"
+#: prefs.js:1306
+msgid "Global shortcut to toggle edit mode. Press Backspace to clear."
+msgstr ""
+"Düzenleme modunu açıp kapatan genel kısayol. Temizlemek için Backspace "
+"tuşuna basın."
 
-msgid "Computer"
-msgstr "Bilgisayar"
+#: prefs.js:1311 prefs.js:1338
+msgid "New accelerator…"
+msgstr "Yeni kısayol…"
 
-msgid "Configure desktop widgets. Changes apply immediately."
-msgstr "Masaüstü araçlarını yapılandırın. Değişiklikler hemen uygulanır."
+#: prefs.js:1339
+msgid "Type the shortcut to toggle edit mode. Press Backspace to clear."
+msgstr ""
+"Düzenleme modunu açıp kapatmak için kısayolu yazın. Temizlemek için "
+"Backspace tuşuna basın."
 
+#: prefs.js:1392
 msgid ""
 "Configure how your pictures are scaled and cropped inside the Photos widget "
 "bounds."
@@ -277,720 +452,210 @@ msgstr ""
 "Fotoğraflar aracının sınırları içinde resimlerinizin nasıl ölçeklenip "
 "kırpılacağını yapılandırın."
 
-msgid "Configure the Pomodoro timer durations and work sessions."
-msgstr ""
-"Pomodoro zamanlayıcısının sürelerini ve çalışma oturumlarını yapılandırın."
-
-msgid "Configure the appearance of animated lava balls."
-msgstr "Hareketli lav toplarının görünümünü yapılandırın."
-
-msgid "Contain"
-msgstr "Sığdır"
-
-msgid "Content font size"
-msgstr "İçerik yazı tipi boyutu"
-
-msgid "Corner roundness of widgets"
-msgstr "Araç köşelerinin yuvarlaklığı"
-
-msgid "Could not delete the layout"
-msgstr "Düzen silinemedi"
-
-msgid "Could not export the layout"
-msgstr "Düzen dışa aktarılamadı"
-
-msgid "Could not import the layout"
-msgstr "Düzen içe aktarılamadı"
-
-msgid "Could not launch %s"
-msgstr "%s başlatılamadı"
-
-msgid "Could not open %s"
-msgstr "%s açılamadı"
-
-msgid "Could not read the file"
-msgstr "Dosya okunamadı"
-
-msgid "Could not restore the layout"
-msgstr "Düzen geri yüklenemedi"
-
-msgid "Could not save the layout"
-msgstr "Düzen kaydedilemedi"
-
-msgid "Could not write the file"
-msgstr "Dosyaya yazılamadı"
-
-msgid "Cover"
-msgstr "Kapla"
-
-msgid "Current streak"
-msgstr "Mevcut seri"
-
-msgid "Custom accent color used by all widgets"
-msgstr "Tüm araçlarda kullanılan özel vurgu rengi"
-
-msgid "Custom app"
-msgstr "Özel uygulama"
-
-msgid "Customize the GitHub Activity widget appearance."
-msgstr "GitHub Etkinliği aracının görünümünü özelleştirin."
-
-msgid "Customize the Notes widget font sizes."
-msgstr "Notlar aracının yazı tipi boyutlarını özelleştirin."
-
-msgid "Customize the appearance of all widgets."
-msgstr "Tüm araçların görünümünü özelleştirin."
-
-msgid "Days of data to keep before older days are deleted"
-msgstr "Eski günler silinmeden önce saklanacak veri günlerinin sayısı"
-
-msgid "Dec"
-msgstr "Ara"
-
-msgid "Delete"
-msgstr "Sil"
-
-msgid "Delete saved layout?"
-msgstr "Kaydedilmiş düzen silinsin mi?"
-
-msgid "Desktop Widgets"
-msgstr "Masaüstü Araçları"
-
-msgid "Device"
-msgstr "Cihaz"
-
-msgid "Digital Clock"
-msgstr "Dijital Saat"
-
-msgid "Digital Clock Widget"
-msgstr "Dijital Saat Aracı"
-
-msgid "Display folder names below icons"
-msgstr "Klasör adlarını simgelerin altında göster"
-
-msgid "Display the charge percentage below each ring"
-msgstr "Şarj yüzdesini her halkanın altında göster"
-
-msgid "Documents"
-msgstr "Belgeler"
-
-msgid "Download"
-msgstr "İndir"
-
-msgid "Downloads"
-msgstr "İndirilenler"
-
-msgid "Edit Mode Shortcut"
-msgstr "Düzenleme Modu Kısayolu"
-
-msgid "Edit mode"
-msgstr "Düzenleme modu"
-
-msgid "Empty state GIF"
-msgstr "Boş durum GIF’i"
-
-msgid "Enable to move and remove widgets on the desktop"
-msgstr "Masaüstündeki araçları taşımak ve kaldırmak için etkinleştirin"
-
-msgid "Error"
-msgstr "Hata"
-
-msgid "Error loading"
-msgstr "Yükleme hatası"
-
-msgid "Export"
-msgstr "Dışa aktar"
-
-msgid "Export layout"
-msgstr "Düzeni dışa aktar"
-
-msgid "F"
-msgstr "Cum"
-
-msgid "Feb"
-msgstr "Şub"
-
-msgid "Fetching…"
-msgstr "Getiriliyor…"
-
-msgid "File Manager"
-msgstr "Dosya Yöneticisi"
-
-msgid "Files"
-msgstr "Dosyalar"
-
-msgid "Firefox"
-msgstr "Firefox"
-
-msgid "Focus"
-msgstr "Odaklanma"
-
-msgid "Folder Launcher"
-msgstr "Klasör Başlatıcı"
-
-msgid "Folder Launcher Widget"
-msgstr "Klasör Başlatıcı Aracı"
-
-msgid "Folder Launcher Widgets"
-msgstr "Klasör Başlatıcı Araçları"
-
-msgid "Folder does not exist: %s"
-msgstr "Klasör mevcut değil: %s"
-
-msgid "Folders"
-msgstr "Klasörler"
-
-msgid "Folders shown on this widget, in grid order"
-msgstr "Bu araçta ızgara sırasıyla gösterilen klasörler"
-
-msgid "Font size in pixels for the notes content text"
-msgstr "Notlar içeriği metninin piksel cinsinden yazı tipi boyutu"
-
-msgid "Font size in pixels for the notes title"
-msgstr "Notlar başlığının piksel cinsinden yazı tipi boyutu"
-
-msgid "Fri"
-msgstr "Cum"
-
-msgid "GNOME Weather"
-msgstr "GNOME Hava Durumu"
-
-msgid "GNU General Public License, version 3 or later"
-msgstr "GNU Genel Kamu Lisansı, sürüm 3 veya üzeri"
-
-msgid "General"
-msgstr "Genel"
-
-msgid "GitHub Activity"
-msgstr "GitHub Etkinliği"
-
-msgid "GitHub Widget"
-msgstr "GitHub Aracı"
-
-msgid "GitHub username"
-msgstr "GitHub kullanıcı adı"
-
-msgid "Glass Blur"
-msgstr "Cam Bulanıklığı"
-
-msgid "Glass Opacity"
-msgstr "Cam Opaklığı"
-
-msgid "Glass Style"
-msgstr "Cam Stili"
-
-msgid ""
-"Glass widgets are redrawn every frame with transparency effects, which "
-"raises GPU load. If the desktop becomes slow or your GPU heats up, turn "
-"Glass Style off."
-msgstr ""
-"Cam araçlar, GPU yükünü artıran şeffaflık efektleriyle her karede yeniden "
-"çizilir. Masaüstü yavaşlarsa veya GPU’nuz ısınırsa Cam Stili’ni kapatın."
-
-msgid "Global Settings"
-msgstr "Genel Ayarlar"
-
-msgid "Global shortcut to toggle edit mode. Press Backspace to clear."
-msgstr ""
-"Düzenleme modunu açıp kapatan genel kısayol. Temizlemek için Backspace "
-"tuşuna basın."
-
-msgid "H:%s L:%s"
-msgstr "H:%s L:%s"
-
-msgid "Home"
-msgstr "Ana Sayfa"
-
-msgid "How large the device icon is inside the charging ring"
-msgstr "Şarj halkasının içindeki cihaz simgesinin boyutu"
-
-msgid "How the clock shows the hour"
-msgstr "Saatin saati gösterme biçimi"
-
+#: prefs.js:1398
+msgid "Photo size"
+msgstr "Fotoğraf boyutu"
+
+#: prefs.js:1399
 msgid "How the photo fits the widget bounds"
 msgstr "Fotoğrafın araç sınırlarına nasıl sığacağı"
 
-msgid "How weekday labels appear in the calendar header"
-msgstr "Hafta içi gün adlarının takvim başlığında görünme biçimi"
+#: prefs.js:1416
+msgid ""
+"Adjust the visual size of the device indicators displayed inside the battery "
+"charge rings."
+msgstr ""
+"Pil şarj halkalarının içinde görüntülenen cihaz göstergelerinin boyutunu "
+"ayarlayın."
 
-msgid "I'm waiting 🐾"
-msgstr "Bekliyorum 🐾"
+#: prefs.js:1422
+msgid "Battery icon size"
+msgstr "Pil simgesi boyutu"
 
-msgid "Ignore Web Browsers"
-msgstr "Web Tarayıcılarını Yoksay"
+#: prefs.js:1423
+msgid "How large the device icon is inside the charging ring"
+msgstr "Şarj halkasının içindeki cihaz simgesinin boyutu"
 
-msgid "Import"
-msgstr "İçe aktar"
+#: prefs.js:1433
+msgid "Battery slot count"
+msgstr "Pil yuvası sayısı"
 
-msgid "Import layout"
-msgstr "Düzeni içe aktar"
-
-msgid "It feels like"
-msgstr "Hissedilen"
-
-msgid "Jan"
-msgstr "Oca"
-
-msgid "Jul"
-msgstr "Tem"
-
-msgid "Jun"
-msgstr "Haz"
-
-msgid "Keep history for"
-msgstr "Geçmişi şu süre boyunca sakla"
-
-msgid "Keyboard"
-msgstr "Klavye"
-
-msgid "Large"
-msgstr "Büyük"
-
-msgid "Launched when the widget is clicked: %s"
-msgstr "Araca tıklandığında başlatılır: %s"
-
-msgid "Lava Lamp"
-msgstr "Lav Lambası"
-
-msgid "Lava Lamp Widget"
-msgstr "Lav Lambası Aracı"
-
-msgid "Length of the focus/work phase in minutes"
-msgstr "Odaklanma/çalışma aşamasının dakika cinsinden süresi"
-
-msgid "Length of the long break in minutes"
-msgstr "Uzun molanın dakika cinsinden süresi"
-
-msgid "Length of the short break in minutes"
-msgstr "Kısa molanın dakika cinsinden süresi"
-
-msgid "Less"
-msgstr "Daha az"
-
-msgid "License"
-msgstr "Lisans"
-
-msgid "Linux os"
-msgstr "Linux işletim sistemi"
-
-msgid "Load a widget layout from a JSON file"
-msgstr "Bir JSON dosyasından araç düzeni yükleyin"
-
-msgid "Long Break"
-msgstr "Uzun Mola"
-
-msgid "Long break duration"
-msgstr "Uzun mola süresi"
-
-msgid "Longest streak"
-msgstr "En uzun seri"
-
-msgid "M"
-msgstr "Pzt"
-
-msgid "Make cake"
-msgstr "Kek yap"
-
-msgid "Make tea"
-msgstr "Çay yap"
-
-msgid "Manage apps for each widget. Changes apply instantly."
-msgstr "Her aracın uygulamalarını yönetin. Değişiklikler anında uygulanır."
-
-msgid "Manage folders for each widget. Changes apply instantly."
-msgstr "Her aracın klasörlerini yönetin. Değişiklikler anında uygulanır."
-
-msgid "Mar"
-msgstr "Mar"
-
-msgid "Maximum apps reached"
-msgstr "Maksimum uygulama sayısına ulaşıldı"
-
+#: prefs.js:1434
 msgid "Maximum number of devices shown"
 msgstr "Gösterilecek maksimum cihaz sayısı"
 
-msgid "May"
-msgstr "May"
+#: prefs.js:1449
+msgid "Show battery percentage"
+msgstr "Pil yüzdesini göster"
 
-msgid "Medium"
-msgstr "Orta"
+#: prefs.js:1450
+msgid "Display the charge percentage below each ring"
+msgstr "Şarj yüzdesini her halkanın altında göster"
 
-msgid "Min : Sec"
-msgstr "Dk : Sn"
+#. Use accent color
+#: prefs.js:1461 prefs.js:1711 prefs.js:1762 prefs.js:1889 prefs.js:2139
+#: prefs.js:2976 prefs/quickTogglesPage.js:43
+msgid "Use accent color"
+msgstr "Vurgu rengini kullan"
 
-msgid "Minutes"
-msgstr "Dakika"
+#: prefs.js:1462
+msgid "Charge rings use the accent color instead of the red/orange/green scale"
+msgstr ""
+"Şarj halkaları kırmızı/turuncu/yeşil ölçek yerine vurgu rengini kullanır"
 
-msgid "Mon"
-msgstr "Pzt"
-
-msgid "More"
-msgstr "Daha fazla"
-
-msgid "Mouse"
-msgstr "Fare"
-
-msgid "Move down"
-msgstr "Aşağı taşı"
-
-msgid "Move up"
-msgstr "Yukarı taşı"
-
-msgid "Music"
-msgstr "Müzik"
-
-msgid "Music Widget"
-msgstr "Müzik Aracı"
-
-msgid "New accelerator…"
-msgstr "Yeni kısayol…"
-
-msgid "New task…"
-msgstr "Yeni görev…"
-
-msgid "No App Launcher widgets found"
-msgstr "Uygulama Başlatıcı aracı bulunamadı"
-
-msgid "No Folder Launcher widgets found"
-msgstr "Klasör Başlatıcı aracı bulunamadı"
-
-msgid "No activity recorded"
-msgstr "Etkinlik kaydedilmedi"
-
-msgid "No apps configured"
-msgstr "Yapılandırılmış uygulama yok"
-
-msgid "No events today"
-msgstr "Bugün etkinlik yok"
-
-msgid "No folders configured"
-msgstr "Yapılandırılmış klasör yok"
-
-msgid "No matching applications"
-msgstr "Eşleşen uygulama yok"
-
-msgid "No tasks yet"
-msgstr "Henüz görev yok"
-
-msgid "Not a valid widget layout"
-msgstr "Geçerli bir araç düzeni değil"
-
-msgid "Notes"
-msgstr "Notlar"
-
-msgid "Notes Widget"
-msgstr "Notlar Aracı"
-
-msgid "Nov"
-msgstr "Kas"
-
-msgid "Number of completed work sessions before a long break"
-msgstr "Uzun moladan önce tamamlanacak çalışma oturumu sayısı"
-
-msgid "Oct"
-msgstr "Eki"
-
-msgid "Offline — cached"
-msgstr "Çevrimdışı — önbelleğe alınmış"
-
-msgid "Only available in the 2×1 and 2×1 mini sizes"
-msgstr "Yalnızca 2×1 ve 2×1 mini boyutlarında kullanılabilir"
-
-msgid "Opacity of the glass background"
-msgstr "Cam arka planın opaklığı"
-
-msgid "Open Weather to set a location"
-msgstr "Konum ayarlamak için Hava Durumu’nu açın"
-
-msgid "Override the system accent color for all widgets"
-msgstr "Tüm araçlar için sistem vurgu rengini geçersiz kılın"
-
-msgid "Overwrite"
-msgstr "Üzerine yaz"
-
-msgid "Overwrite existing layout?"
-msgstr "Mevcut düzenin üzerine yazılsın mı?"
-
-msgid "PM"
-msgstr "ÖS"
-
-msgid "Pause"
-msgstr "Duraklat"
-
-msgid "Pause animations in fullscreen"
-msgstr "Tam ekranda animasyonları duraklat"
-
+#: prefs.js:1478
 msgid ""
 "Per-app screen time is tracked automatically while the widget is on your "
 "desktop."
 msgstr ""
 "Araç masaüstünüzdeyken uygulama başına ekran süresi otomatik olarak izlenir."
 
-msgid "Photo size"
-msgstr "Fotoğraf boyutu"
+#: prefs.js:1483
+msgid "Keep history for"
+msgstr "Geçmişi şu süre boyunca sakla"
 
-msgid "Photos"
-msgstr "Fotoğraflar"
+#: prefs.js:1484
+msgid "Days of data to keep before older days are deleted"
+msgstr "Eski günler silinmeden önce saklanacak veri günlerinin sayısı"
 
-msgid "Photos Widget"
-msgstr "Fotoğraflar Aracı"
+#: prefs.js:1499
+msgid "Show navigation buttons"
+msgstr "Gezinme düğmelerini göster"
 
-msgid "Pick a saved layout to restore or delete"
-msgstr "Geri yüklemek veya silmek için kaydedilmiş bir düzen seçin"
+#: prefs.js:1500
+msgid "Previous/next day arrows on the screen time widget."
+msgstr "Ekran süresi aracında önceki/sonraki gün okları."
 
-msgid "Pictures"
-msgstr "Resimler"
-
-msgid "Pin widget"
-msgstr "Aracı sabitle"
-
-msgid "Pinned Apps"
-msgstr "Sabitlenmiş Uygulamalar"
-
-msgid "Pinned Folders"
-msgstr "Sabitlenmiş Klasörler"
-
-msgid "Play something to get going"
-msgstr "Başlamak için bir şey çalın"
-
-msgid "Pomodoro"
-msgstr "Pomodoro"
-
-msgid "Pomodoro Widget"
-msgstr "Pomodoro Aracı"
-
-msgid "Preferences for the date widget on your desktop."
-msgstr "Masaüstünüzdeki tarih aracının tercihleri."
-
+#: prefs.js:1513
 msgid "Preferences for the media player widget on your desktop."
 msgstr "Masaüstünüzdeki medya oynatıcı aracının tercihleri."
 
-msgid "Preset name"
-msgstr "Ön ayar adı"
+#: prefs.js:1518
+msgid "Ignore Web Browsers"
+msgstr "Web Tarayıcılarını Yoksay"
 
+#: prefs.js:1519
 msgid ""
 "Prevent browsers (Chrome, Firefox, etc.) from taking over the music widget."
 msgstr ""
 "Tarayıcıların (Chrome, Firefox vb.) müzik aracını devralmasını önleyin."
 
-msgid "Quick Notes"
-msgstr "Hızlı Notlar"
+#: prefs.js:1527
+msgid "Empty state GIF"
+msgstr "Boş durum GIF’i"
 
-msgid "Quick add"
-msgstr "Hızlı ekle"
+#: prefs.js:1528
+msgid "Animation shown when no track is playing"
+msgstr "Hiçbir parça çalmadığında gösterilen animasyon"
 
-msgid "Remove"
-msgstr "Kaldır"
+#: prefs.js:1541
+msgid "Custom app"
+msgstr "Özel uygulama"
 
-msgid "Remove widget"
-msgstr "Aracı kaldır"
-
-msgid "Report an Issue"
-msgstr "Sorun bildir"
-
-msgid "Reset"
-msgstr "Sıfırla"
-
-msgid "Reset Style"
-msgstr "Stili sıfırla"
-
-msgid "Reset default widgets"
-msgstr "Varsayılan araçları sıfırla"
-
-msgid "Restore"
-msgstr "Geri yükle"
-
-msgid "Restore default widget appearance"
-msgstr "Varsayılan araç görünümünü geri yükle"
-
-msgid "Restore or delete the selected preset"
-msgstr "Seçili ön ayarı geri yükleyin veya silin"
-
-msgid "Restore the default widget layout"
-msgstr "Varsayılan araç düzenini geri yükle"
-
-msgid "Save layout"
-msgstr "Düzeni kaydet"
-
-msgid "Save the current widget layout to a JSON file"
-msgstr "Geçerli araç düzenini JSON dosyasına kaydedin"
-
-msgid "Save the current widget positions under a name and restore them later."
+#: prefs.js:1542 prefs.js:1600
+msgid ""
+"App launched when the widget is clicked. Takes priority over built-in players"
 msgstr ""
-"Geçerli araç konumlarını bir adla kaydedin ve daha sonra geri yükleyin."
+"Araca tıklandığında başlatılan uygulama. Yerleşik oynatıcılara öncelik verir"
 
-msgid "Saved Layouts"
-msgstr "Kaydedilmiş Düzenler"
+#: prefs.js:1562
+msgid "Choose application"
+msgstr "Uygulama seç"
 
-msgid "Saved presets"
-msgstr "Kaydedilmiş ön ayarlar"
+#: prefs.js:1569 prefs.js:3539 widgets/weather/widget.js:331
+msgid "Clear"
+msgstr "Temizle"
 
-msgid "Screen Time"
-msgstr "Ekran Süresi"
+#: prefs.js:1599
+#, javascript-format
+msgid "Launched when the widget is clicked: %s"
+msgstr "Araca tıklandığında başlatılır: %s"
 
-msgid "Screen Time Widget"
-msgstr "Ekran Süresi Aracı"
+#: prefs.js:1637
+msgid "Preferences for the date widget on your desktop."
+msgstr "Masaüstünüzdeki tarih aracının tercihleri."
 
-msgid "Search applications..."
-msgstr "Uygulamaları ara..."
-
-msgid "Seconds"
-msgstr "Saniye"
-
-msgid "Select"
-msgstr "Seç"
-
-msgid "Select Folder"
-msgstr "Klasör Seç"
-
-msgid "Select Widget"
-msgstr "Araç Seç"
-
-msgid "Select a photo"
-msgstr "Bir fotoğraf seç"
-
-msgid "Select photo"
-msgstr "Fotoğraf seç"
-
-msgid "Select widget type from dropdown"
-msgstr "Açılır menüden araç türünü seçin"
-
-msgid "Sep"
-msgstr "Eyl"
-
-msgid "Sessions before long break"
-msgstr "Uzun moladan önceki oturumlar"
-
-msgid "Set user"
-msgstr "Kullanıcıyı ayarla"
-
-msgid "Settings"
-msgstr "Ayarlar"
-
-msgid "Settings that apply to all Folder Launcher widgets."
-msgstr "Tüm Klasör Başlatıcı araçları için geçerli ayarlar."
-
-msgid "Shadow Size"
-msgstr "Gölge Boyutu"
-
-msgid "Short break duration"
-msgstr "Kısa mola süresi"
-
-msgid "Show AM/PM"
-msgstr "ÖÖ/ÖS göster"
-
-msgid "Show battery percentage"
-msgstr "Pil yüzdesini göster"
-
-msgid "Show folder names"
-msgstr "Klasör adlarını göster"
-
-msgid "Show seconds"
-msgstr "Saniyeleri göster"
-
-msgid "Single letter (M T W)"
-msgstr "Tek harf (P S Ç)"
-
-msgid "Small"
-msgstr "Küçük"
-
-msgid "Space between widgets and screen edges"
-msgstr "Araçlar ile ekran kenarları arasındaki boşluk"
-
-msgid "Start"
-msgstr "Başlat"
-
-msgid "Stopwatch"
-msgstr "Kronometre"
-
-msgid "Stretch"
-msgstr "Uzat"
-
-msgid "Synced %s"
-msgstr "Senkronize edildi: %s"
-
-msgid "System Monitor"
-msgstr "Sistem Monitörü"
-
-msgid "T"
-msgstr "T"
-
-msgid "T %s"
-msgstr "T %s"
-
-msgid "Task"
-msgstr "Görev"
-
-msgid "Tasks"
-msgstr "Görevler"
-
-msgid "Terminal"
-msgstr "Terminal"
-
-msgid "Thickness of widget borders"
-msgstr "Araç kenarlıklarının kalınlığı"
-
-msgid "This file is not a valid layout"
-msgstr "Bu dosya geçerli bir düzen değil"
-
-msgid "Time format"
-msgstr "Saat biçimi"
-
-msgid "Timer"
-msgstr "Zamanlayıcı"
-
-msgid "Timer finished!"
-msgstr "Zamanlayıcı tamamlandı!"
-
-msgid "Title font size"
-msgstr "Başlık yazı tipi boyutu"
-
-msgid "Title..."
-msgstr "Başlık..."
-
-msgid "Today"
-msgstr "Bugün"
-
-msgid "Transparency of all desktop widgets"
-msgstr "Tüm masaüstü araçlarının şeffaflığı"
-
+#: prefs.js:1641
 msgid "Two letters (Mo Tu We)"
 msgstr "İki harf (Pt Sa Ça)"
 
-msgid "Type the shortcut to toggle edit mode. Press Backspace to clear."
-msgstr ""
-"Düzenleme modunu açıp kapatmak için kısayolu yazın. Temizlemek için "
-"Backspace tuşuna basın."
+#: prefs.js:1641
+msgid "Single letter (M T W)"
+msgstr "Tek harf (P S Ç)"
 
-msgid "Unknown artist"
-msgstr "Bilinmeyen sanatçı"
+#: prefs.js:1645
+msgid "Weekday format"
+msgstr "Hafta içi gün biçimi"
 
-msgid "Unknown widget"
-msgstr "Bilinmeyen araç"
+#: prefs.js:1646
+msgid "How weekday labels appear in the calendar header"
+msgstr "Hafta içi gün adlarının takvim başlığında görünme biçimi"
 
-msgid "Unknown widget type"
-msgstr "Bilinmeyen araç türü"
+#: prefs.js:1655
+msgid "24-hour (14:30)"
+msgstr "24 saatlik (14:30)"
 
-msgid "Unpin widget"
-msgstr "Araç sabitlemesini kaldır"
+#: prefs.js:1655
+msgid "12-hour (2:30 PM)"
+msgstr "12 saatlik (2:30 PM)"
 
-msgid "Upload"
-msgstr "Yükle"
+#: prefs.js:1659 prefs.js:1832
+msgid "Time format"
+msgstr "Saat biçimi"
 
-msgid "Use Custom Accent Color"
-msgstr "Özel Vurgu Rengini Kullan"
+#: prefs.js:1660
+msgid "How event times appear in the calendar"
+msgstr "Etkinlik saatlerinin takvimde nasıl görüneceği"
 
-msgid "Use GitHub Green Colors"
-msgstr "GitHub Yeşil Renklerini Kullan"
+#: prefs.js:1672
+msgid "From the locale"
+msgstr "Yerel ayardan"
 
-msgid ""
-"Use GitHub's default green color scheme instead of the theme accent color"
-msgstr ""
-"Tema vurgu rengi yerine GitHub’ın varsayılan yeşil renk düzenini kullanın"
+#: prefs.js:1673
+msgid "Sunday"
+msgstr "Pazar"
 
-msgid "Use accent color"
-msgstr "Vurgu rengini kullan"
+#: prefs.js:1674
+msgid "Monday"
+msgstr "Pazartesi"
 
+#: prefs.js:1678
+msgid "First day of the week"
+msgstr "Haftanın ilk günü"
+
+#: prefs.js:1679
+msgid "Which day starts the calendar weeks"
+msgstr "Takvim haftalarının hangi günle başlayacağı"
+
+#: prefs.js:1692
+msgid "Today and tomorrow"
+msgstr "Bugün ve yarın"
+
+#: prefs.js:1693
+msgid "7 days"
+msgstr "7 gün"
+
+#: prefs.js:1694
+msgid "14 days"
+msgstr "14 gün"
+
+#: prefs.js:1695
+msgid "30 days"
+msgstr "30 gün"
+
+#: prefs.js:1696
+msgid "60 days"
+msgstr "60 gün"
+
+#: prefs.js:1700
+msgid "Show events for the next"
+msgstr "Önümüzdeki etkinlikleri göster"
+
+#: prefs.js:1701
+msgid "How far ahead the events list looks"
+msgstr "Etkinlik listesinin ne kadar ileriyi göstereceği"
+
+#: prefs.js:1712 prefs.js:1763 prefs.js:2140
 msgid ""
 "Use system or custom accent color from Appearance settings. When disabled, "
 "uses neutral gray."
@@ -998,50 +663,1739 @@ msgstr ""
 "Görünüm ayarlarından sistemin veya özel vurgu rengini kullanın. Devre "
 "dışıyken nötr gri kullanılır."
 
-msgid "Version %s"
-msgstr "Sürüm %s"
+#: prefs.js:1721 prefs.js:1773
+msgid "Show page dots"
+msgstr "Sayfa noktalarını göster"
 
-msgid "View sources on GitHub"
-msgstr "Kaynak kodunu GitHub’da görüntüle"
+#: prefs.js:1722
+msgid "Two page-indicator dots at the bottom of the 1x1 calendar"
+msgstr "1x1 takvimin alt kısmındaki iki sayfa gösterge noktası"
 
-msgid "W"
-msgstr "W"
+#: prefs.js:1731
+msgid "Hide the date when there are many events"
+msgstr "Çok etkinlik olduğunda tarihi gizle"
 
-msgid "Weather"
-msgstr "Hava Durumu"
+#: prefs.js:1732
+msgid ""
+"2x1 calendar: the weekday and day number make room when the events don’t fit "
+"below them"
+msgstr ""
+"2x1 takvim: etkinlikler altlarına sığmadığında hafta günü ve gün numarası "
+"yer açar"
 
-msgid "Weather unavailable"
-msgstr "Hava durumu kullanılamıyor"
+#: prefs.js:1740 prefs.js:1783 prefs.js:2117
+msgid "Use accent color for page indicator"
+msgstr "Sayfa göstergesi için vurgu rengini kullan"
 
-msgid "Wed"
-msgstr "Çar"
+#: prefs.js:1741 prefs.js:1784
+msgid ""
+"Accent color for the page markers. When off, they follow the theme text "
+"color."
+msgstr ""
+"Sayfa işaretleri için vurgu rengi. Kapalıyken tema metin rengini izler."
 
-msgid "Weekday format"
-msgstr "Hafta içi gün biçimi"
+#: prefs.js:1757
+msgid "Preferences for the weather widget on your desktop."
+msgstr "Masaüstünüzdeki hava durumu aracının tercihleri."
 
-msgid "Widget"
-msgstr "Araç"
+#: prefs.js:1774
+msgid ""
+"Two page-indicator dots at the bottom of the 1x1 weather (weather/hourly "
+"swipe pages)"
+msgstr ""
+"1x1 hava durumunun alt kısmındaki iki sayfa gösterge noktası (hava durumu/"
+"saatlik kaydırma sayfaları)"
 
-msgid "Widget Styling"
-msgstr "Araç Stili"
+#: prefs.js:1800
+msgid "Appearance of the analog clock on your desktop."
+msgstr "Masaüstünüzdeki analog saatin görünümü."
 
-msgid "Widget gallery"
-msgstr "Araç galerisi"
+#: prefs.js:1807
+msgid "Smooth second hand"
+msgstr "Akıcı saniye kolu"
 
-msgid "Widget gap (px)"
-msgstr "Araç aralığı (px)"
+#: prefs.js:1808
+msgid "Sweep the second hand continuously; off steps once per second"
+msgstr "Saniye kolunu sürekli hareket ettirir; kapalıyken saniyede bir adımlar"
 
-msgid "Widget opacity"
-msgstr "Araç opaklığı"
+#: prefs.js:1824
+msgid "Appearance of the clock on your desktop."
+msgstr "Masaüstünüzdeki saatin görünümü."
 
-msgid "Widget size"
-msgstr "Araç boyutu"
+#: prefs.js:1828
+msgid "12-hour"
+msgstr "12 saatlik"
 
-msgid "Widgets"
-msgstr "Araçlar"
+#: prefs.js:1828
+msgid "24-hour"
+msgstr "24 saatlik"
 
+#: prefs.js:1833
+msgid "How the clock shows the hour"
+msgstr "Saatin saati gösterme biçimi"
+
+#: prefs.js:1843
+msgid "Show seconds"
+msgstr "Saniyeleri göster"
+
+#: prefs.js:1844
+msgid "Only available in the 2×1 and 2×1 mini sizes"
+msgstr "Yalnızca 2×1 ve 2×1 mini boyutlarında kullanılabilir"
+
+#: prefs.js:1853
+msgid "Show AM/PM"
+msgstr "ÖÖ/ÖS göster"
+
+#: prefs.js:1854
+msgid "Available with the 12-hour format"
+msgstr "12 saatlik biçimde kullanılabilir"
+
+#: prefs.js:1865
+msgid "Smooth second ring"
+msgstr "Akıcı saniye halkası"
+
+#: prefs.js:1866
+msgid "Animate the ring every frame; off steps it once per second"
+msgstr "Halkayı her karede canlandırır; kapalıyken saniyede bir adımlar"
+
+#: prefs.js:1882
+msgid "Appearance of the binary clock on your desktop."
+msgstr "Masaüstünüzdeki ikili saatin görünümü."
+
+#: prefs.js:1890
+msgid ""
+"Use system or custom accent color from Appearance settings. When disabled, "
+"uses neutral color (white on dark, black on light)."
+msgstr ""
+"Görünüm ayarlarından sistem veya özel vurgu rengini kullanın. Devre dışıyken "
+"nötr renk kullanılır (koyu üzerinde beyaz, açık üzerinde siyah)."
+
+#: prefs.js:1906
+msgid "Customize the GitHub Activity widget appearance."
+msgstr "GitHub Etkinliği aracının görünümünü özelleştirin."
+
+#: prefs.js:1911
+msgid "Use GitHub Green Colors"
+msgstr "GitHub Yeşil Renklerini Kullan"
+
+#: prefs.js:1912
+msgid ""
+"Use GitHub's default green color scheme instead of the theme accent color"
+msgstr ""
+"Tema vurgu rengi yerine GitHub’ın varsayılan yeşil renk düzenini kullanın"
+
+#: prefs.js:1921
+msgid "GitHub username"
+msgstr "GitHub kullanıcı adı"
+
+#: prefs.js:1925
+msgid "Applied to all GitHub widgets. Empty to set a username per widget"
+msgstr ""
+"Tüm GitHub araçlarına uygulanır. Her araç için ayrı kullanıcı adı belirlemek "
+"üzere boş bırakın"
+
+#: prefs.js:1955
+msgid "Apply username"
+msgstr "Kullanıcı adını uygula"
+
+#: prefs.js:1979
+msgid "Customize the Notes widget font sizes."
+msgstr "Notlar aracının yazı tipi boyutlarını özelleştirin."
+
+#: prefs.js:1984
+msgid "Title font size"
+msgstr "Başlık yazı tipi boyutu"
+
+#: prefs.js:1985
+msgid "Font size in pixels for the notes title"
+msgstr "Notlar başlığının piksel cinsinden yazı tipi boyutu"
+
+#: prefs.js:2000
+msgid "Content font size"
+msgstr "İçerik yazı tipi boyutu"
+
+#: prefs.js:2001
+msgid "Font size in pixels for the notes content text"
+msgstr "Notlar içeriği metninin piksel cinsinden yazı tipi boyutu"
+
+#: prefs.js:2023
+msgid "Configure the Pomodoro timer durations and work sessions."
+msgstr ""
+"Pomodoro zamanlayıcısının sürelerini ve çalışma oturumlarını yapılandırın."
+
+#: prefs.js:2028
 msgid "Work duration"
 msgstr "Çalışma süresi"
 
+#: prefs.js:2029
+msgid "Length of the focus/work phase in minutes"
+msgstr "Odaklanma/çalışma aşamasının dakika cinsinden süresi"
+
+#: prefs.js:2044
+msgid "Short break duration"
+msgstr "Kısa mola süresi"
+
+#: prefs.js:2045
+msgid "Length of the short break in minutes"
+msgstr "Kısa molanın dakika cinsinden süresi"
+
+#: prefs.js:2060
+msgid "Long break duration"
+msgstr "Uzun mola süresi"
+
+#: prefs.js:2061
+msgid "Length of the long break in minutes"
+msgstr "Uzun molanın dakika cinsinden süresi"
+
+#: prefs.js:2076
+msgid "Sessions before long break"
+msgstr "Uzun moladan önceki oturumlar"
+
+#: prefs.js:2077
+msgid "Number of completed work sessions before a long break"
+msgstr "Uzun moladan önce tamamlanacak çalışma oturumu sayısı"
+
+#: prefs.js:2099
+msgid "Preferences for the CPU, RAM, GPU and network widget."
+msgstr "CPU, RAM, GPU ve ağ aracının tercihleri."
+
+#: prefs.js:2105
+msgid "Show page dashes"
+msgstr "Sayfa çizgilerini göster"
+
+#: prefs.js:2106
+msgid "Swipe-page dashes at the bottom of the system monitor"
+msgstr "Sistem monitörünün altındaki kaydırmalı sayfa çizgileri"
+
+#: prefs.js:2118
+msgid ""
+"Accent color for the page dashes. When off, they follow the theme text color."
+msgstr "Sayfa çizgileri için vurgu rengi. Kapalıyken tema metin rengini izler."
+
+#: prefs.js:2134
+msgid "Configure the appearance of animated lava balls."
+msgstr "Hareketli lav toplarının görünümünü yapılandırın."
+
+#: prefs.js:2157
+msgid "Global Settings"
+msgstr "Genel Ayarlar"
+
+#: prefs.js:2158
+msgid "Settings that apply to all Folder Launcher widgets."
+msgstr "Tüm Klasör Başlatıcı araçları için geçerli ayarlar."
+
+#: prefs.js:2164
+msgid "Show folder names"
+msgstr "Klasör adlarını göster"
+
+#: prefs.js:2165
+msgid "Display folder names below icons"
+msgstr "Klasör adlarını simgelerin altında göster"
+
+#: prefs.js:2175
+msgid "File Manager"
+msgstr "Dosya Yöneticisi"
+
+#: prefs.js:2176
+msgid "Application to open folders with"
+msgstr "Klasörleri açmak için kullanılacak uygulama"
+
+#: prefs.js:2215
+msgid "Folder Launcher Widgets"
+msgstr "Klasör Başlatıcı Araçları"
+
+#: prefs.js:2216
+msgid "Manage folders for each widget. Changes apply instantly."
+msgstr "Her aracın klasörlerini yönetin. Değişiklikler anında uygulanır."
+
+#: prefs.js:2221
+msgid "No Folder Launcher widgets found"
+msgstr "Klasör Başlatıcı aracı bulunamadı"
+
+#: prefs.js:2222
+msgid "Add a Folder Launcher widget from the General page first"
+msgstr "Önce Genel sayfasından bir Klasör Başlatıcı aracını ekleyin"
+
+#: prefs.js:2266 prefs.js:2710
+msgid "Widget"
+msgstr "Araç"
+
+#: prefs.js:2271
+msgid "Pinned Folders"
+msgstr "Sabitlenmiş Klasörler"
+
+#: prefs.js:2272
+msgid "Folders shown on this widget, in grid order"
+msgstr "Bu araçta ızgara sırasıyla gösterilen klasörler"
+
+#: prefs.js:2282 widgets/folder/widget.js:39
+msgid "Home"
+msgstr "Ana Sayfa"
+
+#: prefs.js:2283 widgets/folder/widget.js:40
+msgid "Documents"
+msgstr "Belgeler"
+
+#: prefs.js:2284 widgets/folder/widget.js:41
+msgid "Downloads"
+msgstr "İndirilenler"
+
+#: prefs.js:2285 widgets/folder/widget.js:42
+msgid "Pictures"
+msgstr "Resimler"
+
+#: prefs.js:2315
+msgid "Folders"
+msgstr "Klasörler"
+
+#: prefs.js:2341 prefs.js:2793 controller/contextMenu.js:379
+msgid "Move up"
+msgstr "Yukarı taşı"
+
+#: prefs.js:2352 prefs.js:2804 controller/contextMenu.js:380
+msgid "Move down"
+msgstr "Aşağı taşı"
+
+#: prefs.js:2382
+msgid "Add Folder"
+msgstr "Klasör Ekle"
+
+#: prefs.js:2428
+msgid "Select Folder"
+msgstr "Klasör Seç"
+
+#: prefs.js:2431
+msgid "Select"
+msgstr "Seç"
+
+#: prefs.js:2505
+msgid "Add Applications"
+msgstr "Uygulama Ekle"
+
+#: prefs.js:2527
+msgid "Search applications..."
+msgstr "Uygulamaları ara..."
+
+#: prefs.js:2570
+msgid "Maximum apps reached"
+msgstr "Maksimum uygulama sayısına ulaşıldı"
+
+#: prefs.js:2571
+msgid "No matching applications"
+msgstr "Eşleşen uygulama yok"
+
+#: prefs.js:2680
+msgid "Manage apps for each widget. Changes apply instantly."
+msgstr "Her aracın uygulamalarını yönetin. Değişiklikler anında uygulanır."
+
+#: prefs.js:2685
+msgid "No App Launcher widgets found"
+msgstr "Uygulama Başlatıcı aracı bulunamadı"
+
+#: prefs.js:2686
+msgid "Add an App Launcher widget from the General page first"
+msgstr "Önce Genel sayfasından bir Uygulama Başlatıcı aracını ekleyin"
+
+#: prefs.js:2715
+msgid "Pinned Apps"
+msgstr "Sabitlenmiş Uygulamalar"
+
+#: prefs.js:2716
+msgid "Apps shown on this widget, in grid order"
+msgstr "Bu araçta ızgara sırasıyla gösterilen uygulamalar"
+
+#: prefs.js:2767
+msgid "Apps"
+msgstr "Uygulamalar"
+
+#: prefs.js:2832
+msgid "Add Apps"
+msgstr "Uygulamalar Ekle"
+
+#: prefs.js:2876
+msgid "Tint"
+msgstr "Renk Tonu"
+
+#: prefs.js:2877
+msgid ""
+"Draw every widget in one colour on a dark tile, like macOS tinted widgets "
+"and the Tahoe icons."
+msgstr ""
+"Her aracı koyu bir kutucuk üzerinde tek renkle çizin; macOS tonlu araçları "
+"ve Tahoe simgeleri gibi."
+
+#. The swatches
+#: prefs.js:2989
+msgid "Colour"
+msgstr "Renk"
+
+#: prefs.js:3022 prefs.js:3083 widgets/quicktoggles/widget.js:69
+#: widgets/quicktoggles/widget.js:72 widgets/quicktoggles/widget.js:78
+#: prefs/gradientEditor.js:404 prefs/gradientEditor.js:405
+msgid "Off"
+msgstr "Kapalı"
+
+#: prefs.js:3026
+msgid "Custom colour"
+msgstr "Özel renk"
+
+#: prefs.js:3027
+msgid "Pick a custom colour…"
+msgstr "Özel renk seç…"
+
+#: prefs.js:3038 prefs.js:3048
+msgid "Tint colour"
+msgstr "Ton rengi"
+
+#: prefs.js:3082
+#, javascript-format
+msgid "Custom · %s"
+msgstr "Özel · %s"
+
+#: prefs.js:3085
+msgid "Your custom accent colour from Widget Styling"
+msgstr "Araç Stilinden özel vurgu renginiz"
+
+#: prefs.js:3086
+msgid "The system accent colour"
+msgstr "Sistem vurgu rengi"
+
+#: prefs.js:3109
+msgid "Widget Style"
+msgstr "Araç Stili"
+
+#. Switch rows mirror the reference's Glass/Lock toggles. Glass is the
+#. global style-mode (0 = glass, 1 = solid) — the same switch that lives
+#. in preferences, now quickly reachable from the widget itself; the
+#. 'changed::appearance' listener above rebuilds styles live.
+#: prefs.js:3114 prefs.js:3378 controller/contextMenu.js:147
+msgid "Glass"
+msgstr "Cam"
+
+#: prefs.js:3115
+msgid "Live blurred wallpaper backdrop, refraction and highlights."
+msgstr "Canlı bulanık duvar kağıdı arka planı, kırılma ve parlamalar."
+
+#: prefs.js:3119 prefs.js:3380
+msgid "Solid"
+msgstr "Düz"
+
+#: prefs.js:3120
+msgid "Classic opaque background with a border."
+msgstr "Kenarlıklı klasik opak arka plan."
+
+#: prefs.js:3124
+msgid "Widget Styling"
+msgstr "Araç Stili"
+
+#: prefs.js:3125
+msgid "Shared options for both styles."
+msgstr "Her iki stil için ortak seçenekler."
+
+#: prefs.js:3131
+msgid "Border Radius"
+msgstr "Kenarlık Yarıçapı"
+
+#: prefs.js:3132
+msgid "Corner roundness of widgets"
+msgstr "Araç köşelerinin yuvarlaklığı"
+
+#: prefs.js:3151
+msgid "Border Width"
+msgstr "Kenarlık Kalınlığı"
+
+#: prefs.js:3152
+msgid "Thickness of widget borders"
+msgstr "Araç kenarlıklarının kalınlığı"
+
+#: prefs.js:3170
+msgid "Background Color"
+msgstr "Arka Plan Rengi"
+
+#: prefs.js:3171
+msgid "Choose background color (also used as the glass tint in Glass style)"
+msgstr "Arka plan rengini seçin (Cam stilinde cam tonu olarak da kullanılır)"
+
+#: prefs.js:3180
+msgid "Border Color"
+msgstr "Kenarlık Rengi"
+
+#: prefs.js:3181
+msgid "Choose border color"
+msgstr "Kenarlık rengini seç"
+
+#: prefs.js:3190
+msgid "Use Custom Accent Color"
+msgstr "Özel Vurgu Rengini Kullan"
+
+#: prefs.js:3191
+msgid "Override the system accent color for all widgets"
+msgstr "Tüm araçlar için sistem vurgu rengini geçersiz kılın"
+
+#: prefs.js:3197
+msgid "Accent Color"
+msgstr "Vurgu Rengi"
+
+#: prefs.js:3198
+msgid "Custom accent color used by all widgets"
+msgstr "Tüm araçlarda kullanılan özel vurgu rengi"
+
+#: prefs.js:3379
+msgid "Blurred wallpaper backdrop, refraction, specular highlights"
+msgstr "Bulanık duvar kağıdı arka planı, kırılma, parlak vurgular"
+
+#: prefs.js:3381
+msgid "Opaque background, classic desktop look"
+msgstr "Opak arka plan, klasik masaüstü görünümü"
+
+#: prefs.js:3383 prefs/gradientEditor.js:100
+msgid "Gradient"
+msgstr "Gradyan"
+
+#: prefs.js:3384
+msgid "Opaque card painted with your own color gradient"
+msgstr "Kendi renk geçişinizle boyanmış opak kart"
+
+#: prefs.js:3525
 msgid "⚠ Warning: Glass Style increases GPU usage"
 msgstr "⚠ Uyarı: Cam Stili GPU kullanımını artırır"
+
+#: prefs.js:3526
+msgid ""
+"Glass widgets render a blurred wallpaper backdrop and a shader every frame, "
+"which raises GPU load. If the desktop becomes slow or your GPU heats up, "
+"switch to Solid style."
+msgstr ""
+"Cam araçlar her karede bulanık duvar kağıdı arka planı ve gölgelendirici "
+"oluşturur; bu da GPU yükünü artırır. Masaüstü yavaşlarsa veya GPU ısınırsa "
+"Düz stile geçin."
+
+#. Look: one click sets every slider below to a Liquid Glass preset.
+#. The pill stays empty while the sliders hold a custom mix.
+#: prefs.js:3534 prefs/quickTogglesPage.js:41
+msgid "Look"
+msgstr "Görünüm"
+
+#: prefs.js:3578
+msgctxt "Glass preset"
+msgid "Clear"
+msgstr "Şeffaf"
+
+#: prefs.js:3579
+msgid "Crystal"
+msgstr "Kristal"
+
+#: prefs.js:3579
+msgid "Liquid"
+msgstr "Sıvı cam"
+
+#: prefs.js:3603
+msgid "Clear glass with a shallow lens and fine highlights"
+msgstr "Hafif büyüten, ince parıltılı şeffaf cam"
+
+#: prefs.js:3604
+msgid "A soft lens with curved edges and moving reflections"
+msgstr "Kavisli kenarları ve hareketli yansımaları olan yumuşak mercek"
+
+#: prefs.js:3630
+msgid "Lens magnification"
+msgstr "Mercek büyütmesi"
+
+#: prefs.js:3631
+msgid "Magnify the centre independently of the edge strength"
+msgstr "Merkezin büyütmesini kenar kırılmasından bağımsız ayarlayın"
+
+#: prefs.js:3617
+msgid "Use Solid colour / Gradient"
+msgstr "Camı renk veya gradyanla tonla"
+
+#: prefs.js:3618
+msgid "When switching to Glass, tint it with the Solid colour or the Gradient. Off keeps plain glass"
+msgstr "Cama geçerken önceki stilin rengini veya gradyanını koruyun. Renksiz cam için kapatın."
+
+#: prefs.js:3539
+msgid "Regular"
+msgstr "Normal"
+
+#: prefs.js:3539
+msgid "Frosted"
+msgstr "Buzlu"
+
+#: prefs.js:3567
+msgid "Crystal clear: the wallpaper shows through, bent at the edges"
+msgstr "Berrak: duvar kağıdı görünür, kenarlarda bükülür"
+
+#: prefs.js:3568
+msgid "Liquid glass: lightly blurred, with refracting edges"
+msgstr "Sıvı cam: hafif bulanık, kırılan kenarlar"
+
+#: prefs.js:3569
+msgid "Frosted: soft and calm behind busy wallpapers"
+msgstr "Buzlu: yoğun duvar kağıtlarının önünde yumuşak ve sakin"
+
+#: prefs.js:3570
+msgid "Custom mix of the sliders below"
+msgstr "Aşağıdaki kaydırıcıların özel karışımı"
+
+#: prefs.js:3578
+msgid "Adaptive contrast"
+msgstr "Uyarlanabilir kontrast"
+
+#: prefs.js:3579
+msgid ""
+"Dims the glass over bright wallpapers, or lifts it over dark ones, so text "
+"stays readable"
+msgstr ""
+"Parlak duvar kağıtlarında camı koyulaştırır, koyu olanlarda aydınlatır; "
+"böylece metin okunabilir kalır"
+
+#: prefs.js:3585
+msgid "Blur Radius"
+msgstr "Bulanıklık Yarıçapı"
+
+#: prefs.js:3586
+msgid "Background blur radius in pixels (0–60)"
+msgstr "Piksel cinsinden arka plan bulanıklık yarıçapı (0–60)"
+
+#: prefs.js:3591
+msgid "Refraction Thickness"
+msgstr "Kırılma Kalınlığı"
+
+#: prefs.js:3592
+msgid "Width of the refracting edge band in pixels (0 disables refraction)"
+msgstr ""
+"Piksel cinsinden kırılan kenar bandının genişliği (0 kırılmayı devre dışı "
+"bırakır)"
+
+#: prefs.js:3596
+msgid "Refraction IOR (×100)"
+msgstr "Kırılma İndeksi IOR (×100)"
+
+#: prefs.js:3597
+msgid "Index of refraction: 100 = no bending, 170 ≈ glass"
+msgstr "Kırılma indeksi: 100 = bükülme yok, 170 ≈ cam"
+
+#: prefs.js:3601
+msgid "Refraction Scale"
+msgstr "Kırılma Ölçeği"
+
+#: prefs.js:3602
+msgid "How far the edge displaces the wallpaper (0–200)"
+msgstr "Kenarın duvar kağıdını ne kadar kaydıracağı (0–200)"
+
+#: prefs.js:3606
+msgid "Chromatic Aberration (%)"
+msgstr "Renk Sapması (%)"
+
+#: prefs.js:3607
+msgid "Rainbow fringing along the refracting edge (0–100)"
+msgstr "Kırılan kenar boyunca gökkuşağı saçaklanması (0–100)"
+
+#: prefs.js:3611
+msgid "Tint Opacity (%)"
+msgstr "Ton Opaklığı (%)"
+
+#: prefs.js:3612
+msgid "How strongly the glass tint colours the backdrop (0–100)"
+msgstr "Cam tonunun arka planı ne kadar güçlü renklendireceği (0–100)"
+
+#: prefs.js:3616
+msgid "Specular Highlights (%)"
+msgstr "Parlak Vurgular (%)"
+
+#: prefs.js:3617
+msgid "Strength of the glossy edge and cursor highlights (0–100)"
+msgstr "Parlak kenarın ve imleç vurgularının gücü (0–100)"
+
+#: prefs.js:3627
+msgid "Box Shadow"
+msgstr "Kutu Gölgesi"
+
+#: prefs.js:3628
+msgid "Choose shadow color. Leave unset for default."
+msgstr "Gölge rengini seçin. Varsayılan için boş bırakın."
+
+#: prefs.js:3632
+msgid "Shadow Size"
+msgstr "Gölge Boyutu"
+
+#: prefs.js:3633
+msgid "Blur radius of the shadow"
+msgstr "Gölgenin bulanıklık yarıçapı"
+
+#: prefs.js:3670
+msgid "Widget opacity"
+msgstr "Araç opaklığı"
+
+#: prefs.js:3671
+msgid "Transparency of all desktop widgets"
+msgstr "Tüm masaüstü araçlarının şeffaflığı"
+
+#: prefs.js:3705
+msgid "Reset Style"
+msgstr "Stili sıfırla"
+
+#: prefs.js:3706
+msgid "Restore default widget appearance"
+msgstr "Varsayılan araç görünümünü geri yükle"
+
+#: prefs.js:3805
+#, javascript-format
+msgid "Version %s"
+msgstr "Sürüm %s"
+
+#: prefs.js:3820
+msgid "Website"
+msgstr "Web sitesi"
+
+#: prefs.js:3823
+msgid "Features, installing and updating"
+msgstr "Özellikler, kurulum ve güncelleme"
+
+#: prefs.js:3826
+msgid "Report a problem"
+msgstr "Sorun bildir"
+
+#: prefs.js:3829
+msgid "On GitHub; paste the report below in it"
+msgstr "GitHub’da; aşağıdaki raporu oraya yapıştırın"
+
+#: prefs.js:3832
+msgid "Copy a bug report"
+msgstr "Hata raporunu kopyala"
+
+#: prefs.js:3833
+msgid ""
+"What’s installed, your widgets and recent errors, ready to paste into a "
+"report"
+msgstr ""
+"Yüklü olanlar, araçlarınız ve son hatalar — bir rapora yapıştırmaya hazır"
+
+#: prefs.js:3840
+msgid "License"
+msgstr "Lisans"
+
+#: prefs.js:3843
+msgid "GNU General Public License, version 3 or later"
+msgstr "GNU Genel Kamu Lisansı, sürüm 3 veya üzeri"
+
+#. Reset everything but the widgets themselves.
+#: prefs.js:3848 widgets/applauncher/widget.js:42
+msgid "Settings"
+msgstr "Ayarlar"
+
+#: prefs.js:3850
+msgid "Reset all settings"
+msgstr "Tüm ayarları sıfırla"
+
+#: prefs.js:3851
+msgid "Back to the defaults; your widgets and their places stay"
+msgstr "Varsayılanlara döner; araçlarınız ve konumları kalır"
+
+#: prefs.js:3856
+msgid "Reset all settings?"
+msgstr "Tüm ayarlar sıfırlansın mı?"
+
+#: prefs.js:3857
+msgid ""
+"Every option goes back to its default. Your widgets, their places and their "
+"content stay."
+msgstr ""
+"Her seçenek varsayılanına döner. Araçlarınız, konumları ve içerikleri kalır."
+
+#: prefs.js:3860 widgets/pomodoro/widget.js:650 widgets/stopwatch/widget.js:556
+msgid "Reset"
+msgstr "Sıfırla"
+
+#: prefs.js:3916
+msgid "today"
+msgstr "bugün"
+
+#: prefs.js:3916
+msgid "yesterday"
+msgstr "dün"
+
+#: prefs.js:3927 widgets/system/widget.js:923 widgets/system/widget.js:1114
+msgid "Download"
+msgstr "İndir"
+
+#: prefs.js:3931 prefs.js:3985
+msgid "Update"
+msgstr "Güncelle"
+
+#: prefs.js:3932
+msgid "Log Out"
+msgstr "Oturumu Kapat"
+
+#: prefs.js:3949
+msgid "Check for new versions"
+msgstr "Yeni sürümleri denetle"
+
+#: prefs.js:3950
+msgid "Asks GitHub once a day; nothing else is sent"
+msgstr "Günde bir kez GitHub’a sorar; başka hiçbir şey gönderilmez"
+
+#: prefs.js:3974
+#, javascript-format
+msgid "Updating to Desktop Widgets %s…"
+msgstr "Desktop Widgets %s sürümüne güncelleniyor…"
+
+#: prefs.js:3974
+msgid "Downloading from GitHub"
+msgstr "GitHub’dan indiriliyor"
+
+#: prefs.js:3976
+msgid "Try Again"
+msgstr "Yeniden Dene"
+
+#: prefs.js:3977
+msgid "Couldn’t update"
+msgstr "Güncellenemedi"
+
+#: prefs.js:3979
+#, javascript-format
+msgid "Desktop Widgets %s is installed"
+msgstr "Desktop Widgets %s yüklendi"
+
+#: prefs.js:3980
+msgid "Log out and back in to finish"
+msgstr "Tamamlamak için oturumu kapatıp yeniden açın"
+
+#: prefs.js:3982
+msgid "Not checking for new versions"
+msgstr "Yeni sürümler denetlenmiyor"
+
+#: prefs.js:3983
+msgid "Turn it on below to hear when one is out"
+msgstr "Yeni sürüm çıktığında haber almak için aşağıdan açın"
+
+#. Older notification API: a plain banner still tells the news.
+#: prefs.js:3986 lib/updates.js:147 lib/updates.js:158
+#, javascript-format
+msgid "Desktop Widgets %s is out"
+msgstr "Desktop Widgets %s çıktı"
+
+#: prefs.js:3987
+msgid "Your widgets and settings stay"
+msgstr "Araçlarınız ve ayarlarınız kalır"
+
+#: prefs.js:3987
+msgid "Download it from GitHub"
+msgstr "GitHub’dan indirin"
+
+#: prefs.js:3990
+msgid "You’re up to date"
+msgstr "Güncel sürümdesiniz"
+
+#: prefs.js:3991
+#, javascript-format
+msgid "Checked %s"
+msgstr "Denetlendi %s"
+
+#: prefs.js:3993
+msgid "Not checked yet"
+msgstr "Henüz denetlenmedi"
+
+#: prefs.js:3994
+msgid "Desktop Widgets asks GitHub once a day"
+msgstr "Desktop Widgets günde bir kez GitHub’a sorar"
+
+#: prefs.js:4028
+msgid ""
+"This copy has local changes; git didn’t overwrite them. Commit or stash "
+"them, or download instead"
+msgstr ""
+"Bu kopyada yerel değişiklikler var; git bunların üzerine yazmadı. Bunları "
+"işleyin veya saklayın ya da bunun yerine indirin"
+
+#: prefs.js:4030
+msgid "GitHub couldn’t be reached; try again later"
+msgstr "GitHub’a ulaşılamadı; daha sonra yeniden deneyin"
+
+#: prefs.js:4031
+msgid "git pull failed"
+msgstr "git pull başarısız oldu"
+
+#: prefs.js:4042
+msgid ""
+"This copy already matches GitHub; nothing new was downloaded. Check "
+"metadata.json for local edits"
+msgstr ""
+"Bu kopya zaten GitHub ile aynı; yeni bir şey indirilmedi. Yerel düzenlemeler "
+"için metadata.json dosyasını denetleyin"
+
+#: prefs.js:4043
+msgid "git finished, but the version on disk didn’t change"
+msgstr "git tamamlandı ancak diskteki sürüm değişmedi"
+
+#: prefs.js:4128
+msgid "Copied — paste it into the report on GitHub"
+msgstr "Kopyalandı — GitHub’daki rapora yapıştırın"
+
+#: lib/updates.js:148 lib/updates.js:159
+msgid "Open Settings → About to see how to update."
+msgstr "Nasıl güncelleneceğini görmek için Ayarlar → Hakkında bölümünü açın."
+
+#: lib/updates.js:151
+msgid "Open Settings"
+msgstr "Ayarları Aç"
+
+#: widgets/applauncher/widget.js:39
+msgid "Files"
+msgstr "Dosyalar"
+
+#: widgets/applauncher/widget.js:40
+msgid "Terminal"
+msgstr "Terminal"
+
+#: widgets/applauncher/widget.js:41
+msgid "Firefox"
+msgstr "Firefox"
+
+#: widgets/applauncher/widget.js:181
+msgid "App Launcher"
+msgstr "Uygulama Başlatıcı"
+
+#: widgets/applauncher/widget.js:181
+#, javascript-format
+msgid "Could not launch %s"
+msgstr "%s başlatılamadı"
+
+#: widgets/applauncher/widget.js:204
+msgid "No apps configured"
+msgstr "Yapılandırılmış uygulama yok"
+
+#: widgets/battery/widget.js:142
+msgid "Computer"
+msgstr "Bilgisayar"
+
+#: widgets/battery/widget.js:145
+msgid "Mouse"
+msgstr "Fare"
+
+#: widgets/battery/widget.js:148
+msgid "Keyboard"
+msgstr "Klavye"
+
+#: widgets/battery/widget.js:151
+msgid "Device"
+msgstr "Cihaz"
+
+#: widgets/battery/widget.js:277 widgets/quicktoggles/widget.js:51
+#: prefs/quickTogglesPage.js:19
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+#: widgets/calendar/widget.js:386
+msgid "No events today"
+msgstr "Bugün etkinlik yok"
+
+#: widgets/calendar/widget.js:406 widgets/digitalclock/widget.js:272
+msgid "AM"
+msgstr "ÖÖ"
+
+#: widgets/calendar/widget.js:406 widgets/digitalclock/widget.js:272
+msgid "PM"
+msgstr "ÖS"
+
+#: widgets/calendar/widget.js:692 widgets/calendar/widget.js:914
+msgid "Events"
+msgstr "Etkinlikler"
+
+#: widgets/calendar/widget.js:809
+msgid "Tomorrow"
+msgstr "Yarın"
+
+#: widgets/calendar/widget.js:810
+msgid "All day"
+msgstr "Tüm gün"
+
+#: widgets/calendar/widget.js:815
+#, javascript-format
+msgid "Tomorrow, %s"
+msgstr "Yarın, %s"
+
+#: widgets/folder/widget.js:171 widgets/folder/widget.js:187
+msgid "Folder Launcher"
+msgstr "Klasör Başlatıcı"
+
+#: widgets/folder/widget.js:171
+#, javascript-format
+msgid "Folder does not exist: %s"
+msgstr "Klasör mevcut değil: %s"
+
+#: widgets/folder/widget.js:187
+#, javascript-format
+msgid "Could not open %s"
+msgstr "%s açılamadı"
+
+#: widgets/folder/widget.js:240
+msgid "No folders configured"
+msgstr "Yapılandırılmış klasör yok"
+
+#: widgets/github/widget.js:46 widgets/screentime/widget.js:175
+msgid "Jan"
+msgstr "Oca"
+
+#: widgets/github/widget.js:46 widgets/screentime/widget.js:175
+msgid "Feb"
+msgstr "Şub"
+
+#: widgets/github/widget.js:46 widgets/screentime/widget.js:175
+msgid "Mar"
+msgstr "Mar"
+
+#: widgets/github/widget.js:46 widgets/screentime/widget.js:175
+msgid "Apr"
+msgstr "Nis"
+
+#: widgets/github/widget.js:46 widgets/screentime/widget.js:175
+msgid "May"
+msgstr "May"
+
+#: widgets/github/widget.js:46 widgets/screentime/widget.js:175
+msgid "Jun"
+msgstr "Haz"
+
+#: widgets/github/widget.js:47 widgets/screentime/widget.js:176
+msgid "Jul"
+msgstr "Tem"
+
+#: widgets/github/widget.js:47 widgets/screentime/widget.js:176
+msgid "Aug"
+msgstr "Ağu"
+
+#: widgets/github/widget.js:47 widgets/screentime/widget.js:176
+msgid "Sep"
+msgstr "Eyl"
+
+#: widgets/github/widget.js:47 widgets/screentime/widget.js:176
+msgid "Oct"
+msgstr "Eki"
+
+#: widgets/github/widget.js:47 widgets/screentime/widget.js:176
+msgid "Nov"
+msgstr "Kas"
+
+#: widgets/github/widget.js:47 widgets/screentime/widget.js:176
+msgid "Dec"
+msgstr "Ara"
+
+#: widgets/github/widget.js:51
+msgid "Mon"
+msgstr "Pzt"
+
+#: widgets/github/widget.js:52
+msgid "Wed"
+msgstr "Çar"
+
+#: widgets/github/widget.js:53
+msgid "Fri"
+msgstr "Cum"
+
+#: widgets/github/widget.js:54
+msgid "M"
+msgstr "Pzt"
+
+#: widgets/github/widget.js:55
+msgid "W"
+msgstr "W"
+
+#: widgets/github/widget.js:56
+msgid "F"
+msgstr "Cum"
+
+#: widgets/github/widget.js:310 widgets/github/widget.js:985
+msgid "Click to set username"
+msgstr "Kullanıcı adını ayarlamak için tıklayın"
+
+#: widgets/github/widget.js:354
+msgid "Set user"
+msgstr "Kullanıcıyı ayarla"
+
+#: widgets/github/widget.js:354
+msgid "Click username to configure"
+msgstr "Yapılandırmak için kullanıcı adına tıklayın"
+
+#: widgets/github/widget.js:457
+msgid "Less"
+msgstr "Daha az"
+
+#: widgets/github/widget.js:473
+msgid "More"
+msgstr "Daha fazla"
+
+#: widgets/github/widget.js:789 widgets/weather/widget.js:208
+msgid "Today"
+msgstr "Bugün"
+
+#: widgets/github/widget.js:790
+msgid "Current streak"
+msgstr "Mevcut seri"
+
+#: widgets/github/widget.js:791
+msgid "Longest streak"
+msgstr "En uzun seri"
+
+#: widgets/github/widget.js:792
+msgid "Active days"
+msgstr "Etkin günler"
+
+#: widgets/github/widget.js:793
+msgid "Best day"
+msgstr "En iyi gün"
+
+#: widgets/github/widget.js:835
+msgid "Fetching…"
+msgstr "Getiriliyor…"
+
+#: widgets/github/widget.js:884 widgets/github/widget.js:1109
+#, javascript-format
+msgid "%s commits"
+msgstr "%s commit"
+
+#: widgets/github/widget.js:888 widgets/github/widget.js:913
+#: widgets/github/widget.js:1116
+#, javascript-format
+msgid "Synced %s"
+msgstr "Senkronize edildi: %s"
+
+#: widgets/github/widget.js:916 widgets/github/widget.js:1119
+msgid "Cached"
+msgstr "Önbelleğe alındı"
+
+#: widgets/github/widget.js:916
+msgid "Error"
+msgstr "Hata"
+
+#: widgets/github/widget.js:917 widgets/github/widget.js:1119
+msgid "Offline — cached"
+msgstr "Çevrimdışı — önbelleğe alınmış"
+
+#: widgets/github/widget.js:917
+msgid "Error loading"
+msgstr "Yükleme hatası"
+
+#: widgets/music/widget.js:849
+msgid "No lyrics found"
+msgstr "Şarkı sözü bulunamadı"
+
+#: widgets/music/widget.js:1101 widgets/music/widget.js:1567
+msgid "Play something to get going"
+msgstr "Başlamak için bir şey çalın"
+
+#: widgets/music/widget.js:1553
+msgid "Unknown artist"
+msgstr "Bilinmeyen sanatçı"
+
+#. The real 🐾 emoji when a color emoji font is installed; without
+#. one the shell draws a white box ("tofu"), so the emoji is then
+#. stripped and the bundled paw picture stands in for it.
+#: widgets/music/widget.js:1563
+msgid "I'm waiting 🐾"
+msgstr "Bekliyorum 🐾"
+
+#: widgets/notes/widget.js:61
+msgid "Title…"
+msgstr "Başlık…"
+
+#: widgets/notes/widget.js:62 widgets/notes/widget.js:99
+msgid "Quick Notes"
+msgstr "Hızlı Notlar"
+
+#: widgets/photos/widget.js:227
+msgid "Select a photo"
+msgstr "Bir fotoğraf seç"
+
+#: widgets/photos/widget.js:335
+msgid "Select photo"
+msgstr "Fotoğraf seç"
+
+#: widgets/pomodoro/widget.js:54
+msgid "Focus"
+msgstr "Odaklanma"
+
+#: widgets/pomodoro/widget.js:55
+msgid "Break"
+msgstr "Mola"
+
+#: widgets/pomodoro/widget.js:56
+msgid "Long Break"
+msgstr "Uzun Mola"
+
+#: widgets/pomodoro/widget.js:616
+msgid "Completed:"
+msgstr "Tamamlandı:"
+
+#: widgets/pomodoro/widget.js:639 widgets/pomodoro/widget.js:698
+#: widgets/stopwatch/widget.js:544 widgets/stopwatch/widget.js:606
+msgid "Start"
+msgstr "Başlat"
+
+#: widgets/pomodoro/widget.js:698 widgets/stopwatch/widget.js:594
+msgid "Pause"
+msgstr "Duraklat"
+
+#: widgets/screentime/widget.js:151
+msgid "Social"
+msgstr "Sosyal"
+
+#: widgets/screentime/widget.js:152
+msgid "Entertainment"
+msgstr "Eğlence"
+
+#: widgets/screentime/widget.js:153
+msgid "Development"
+msgstr "Geliştirme"
+
+#: widgets/screentime/widget.js:154
+msgid "Creativity"
+msgstr "Yaratıcılık"
+
+#: widgets/screentime/widget.js:155
+msgid "Work"
+msgstr "İş"
+
+#: widgets/screentime/widget.js:156
+msgid "Web"
+msgstr "Web"
+
+#: widgets/screentime/widget.js:157
+msgid "Utilities"
+msgstr "Yardımcılar"
+
+#: widgets/screentime/widget.js:158
+msgid "Other"
+msgstr "Diğer"
+
+#: widgets/screentime/widget.js:205
+#, javascript-format
+msgid "%sh %sm"
+msgstr "%s sa %s dk"
+
+#: widgets/screentime/widget.js:206 widgets/screentime/widget.js:223
+#, javascript-format
+msgid "%sm"
+msgstr "%s dk"
+
+#: widgets/screentime/widget.js:222
+#, javascript-format
+msgid "%sh"
+msgstr "%s sa"
+
+#: widgets/screentime/widget.js:715
+msgid "No activity"
+msgstr "Etkinlik yok"
+
+#: widgets/screentime/widget.js:1013 widgets/screentime/widget.js:1064
+#: widgets/screentime/widget.js:1132
+msgid "No activity recorded"
+msgstr "Etkinlik kaydedilmedi"
+
+#: widgets/stopwatch/widget.js:193
+msgid "Min : Sec"
+msgstr "Dk : Sn"
+
+#: widgets/stopwatch/widget.js:375 widgets/stopwatch/widget.js:511
+msgid "Minutes"
+msgstr "Dakika"
+
+#: widgets/stopwatch/widget.js:512
+msgid "Seconds"
+msgstr "Saniye"
+
+#: widgets/stopwatch/widget.js:513
+msgid "Centiseconds"
+msgstr "Santisaniye"
+
+#: widgets/system/widget.js:924 widgets/system/widget.js:1115
+msgid "Upload"
+msgstr "Yükle"
+
+#: widgets/timer/widget.js:526
+msgid "Timer"
+msgstr "Zamanlayıcı"
+
+#: widgets/timer/widget.js:526
+msgid "Timer finished!"
+msgstr "Zamanlayıcı tamamlandı!"
+
+#: widgets/todo/widget.js:49
+msgid "Make tea"
+msgstr "Çay yap"
+
+#: widgets/todo/widget.js:50
+msgid "Make cake"
+msgstr "Kek yap"
+
+#: widgets/todo/widget.js:51
+msgid "Linux os"
+msgstr "Linux işletim sistemi"
+
+#: widgets/todo/widget.js:107
+msgid "Tasks"
+msgstr "Görevler"
+
+#: widgets/todo/widget.js:185
+msgid "New task…"
+msgstr "Yeni görev…"
+
+#: widgets/todo/widget.js:597
+msgid "No tasks yet"
+msgstr "Henüz görev yok"
+
+#: widgets/weather/widget.js:139
+msgid "It feels like"
+msgstr "Hissedilen"
+
+#: widgets/weather/widget.js:324
+msgid "Thunderstorm"
+msgstr "Gökgürültülü fırtına"
+
+#: widgets/weather/widget.js:325
+msgid "Snow"
+msgstr "Kar"
+
+#: widgets/weather/widget.js:326
+msgid "Light rain"
+msgstr "Hafif yağmur"
+
+#: widgets/weather/widget.js:327
+msgid "Rain"
+msgstr "Yağmur"
+
+#: widgets/weather/widget.js:328
+msgid "Fog"
+msgstr "Sis"
+
+#: widgets/weather/widget.js:329
+msgid "Cloudy"
+msgstr "Bulutlu"
+
+#: widgets/weather/widget.js:330
+msgid "Partly cloudy"
+msgstr "Parçalı bulutlu"
+
+#: widgets/weather/widget.js:332
+msgid "Sunny"
+msgstr "Güneşli"
+
+#: widgets/weather/widget.js:333
+msgid "Windy"
+msgstr "Rüzgârlı"
+
+#: widgets/weather/widget.js:340
+msgid "Unknown"
+msgstr "Bilinmiyor"
+
+#: widgets/weather/widget.js:357 widgets/weather/widget.js:960
+msgid "Weather unavailable"
+msgstr "Hava durumu kullanılamıyor"
+
+#: widgets/weather/widget.js:501
+#, javascript-format
+msgid "H:%s L:%s"
+msgstr "H:%s L:%s"
+
+#: widgets/weather/widget.js:963
+msgid "Open Weather to set a location"
+msgstr "Konum ayarlamak için Hava Durumu’nu açın"
+
+#: widgets/weather/widget.js:964
+msgid "GNOME Weather"
+msgstr "GNOME Hava Durumu"
+
+#: widgets/weather/widget.js:1065
+msgid "No forecast"
+msgstr "Tahmin yok"
+
+#: widgets/quicktoggles/widget.js:51 prefs/quickTogglesPage.js:19
+msgid "Wi‑Fi"
+msgstr "Wi‑Fi"
+
+#: widgets/quicktoggles/widget.js:51 prefs/quickTogglesPage.js:19
+msgid "Do Not Disturb"
+msgstr "Rahatsız Etme"
+
+#: widgets/quicktoggles/widget.js:51 prefs/quickTogglesPage.js:19
+msgid "Dark Style"
+msgstr "Koyu Stil"
+
+#: widgets/quicktoggles/widget.js:52 prefs/quickTogglesPage.js:20
+msgid "Night Light"
+msgstr "Gece Işığı"
+
+#: widgets/quicktoggles/widget.js:52 prefs/quickTogglesPage.js:20
+msgid "Keep Awake"
+msgstr "Uyanık Kal"
+
+#: widgets/quicktoggles/widget.js:52 prefs/quickTogglesPage.js:20
+msgid "Microphone"
+msgstr "Mikrofon"
+
+#: widgets/quicktoggles/widget.js:52 prefs/quickTogglesPage.js:20
+msgid "Sound"
+msgstr "Ses"
+
+#: widgets/quicktoggles/widget.js:53 prefs/quickTogglesPage.js:21
+msgid "Power Mode"
+msgstr "Güç Modu"
+
+#: widgets/quicktoggles/widget.js:58
+msgid "Power Saver"
+msgstr "Güç Tasarrufu"
+
+#: widgets/quicktoggles/widget.js:58
+msgid "Balanced"
+msgstr "Dengeli"
+
+#: widgets/quicktoggles/widget.js:58
+msgid "Performance"
+msgstr "Performans"
+
+#: widgets/quicktoggles/widget.js:63
+msgid "Unavailable"
+msgstr "Kullanılamıyor"
+
+#: widgets/quicktoggles/widget.js:65
+msgid "Couldn’t switch"
+msgstr "Geçiş yapılamadı"
+
+#: widgets/quicktoggles/widget.js:65
+msgid "Couldn’t turn off"
+msgstr "Kapatılamadı"
+
+#: widgets/quicktoggles/widget.js:65
+msgid "Couldn’t turn on"
+msgstr "Açılamadı"
+
+#: widgets/quicktoggles/widget.js:67
+msgid "Switching…"
+msgstr "Geçiş yapılıyor…"
+
+#: widgets/quicktoggles/widget.js:67
+msgid "Turning off…"
+msgstr "Kapatılıyor…"
+
+#: widgets/quicktoggles/widget.js:67
+msgid "Turning on…"
+msgstr "Açılıyor…"
+
+#: widgets/quicktoggles/widget.js:69
+msgid "Not connected"
+msgstr "Bağlı değil"
+
+#: widgets/quicktoggles/widget.js:73
+#, javascript-format
+msgid "%d device"
+msgid_plural "%d devices"
+msgstr[0] "%d cihaz"
+msgstr[1] "%d cihaz"
+
+#: widgets/quicktoggles/widget.js:73 widgets/quicktoggles/widget.js:76
+#: widgets/quicktoggles/widget.js:78 prefs/gradientEditor.js:404
+msgid "On"
+msgstr "Açık"
+
+#: widgets/quicktoggles/widget.js:76
+msgid "Muted"
+msgstr "Sessiz"
+
+#: widgets/quicktoggles/widget.js:110
+#, javascript-format
+msgid "%s settings…"
+msgstr "%s ayarları…"
+
+#: widgets/quicktoggles/widget.js:117
+msgid "Choose toggles…"
+msgstr "Anahtarları seç…"
+
+#: widgets/quicktoggles/widget.js:144
+msgid "No toggles selected"
+msgstr "Anahtar seçilmedi"
+
+#: widgets/quicktoggles/widget.js:149
+msgid "Choose toggles"
+msgstr "Anahtar seç"
+
+#: prefs/widgetPickerDialog.js:221
+msgid "Select Widget"
+msgstr "Araç Seç"
+
+#: prefs/quickTogglesPage.js:30
+msgid "Mini"
+msgstr "Mini"
+
+#: prefs/quickTogglesPage.js:36
+msgid "Choose which toggles the widget shows. Drag to change their order."
+msgstr ""
+"Aracın hangi anahtarları göstereceğini seçin. Sıralarını değiştirmek için "
+"sürükleyin."
+
+#: prefs/quickTogglesPage.js:44
+msgid "Fill active toggles with the system or custom accent color"
+msgstr "Etkin anahtarları sistem veya özel vurgu rengiyle doldur"
+
+#: prefs/quickTogglesPage.js:56
+msgid "Reset to Defaults"
+msgstr "Varsayılanlara Sıfırla"
+
+#: prefs/quickTogglesPage.js:141
+msgid "No toggles selected: the widget will be empty."
+msgstr "Anahtar seçilmedi: araç boş olacak."
+
+#: prefs/quickTogglesPage.js:143
+msgid "Every size shows all selected toggles."
+msgstr "Her boyut seçilen tüm anahtarları gösterir."
+
+#: prefs/quickTogglesPage.js:145
+#, javascript-format
+msgid "%s shows the first %d of %d."
+msgstr "%s ilk %d / %d anahtarı gösterir."
+
+#: prefs/gradientEditor.js:75
+msgid "Background Gradient"
+msgstr "Arka Plan Gradyanı"
+
+#: prefs/gradientEditor.js:76
+msgid ""
+"Paint widget backgrounds with a gradient of 2–6 colours. A widget can also "
+"have its own gradient."
+msgstr "Widget arka planlarını 2–6 renkli bir geçişle boyayın. Bir widget kendi geçişine de sahip olabilir."
+
+#: prefs/gradientEditor.js:83
+msgid "All widgets"
+msgstr "Tüm araçlar"
+
+#: prefs/gradientEditor.js:92
+msgid "Apply to"
+msgstr "Uygulanacak"
+
+#: prefs/gradientEditor.js:93
+msgid "Changing it for all widgets resets their own gradients"
+msgstr "Tüm araçlar için değiştirmek, kendi gradyanlarını sıfırlar"
+
+#: prefs/gradientEditor.js:171 controller/contextMenu.js:234
+msgid "Direction"
+msgstr "Yön"
+
+#: prefs/gradientEditor.js:172
+msgid "Where the colours flow to; the centre spreads them from the middle"
+msgstr "Renklerin aktığı yön; merkez, renkleri ortadan yayar"
+
+#. ── Colours ──────────────────────────────────────────────────────────
+#: prefs/gradientEditor.js:199 controller/contextMenu.js:255
+msgid "Colors"
+msgstr "Renkler"
+
+#: prefs/gradientEditor.js:199
+msgid "From the first to the last"
+msgstr "İlkinden sonuncusuna"
+
+#: prefs/gradientEditor.js:221
+msgid ""
+"Click to select, double-click to change, drag onto another colour to swap"
+msgstr ""
+"Seçmek için tıklayın, değiştirmek için çift tıklayın, yer değiştirmek için "
+"başka bir rengin üzerine sürükleyin"
+
+#: prefs/gradientEditor.js:328
+msgid "Remove selected colour"
+msgstr "Seçili rengi kaldır"
+
+#: prefs/gradientEditor.js:339
+msgid "Add colour"
+msgstr "Renk ekle"
+
+#: prefs/gradientEditor.js:362
+msgid "Presets"
+msgstr "Ön ayarlar"
+
+#: prefs/gradientEditor.js:405 controller/contextMenu.js:204
+msgid "Same as all widgets"
+msgstr "Tüm araçlarla aynı"
+
+#: prefs/gradientEditor.js:405 controller/contextMenu.js:205
+msgid "Own gradient"
+msgstr "Kendi gradyanı"
+
+#: controller/shared.js:76
+msgid "1×1 mini"
+msgstr "1×1 mini"
+
+#: controller/shared.js:78
+msgid "2×1 mini"
+msgstr "2×1 mini"
+
+#: controller/shared.js:80
+msgid "1×2 mini"
+msgstr "1×2 mini"
+
+#: controller/shared.js:82
+msgid "2×2 mini"
+msgstr "2×2 mini"
+
+#: controller/shared.js:84
+msgid "2×1 (compact)"
+msgstr "2×1 (kompakt)"
+
+#: controller/shared.js:86
+msgid "1×1"
+msgstr "1×1"
+
+#: controller/shared.js:88
+msgid "2×1"
+msgstr "2×1"
+
+#: controller/shared.js:90
+msgid "1×2"
+msgstr "1×2"
+
+#: controller/shared.js:92
+msgid "2×2"
+msgstr "2×2"
+
+#: controller/shared.js:94
+msgid "2×4"
+msgstr "2×4"
+
+#: controller/shared.js:96
+msgid "4×2"
+msgstr "4×2"
+
+#: controller/shared.js:98
+msgid "4×4"
+msgstr "4×4"
+
+#: controller/contextMenu.js:104 controller/editMode.js:437
+msgid "Widget size"
+msgstr "Araç boyutu"
+
+#: controller/contextMenu.js:127 controller/editMode.js:560
+msgid "Change photo"
+msgstr "Fotoğrafı değiştir"
+
+#. Widget-in-widget: add / remove pages above or below this widget.
+#: controller/contextMenu.js:137 controller/contextMenu.js:371
+msgid "Widget pages"
+msgstr "Araç Sayfaları"
+
+#: controller/contextMenu.js:155
+msgid "Lock Position"
+msgstr "Konumu Kilitle"
+
+#: controller/contextMenu.js:178 controller/editMode.js:384
+msgid "Remove widget"
+msgstr "Aracı kaldır"
+
+#: controller/contextMenu.js:196
+msgid "Background"
+msgstr "Arka Plan"
+
+#: controller/contextMenu.js:206
+msgid "No gradient"
+msgstr "Gradyan yok"
+
+#: controller/contextMenu.js:285
+msgid "Edit colors…"
+msgstr "Renkleri düzenle…"
+
+#: controller/contextMenu.js:372
+msgid "Hold a page and drag it to move it"
+msgstr "Sayfayı basılı tutup sürükleyerek taşıyın"
+
+#: controller/contextMenu.js:373
+msgid "Add page above"
+msgstr "Yukarı sayfa ekle"
+
+#: controller/contextMenu.js:374
+msgid "Add page below"
+msgstr "Aşağı sayfa ekle"
+
+#: controller/contextMenu.js:375
+msgid "Page limit reached"
+msgstr "Sayfa sınırına ulaşıldı"
+
+#: controller/contextMenu.js:376
+msgid "Main widget"
+msgstr "Ana araç"
+
+#: controller/contextMenu.js:377
+msgid "Above"
+msgstr "Yukarı"
+
+#: controller/contextMenu.js:378
+msgid "Below"
+msgstr "Aşağı"
+
+#: controller/contextMenu.js:381
+msgid "Remove page"
+msgstr "Sayfayı kaldır"
+
+#: controller/contextMenu.js:382
+#, javascript-format
+msgid "%d of %d pages added"
+msgstr "%d / %d sayfa eklendi"
+
+#: controller/contextMenu.js:383
+msgid "This widget no longer exists"
+msgstr "Bu araç artık mevcut değil"
+
+#: controller/editMode.js:398
+msgid "Pin widget"
+msgstr "Aracı sabitle"
+
+#~ msgid "Showing"
+#~ msgstr "Gösteriliyor"
+
+#~ msgid "Delete page"
+#~ msgstr "Sayfayı sil"
+
+#~ msgid ""
+#~ "Hold the right mouse button on the widget and drag up or down to flip "
+#~ "pages."
+#~ msgstr ""
+#~ "Sayfaları çevirmek için araç üzerinde sağ fare düğmesini basılı tutup "
+#~ "yukarı veya aşağı sürükleyin."
+
+#~ msgid "Done"
+#~ msgstr "Tamam"
+
+#~ msgid "Back"
+#~ msgstr "Geri"
+
+#~ msgid "Add a page"
+#~ msgstr "Sayfa ekle"
+
+#, javascript-format
+#~ msgid "Above %s"
+#~ msgstr "%s üstüne"
+
+#, javascript-format
+#~ msgid "Below %s"
+#~ msgstr "%s altına"
+
+#~ msgid "Search widgets"
+#~ msgstr "Araç ara"
+
+#~ msgid "No widgets found"
+#~ msgstr "Araç bulunamadı"
+
+#~ msgid ""
+#~ "Paint widget backgrounds with a gradient of 2–6 colours. In Glass style "
+#~ "it tints the glass."
+#~ msgstr ""
+#~ "Araç arka planlarını 2–6 renkli bir gradyanla boyayın. Cam stilinde camı "
+#~ "renklendirir."
+
+#: prefs.js prefs/gradientEditor.js
+msgid "Frame"
+msgstr "Çerçeve"
+
+#: prefs.js prefs/gradientEditor.js
+msgid "Border and shadow around the gradient card."
+msgstr "Gradyan kartın çevresindeki kenarlık ve gölge."
+
+#: prefs.js prefs/gradientEditor.js
+msgid "Paint widget backgrounds with a gradient of 2–6 colours."
+msgstr "Widget arka planlarını 2–6 renkli bir gradyanla boyayın."

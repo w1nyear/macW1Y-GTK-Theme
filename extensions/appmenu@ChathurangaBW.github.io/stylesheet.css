@@ -297,7 +297,7 @@
 .appmenu-popup-menu .popup-menu-content,
 .appmenu-popup-menu.popup-menu-boxpointer .popup-menu-content {
     border-radius: 14px !important;
-    padding: 6px 0 !important;
+    padding: 5px 5px !important;
     background-color: transparent !important;
     background: transparent !important;
     border: none !important;
@@ -317,12 +317,12 @@
 .appmenu-popup-menu-item,
 .appmenu-popup-menu .popup-menu-item,
 .appmenu-popup-menu-content .popup-menu-item {
-    min-height: 22px !important;
-    padding: 3px 12px !important;
-    margin: 1px 6px !important;
+    min-height: 20px !important;
+    padding: 2px 8px !important;
+    margin: 1px 0 !important;
     font-size: 13px !important;
     font-weight: 500 !important;
-    border-radius: 9999px !important;
+    border-radius: 7px !important;
     spacing: 6px !important;
     color: #ffffff !important;
     text-shadow: none !important;
@@ -349,7 +349,7 @@
     background-color: transparent !important;
     background: transparent !important;
     color: #ffffff !important;
-    border-radius: 9999px !important;
+    border-radius: 7px !important;
     box-shadow: none !important;
 }
 
@@ -360,12 +360,12 @@
     background-color: transparent !important;
     background: transparent !important;
     color: #ffffff !important;
-    border-radius: 9999px !important;
+    border-radius: 7px !important;
 }
 
 .mac-menu-hover-pill {
-    background-color: -st-accent-color !important;
-    border-radius: 9999px !important;
+    background-color: rgba(255, 255, 255, 0.16) !important;
+    border-radius: 8px !important;
     box-shadow: none !important;
 }
 
@@ -398,7 +398,7 @@
     min-height: 1px !important;
     height: 1px !important;
     padding: 0 !important;
-    margin: 3px 8px !important;
+    margin: 4px 10px !important;
     border: none !important;
     background-color: transparent !important;
 }

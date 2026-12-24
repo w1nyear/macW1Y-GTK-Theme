@@ -43,9 +43,9 @@ function getSystemAccentColor() {
     try {
         const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
         const name = settings.get_string('accent-color');
-        return ACCENT_COLOR_MAP[name] || '#ff6a00';
+        return ACCENT_COLOR_MAP[name] || ACCENT_COLOR_MAP['blue'];
     } catch (_e) {
-        return '#ff6a00';
+        return ACCENT_COLOR_MAP['blue'];
     }
 }
 

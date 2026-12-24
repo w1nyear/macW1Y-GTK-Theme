@@ -21,6 +21,7 @@ import { enable as macWindowManagementEnable, disable as macWindowManagementDisa
 import { enable as windowControlsEnable, disable as windowControlsDisable } from './apps/windowControls.js';
 import { enable as tahoeScreenCastEnable, disable as tahoeScreenCastDisable } from './apps/tahoeScreenCast.js';
 import { enable as tahoeOSDEnable, disable as tahoeOSDDisable } from './apps/tahoeOSD.js';
+import { enable as dockStacksEnable, disable as dockStacksDisable } from './apps/dockStacks.js';
 
 export default class KiwiExtension extends Extension {
     _resolveDark() {
@@ -54,10 +55,7 @@ export default class KiwiExtension extends Extension {
             if (isGdm)
                 return;
             try {
-                if (this._settings?.get_boolean('reduce-window-animations'))
-                    reduceWindowAnimationsEnable();
-                else
-                    reduceWindowAnimationsDisable();
+                reduceWindowAnimationsEnable();
             } catch (_) {}
             try { macWindowManagementEnable(); } catch (e) { console.warn(`[kiwi] macWindowManagement: ${e}`); }
             try {
@@ -67,6 +65,7 @@ export default class KiwiExtension extends Extension {
                     windowControlsDisable();
             } catch (e) { console.warn(`[kiwi] windowControls: ${e}`); }
             try { tahoeScreenCastEnable(this._settings, gettextFunc); } catch (e) { console.warn(`[kiwi] tahoeScreenCast: ${e}`); }
+            try { dockStacksEnable(); } catch (e) { console.warn(`[kiwi] dockStacks: ${e}`); }
             return;
         }
 
@@ -161,10 +160,7 @@ export default class KiwiExtension extends Extension {
         }
 
         try {
-            if (this._settings?.get_boolean('reduce-window-animations'))
-                reduceWindowAnimationsEnable();
-            else
-                reduceWindowAnimationsDisable();
+            reduceWindowAnimationsEnable();
         } catch (_) {}
 
         try {
@@ -220,6 +216,8 @@ export default class KiwiExtension extends Extension {
         } catch (e) {
             console.warn(`[kiwi] tahoeScreenCast: ${e}`);
         }
+
+        try { dockStacksEnable(); } catch (e) { console.warn(`[kiwi] dockStacks: ${e}`); }
     }
 
     enable() {
@@ -392,6 +390,7 @@ export default class KiwiExtension extends Extension {
             }
             tahoeScreenCastDisable();
         } catch (_) {}
+        try { dockStacksDisable(); } catch (_) {}
 
         this._settings = null;
     }

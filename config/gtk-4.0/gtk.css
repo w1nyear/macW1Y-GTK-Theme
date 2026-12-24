@@ -9867,23 +9867,25 @@ popover.menu separator,
   margin: 4px 6px;
 }
 
-/* Glass Tooltips */
+/* macW1Y Beer-Tag Tooltips */
 tooltip,
 tooltip.background,
 tooltip.background.csd {
-  background-color: rgba(30, 30, 32, 0.75);
+  background-color: rgba(34, 34, 38, 0.88);
   color: #ffffff;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  padding: 3px 10px;
+  min-height: 0;
 }
 
 tooltip.background label,
 tooltip label {
   color: #ffffff;
-  font-weight: 500;
-  font-size: 12px;
+  font-weight: 600;
+  font-size: 11.5px;
+  padding: 0;
 }
 
 /* --- MAC-STYLING-END --- */
@@ -10525,6 +10527,7 @@ window.mac-settings-window scrolledwindow > undershoot.top {
         alpha(@window_bg_color, 0.55) 70%,
         alpha(@window_bg_color, 0.20) 88%,
         transparent 100%);
+    backdrop-filter: blur(10px);
     border: none;
     box-shadow: none;
 }
@@ -10541,6 +10544,7 @@ navigation-view-page toolbarview.undershoot-top scrolledwindow > undershoot.top,
         alpha(@window_bg_color, 0.40) 0%,
         alpha(@window_bg_color, 0.20) 50%,
         transparent 100%);
+    backdrop-filter: blur(10px);
     border: none;
     box-shadow: none;
 }
@@ -10567,6 +10571,7 @@ window.mac-settings-window scrolledwindow > undershoot.bottom {
         alpha(@window_bg_color, 0.45) 50%,
         alpha(@window_bg_color, 0.20) 75%,
         transparent 100%);
+    backdrop-filter: blur(10px);
     border: none;
     box-shadow: none;
 }
@@ -10632,6 +10637,7 @@ window.nautilus-window .sidebar-pane scrolledwindow > undershoot.bottom {
         alpha(@window_bg_color, 0.45) 50%,
         alpha(@window_bg_color, 0.20) 75%,
         transparent 100%);
+    backdrop-filter: blur(10px);
     border: none;
     box-shadow: none;
 }
@@ -10876,9 +10882,9 @@ window.mac-settings-window .mac-settings-sidebar list.navigation-sidebar row:hov
 
 window.mac-settings-window list.mac-settings-sidebar-list row:selected,
 window.mac-settings-window .mac-settings-sidebar list.navigation-sidebar row:selected {
-    border-radius: 8px;
-    background-color: #fa6e0a;
-    color: #ffffff;
+    border-radius: 7px;
+    background-color: var(--mac-row-active, color-mix(in srgb, @window_fg_color 10%, transparent));
+    color: @accent_bg_color;
 }
 
 window.mac-settings-window list.mac-settings-sidebar-list row:not(.mac-settings-account-row) image,
@@ -10897,7 +10903,7 @@ window.mac-settings-window .mac-settings-sidebar list.navigation-sidebar row:not
 
 window.mac-settings-window list.mac-settings-sidebar-list row:selected:not(.mac-settings-account-row) image,
 window.mac-settings-window .mac-settings-sidebar list.navigation-sidebar row:selected:not(.mac-settings-account-row) image {
-    color: #ffffff;
+    color: @accent_bg_color;
     background-color: transparent;
     background: transparent;
     border: none;
@@ -10915,7 +10921,7 @@ window.mac-settings-window .mac-settings-sidebar list.navigation-sidebar row lab
 
 window.mac-settings-window list.mac-settings-sidebar-list row:selected label,
 window.mac-settings-window .mac-settings-sidebar list.navigation-sidebar row:selected label {
-    color: #ffffff;
+    color: @accent_bg_color;
     font-weight: 500;
 }
 
@@ -12108,5 +12114,27 @@ popover.menu modelbutton radio + label {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* macW1Y Global Component Master Overrides (SSOT) */
 @import url("macw1y-components.css");
+@import url("macw1y-leftbar.css");

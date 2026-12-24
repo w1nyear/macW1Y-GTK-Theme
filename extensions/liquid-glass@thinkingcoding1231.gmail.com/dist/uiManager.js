@@ -359,7 +359,7 @@ export class UIManager {
         });
         connectSetting(this._key('animation-interval-ms'), () => {
             const configuredInterval = this._settings.get_int(this._key('animation-interval-ms'));
-            this._animationInterval = configuredInterval > 0
+            this._animationInterval = (configuredInterval > 0 && configuredInterval !== 16)
                 ? configuredInterval : Math.max(4, Math.round(getGlassRefreshIntervalUs() / 1000));
         });
         connectSetting(this._key('tint-color'), () => {
@@ -448,7 +448,7 @@ export class UIManager {
         this.animActor.translation_y = this._menuYoffset;
         this._glassExpand = this._settings.get_int(this._key('glass-expand'));
             const configuredInterval = this._settings.get_int(this._key('animation-interval-ms'));
-            this._animationInterval = configuredInterval > 0
+            this._animationInterval = (configuredInterval > 0 && configuredInterval !== 16)
                 ? configuredInterval : Math.max(4, Math.round(getGlassRefreshIntervalUs() / 1000));
         this._adaptiveConfig = {
             ...AdaptiveContrastConfig,
@@ -1234,7 +1234,7 @@ export class UIManager {
     _startAnimation(targetValue) {
         let isClosing = (targetValue === 0);
         if (this._tickId !== 0) {
-            GLib.source_remove(this._tickId);
+            try { global.compositor?.get_laters?.()?.remove(this._tickId); } catch (_) {}
             this._tickId = 0;
         }
 
@@ -1288,9 +1288,9 @@ export class UIManager {
         }
         if (this._tickId === 0) {
             let lastTime = GLib.get_monotonic_time();
-            this._tickId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._animationInterval, () => {
+            const step = () => {
+                this._tickId = 0;
                 if (!this.bgActor || !this.targetActor) {
-                    this._tickId = 0;
                     return GLib.SOURCE_REMOVE;
                 }
                 let currentTime = GLib.get_monotonic_time();
@@ -1370,8 +1370,18 @@ export class UIManager {
                     }
                     return GLib.SOURCE_REMOVE;
                 }
-                return GLib.SOURCE_CONTINUE;
-            });
+                try {
+                    this._tickId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, step);
+                } catch (_) {
+                    this._tickId = 0;
+                }
+                return GLib.SOURCE_REMOVE;
+            };
+            try {
+                this._tickId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, step);
+            } catch (_) {
+                this._tickId = 0;
+            }
         }
     }
     _removeEffect() {
@@ -1390,7 +1400,7 @@ export class UIManager {
         }
         this._signals = [];
         if (this._tickId && this._tickId !== 0) {
-            GLib.Source.remove(this._tickId);
+            try { global.compositor?.get_laters?.()?.remove(this._tickId); } catch (_) {}
             this._tickId = 0;
         }
         if (this._wakeUnsub) {

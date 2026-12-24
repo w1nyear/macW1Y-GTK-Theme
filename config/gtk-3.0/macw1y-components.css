@@ -1,4 +1,4 @@
-/* macW1Y 0.8.1 — Master Unified Component Stylesheet for GTK 3 */
+/* macW1Y 0.11 — Master Unified Component Stylesheet for GTK 3 */
 /* DO NOT EDIT DIRECTLY: Generated from config/macw1y-tokens.json */
 
 /* Window Background */
@@ -10,8 +10,57 @@ window:not(.desktopwindow),
 
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen),
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > decoration,
+window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > decoration-overlay,
+dialog.csd:not(.maximized):not(.fullscreen),
+dialog.csd:not(.maximized):not(.fullscreen) > decoration,
+messagedialog.csd:not(.maximized):not(.fullscreen),
+messagedialog.csd:not(.maximized):not(.fullscreen) > decoration,
+.background.csd:not(.desktopwindow):not(.maximized):not(.fullscreen),
 .window-frame:not(.maximized):not(.fullscreen) {
   border-radius: 24px;
+}
+
+/* Unified macW1Y Titlebar for all GTK3 system apps & crash/modal dialogs (matches GTK4 Terminal/TextEdit) */
+headerbar,
+headerbar.titlebar,
+headerbar.default-decoration,
+.titlebar,
+.titlebar:not(headerbar),
+window headerbar,
+window headerbar.titlebar,
+dialog headerbar,
+messagedialog headerbar {
+  min-height: 42px;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  border-bottom: none;
+  box-shadow: none;
+  border-bottom-left-radius: 0px;
+  border-bottom-right-radius: 0px;
+}
+
+window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) headerbar,
+window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) .titlebar,
+dialog.csd:not(.maximized):not(.fullscreen) headerbar,
+messagedialog.csd:not(.maximized):not(.fullscreen) headerbar {
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+  border-bottom-left-radius: 0px;
+  border-bottom-right-radius: 0px;
+}
+
+headerbar:backdrop,
+headerbar.titlebar:backdrop,
+.titlebar:backdrop {
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
 }
 
 window.desktopwindow,
@@ -304,8 +353,8 @@ stacksidebar row:selected label,
 popover,
 popover.background,
 menu {
-  border-radius: 16px;
-  padding: 6px;
+  border-radius: 14px;
+  padding: 5px;
 }
 
 popover modelbutton,
@@ -313,15 +362,22 @@ menu menuitem {
   min-height: 22px;
   padding: 2px 10px;
   margin: 1px 2px;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 
 popover modelbutton:hover,
 popover modelbutton:selected,
 menu menuitem:hover {
-  border-radius: 10px;
-  background-color: @theme_selected_bg_color;
-  color: @theme_selected_fg_color;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+popover separator,
+menu separator {
+  min-height: 1px;
+  margin: 4px 10px;
+  background-color: alpha(currentColor, 0.14);
 }
 
 /* GTK3 Sidebar headerbar: clean window controls, no redundant app title */

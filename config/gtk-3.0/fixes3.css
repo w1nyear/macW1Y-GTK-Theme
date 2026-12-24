@@ -89,8 +89,8 @@ popover.menu modelbutton:hover,
 .context-menu > .menu-item:hover,
 menuitem:hover,
 .menuitem:hover {
-  background-color: @accent_bg_color;
-  color: #ffffff;
-  border-radius: 6px;
-  box-shadow: none;
+  background-color: alpha(currentColor, 0.14);
+  color: inherit !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
 }

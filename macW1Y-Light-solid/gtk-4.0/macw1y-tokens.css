@@ -1,9 +1,7 @@
 /* macW1Y 0.11 — Generated Master Design Tokens for GTK 4 / Libadwaita */
 /* DO NOT EDIT DIRECTLY: Generated from config/macw1y-tokens.json */
 
-@define-color accent_bg_color #ff6a00;
 @define-color accent_fg_color #ffffff;
-@define-color accent_color #ff6a00;
 @define-color window_bg_color #ebebf0;
 @define-color window_fg_color rgba(0, 0, 0, 0.88);
 @define-color view_bg_color #ebebf0;
@@ -35,7 +33,7 @@
   --mac-card-sep: rgba(0, 0, 0, 0.06);
   --mac-row-hover: rgba(0, 0, 0, 0.04);
   --mac-row-active: rgba(0, 0, 0, 0.08);
-  --mac-accent-bg: #ff6a00;
+  --mac-accent-bg: var(--accent-bg-color, @accent_bg_color);
   --mac-accent-fg: #ffffff;
   --mac-text-primary: rgba(0, 0, 0, 0.88);
   --mac-text-secondary: rgba(0, 0, 0, 0.55);
@@ -53,7 +51,7 @@
   --mac-button-action-radius: 6px;
   --mac-input-radius: 8px;
   --mac-menu-radius: 16px;
-  --mac-popover-radius: 16px;
+  --mac-popover-radius: 14px;
 
   --mac-row-min-height: 35px;
   --mac-row-padding-x: 14px;

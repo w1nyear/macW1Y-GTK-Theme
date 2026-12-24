@@ -355,6 +355,21 @@ def restore_all():
     return True
 
 def get_version():
+    ver_candidates = [
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "version"),
+        "/usr/share/mactheme/version",
+        "/etc/macW1Y/version",
+        os.path.expanduser("~/.local/share/macW1Y/version"),
+    ]
+    for vc in ver_candidates:
+        if os.path.isfile(vc):
+            try:
+                with open(vc, "r", encoding="utf-8") as f:
+                    txt = f.read().strip()
+                    if txt:
+                        return txt
+            except Exception:
+                pass
     candidates = [
         os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "info.json"),
         "/usr/share/mactheme/info.json",
@@ -364,10 +379,10 @@ def get_version():
         if os.path.isfile(c):
             try:
                 with open(c, "r", encoding="utf-8") as f:
-                    return json.load(f).get("version", "0.8")
+                    return json.load(f).get("version", "0.11")
             except Exception:
                 pass
-    return "0.8"
+    return "0.11"
 
 def get_status():
     st = load_state()
@@ -395,6 +410,7 @@ def main():
         print("Usage: mac-lowspec-optimizer [COMMAND]")
         print("Commands:")
         print("  apply        Activate low-spec & Intel HD optimizations")
+        print("  tune-memory  Enable ZRAM (zstd) + sysctl responsiveness tuning without disabling visuals")
         print("  restore      Disable optimizations and restore system defaults")
         print("  status       Show detailed memory and kernel optimization status")
         print("  is-enabled   Check whether Eco mode is active (exit 0 or 1)")
@@ -405,6 +421,13 @@ def main():
     cmd = sys.argv[1].lower()
     if cmd == "apply":
         apply_all()
+    elif cmd == "tune-memory":
+        ok1, msg1 = start_zram()
+        ok2, msg2 = apply_sysctl_optimizations()
+        install_systemd_service()
+        print(msg1)
+        print(msg2)
+        sys.exit(0 if (ok1 and ok2) else 1)
     elif cmd == "restore":
         restore_all()
     elif cmd == "status":

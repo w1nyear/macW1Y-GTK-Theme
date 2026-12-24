@@ -7,6 +7,9 @@ Type=simple
 ExecStart=/usr/local/bin/mac-theme-sync --daemon
 Restart=always
 RestartSec=3
+Nice=10
+IOSchedulingClass=idle
+Slice=background.slice
 
 [Install]
 WantedBy=default.target

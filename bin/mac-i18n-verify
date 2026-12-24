@@ -46,6 +46,15 @@ def get_version():
         "/usr/share/mactheme/info.json",
         os.path.expanduser("~/.local/share/macW1Y/info.json"),
     ]
+    ver_file = os.path.join(REPO_ROOT, "version")
+    if os.path.isfile(ver_file):
+        try:
+            with open(ver_file, "r", encoding="utf-8") as f:
+                txt = f.read().strip()
+                if txt:
+                    return txt
+        except Exception:
+            pass
     for c in candidates:
         if os.path.isfile(c):
             try:
@@ -56,7 +65,7 @@ def get_version():
                         return data["version"]
             except Exception:
                 pass
-    return "0.8"
+    return "0.11"
 
 def main():
     print(f"\n{C_CYAN}{C_BOLD}=== macW1Y {get_version()} i18n / l10n VALIDATION SUITE ==={C_RESET}\n")

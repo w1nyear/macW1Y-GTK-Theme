@@ -2,6 +2,7 @@ import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import Pango from 'gi://Pango';
@@ -471,13 +472,15 @@ function openFileDirectly(uri) {
 
 function makeSmoothInertialScrollView(scrollView, isHorizontal = false) {
     if (!scrollView) return;
-    let velocity = 0;
-    let timerId = 0;
-    const friction = 0.88;
-    const minVel = 0.25;
-
+    let targetVal = null;
     let timeline = null;
     let frameId = 0;
+
+    const getAdj = () => {
+        return isHorizontal
+            ? (scrollView.get_hadjustment?.() || scrollView.hadjustment)
+            : (scrollView.get_vadjustment?.() || scrollView.vadjustment);
+    };
 
     const stopPhysics = () => {
         if (timeline) {
@@ -488,13 +491,7 @@ function makeSmoothInertialScrollView(scrollView, isHorizontal = false) {
             try { timeline.stop(); } catch (_) {}
             timeline = null;
         }
-        velocity = 0;
-    };
-
-    const getAdj = () => {
-        return isHorizontal
-            ? (scrollView.get_hadjustment?.() || scrollView.hadjustment)
-            : (scrollView.get_vadjustment?.() || scrollView.vadjustment);
+        targetVal = null;
     };
 
     const startPhysics = () => {
@@ -503,62 +500,69 @@ function makeSmoothInertialScrollView(scrollView, isHorizontal = false) {
         timeline = new Clutter.Timeline({ actor: scrollView, duration: 2000, repeat_count: -1 });
         frameId = timeline.connect('new-frame', () => {
             const adj = getAdj();
-            if (!adj) {
+            if (!adj || targetVal === null) {
                 stopPhysics();
                 return;
             }
             const nowUs = GLib.get_monotonic_time();
-            const dtFrames = Math.min(3.0, Math.max(0.2, (nowUs - lastTimeUs) / Math.max(2000.0, Number(globalThis._macGlassIntervalUs) || 6060.0)));
+            const dtSec = Math.min(0.05, Math.max(0.001, (nowUs - lastTimeUs) / 1000000.0));
             lastTimeUs = nowUs;
+
             const min = adj.get_lower();
             const max = Math.max(min, adj.get_upper() - adj.get_page_size());
-            let current = adj.get_value();
-            current += velocity * dtFrames;
-            if (current < min) {
-                current = min;
-                velocity = 0;
-            } else if (current > max) {
-                current = max;
-                velocity = 0;
-            }
-            adj.set_value(current);
-            velocity *= Math.pow(friction, dtFrames);
-            if (Math.abs(velocity) < minVel) {
+            targetVal = Math.max(min, Math.min(max, targetVal));
+            const current = adj.get_value();
+            const diff = targetVal - current;
+
+            if (Math.abs(diff) < 0.5) {
+                adj.set_value(targetVal);
                 stopPhysics();
+                return;
             }
+
+            const alpha = 1.0 - Math.exp(-18.0 * dtSec);
+            adj.set_value(current + diff * alpha);
         });
         timeline.start();
     };
 
     scrollView.connect('scroll-event', (_actor, event) => {
+        const adj = getAdj();
+        if (!adj)
+            return Clutter.EVENT_PROPAGATE;
+
         const dir = event.get_scroll_direction();
-        let delta = 0;
+        const min = adj.get_lower();
+        const max = Math.max(min, adj.get_upper() - adj.get_page_size());
+
+        // Touchpad / high-res smooth scroll: apply 1:1 directly without runaway inertia
         if (dir === Clutter.ScrollDirection.SMOOTH) {
             const [dx, dy] = event.get_scroll_delta();
-            if (isHorizontal) {
-                delta = Math.abs(dx) > 0.001 ? dx * 28 : (Math.abs(dy) > 0.001 ? dy * 28 : 0);
-            } else {
-                delta = dy * 28;
+            const raw = isHorizontal
+                ? (Math.abs(dx) > 0.0001 ? dx : dy)
+                : dy;
+            if (Math.abs(raw) > 0.0001) {
+                stopPhysics();
+                const step = Math.max(36, Math.min(64, (adj.get_step_increment?.() || 48)));
+                const next = Math.max(min, Math.min(max, adj.get_value() + raw * step));
+                adj.set_value(next);
+                return Clutter.EVENT_STOP;
             }
-        } else if (dir === Clutter.ScrollDirection.DOWN) {
-            delta = 42;
-        } else if (dir === Clutter.ScrollDirection.UP) {
-            delta = -42;
-        } else if (dir === Clutter.ScrollDirection.RIGHT) {
-            delta = 42;
-        } else if (dir === Clutter.ScrollDirection.LEFT) {
-            delta = -42;
+            return Clutter.EVENT_PROPAGATE;
         }
 
-        if (Math.abs(delta) > 0.01) {
-            if ((velocity > 0 && delta < 0) || (velocity < 0 && delta > 0)) {
-                velocity = 0;
-            }
-            velocity += delta;
-            const maxSpeed = 55;
-            if (velocity > maxSpeed) velocity = maxSpeed;
-            else if (velocity < -maxSpeed) velocity = -maxSpeed;
+        // Discrete mouse wheel: smooth frame-rate-independent ease toward target
+        let stepDelta = 0;
+        const wheelStep = 64;
+        if (dir === Clutter.ScrollDirection.DOWN || dir === Clutter.ScrollDirection.RIGHT) {
+            stepDelta = wheelStep;
+        } else if (dir === Clutter.ScrollDirection.UP || dir === Clutter.ScrollDirection.LEFT) {
+            stepDelta = -wheelStep;
+        }
 
+        if (stepDelta !== 0) {
+            const base = (targetVal !== null) ? targetVal : adj.get_value();
+            targetVal = Math.max(min, Math.min(max, base + stepDelta));
             startPhysics();
             return Clutter.EVENT_STOP;
         }
@@ -673,6 +677,7 @@ export const MacSpotlightDialog = GObject.registerClass({
 
         this._glass = null;
         this._glassResolutionKey = null;
+        globalThis._macSpotlightDialog = this;
         this._cachedStyling = undefined;
         this._cachedThemeParams = null;
         this._interfaceSettings = null;
@@ -1317,6 +1322,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         });
         this._appsScrollWrapper.add_child(this._appsScrollView);
         setupScrollbarConstraints(this._appsScrollView);
+        applyGradientBlurFade(this._appsScrollWrapper, 28.0, 36.0, this._appsScrollView);
         makeSmoothInertialScrollView(this._appsScrollView, false);
 
         this._appsContentBox = new St.BoxLayout({
@@ -2412,12 +2418,17 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 }
 
                 try { this._buttonsBox.remove_all_transitions(); } catch (_) {}
+                this._startSyncLoop(180);
                 this._buttonsBox.ease({
                     opacity: 255,
                     scale_x: 1.0,
                     scale_y: 1.0,
                     duration: 140,
                     mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                    onComplete: () => {
+                        this._lastGeometryKey = null;
+                        this._syncGlass();
+                    },
                 });
 
                 this._lastGeometryKey = null;
@@ -2431,13 +2442,32 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
 
     _cancelSyncLoop() {
         if (this._syncLoopId) {
+            try { global.compositor.get_laters().remove(this._syncLoopId); } catch (_) {}
             try { GLib.source_remove(this._syncLoopId); } catch (_) {}
             this._syncLoopId = 0;
         }
     }
 
-    _startSyncLoop(_durationMs = 300) {
+    _startSyncLoop(durationMs = 300) {
+        this._cancelSyncLoop();
         this._requestGlassSync();
+        const endUs = GLib.get_monotonic_time() + durationMs * 1000;
+        const tick = () => {
+            if (!this._isOpen && !this._isClosing) {
+                this._syncLoopId = 0;
+                return GLib.SOURCE_REMOVE;
+            }
+            this._syncGlass();
+            if (GLib.get_monotonic_time() >= endUs) {
+                this._syncLoopId = 0;
+                this._lastGeometryKey = null;
+                this._syncGlass();
+                return GLib.SOURCE_REMOVE;
+            }
+            this._syncLoopId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, tick);
+            return GLib.SOURCE_REMOVE;
+        };
+        this._syncLoopId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, tick);
     }
 
     _requestGlassSync() {
@@ -2466,7 +2496,14 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
 
     _syncGlass() {
         try {
-            if ((!this._isOpen && !this._isClosing) || !_isGlassAlive(this._glass)) {
+            if (!this._isOpen && !this._isClosing) {
+                if (_isGlassAlive(this._glass)) {
+                    this._glass.hide();
+                    this._glass.opacity = 0;
+                }
+                return;
+            }
+            if (!_isGlassAlive(this._glass)) {
                 return;
             }
 
@@ -2530,20 +2567,23 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 const pillW = Math.round((this._searchPill.width || COLLAPSED_PILL_WIDTH) * scaleX);
                 const pillH = Math.round((this._searchPill.height || PILL_HEIGHT) * scaleY);
 
+                const btnScaleX = scaleX * (this._buttonsBox?.scale_x ?? 1.0);
+                const btnScaleY = scaleY * (this._buttonsBox?.scale_y ?? 1.0);
+
                 const b1X = Math.round(b1Pos[0] - mon.x);
                 const b1Y = Math.round(b1Pos[1] - mon.y);
-                const b1W = Math.round((this._btnApps.width || BUTTON_SIZE) * scaleX);
-                const b1H = Math.round((this._btnApps.height || BUTTON_SIZE) * scaleY);
+                const b1W = Math.round((this._btnApps.width || BUTTON_SIZE) * btnScaleX);
+                const b1H = Math.round((this._btnApps.height || BUTTON_SIZE) * btnScaleY);
 
                 const b2X = Math.round(b2Pos[0] - mon.x);
                 const b2Y = Math.round(b2Pos[1] - mon.y);
-                const b2W = Math.round((this._btnFiles.width || BUTTON_SIZE) * scaleX);
-                const b2H = Math.round((this._btnFiles.height || BUTTON_SIZE) * scaleY);
+                const b2W = Math.round((this._btnFiles.width || BUTTON_SIZE) * btnScaleX);
+                const b2H = Math.round((this._btnFiles.height || BUTTON_SIZE) * btnScaleY);
 
                 const b3X = Math.round(b3Pos[0] - mon.x);
                 const b3Y = Math.round(b3Pos[1] - mon.y);
-                const b3W = Math.round((this._btnClipboard.width || BUTTON_SIZE) * scaleX);
-                const b3H = Math.round((this._btnClipboard.height || BUTTON_SIZE) * scaleY);
+                const b3W = Math.round((this._btnClipboard.width || BUTTON_SIZE) * btnScaleX);
+                const b3H = Math.round((this._btnClipboard.height || BUTTON_SIZE) * btnScaleY);
 
                 const b1Hover = this._mouseMoved && this._btnApps.hover;
                 const b2Hover = this._mouseMoved && this._btnFiles.hover;
@@ -2560,7 +2600,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 const maxX = Math.max(pillX + pillW, b1X + b1W, b2X + b2W, b3X + b3W);
                 const maxY = Math.max(pillY + pillH, b1Y + b1H, b2Y + b2H, b3Y + b3H);
 
-                const key = `m:${pillX},${pillY},${pillW},${pillH}:${b1X},${b1Y},${b1W},${b1H}:${b2X},${b2Y},${b2W},${b2H}:${b3X},${b3Y},${b3W},${b3H}:${targetOpacity}:${b1Hover}:${b2Hover}:${b3Hover}:${spotTint}`;
+                const key = `m:${pillX},${pillY},${pillW},${pillH}:${b1X},${b1Y},${b1W},${b1H}:${b2X},${b2Y},${b2W},${b2H}:${b3X},${b3Y},${b3W},${b3H}:${b1Hover}:${b2Hover}:${b3Hover}:${spotTint}`;
                 if (this._lastGeometryKey === key) return;
                 this._lastGeometryKey = key;
 
@@ -2583,7 +2623,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 const bgW = Math.round(rawW * scaleX);
                 const bgH = Math.round(rawH * scaleY);
 
-                const key = `s:${localBgX},${localBgY},${bgW},${bgH}:${targetOpacity}:${spotTint}`;
+                const key = `s:${localBgX},${localBgY},${bgW},${bgH}:${spotTint}`;
                 if (this._lastGeometryKey === key) return;
                 this._lastGeometryKey = key;
 
@@ -2813,6 +2853,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 try {
                     Shell.AppSystem.get_default().connect('installed-changed', () => {
                         this._appsButtonsBuilt = false;
+                        this._appsDefaultLoaded = false;
                     });
                 } catch (_) {}
             }
@@ -2827,7 +2868,6 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                     this._buildAppsCategoryButtons();
                     this._appsButtonsBuilt = true;
                 }
-                this._appsDefaultLoaded = false;
                 this._loadAppsView();
                 try {
                     const vAdj = this._appsScrollView?.get_vadjustment?.() || this._appsScrollView?.vadjustment;
@@ -3000,12 +3040,12 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 if (!this._isOpen && !this._isClosing)
                     return;
                 const animating = Boolean(
-                    this._isClosing ||
-                    this._isCollapsing ||
-                    this._box?.get_transition('opacity') ||
-                    this._box?.get_transition('scale-x') ||
-                    this._box?.get_transition('height') ||
-                    this._searchPill?.get_transition('width')
+                    !this._isClosing && (
+                        this._isCollapsing ||
+                        this._box?.get_transition('scale-x') ||
+                        this._box?.get_transition('height') ||
+                        this._searchPill?.get_transition('width')
+                    )
                 );
                 if (animating || !this._lastGeometryKey) {
                     this._syncGlass();
@@ -3016,45 +3056,58 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         const ANIM_DURATION = 240;
         const ANIM_MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
 
-        this._box.ease({
-            opacity: 255,
-            translation_x: 0,
-            translation_y: 0,
-            scale_x: 1.0,
-            scale_y: 1.0,
-            duration: ANIM_DURATION,
-            mode: ANIM_MODE,
-            onComplete: () => {
-                this._box.translation_x = 0;
-                this._box.translation_y = 0;
-                this._box.scale_x = 1.0;
-                this._box.scale_y = 1.0;
-                if (_isGlassAlive(this._glass)) {
-                    this._glass.translation_x = 0;
-                    this._glass.translation_y = 0;
-                    this._glass.scale_x = 1.0;
-                    this._glass.scale_y = 1.0;
-                    this._glass.opacity = 255;
-                    this._glass._backdropLocked = false;
-                    try { this._glass.forceRefresh?.(1); } catch (_) {}
-                }
-                this._lastGeometryKey = null;
-                this._syncGlass();
-            },
-        });
-
-        if (_isGlassAlive(this._glass)) {
-            this._glass.ease({
+        const startSpotlightReveal = () => {
+            if (!this._isOpen || this._isClosing)
+                return GLib.SOURCE_REMOVE;
+            this._box.ease({
                 opacity: 255,
+                translation_x: 0,
+                translation_y: 0,
+                scale_x: 1.0,
+                scale_y: 1.0,
                 duration: ANIM_DURATION,
                 mode: ANIM_MODE,
+                onComplete: () => {
+                    this._box.translation_x = 0;
+                    this._box.translation_y = 0;
+                    this._box.scale_x = 1.0;
+                    this._box.scale_y = 1.0;
+                    if (_isGlassAlive(this._glass)) {
+                        this._glass.translation_x = 0;
+                        this._glass.translation_y = 0;
+                        this._glass.scale_x = 1.0;
+                        this._glass.scale_y = 1.0;
+                        this._glass.opacity = 255;
+                        this._glass._backdropLocked = false;
+                        try { this._glass.forceRefresh?.(1); } catch (_) {}
+                    }
+                    this._lastGeometryKey = null;
+                    this._syncGlass();
+                },
             });
+
+            if (_isGlassAlive(this._glass)) {
+                this._glass.ease({
+                    opacity: 255,
+                    duration: ANIM_DURATION,
+                    mode: ANIM_MODE,
+                });
+            }
+            return GLib.SOURCE_REMOVE;
+        };
+
+        try {
+            global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, startSpotlightReveal);
+        } catch (_) {
+            startSpotlightReveal();
         }
     }
 
     close(immediate = false) {
         if (!this._isOpen && !this._isClosing) return;
-        this._appsDefaultLoaded = false;
+        if (this._entry?.text?.trim() || this._selectedAppsCategory) {
+            this._appsDefaultLoaded = false;
+        }
         try { globalThis.MacAnimationCache?.beginUiCapture?.('spotlight-close'); } catch (_) {}
         this._isOpen = false;
         this._hasArrowNavigatedApps = false;
@@ -3615,8 +3668,8 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                     getDragActorSource: () => btn,
                 };
                 const draggable = DND.makeDraggable(btn, {
-                    restoreOnSuccess: true,
-                    dragActorOpacity: 200,
+                    restoreOnSuccess: false,
+                    dragActorOpacity: 255,
                 });
                 draggable.connect('drag-begin', () => {
                     this.close();
@@ -4470,8 +4523,8 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         item.getDragActorSource = () => item;
         try {
             const draggable = DND.makeDraggable(item, {
-                restoreOnSuccess: true,
-                dragActorOpacity: 220,
+                restoreOnSuccess: false,
+                dragActorOpacity: 255,
             });
             draggable.connect('drag-begin', () => {
                 this.close();
@@ -4770,6 +4823,9 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
             try { this._stylingMonitor.cancel(); } catch (_) {}
             this._stylingMonitor = null;
         }
+        if (globalThis._macSpotlightDialog === this) {
+            delete globalThis._macSpotlightDialog;
+        }
         if (this._glass) {
             try { this._glass.destroy(); } catch (_) {}
             this._glass = null;
@@ -4906,6 +4962,59 @@ export async function prewarmSpotlight() {
         const dlg = ensureSearchDialog();
         if (dlg && !dlg._glass) {
             await dlg._initGlass().catch(() => {});
+        }
+        if (dlg && !dlg._appsButtonsBuilt) {
+            dlg._buildAppsCategoryButtons?.();
+            dlg._appsButtonsBuilt = true;
+        }
+        if (dlg && !dlg._appsDefaultLoaded) {
+            dlg._loadAppsView?.();
+        }
+        if (dlg && !dlg._isOpen && !dlg._gpuPrewarmed) {
+            dlg._gpuPrewarmed = true;
+            try {
+                if (!dlg.get_parent())
+                    Main.layoutManager.uiGroup.add_child(dlg);
+                const mon = Main.layoutManager.primaryMonitor;
+                if (mon) {
+                    dlg.set_position(0, 0);
+                    dlg.set_size(mon.width, mon.height);
+                }
+                dlg.reactive = false;
+                dlg.opacity = 0;
+                dlg.visible = true;
+                if (dlg._appsView) dlg._appsView.visible = true;
+                if (_isGlassAlive(dlg._glass)) {
+                    dlg._glass.opacity = 0;
+                    dlg._glass.show();
+                    if (mon) {
+                        dlg._glass.set_position(mon.x, mon.y);
+                        dlg._glass.set_size(mon.width, mon.height);
+                    }
+                    dlg._setGlassResolution?.(mon);
+                    dlg._applyGlassUniforms?.();
+                }
+                await new Promise(res => {
+                    GLib.timeout_add(GLib.PRIORITY_LOW, 32, () => {
+                        if (!dlg._isOpen) {
+                            dlg.visible = false;
+                            dlg.opacity = 255;
+                            dlg.reactive = true;
+                            if (dlg._appsView) dlg._appsView.visible = false;
+                            if (_isGlassAlive(dlg._glass)) {
+                                dlg._glass.opacity = 0;
+                                dlg._glass.hide();
+                            }
+                        }
+                        res();
+                        return GLib.SOURCE_REMOVE;
+                    });
+                });
+            } catch (_) {
+                dlg.visible = false;
+                dlg.opacity = 255;
+                dlg.reactive = true;
+            }
         }
         return true;
     } catch (_) {

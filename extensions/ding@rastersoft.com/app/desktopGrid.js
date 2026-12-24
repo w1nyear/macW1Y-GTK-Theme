@@ -413,9 +413,14 @@ var DesktopGrid = class extends SignalManager.SignalManager{
             selectColor.alpha = 0.2;
             Gdk.cairo_set_source_rgba(cr, selectColor);
             cr.fill();
-            cr.setLineWidth(2);
+            cr.setLineWidth(1.0);
             this._roundedRectangle(cr, xInit + 0.5, yInit + 0.5, xFin - xInit, yFin - yInit, 5);
-            Gdk.cairo_set_source_rgba(cr, this._desktopManager.borderColor);
+            const borderAccent = this._desktopManager.selectColor.copy();
+            borderAccent.red *= 0.78;
+            borderAccent.green *= 0.78;
+            borderAccent.blue *= 0.78;
+            borderAccent.alpha = 0.65;
+            Gdk.cairo_set_source_rgba(cr, borderAccent);
             cr.stroke();
         }
 

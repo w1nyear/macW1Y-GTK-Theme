@@ -1,0 +1,419 @@
+#!/usr/bin/env python3
+"""
+macW1Y LQ-Blick — Live Liquid Glass highlight & shadow preview window.
+Renders the current desktop wallpaper with representative global UI elements
+(circular back button, input field, pill button, glass card) using the exact
+glass.frag refraction, top/bottom white rim, and 1px left/right edge shadow.
+"""
+import ctypes
+import os
+import sys
+import urllib.parse
+
+import gi
+gi.require_version('Gtk', '4.0')
+gi.require_version('Gdk', '4.0')
+gi.require_version('GdkPixbuf', '2.0')
+from gi.repository import Gdk, GdkPixbuf, Gio, Gtk
+
+# Use libGLESv2.so.2 directly (matches GTK4 Wayland EGL/GLES3 context)
+_gl = ctypes.CDLL('libGLESv2.so.2')
+
+def _gl_proc(name, restype, argtypes):
+    func = getattr(_gl, name, None)
+    if func is not None:
+        func.restype = restype
+        func.argtypes = argtypes
+    return func
+
+GL_VERTEX_SHADER = 0x8B31
+GL_FRAGMENT_SHADER = 0x8B30
+GL_COMPILE_STATUS = 0x8B81
+GL_LINK_STATUS = 0x8B82
+GL_TEXTURE_2D = 0x0DE1
+GL_TEXTURE0 = 0x84C0
+GL_RGBA = 0x1908
+GL_UNSIGNED_BYTE = 0x1401
+GL_LINEAR = 0x2601
+GL_CLAMP_TO_EDGE = 0x812F
+GL_TEXTURE_MIN_FILTER = 0x2801
+GL_TEXTURE_MAG_FILTER = 0x2800
+GL_TEXTURE_WRAP_S = 0x2802
+GL_TEXTURE_WRAP_T = 0x2803
+GL_UNPACK_ALIGNMENT = 0x0CF5
+GL_ARRAY_BUFFER = 0x8892
+GL_STATIC_DRAW = 0x88E4
+GL_FLOAT = 0x1406
+GL_TRIANGLES = 0x0004
+GL_COLOR_BUFFER_BIT = 0x4000
+GL_BLEND = 0x0BE2
+GL_SRC_ALPHA = 0x0302
+GL_ONE_MINUS_SRC_ALPHA = 0x0303
+
+glCreateShader = _gl_proc('glCreateShader', ctypes.c_uint, [ctypes.c_uint])
+glShaderSource = _gl_proc('glShaderSource', None, [ctypes.c_uint, ctypes.c_int, ctypes.POINTER(ctypes.c_char_p), ctypes.POINTER(ctypes.c_int)])
+glCompileShader = _gl_proc('glCompileShader', None, [ctypes.c_uint])
+glGetShaderiv = _gl_proc('glGetShaderiv', None, [ctypes.c_uint, ctypes.c_uint, ctypes.POINTER(ctypes.c_int)])
+glGetShaderInfoLog = _gl_proc('glGetShaderInfoLog', None, [ctypes.c_uint, ctypes.c_int, ctypes.POINTER(ctypes.c_int), ctypes.c_char_p])
+glCreateProgram = _gl_proc('glCreateProgram', ctypes.c_uint, [])
+glAttachShader = _gl_proc('glAttachShader', None, [ctypes.c_uint, ctypes.c_uint])
+glLinkProgram = _gl_proc('glLinkProgram', None, [ctypes.c_uint])
+glGetProgramiv = _gl_proc('glGetProgramiv', None, [ctypes.c_uint, ctypes.c_uint, ctypes.POINTER(ctypes.c_int)])
+glUseProgram = _gl_proc('glUseProgram', None, [ctypes.c_uint])
+glGetUniformLocation = _gl_proc('glGetUniformLocation', ctypes.c_int, [ctypes.c_uint, ctypes.c_char_p])
+glUniform1f = _gl_proc('glUniform1f', None, [ctypes.c_int, ctypes.c_float])
+glUniform2f = _gl_proc('glUniform2f', None, [ctypes.c_int, ctypes.c_float, ctypes.c_float])
+glUniform4f = _gl_proc('glUniform4f', None, [ctypes.c_int, ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float])
+glUniform1i = _gl_proc('glUniform1i', None, [ctypes.c_int, ctypes.c_int])
+glActiveTexture = _gl_proc('glActiveTexture', None, [ctypes.c_uint])
+glGenVertexArrays = _gl_proc('glGenVertexArrays', None, [ctypes.c_int, ctypes.POINTER(ctypes.c_uint)])
+glBindVertexArray = _gl_proc('glBindVertexArray', None, [ctypes.c_uint])
+glGenBuffers = _gl_proc('glGenBuffers', None, [ctypes.c_int, ctypes.POINTER(ctypes.c_uint)])
+glBindBuffer = _gl_proc('glBindBuffer', None, [ctypes.c_uint, ctypes.c_uint])
+glBufferData = _gl_proc('glBufferData', None, [ctypes.c_uint, ctypes.c_ssize_t, ctypes.c_void_p, ctypes.c_uint])
+glEnableVertexAttribArray = _gl_proc('glEnableVertexAttribArray', None, [ctypes.c_uint])
+glVertexAttribPointer = _gl_proc('glVertexAttribPointer', None, [ctypes.c_uint, ctypes.c_int, ctypes.c_uint, ctypes.c_ubyte, ctypes.c_int, ctypes.c_void_p])
+glGenTextures = _gl_proc('glGenTextures', None, [ctypes.c_int, ctypes.POINTER(ctypes.c_uint)])
+glBindTexture = _gl_proc('glBindTexture', None, [ctypes.c_uint, ctypes.c_uint])
+glPixelStorei = _gl_proc('glPixelStorei', None, [ctypes.c_uint, ctypes.c_int])
+glTexParameteri = _gl_proc('glTexParameteri', None, [ctypes.c_uint, ctypes.c_uint, ctypes.c_int])
+glTexImage2D = _gl_proc('glTexImage2D', None, [ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p])
+glViewport = _gl_proc('glViewport', None, [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int])
+glEnable = _gl_proc('glEnable', None, [ctypes.c_uint])
+glBlendFunc = _gl_proc('glBlendFunc', None, [ctypes.c_uint, ctypes.c_uint])
+glClearColor = _gl_proc('glClearColor', None, [ctypes.c_float, ctypes.c_float, ctypes.c_float, ctypes.c_float])
+glClear = _gl_proc('glClear', None, [ctypes.c_uint])
+glDrawArrays = _gl_proc('glDrawArrays', None, [ctypes.c_uint, ctypes.c_int, ctypes.c_int])
+
+VERT_SRC = b"""#version 300 es
+layout(location = 0) in vec2 a_pos;
+out vec2 v_uv;
+void main() {
+    v_uv = a_pos * 0.5 + 0.5;
+    gl_Position = vec4(a_pos, 0.0, 1.0);
+}
+"""
+
+FRAG_SRC = b"""#version 300 es
+precision highp float;
+in vec2 v_uv;
+out vec4 fragColor;
+
+uniform sampler2D u_bg;
+uniform vec2 u_res;
+uniform vec4 u_rect;       // cx, cy, half_w, half_h (in px, top-left origin)
+uniform float u_radius;
+uniform float u_is_bg;
+uniform float u_tint;
+
+float sdRoundRect(vec2 p, vec2 b, float r) {
+    vec2 d = abs(p) - b + vec2(r);
+    return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - r;
+}
+
+vec2 sdRoundRectDir(vec2 p, vec2 b, float r) {
+    vec2 s = vec2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+    vec2 dEdge = max(b - abs(p), vec2(0.0));
+    float span = clamp(max(r * 1.65, 25.0 * 1.35), 4.0, max(min(b.x, b.y), 4.0));
+    vec2 w = smoothstep(span, 0.0, dEdge);
+    return s * normalize(w + vec2(1e-5));
+}
+
+vec3 sampleBlurred(vec2 uv) {
+    vec2 px = 1.0 / max(u_res, vec2(1.0));
+    vec3 col = vec3(0.0);
+    float total = 0.0;
+    for (int x = -3; x <= 3; x++) {
+        for (int y = -3; y <= 3; y++) {
+            float w = exp(-float(x * x + y * y) / 6.0);
+            col += texture(u_bg, clamp(uv + vec2(float(x), float(y)) * px * 2.2, 0.002, 0.998)).rgb * w;
+            total += w;
+        }
+    }
+    return col / max(total, 0.001);
+}
+
+void main() {
+    vec2 uv = vec2(v_uv.x, 1.0 - v_uv.y);
+    if (u_is_bg > 0.5) {
+        fragColor = vec4(texture(u_bg, clamp(uv, 0.0, 1.0)).rgb, 1.0);
+        return;
+    }
+
+    vec2 pixel = uv * u_res;
+    vec2 p = pixel - u_rect.xy;
+    vec2 b = u_rect.zw;
+    float r = min(u_radius, min(b.x, b.y));
+    float d = sdRoundRect(p, b, r);
+
+    float insideMask = 1.0 - smoothstep(-0.75, 0.75, d);
+    vec2 normal2D = sdRoundRectDir(p, b, r);
+    float shadow = 0.0;
+    if (d > -0.75) {
+        float st = clamp(d / 4.5, 0.0, 1.0);
+        shadow = pow(1.0 - st, 2.2) * 0.48 * (1.0 - insideMask);
+        float sideMaskOut = smoothstep(0.68, 0.96, abs(normal2D.x));
+        float sideBandOut = smoothstep(-0.1, 0.3, d) * (1.0 - smoothstep(1.2, 2.4, d));
+        float outerSideShadow = sideMaskOut * sideBandOut * 0.65 * (1.0 - insideMask);
+        shadow = max(shadow * smoothstep(0.55, 0.92, abs(normal2D.x)), outerSideShadow);
+    }
+    if (insideMask <= 0.001) {
+        if (shadow > 0.001) {
+            fragColor = vec4(0.0, 0.0, 0.0, shadow);
+            return;
+        }
+        discard;
+    }
+
+    float minBoxDim = max(min(b.x, b.y), 1.0);
+    float elemScale = clamp(minBoxDim / 65.0, 0.48, 1.0);
+    float bevelWidth = clamp(25.0 * 0.75 + r * 0.2, 4.0, min(28.0, max(minBoxDim * 0.44, 4.0)));
+    float cornerFactor = clamp(1.0 - abs(abs(normal2D.x) - abs(normal2D.y)), 0.0, 1.0);
+    float effBevelW = bevelWidth * (1.0 + 0.35 * cornerFactor);
+    float depth = clamp(-d / effBevelW, 0.0, 1.0);
+    float u = 1.0 - depth;
+    float slope = pow(u, 2.2) * 0.85;
+    vec3 normal = vec3(normal2D * sin(slope), cos(slope));
+    vec3 refracted = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.55);
+    float minRes = max(min(u_res.x, u_res.y), 1.0);
+    float edgeDampen = smoothstep(0.0, 2.0, -d);
+    vec2 disp = (refracted.xy / max(-refracted.z, 0.16)) * ((90.0 * elemScale * (1.0 + 0.30 * cornerFactor)) / minRes) * edgeDampen;
+
+    vec3 baseColor = sampleBlurred(uv + disp);
+    baseColor = mix(baseColor, vec3(0.05, 0.05, 0.06), u_tint);
+
+    // Crisp top & bottom white rim fading inward & at corner ends
+    float topBottomMask = smoothstep(0.18, 0.86, abs(normal2D.y));
+    float tIn = clamp(-d / 2.6, 0.0, 1.0);
+    float inwardBorder = pow(1.0 - tIn, 1.8);
+    float whiteRim = topBottomMask * inwardBorder * 0.88;
+
+    vec3 lit = baseColor + vec3(whiteRim) - (baseColor * vec3(whiteRim));
+    fragColor = vec4(lit, insideMask);
+}
+"""
+
+def _get_wallpaper_path():
+    try:
+        bg = Gio.Settings.new('org.gnome.desktop.background')
+        iface = Gio.Settings.new('org.gnome.desktop.interface')
+        dark = iface.get_string('color-scheme') == 'prefer-dark'
+        uri = bg.get_string('picture-uri-dark' if dark else 'picture-uri')
+        if not uri:
+            uri = bg.get_string('picture-uri')
+        if uri.startswith('file://'):
+            return urllib.parse.unquote(uri[7:])
+        return uri
+    except Exception:
+        return None
+
+
+class BlickGLArea(Gtk.GLArea):
+    def __init__(self):
+        super().__init__()
+        self.set_hexpand(True)
+        self.set_vexpand(True)
+        self.set_allowed_apis(Gdk.GLAPI.GLES)
+        self.set_required_version(3, 0)
+        self._prog = 0
+        self._vao = 0
+        self._tex = 0
+        self._uniforms = {}
+        self.connect('realize', self._on_realize)
+        self.connect('render', self._on_render)
+
+    def _compile(self, stype, src):
+        s = glCreateShader(stype)
+        buf = ctypes.create_string_buffer(src)
+        ptr = ctypes.cast(buf, ctypes.c_char_p)
+        length = ctypes.c_int(len(src))
+        glShaderSource(s, 1, ctypes.byref(ptr), ctypes.byref(length))
+        glCompileShader(s)
+        ok = ctypes.c_int(0)
+        glGetShaderiv(s, GL_COMPILE_STATUS, ctypes.byref(ok))
+        if ok.value == 0:
+            log = ctypes.create_string_buffer(1024)
+            glGetShaderInfoLog(s, 1024, None, log)
+            print('[LQ-Blick] Shader compile error:', log.value.decode('utf-8', 'replace'), file=sys.stderr)
+        return s
+
+    def _on_realize(self, _area):
+        self.make_current()
+        if self.get_error() is not None:
+            print('[LQ-Blick] GLArea error:', self.get_error(), file=sys.stderr)
+            return
+        vs = self._compile(GL_VERTEX_SHADER, VERT_SRC)
+        fs = self._compile(GL_FRAGMENT_SHADER, FRAG_SRC)
+        prog = glCreateProgram()
+        glAttachShader(prog, vs)
+        glAttachShader(prog, fs)
+        glLinkProgram(prog)
+        self._prog = prog
+        for name in ('u_bg', 'u_res', 'u_rect', 'u_radius', 'u_is_bg', 'u_tint'):
+            self._uniforms[name] = glGetUniformLocation(prog, name.encode('ascii'))
+
+        vao = ctypes.c_uint(0)
+        glGenVertexArrays(1, ctypes.byref(vao))
+        glBindVertexArray(vao.value)
+        self._vao = vao.value
+
+        quad = (ctypes.c_float * 12)(-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1)
+        vbo = ctypes.c_uint(0)
+        glGenBuffers(1, ctypes.byref(vbo))
+        glBindBuffer(GL_ARRAY_BUFFER, vbo.value)
+        glBufferData(GL_ARRAY_BUFFER, ctypes.sizeof(quad), quad, GL_STATIC_DRAW)
+        glEnableVertexAttribArray(0)
+        glVertexAttribPointer(0, 2, GL_FLOAT, 0, 0, None)
+
+        tex = ctypes.c_uint(0)
+        glGenTextures(1, ctypes.byref(tex))
+        glBindTexture(GL_TEXTURE_2D, tex.value)
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+
+        wp_path = _get_wallpaper_path()
+        pixbuf = None
+        if wp_path and os.path.isfile(wp_path):
+            try:
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(wp_path, 960, 640, True)
+            except Exception:
+                pixbuf = None
+        if pixbuf is not None:
+            if not pixbuf.get_has_alpha():
+                pixbuf = pixbuf.add_alpha(False, 0, 0, 0)
+            w, h = pixbuf.get_width(), pixbuf.get_height()
+            data = bytes(pixbuf.get_pixels())
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, data)
+        else:
+            fallback = (ctypes.c_ubyte * 4)(60, 90, 120, 255)
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, fallback)
+        self._tex = tex.value
+
+    def _draw_element(self, cx, cy, hw, hh, radius, tint=0.22):
+        glUniform1f(self._uniforms['u_is_bg'], 0.0)
+        glUniform4f(self._uniforms['u_rect'], cx, cy, hw, hh)
+        glUniform1f(self._uniforms['u_radius'], radius)
+        glUniform1f(self._uniforms['u_tint'], tint)
+        glDrawArrays(GL_TRIANGLES, 0, 6)
+
+    def _on_render(self, _area, _ctx):
+        if not self._prog:
+            return False
+        w = max(1, self.get_width())
+        h = max(1, self.get_height())
+        scale = self.get_scale_factor() or 1
+        glViewport(0, 0, w * scale, h * scale)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        glClearColor(0.0, 0.0, 0.0, 0.0)
+        glClear(GL_COLOR_BUFFER_BIT)
+
+        glUseProgram(self._prog)
+        glBindVertexArray(self._vao)
+        glActiveTexture(GL_TEXTURE0)
+        glBindTexture(GL_TEXTURE_2D, self._tex)
+        glUniform1i(self._uniforms['u_bg'], 0)
+        glUniform2f(self._uniforms['u_res'], float(w), float(h))
+
+        # 1. Circular Liquid Glass Back Button (<)
+        self._draw_element(86.0, 88.0, 32.0, 32.0, 32.0, 0.04)
+        # 2. Input Field Pill
+        self._draw_element(330.0, 88.0, 175.0, 22.0, 22.0, 0.05)
+        # 3. Pill Button ("Summarize this file" style)
+        self._draw_element(185.0, 185.0, 130.0, 24.0, 24.0, 0.05)
+        # 4. Standard Rounded Button
+        self._draw_element(435.0, 185.0, 82.0, 22.0, 12.0, 0.05)
+        # 5. Glass Card / Panel
+        self._draw_element(w * 0.5, 318.0, 245.0, 72.0, 24.0, 0.04)
+        return True
+
+
+def on_activate(app):
+    win = Gtk.ApplicationWindow(application=app, title='macW1Y LQ-Blick')
+    win.add_css_class('lq-blick-win')
+    win.set_default_size(600, 430)
+    win.set_resizable(False)
+
+    overlay = Gtk.Overlay()
+    gl_area = BlickGLArea()
+    overlay.set_child(gl_area)
+
+    fixed = Gtk.Fixed()
+    fixed.add_css_class('lq-blick-overlay')
+    fixed.set_can_target(True)
+
+    # Back arrow icon inside circle
+    back_lbl = Gtk.Label()
+    back_lbl.set_markup('<span color="#ffffff" weight="bold" size="20000">‹</span>')
+    fixed.put(back_lbl, 80, 68)
+
+    # Input field
+    entry = Gtk.Entry(placeholder_text='Пошук або введення тексту…')
+    entry.set_size_request(310, 36)
+    fixed.put(entry, 175, 70)
+
+    # Pill button label
+    pill_btn = Gtk.Button(label='✦  Summarize this file   ✕')
+    pill_btn.set_size_request(240, 38)
+    fixed.put(pill_btn, 65, 166)
+
+    # Standard button
+    std_btn = Gtk.Button(label='Кнопка')
+    std_btn.set_size_request(144, 36)
+    fixed.put(std_btn, 363, 167)
+
+    # Card label (minimal clean title only)
+    card_lbl = Gtk.Label()
+    card_lbl.set_markup('<span color="#ffffff" weight="600" size="11500">Liquid Glass</span>')
+    card_lbl.set_justify(Gtk.Justification.CENTER)
+    fixed.put(card_lbl, 252, 308)
+
+    css = Gtk.CssProvider()
+    css.load_from_string("""
+        window.lq-blick-win,
+        window.lq-blick-win.background,
+        window.lq-blick-win headerbar {
+            background: transparent;
+            background-color: transparent;
+            background-image: none;
+            box-shadow: none;
+        }
+        .lq-blick-overlay entry,
+        .lq-blick-overlay entry > text,
+        .lq-blick-overlay button,
+        .lq-blick-overlay button:hover,
+        .lq-blick-overlay button:active {
+            background: transparent;
+            background-color: transparent;
+            background-image: none;
+            border: none;
+            box-shadow: none;
+            outline: none;
+            color: #ffffff;
+            font-weight: 600;
+        }
+        .lq-blick-overlay entry placeholder {
+            color: rgba(255, 255, 255, 0.72);
+        }
+    """)
+    Gtk.StyleContext.add_provider_for_display(
+        Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_USER + 900
+    )
+
+    overlay.add_overlay(fixed)
+    win.set_child(overlay)
+
+    key_ctrl = Gtk.EventControllerKey()
+    key_ctrl.connect('key-pressed', lambda _c, keyval, _kc, _st: win.close() if keyval == Gdk.KEY_Escape else False)
+    win.add_controller(key_ctrl)
+
+    win.present()
+
+
+if __name__ == '__main__':
+    app = Gtk.Application(application_id='org.macw1y.LQBlick')
+    app.connect('activate', on_activate)
+    app.run(sys.argv[:1])

@@ -28,6 +28,18 @@ SCRIPT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS_DIR = os.path.join(SCRIPT_DIR, "assets", "recovery")
 VERSION_FILE = os.path.join(SCRIPT_DIR, "version")
 
+SESSION_LOG_FILE = os.environ.get("MACW1Y_LOG_FILE")
+if not SESSION_LOG_FILE:
+    _ts = time.strftime("%Y-%m-%d_%H-%M-%S")
+    _cand = os.path.join(SCRIPT_DIR, f"log_{_ts}.txt")
+    try:
+        with open(_cand, "a", encoding="utf-8"):
+            pass
+        SESSION_LOG_FILE = _cand
+    except Exception:
+        SESSION_LOG_FILE = f"/tmp/macw1y_log_{_ts}.txt"
+    os.environ["MACW1Y_LOG_FILE"] = SESSION_LOG_FILE
+
 sys.path.insert(0, os.path.join(SCRIPT_DIR, "bin"))
 import mac_i18n
 
@@ -206,11 +218,24 @@ def setup_installer_session():
     subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "font-name", "default 10"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
 
 def get_user_avatar_path(username):
-    candidates = [
+    candidates = []
+    as_user = f"/var/lib/AccountsService/users/{username}"
+    try:
+        if os.path.exists(as_user):
+            with open(as_user, "r", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    if line.startswith("Icon="):
+                        p = line.split("=", 1)[1].strip()
+                        if p:
+                            candidates.append(p)
+                        break
+    except Exception:
+        pass
+    candidates.extend([
+        f"/var/lib/AccountsService/icons/{username}",
         os.path.expanduser(f"~{username}/.face"),
         os.path.expanduser(f"~{username}/.face.icon"),
-        f"/var/lib/AccountsService/icons/{username}",
-    ]
+    ])
     for c in candidates:
         if os.path.exists(c) and os.path.getsize(c) > 0:
             return c
@@ -3800,22 +3825,27 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
                 if is_mock:
                     cmd = ["bash", install_script, "--gui-worker"] + mock_arg + ["--uninstall"]
                 else:
-                    cmd = ["sudo", "-S", "bash", uninstall_script, "--yes"]
+                    cmd = ["sudo", "-S", "env", f"MACW1Y_LOG_FILE={SESSION_LOG_FILE}", "bash", uninstall_script, "--yes"]
             elif self.selected_action == "clean_update":
                 if is_mock:
                     cmd = ["bash", install_script, "--gui-worker"] + mock_arg + ["--clean-update"]
                 else:
-                    cmd = ["sudo", "-S", "bash", install_script, "--gui-worker", "--clean-update"]
+                    cmd = ["sudo", "-S", "env", f"MACW1Y_LOG_FILE={SESSION_LOG_FILE}", "bash", install_script, "--gui-worker", "--clean-update"]
             else:
                 if is_mock:
                     cmd = ["bash", install_script, "--gui-worker"] + mock_arg + ["--install"]
                 else:
-                    cmd = ["sudo", "-S", "bash", install_script, "--gui-worker", "--install"]
+                    cmd = ["sudo", "-S", "env", f"MACW1Y_LOG_FILE={SESSION_LOG_FILE}", "bash", install_script, "--gui-worker", "--install"]
 
             if getattr(self, "chk_lowspec", None) and self.chk_lowspec.get_active():
                 cmd.append("--low-spec")
 
             try:
+                try:
+                    with open(SESSION_LOG_FILE, "a", encoding="utf-8") as _lf:
+                        _lf.write(f"\n=== [{time.strftime('%Y-%m-%d %H:%M:%S')}] macW1Y GUI action: {self.selected_action} ===\n")
+                except Exception:
+                    pass
                 self.worker_process = subprocess.Popen(
                     cmd,
                     stdin=subprocess.PIPE,
@@ -3868,7 +3898,7 @@ class MacRecoveryInstallerWindow(Gtk.ApplicationWindow):
                                 self._prog_tick_id = 0
                             self._show_simple_alert(
                                 self.tr("installer_err_title", "Installation Error"),
-                                self.tr("installer_err_proc", "Process exited with code {rc}. Check system logs.", rc=rc)
+                                self.tr("installer_err_proc", "Process exited with code {rc}. Check system logs.", rc=rc) + f"\n\nLog: {SESSION_LOG_FILE}"
                             )
 
                 GLib.idle_add(on_done)

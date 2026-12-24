@@ -281,7 +281,7 @@ export class QuickSettingsManager {
         });
         connectSetting('quick-settings-animation-interval-ms', () => {
             const configuredInterval = this._settings.get_int('quick-settings-animation-interval-ms');
-            this._animationInterval = configuredInterval > 0
+            this._animationInterval = (configuredInterval > 0 && configuredInterval !== 16)
                 ? configuredInterval : Math.max(4, Math.round(getGlassRefreshIntervalUs() / 1000));
         });
         connectSetting('quick-settings-tint-color', () => {
@@ -412,7 +412,7 @@ export class QuickSettingsManager {
         this._menuXoffset = this._settings.get_int('quick-settings-x-offset');
         this._glassExpand = this._settings.get_int('quick-settings-glass-expand');
             const configuredInterval = this._settings.get_int('quick-settings-animation-interval-ms');
-            this._animationInterval = configuredInterval > 0
+            this._animationInterval = (configuredInterval > 0 && configuredInterval !== 16)
                 ? configuredInterval : Math.max(4, Math.round(getGlassRefreshIntervalUs() / 1000));
         this._adaptiveConfig = {
             ...AdaptiveContrastConfig,
@@ -2701,7 +2701,7 @@ export class QuickSettingsManager {
 
     _startAnimation(targetValue) {
         if (this._tickId !== 0) {
-            GLib.source_remove(this._tickId);
+            try { global.compositor?.get_laters?.()?.remove(this._tickId); } catch (_) {}
             this._tickId = 0;
         }
         if (!this._enableAnimation) {
@@ -2729,9 +2729,9 @@ export class QuickSettingsManager {
         this._springPos.target = targetValue;
         if (this._tickId === 0) {
             let lastTime = GLib.get_monotonic_time();
-            this._tickId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this._animationInterval, () => {
+            const step = () => {
+                this._tickId = 0;
                 if (!this.bgActor || !this.targetActor) {
-                    this._tickId = 0;
                     return GLib.SOURCE_REMOVE;
                 }
                 let currentTime = GLib.get_monotonic_time();
@@ -2801,8 +2801,18 @@ export class QuickSettingsManager {
                     }
                     return GLib.SOURCE_REMOVE;
                 }
-                return GLib.SOURCE_CONTINUE;
-            });
+                try {
+                    this._tickId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, step);
+                } catch (_) {
+                    this._tickId = 0;
+                }
+                return GLib.SOURCE_REMOVE;
+            };
+            try {
+                this._tickId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, step);
+            } catch (_) {
+                this._tickId = 0;
+            }
         }
     }
 
