@@ -816,7 +816,8 @@ export default class EvalHelper extends Extension {
         });
 
 
-        if (MacSetupWizard.getSetupWizardFlag()) {
+        const _isGreeterOrLock = !!(Main.sessionMode?.isGreeter || Main.sessionMode?.currentMode === 'gdm' || Main.sessionMode?.currentMode === 'unlock-dialog');
+        if (!_isGreeterOrLock && MacSetupWizard.getSetupWizardFlag()) {
             GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
                 MacSetupWizard.startSetupWizard(false);
                 return GLib.SOURCE_REMOVE;

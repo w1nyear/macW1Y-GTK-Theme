@@ -35,6 +35,8 @@ typedef struct {
 
     int cc_blur;
     int cc_tint;
+    int leftbar_blur;
+    int leftbar_tint;
 
     int spotlight_blur;
     int spotlight_tint;
@@ -127,6 +129,9 @@ static void redraw_blur_preview(void);
 static void redraw_context_menu_preview(void);
 static void redraw_widgets_preview(void);
 static GtkWidget *get_mac_styling_page(void);
+static void update_window_active_panel_id(AdwNavigationSplitView *split_view, const char *new_id);
+static void schedule_update_panel_headerbar(AdwNavigationSplitView *split_view);
+#include "mac_update_ui.c"
 static void clear_blurred_wallpaper_cache(void);
 static cairo_surface_t *get_cached_blurred_wallpaper_surface(int target_w, int target_h, int radius);
 static void draw_frosted_glass_card(cairo_t *cr, cairo_surface_t *blurred_bg,
@@ -172,6 +177,8 @@ static MacStylingData state = {
 
     .cc_blur = 14,
     .cc_tint = 18,
+    .leftbar_blur = 65,
+    .leftbar_tint = 56,
 
     .spotlight_blur = 25,
     .spotlight_tint = 15,
@@ -316,6 +323,14 @@ static void load_config(void) {
                 state.cc_tint = CLAMP((int)json_object_get_int_member(obj, "cc_tint"), 0, 100);
             else
                 state.cc_tint = 18;
+            if (json_object_has_member(obj, "leftbar_blur"))
+                state.leftbar_blur = CLAMP((int)json_object_get_int_member(obj, "leftbar_blur"), 0, 100);
+            else
+                state.leftbar_blur = 65;
+            if (json_object_has_member(obj, "leftbar_tint"))
+                state.leftbar_tint = CLAMP((int)json_object_get_int_member(obj, "leftbar_tint"), 0, 100);
+            else
+                state.leftbar_tint = 56;
 
             if (json_object_has_member(obj, "spotlight_blur")) {
                 int val = (int)json_object_get_int_member(obj, "spotlight_blur");
@@ -604,6 +619,8 @@ static void save_styling_json(void) {
         "  \"notification_shadow\": %d,\n"
         "  \"cc_blur\": %d,\n"
         "  \"cc_tint\": %d,\n"
+        "  \"leftbar_blur\": %d,\n"
+        "  \"leftbar_tint\": %d,\n"
         "  \"spotlight_blur\": %d,\n"
         "  \"spotlight_tint\": %d,\n"
         "  \"spotlight_shadow\": %d,\n"
@@ -664,6 +681,8 @@ static void save_styling_json(void) {
         state.notification_shadow,
         state.cc_blur,
         state.cc_tint,
+        state.leftbar_blur,
+        state.leftbar_tint,
         state.spotlight_blur,
         state.spotlight_tint,
         state.spotlight_shadow,
@@ -1637,6 +1656,171 @@ void on_cc_blur_changed(void *widget, gpointer data) {
     schedule_json_save();
 }
 
+static GtkCssProvider *g_leftbar_provider = NULL;
+static guint g_leftbar_timer_id = 0;
+static void redraw_leftbar_preview(void);
+static void (*orig_settings_scrolled_snapshot)(GtkWidget *widget, GtkSnapshot *snapshot) = NULL;
+
+static void mac_settings_scrolled_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
+    if (!orig_settings_scrolled_snapshot) return;
+    gboolean in_sidebar = gtk_widget_has_css_class(widget, "mac-settings-sidebar-list");
+    if (!in_sidebar) {
+        for (GtkWidget *p = widget; p != NULL; p = gtk_widget_get_parent(p)) {
+            if (gtk_widget_has_css_class(p, "sidebar-pane") ||
+                gtk_widget_has_css_class(p, "mac-settings-sidebar")) {
+                in_sidebar = TRUE;
+                break;
+            }
+        }
+    }
+    if (!in_sidebar) {
+        orig_settings_scrolled_snapshot(widget, snapshot);
+        return;
+    }
+
+    GtkAdjustment *vadj = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(widget));
+    int w = gtk_widget_get_width(widget);
+    int h = gtk_widget_get_height(widget);
+    if (!vadj || w <= 0 || h <= 64) {
+        orig_settings_scrolled_snapshot(widget, snapshot);
+        return;
+    }
+
+    double val = gtk_adjustment_get_value(vadj);
+    double lower = gtk_adjustment_get_lower(vadj);
+    double upper = gtk_adjustment_get_upper(vadj);
+    double page = gtk_adjustment_get_page_size(vadj);
+    double top_fade = (val > lower + 1.0) ? MIN(28.0, (val - lower) * 0.8) : 0.0;
+    double bot_fade = (val + page < upper - 1.0) ? MIN(28.0, (upper - (val + page)) * 0.8) : 0.0;
+
+    if (top_fade < 1.0 && bot_fade < 1.0) {
+        orig_settings_scrolled_snapshot(widget, snapshot);
+        return;
+    }
+
+    gtk_snapshot_push_mask(snapshot, GSK_MASK_MODE_ALPHA);
+    if (top_fade >= 1.0) {
+        GskColorStop stops[2] = {
+            { 0.0f, { 1.0f, 1.0f, 1.0f, 0.0f } },
+            { 1.0f, { 1.0f, 1.0f, 1.0f, 1.0f } },
+        };
+        gtk_snapshot_append_linear_gradient(
+            snapshot,
+            &GRAPHENE_RECT_INIT(0, 0, (float)w, (float)top_fade),
+            &GRAPHENE_POINT_INIT(0, 0),
+            &GRAPHENE_POINT_INIT(0, (float)top_fade),
+            stops, 2);
+    }
+    float mid_y = (float)top_fade;
+    float mid_h = (float)h - (float)top_fade - (float)bot_fade;
+    if (mid_h > 0.0f) {
+        GdkRGBA solid = { 1.0f, 1.0f, 1.0f, 1.0f };
+        gtk_snapshot_append_color(snapshot, &solid, &GRAPHENE_RECT_INIT(0, mid_y, (float)w, mid_h));
+    }
+    if (bot_fade >= 1.0) {
+        float by = (float)h - (float)bot_fade;
+        GskColorStop stops[2] = {
+            { 0.0f, { 1.0f, 1.0f, 1.0f, 1.0f } },
+            { 1.0f, { 1.0f, 1.0f, 1.0f, 0.0f } },
+        };
+        gtk_snapshot_append_linear_gradient(
+            snapshot,
+            &GRAPHENE_RECT_INIT(0, by, (float)w, (float)bot_fade),
+            &GRAPHENE_POINT_INIT(0, by),
+            &GRAPHENE_POINT_INIT(0, (float)h),
+            stops, 2);
+    }
+    gtk_snapshot_pop(snapshot);
+    orig_settings_scrolled_snapshot(widget, snapshot);
+    gtk_snapshot_pop(snapshot);
+}
+
+static void install_settings_scrolled_alpha_fade(void) {
+    static gboolean installed = FALSE;
+    if (installed) return;
+    installed = TRUE;
+    g_type_ensure(GTK_TYPE_SCROLLED_WINDOW);
+    GtkWidgetClass *sw_klass = GTK_WIDGET_CLASS(g_type_class_ref(GTK_TYPE_SCROLLED_WINDOW));
+    if (sw_klass) {
+        orig_settings_scrolled_snapshot = sw_klass->snapshot;
+        sw_klass->snapshot = mac_settings_scrolled_snapshot;
+    }
+}
+
+static void reload_leftbar_css(void) {
+    GdkDisplay *dpy = gdk_display_get_default();
+    if (!dpy) return;
+    gchar *lb_css = g_build_filename(g_get_user_config_dir(), "gtk-4.0", "macw1y-leftbar.css", NULL);
+    if (lb_css && g_file_test(lb_css, G_FILE_TEST_EXISTS)) {
+        if (!g_leftbar_provider) {
+            g_leftbar_provider = gtk_css_provider_new();
+            gtk_style_context_add_provider_for_display(
+                dpy,
+                GTK_STYLE_PROVIDER(g_leftbar_provider),
+                GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 850
+            );
+        }
+        gtk_css_provider_load_from_path(g_leftbar_provider, lb_css);
+    }
+    g_free(lb_css);
+}
+
+static gboolean apply_leftbar_cb(gpointer data) {
+    (void)data;
+    g_leftbar_timer_id = 0;
+    if (g_file_test("/usr/local/bin/mac-leftbar-wallpaper", G_FILE_TEST_EXISTS)) {
+        g_spawn_command_line_sync("/usr/local/bin/mac-leftbar-wallpaper", NULL, NULL, NULL, NULL);
+    }
+    reload_leftbar_css();
+    return G_SOURCE_REMOVE;
+}
+
+static void schedule_leftbar_apply(void) {
+    if (g_leftbar_timer_id) {
+        g_source_remove(g_leftbar_timer_id);
+        g_leftbar_timer_id = 0;
+    }
+    g_leftbar_timer_id = g_timeout_add(90, apply_leftbar_cb, NULL);
+}
+
+void init_leftbar_blur(void *widget, gpointer data) {
+    (void)data;
+    load_config();
+    in_init = 1;
+    gtk_scale_set_digits(GTK_SCALE(widget), 0);
+    gtk_range_set_round_digits(GTK_RANGE(widget), 0);
+    gtk_range_set_value(widget, (double)state.leftbar_blur);
+    in_init = 0;
+}
+
+void on_leftbar_blur_changed(void *widget, gpointer data) {
+    (void)data;
+    if (in_init) return;
+    state.leftbar_blur = (int)lround(gtk_range_get_value(widget));
+    redraw_leftbar_preview();
+    schedule_json_save();
+    schedule_leftbar_apply();
+}
+
+void init_leftbar_tint(void *widget, gpointer data) {
+    (void)data;
+    load_config();
+    in_init = 1;
+    gtk_scale_set_digits(GTK_SCALE(widget), 0);
+    gtk_range_set_round_digits(GTK_RANGE(widget), 0);
+    gtk_range_set_value(widget, (double)state.leftbar_tint);
+    in_init = 0;
+}
+
+void on_leftbar_tint_changed(void *widget, gpointer data) {
+    (void)data;
+    if (in_init) return;
+    state.leftbar_tint = (int)lround(gtk_range_get_value(widget));
+    redraw_leftbar_preview();
+    schedule_json_save();
+    schedule_leftbar_apply();
+}
+
 void init_cc_tint(void *widget, gpointer data) {
     (void)data;
     load_config();
@@ -2573,26 +2757,12 @@ static void draw_repo_glass_element(cairo_t *cr, cairo_surface_t *bg, int width,
                                     double gx, double gy, double gw, double gh, double gr, int shape) {
     if (!bg) return;
 
-
     double shadow_val = (double)state.liquid_shadow / 100.0;
-    if (shadow_val > 0.02) {
-        for (int i = 4; i >= 1; i--) {
-            double expand = i * 2.5;
-            double alpha = (shadow_val * 0.14) / i;
-            draw_shape_path(cr, gx - expand, gy - 3.5 - expand / 2.0, gw + expand * 2.0, gh + expand * 2.0, gr + expand, shape);
-            cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, alpha);
-            cairo_fill(cr);
-        }
-    }
-
-    cairo_save(cr);
-    draw_shape_path(cr, gx, gy, gw, gh, gr, shape);
-    cairo_clip(cr);
-
-    int igx = (int)round(gx);
-    int igy = (int)round(gy);
-    int igw = (int)round(gw);
-    int igh = (int)round(gh);
+    double pad = 6.0;
+    int igx = (int)floor(gx - pad);
+    int igy = (int)floor(gy - pad);
+    int igw = (int)ceil(gw + pad * 2.0);
+    int igh = (int)ceil(gh + pad * 2.0);
 
     cairo_surface_flush(bg);
     unsigned char *src_pixels = cairo_image_surface_get_data(bg);
@@ -2612,35 +2782,29 @@ static void draw_repo_glass_element(cairo_t *cr, cairo_surface_t *bg, int width,
     double ior = 1.0 + ((double)state.liquid_refraction / 100.0) * 1.40;
     double eta = 1.0 / fmax(ior, 1.001);
 
-
     double disp_scale = ((double)state.liquid_refraction / 60.0) * 18.0;
     double chroma_str = ((double)state.liquid_chroma / 30.0) * 2.0;
     double tint_strength = ((double)state.liquid_tint / 100.0);
     double rim_intensity = ((double)state.liquid_rim / 50.0) * 0.60;
-    double rim_width = 4.5;
-    double rim_power = 4.0;
-    double rim_directional_power = 2.7;
-    double rim_light_color_intensity = 1.4;
-    double sheen_intensity = 0.30;
-    double spec_intensity = 0.0; /* Specular disabled */
-    double shininess = 32.0;
-    double ao_intensity = 0.30;
-    double ao_radius = 8.0;
-
-    double light_angle_rad = 1.5707963267948966;
-    double lx_dir = cos(light_angle_rad);
-    double ly_dir = sin(light_angle_rad);
-    double lz_dir = 0.38;
-    double l_len = sqrt(lx_dir * lx_dir + ly_dir * ly_dir + lz_dir * lz_dir);
-    lx_dir /= l_len; ly_dir /= l_len; lz_dir /= l_len;
+    double rim_clamp = fmin(fmax(rim_intensity * 1.15, 0.72), 0.96);
 
     for (int ly = 0; ly < igh; ly++) {
         uint32_t *dst_row = (uint32_t *)(dst_pixels + ly * dst_stride);
-        double py = ly - by + 0.5;
+        double py = (igy + ly) - (gy + by) + 0.5;
         for (int lx = 0; lx < igw; lx++) {
-            double px = lx - bx + 0.5;
+            double px = (igx + lx) - (gx + bx) + 0.5;
             double d = glsl_sdShape(px, py, bx, by, gr, shape);
-            if (d > 0.8) {
+
+            double grad_x, grad_y;
+            glsl_heightGradient(px, py, bx, by, gr, max_z, edge_smoothing, profile_n, 0.5, shape, &grad_x, &grad_y);
+            double nx, ny, nz;
+            glsl_getNormal(grad_x, grad_y, &nx, &ny, &nz);
+
+            double edge_dir_len = sqrt(nx * nx + ny * ny);
+            double edx = (edge_dir_len > 1e-5) ? (nx / edge_dir_len) : 0.0;
+            double edy = (edge_dir_len > 1e-5) ? (ny / edge_dir_len) : 0.0;
+
+            if (d > 5.0) {
                 dst_row[lx] = 0;
                 continue;
             }
@@ -2648,12 +2812,22 @@ static void draw_repo_glass_element(cairo_t *cr, cairo_surface_t *bg, int width,
             double outsideTransition = glsl_smoothstep(-edgeFeather, edgeFeather, d);
             double insideMask = 1.0 - outsideTransition;
 
+            double shadow_alpha = 0.0;
+            if (d > 0.0 && shadow_val > 0.01) {
+                double sideMaskOut = glsl_smoothstep(0.68, 0.96, fabs(edx));
+                double sh = exp(-d * 1.15) * (1.0 - glsl_smoothstep(0.0, 5.0, d)) * sideMaskOut;
+                shadow_alpha = CLAMP(sh * shadow_val * 0.72, 0.0, 1.0);
+            }
 
-            double grad_x, grad_y;
-            glsl_heightGradient(px, py, bx, by, gr, max_z, edge_smoothing, profile_n, 0.5, shape, &grad_x, &grad_y);
-            double nx, ny, nz;
-            glsl_getNormal(grad_x, grad_y, &nx, &ny, &nz);
-
+            if (insideMask <= 0.001) {
+                if (shadow_alpha > 0.001) {
+                    uint8_t sa = (uint8_t)CLAMP(shadow_alpha * 255.0, 0, 255);
+                    dst_row[lx] = (sa << 24);
+                } else {
+                    dst_row[lx] = 0;
+                }
+                continue;
+            }
 
             double dot_NI = -nz;
             double k = 1.0 - eta * eta * (1.0 - dot_NI * dot_NI);
@@ -2671,7 +2845,7 @@ static void draw_repo_glass_element(cairo_t *cr, cairo_surface_t *bg, int width,
                     disp_x = (disp_x / disp_len) * 35.0;
                     disp_y = (disp_y / disp_len) * 35.0;
                 }
-                double edgeDampen = glsl_smoothstep(0.0, edgeFeather * 3.0, -d);
+                double edgeDampen = glsl_smoothstep(0.0, edgeFeather * 2.5, -d);
                 disp_x *= edgeDampen;
                 disp_y *= edgeDampen;
             }
@@ -2680,8 +2854,8 @@ static void draw_repo_glass_element(cairo_t *cr, cairo_surface_t *bg, int width,
             double chroma_dx = (disp_len > 1e-5) ? (disp_x / disp_len) * chroma_str : 0.0;
             double chroma_dy = (disp_len > 1e-5) ? (disp_y / disp_len) * chroma_str : 0.0;
 
-            double sx = gx + lx + disp_x;
-            double sy = gy + ly + disp_y;
+            double sx = igx + lx + disp_x;
+            double sy = igy + ly + disp_y;
 
             double cr_r, cr_g, cr_b;
             sample_bilinear(src_pixels, src_stride, width, height, sx, sy, &cr_r, &cr_g, &cr_b);
@@ -2693,50 +2867,26 @@ static void draw_repo_glass_element(cairo_t *cr, cairo_surface_t *bg, int width,
                 cr_b = b_val;
             }
 
-
             double tint_r = 41.0, tint_g = 41.0, tint_b = 46.0;
             double base_r = cr_r * (1.0 - tint_strength) + tint_r * tint_strength;
             double base_g = cr_g * (1.0 - tint_strength) + tint_g * tint_strength;
             double base_b = cr_b * (1.0 - tint_strength) + tint_b * tint_strength;
 
+            /* Crisp top/bottom white rim fading inward & at corner ends (matches glass.frag) */
+            double topBottomMask = glsl_smoothstep(0.18, 0.86, fabs(edy));
+            double tIn = CLAMP(-d / 2.6, 0.0, 1.0);
+            double inwardBorder = pow(1.0 - tIn, 1.8);
+            double whiteRim = topBottomMask * inwardBorder * rim_clamp * 255.0;
 
-            double aoMask = 1.0 - glsl_smoothstep(0.0, fmax(ao_radius, 0.001), -d);
-            double aoFactor = 1.0 - aoMask * ao_intensity;
-            base_r *= aoFactor;
-            base_g *= aoFactor;
-            base_b *= aoFactor;
+            double lit_r = base_r + whiteRim - (base_r * whiteRim / 255.0);
+            double lit_g = base_g + whiteRim - (base_g * whiteRim / 255.0);
+            double lit_b = base_b + whiteRim - (base_b * whiteRim / 255.0);
 
-
-            double safeRimWidth = fmax(rim_width, 0.001);
-            double edgeBand = (1.0 - glsl_smoothstep(0.0, safeRimWidth, fabs(d))) * (rim_width >= 0.0005 ? 1.0 : 0.0);
-            double rimDot = 1.0 - fmax(nz, 0.0);
-            double rimFresnel = pow(fmax(rimDot, 0.0), rim_power);
-            double dotNL = nx * lx_dir + ny * ly_dir + nz * lz_dir;
-            double lightMask = pow(fabs(dotNL), rim_directional_power);
-            double rimShape = (pow(edgeBand, 0.85) * 0.45 + rimFresnel * 0.55) * edgeBand;
-            double finalRimLight = rimShape * lightMask * rim_intensity * rim_light_color_intensity * 255.0;
-
-
-            double r_dir_z = 2.0 * dotNL * nz - lz_dir;
-            double specDot = fmax(r_dir_z, 0.0);
-            double specLight = pow(specDot, shininess) * spec_intensity * 255.0;
-            double specMask = (0.25 * (1.0 - insideMask) + insideMask) * CLAMP(edgeBand + insideMask * 0.65, 0.0, 1.0);
-            specLight *= specMask;
-
-
-            double sheenFacing = fmax(dotNL, 0.0);
-            double surfaceSheen = pow(sheenFacing, 1.65) * (1.0 * (1.0 - edgeBand) + 0.55 * edgeBand);
-            double sheenLight = surfaceSheen * sheen_intensity * 255.0;
-
-            double added = specLight + finalRimLight + sheenLight;
-            double lit_r = base_r + added - (base_r * added / 255.0);
-            double lit_g = base_g + added - (base_g * added / 255.0);
-            double lit_b = base_b + added - (base_b * added / 255.0);
-
-            uint8_t out_a = (uint8_t)CLAMP(insideMask * 255.0, 0, 255);
-            uint8_t out_r = (uint8_t)CLAMP(lit_r, 0, 255);
-            uint8_t out_g = (uint8_t)CLAMP(lit_g, 0, 255);
-            uint8_t out_b = (uint8_t)CLAMP(lit_b, 0, 255);
+            double final_a = CLAMP(insideMask + shadow_alpha * (1.0 - insideMask), 0.0, 1.0);
+            uint8_t out_a = (uint8_t)CLAMP(final_a * 255.0, 0, 255);
+            uint8_t out_r = (uint8_t)CLAMP(lit_r * insideMask, 0, 255);
+            uint8_t out_g = (uint8_t)CLAMP(lit_g * insideMask, 0, 255);
+            uint8_t out_b = (uint8_t)CLAMP(lit_b * insideMask, 0, 255);
 
             dst_row[lx] = (out_a << 24) | (out_r << 16) | (out_g << 8) | out_b;
         }
@@ -2747,13 +2897,14 @@ static void draw_repo_glass_element(cairo_t *cr, cairo_surface_t *bg, int width,
     cairo_paint(cr);
     cairo_surface_destroy(glass_surf);
 
-
+    cairo_save(cr);
+    draw_shape_path(cr, gx, gy, gw, gh, gr, shape);
+    cairo_clip(cr);
     cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.65);
     for (int d = -1; d <= 1; d++) {
         cairo_arc(cr, gx + gw / 2.0 + d * 9.0, gy + gh / 2.0, 2.2, 0, 2 * G_PI);
         cairo_fill(cr);
     }
-
     cairo_restore(cr);
 }
 
@@ -4063,8 +4214,7 @@ static void liquid_preview_draw_func(GtkDrawingArea *area, cairo_t *cr, int widt
     };
     int shape_idx = CLAMP(state.liquid_shape, 0, 2);
     char badge_text[128];
-    g_snprintf(badge_text, sizeof(badge_text), "%s • %s",
-               g_liquid_use_optimized ? "Liquid Glass" : mac_tr("bench_original_glass", "Оригінальне скло"),
+    g_snprintf(badge_text, sizeof(badge_text), "Liquid Glass • %s",
                shape_names[shape_idx]);
 
     cairo_select_font_face(cr, "default", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
@@ -4088,23 +4238,18 @@ static void liquid_preview_draw_func(GtkDrawingArea *area, cairo_t *cr, int widt
     cairo_show_text(cr, badge_text);
 
     char fps_badge[96];
-    const char *orig_str = mac_tr("original", "Оригінал");
     const char *pause_str = mac_tr("pause", "Пауза");
     const char *elem_str = mac_tr("elements_short", "ел.");
-    const char *opt_name = "Liquid Glass";
     if (g_liquid_target_fps <= 0) {
-        g_snprintf(fps_badge, sizeof(fps_badge), "0.0 FPS (%s) • %s",
-                   pause_str,
-                   g_liquid_use_optimized ? opt_name : orig_str);
+        g_snprintf(fps_badge, sizeof(fps_badge), "0.0 FPS (%s) • Liquid Glass",
+                   pause_str);
     } else {
         if (g_liquid_element_count > 1) {
-            g_snprintf(fps_badge, sizeof(fps_badge), "%.1f FPS (%d %s) • %s",
-                       g_liquid_measured_fps, g_liquid_element_count, elem_str,
-                       g_liquid_use_optimized ? opt_name : orig_str);
+            g_snprintf(fps_badge, sizeof(fps_badge), "%.1f FPS (%d %s) • Liquid Glass",
+                       g_liquid_measured_fps, g_liquid_element_count, elem_str);
         } else {
-            g_snprintf(fps_badge, sizeof(fps_badge), "%.1f FPS • %s",
-                       g_liquid_measured_fps,
-                       g_liquid_use_optimized ? opt_name : orig_str);
+            g_snprintf(fps_badge, sizeof(fps_badge), "%.1f FPS • Liquid Glass",
+                       g_liquid_measured_fps);
         }
     }
 
@@ -4489,6 +4634,106 @@ void init_cc_preview(void *widget, gpointer data) {
     (void)data;
     g_cc_preview_w = GTK_WIDGET(widget);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(widget), cc_preview_draw_func, NULL, NULL);
+}
+
+static GtkWidget *g_leftbar_preview_w = NULL;
+static void redraw_leftbar_preview(void) {
+    if (g_leftbar_preview_w && GTK_IS_WIDGET(g_leftbar_preview_w)) {
+        gtk_widget_queue_draw(g_leftbar_preview_w);
+    }
+}
+
+static void leftbar_preview_draw_func(GtkDrawingArea *area, cairo_t *cr, int width, int height, gpointer user_data) {
+    (void)area; (void)user_data;
+    if (width <= 0 || height <= 0) return;
+
+    cairo_save(cr);
+    draw_rounded_rect_path(cr, 0, 0, width, height, 14.0);
+    cairo_clip(cr);
+
+    cairo_surface_t *bg = get_cached_wallpaper_surface(width, height);
+    if (bg) {
+        cairo_set_source_surface(cr, bg, 0, 0);
+        cairo_paint(cr);
+    } else {
+        cairo_set_source_rgb(cr, 0.14, 0.18, 0.26);
+        cairo_paint(cr);
+    }
+
+    double win_x = 24.0;
+    double win_y = 16.0;
+    double win_w = width - 48.0;
+    double win_h = height - 32.0;
+    double sb_w = 132.0;
+
+    cairo_save(cr);
+    draw_rounded_rect_path(cr, win_x, win_y, win_w, win_h, 14.0);
+    cairo_clip(cr);
+
+    int blur_r = CLAMP(state.leftbar_blur, 0, 100) / 2;
+    cairo_surface_t *sb_bg = (blur_r > 0)
+        ? get_cached_blurred_wallpaper_surface(width, height, blur_r)
+        : bg;
+    if (!sb_bg) sb_bg = bg;
+    if (sb_bg) {
+        cairo_save(cr);
+        cairo_rectangle(cr, win_x, win_y, sb_w, win_h);
+        cairo_clip(cr);
+        cairo_set_source_surface(cr, sb_bg, 0, 0);
+        cairo_paint(cr);
+        cairo_restore(cr);
+    }
+
+    double tint_a = (double)CLAMP(state.leftbar_tint, 0, 100) / 100.0;
+    cairo_set_source_rgba(cr, 24.0 / 255.0, 24.0 / 255.0, 28.0 / 255.0, tint_a);
+    cairo_rectangle(cr, win_x, win_y, sb_w, win_h);
+    cairo_fill(cr);
+
+    /* Right content pane */
+    cairo_set_source_rgb(cr, 32.0 / 255.0, 32.0 / 255.0, 32.0 / 255.0);
+    cairo_rectangle(cr, win_x + sb_w, win_y, win_w - sb_w, win_h);
+    cairo_fill(cr);
+
+    /* Divider */
+    cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.35);
+    cairo_rectangle(cr, win_x + sb_w - 1.0, win_y, 1.0, win_h);
+    cairo_fill(cr);
+
+    /* Traffic lights */
+    double tl_y = win_y + 13.0;
+    double tl_x = win_x + 14.0;
+    double cols[3][3] = {{1.0, 0.37, 0.34}, {1.0, 0.74, 0.18}, {0.16, 0.79, 0.25}};
+    for (int i = 0; i < 3; i++) {
+        cairo_arc(cr, tl_x + i * 14.0, tl_y, 4.5, 0, 2 * G_PI);
+        cairo_set_source_rgb(cr, cols[i][0], cols[i][1], cols[i][2]);
+        cairo_fill(cr);
+    }
+
+    /* Sidebar rows */
+    double ar = 1.0, ag = 0.42, ab = 0.0;
+    get_system_accent_color(&ar, &ag, &ab);
+    draw_rounded_rect_path(cr, win_x + 10.0, win_y + 30.0, sb_w - 20.0, 20.0, 6.0);
+    cairo_set_source_rgb(cr, ar, ag, ab);
+    cairo_fill(cr);
+    for (int r = 1; r <= 3; r++) {
+        draw_rounded_rect_path(cr, win_x + 14.0, win_y + 34.0 + r * 24.0, sb_w - 42.0, 8.0, 4.0);
+        cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.28);
+        cairo_fill(cr);
+    }
+    cairo_restore(cr);
+
+    draw_rounded_rect_path(cr, win_x + 0.5, win_y + 0.5, win_w - 1.0, win_h - 1.0, 14.0);
+    cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.18);
+    cairo_set_line_width(cr, 1.0);
+    cairo_stroke(cr);
+
+    cairo_restore(cr);
+}
+
+void init_leftbar_preview(void *widget, gpointer data) {
+    (void)data;
+    g_leftbar_preview_w = GTK_WIDGET(widget);
+    gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(widget), leftbar_preview_draw_func, NULL, NULL);
 }
 
 
@@ -7668,184 +7913,46 @@ static void load_gpu_targets(guint *out_sys, guint *out_apps, guint *out_games) 
     *out_sys = 0;
     *out_apps = 0;
     *out_games = default_disc;
-
-    char *user_path = g_build_filename(g_get_home_dir(), ".config", "mac-gpu-targets.json", NULL);
-    const char *paths[] = { "/etc/mac-gpu-targets.json", user_path, NULL };
-    gboolean loaded = FALSE;
-
-    for (int i = 0; i < 2; i++) {
-        if (!paths[i] || !g_file_test(paths[i], G_FILE_TEST_EXISTS)) continue;
-        JsonParser *parser = json_parser_new();
-        if (json_parser_load_from_file(parser, paths[i], NULL)) {
-            JsonNode *root = json_parser_get_root(parser);
-            if (JSON_NODE_HOLDS_OBJECT(root)) {
-                JsonObject *obj = json_node_get_object(root);
-                if (json_object_has_member(obj, "system"))
-                    *out_sys = (guint)json_object_get_int_member(obj, "system");
-                if (json_object_has_member(obj, "apps"))
-                    *out_apps = (guint)json_object_get_int_member(obj, "apps");
-                if (json_object_has_member(obj, "games"))
-                    *out_games = (guint)json_object_get_int_member(obj, "games");
-                loaded = TRUE;
-            }
-        }
-        g_object_unref(parser);
-        if (loaded) break;
-    }
-    g_free(user_path);
-
-    if (!loaded) {
-        FILE *sf = fopen("/etc/mac-gpu.state", "r");
-        if (sf) {
-            char mode[32] = {0};
-            if (fgets(mode, sizeof(mode), sf)) {
-                g_strstrip(mode);
-                if (strcmp(mode, "nvidia") == 0) {
-                    *out_sys = default_disc;
-                    *out_apps = default_disc;
-                    *out_games = default_disc;
-                } else if (strcmp(mode, "apps_nvidia") == 0) {
-                    *out_sys = 0;
-                    *out_apps = default_disc;
-                    *out_games = default_disc;
-                } else if (strcmp(mode, "intel") == 0) {
-                    *out_sys = 0;
-                    *out_apps = 0;
-                    *out_games = 0;
-                } else {
-                    *out_sys = 0;
-                    *out_apps = 0;
-                    *out_games = default_disc;
-                }
-            }
-            fclose(sf);
-        }
-    }
-
-    if (*out_sys >= (guint)g_detected_gpu_count) *out_sys = 0;
-    if (*out_apps >= (guint)g_detected_gpu_count) *out_apps = 0;
-    if (*out_games >= (guint)g_detected_gpu_count) *out_games = default_disc;
 }
 
 static void save_gpu_targets(guint sys, guint apps, guint games) {
-    char cur_boot_id[64] = {0};
-    FILE *bf = fopen("/proc/sys/kernel/random/boot_id", "r");
-    if (bf) {
-        if (fgets(cur_boot_id, sizeof(cur_boot_id), bf)) {
-            g_strstrip(cur_boot_id);
-        }
-        fclose(bf);
-    }
-
-    char *user_dir = g_build_filename(g_get_home_dir(), ".config", NULL);
-    g_mkdir_with_parents(user_dir, 0755);
-    char *user_path = g_build_filename(user_dir, "mac-gpu-targets.json", NULL);
-    g_free(user_dir);
-
-    char *json_content = g_strdup_printf(
-        "{\n  \"system\": %u,\n  \"apps\": %u,\n  \"games\": %u,\n  \"pending_boot_id\": \"%s\"\n}\n",
-        sys, apps, games, cur_boot_id
-    );
-    g_file_set_contents(user_path, json_content, -1, NULL);
-    g_free(user_path);
-    g_free(json_content);
-
-    char *cmd = g_strdup_printf("sudo /usr/local/bin/mac-gpu-manager set-targets %u %u %u", sys, apps, games);
-    g_spawn_command_line_async(cmd, NULL);
-    g_free(cmd);
+    (void)sys; (void)apps; (void)games;
 }
 
 static int in_gpu_init = 0;
 static gboolean all_gpus_initialized = FALSE;
 
 static void trigger_gpu_change(void) {
-    if (in_gpu_init > 0 || in_init || !all_gpus_initialized) return;
-    if (!combo_gpu_system_w || !combo_gpu_apps_w || !combo_gpu_games_w) return;
-
-    guint sys_idx = adw_combo_row_get_selected(ADW_COMBO_ROW(combo_gpu_system_w));
-    guint apps_idx = adw_combo_row_get_selected(ADW_COMBO_ROW(combo_gpu_apps_w));
-    guint games_idx = adw_combo_row_get_selected(ADW_COMBO_ROW(combo_gpu_games_w));
-
-    save_gpu_targets(sys_idx, apps_idx, games_idx);
-
-    if (gpu_reboot_row_w) {
-        gtk_widget_set_visible(gpu_reboot_row_w, TRUE);
-    }
 }
 
 void init_gpu_system(void *widget, gpointer data) {
     (void)data;
-    combo_gpu_system_w = GTK_WIDGET(widget);
-    g_object_add_weak_pointer(G_OBJECT(widget), (gpointer *)&combo_gpu_system_w);
-
-    in_gpu_init++;
-    GtkStringList *sl = create_gpu_string_list();
-    adw_combo_row_set_model(ADW_COMBO_ROW(widget), G_LIST_MODEL(sl));
-    g_object_unref(sl);
-
-    guint s = 0, a = 0, g = 0;
-    load_gpu_targets(&s, &a, &g);
-    adw_combo_row_set_selected(ADW_COMBO_ROW(widget), s);
-    in_gpu_init--;
-
-    if (combo_gpu_system_w && combo_gpu_apps_w && combo_gpu_games_w) {
-        all_gpus_initialized = TRUE;
-    }
+    if (widget && GTK_IS_WIDGET(widget))
+        gtk_widget_set_visible(GTK_WIDGET(widget), FALSE);
 }
 
 void on_gpu_system_changed(void *widget, void *pspec, gpointer data) {
     (void)widget; (void)pspec; (void)data;
-    trigger_gpu_change();
 }
 
 void init_gpu_apps(void *widget, gpointer data) {
     (void)data;
-    combo_gpu_apps_w = GTK_WIDGET(widget);
-    g_object_add_weak_pointer(G_OBJECT(widget), (gpointer *)&combo_gpu_apps_w);
-
-    in_gpu_init++;
-    GtkStringList *sl = create_gpu_string_list();
-    adw_combo_row_set_model(ADW_COMBO_ROW(widget), G_LIST_MODEL(sl));
-    g_object_unref(sl);
-
-    guint s = 0, a = 0, g = 0;
-    load_gpu_targets(&s, &a, &g);
-    adw_combo_row_set_selected(ADW_COMBO_ROW(widget), a);
-    in_gpu_init--;
-
-    if (combo_gpu_system_w && combo_gpu_apps_w && combo_gpu_games_w) {
-        all_gpus_initialized = TRUE;
-    }
+    if (widget && GTK_IS_WIDGET(widget))
+        gtk_widget_set_visible(GTK_WIDGET(widget), FALSE);
 }
 
 void on_gpu_apps_changed(void *widget, void *pspec, gpointer data) {
     (void)widget; (void)pspec; (void)data;
-    trigger_gpu_change();
 }
 
 void init_gpu_games(void *widget, gpointer data) {
     (void)data;
-    combo_gpu_games_w = GTK_WIDGET(widget);
-    g_object_add_weak_pointer(G_OBJECT(widget), (gpointer *)&combo_gpu_games_w);
-
-    in_gpu_init++;
-    GtkStringList *sl = create_gpu_string_list();
-    adw_combo_row_set_model(ADW_COMBO_ROW(widget), G_LIST_MODEL(sl));
-    g_object_unref(sl);
-
-    guint s = 0, a = 0, g = 0;
-    load_gpu_targets(&s, &a, &g);
-    adw_combo_row_set_selected(ADW_COMBO_ROW(widget), g);
-    in_gpu_init--;
-
-    if (combo_gpu_system_w && combo_gpu_apps_w && combo_gpu_games_w) {
-        all_gpus_initialized = TRUE;
-    }
+    if (widget && GTK_IS_WIDGET(widget))
+        gtk_widget_set_visible(GTK_WIDGET(widget), FALSE);
 }
 
 void on_gpu_games_changed(void *widget, void *pspec, gpointer data) {
     (void)widget; (void)pspec; (void)data;
-    trigger_gpu_change();
 }
 
 static void trigger_system_reboot(void) {
@@ -7912,13 +8019,8 @@ static void connect_reboot_button_recursive(GtkWidget *w) {
 
 void init_gpu_reboot_row(void *widget, gpointer data) {
     (void)data;
-    gpu_reboot_row_w = GTK_WIDGET(widget);
-    g_object_add_weak_pointer(G_OBJECT(widget), (gpointer *)&gpu_reboot_row_w);
-
-    connect_reboot_button_recursive(GTK_WIDGET(widget));
-
-    gboolean pending = check_pending_reboot();
-    gtk_widget_set_visible(GTK_WIDGET(widget), pending);
+    if (widget && GTK_IS_WIDGET(widget))
+        gtk_widget_set_visible(GTK_WIDGET(widget), FALSE);
 }
 
 
@@ -8568,7 +8670,7 @@ typedef struct {
 
 static int get_sidebar_panel_group(const char *id) {
     if (!id) return -1;
-    if (g_strcmp0(id, "account") == 0) return 0;
+    if (g_strcmp0(id, "account") == 0 || g_strcmp0(id, "mac-update") == 0) return 0;
     if (g_strcmp0(id, "wifi") == 0 ||
         g_strcmp0(id, "bluetooth") == 0 ||
         g_strcmp0(id, "network") == 0 ||
@@ -8615,6 +8717,10 @@ static const char *get_sidebar_row_panel_id(GtkListBoxRow *row) {
     if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "is_widgets_row"))) {
         return "widgets";
     }
+    if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "is_mac_update_sidebar_row"))) {
+        return "mac-update";
+    }
+
     if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "is_mac_styling_row"))) {
         return "mac-styling";
     }
@@ -8627,6 +8733,9 @@ static double get_sidebar_panel_rank(GtkListBoxRow *row) {
     if (!row) return 999.0;
     if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "is_account_row"))) {
         return -30.0;
+    }
+    if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "is_mac_update_sidebar_row"))) {
+        return -29.0;
     }
     const char *id = get_sidebar_row_panel_id(row);
     if (!id) return 999.0;
@@ -9321,21 +9430,16 @@ typedef struct {
 } SmoothScrollData;
 
 static gboolean smooth_scroll_tick_cb(GtkWidget *widget G_GNUC_UNUSED,
-                                      GdkFrameClock *frame_clock,
+                                      GdkFrameClock *frame_clock G_GNUC_UNUSED,
                                       gpointer user_data)
 {
     SmoothScrollData *data = (SmoothScrollData *)user_data;
     if (!data || !data->vadj) return G_SOURCE_REMOVE;
 
-    gint64 now = frame_clock ? gdk_frame_clock_get_frame_time(frame_clock) : g_get_monotonic_time();
+    gint64 now = g_get_monotonic_time();
     double dt = (double)(now - data->last_time) / 1000000.0;
     data->last_time = now;
-    if (dt <= 0.0) {
-        gint64 refresh_interval = 0;
-        if (frame_clock)
-            gdk_frame_clock_get_refresh_info(frame_clock, now, &refresh_interval, NULL);
-        dt = (refresh_interval > 0) ? ((double)refresh_interval / 1000000.0) : (1.0 / 60.0);
-    }
+    if (dt <= 0.0) dt = 0.016;
     if (dt > 0.05) dt = 0.05;
 
     double diff = data->target_val - data->current_val;
@@ -9386,8 +9490,7 @@ static gboolean on_scrolled_window_scroll(GtkEventControllerScroll *controller,
     data->target_val = CLAMP(data->target_val + dy * step, lower, max_val);
 
     if (data->tick_id == 0) {
-        GdkFrameClock *fc = gtk_widget_get_frame_clock(data->widget);
-        data->last_time = fc ? gdk_frame_clock_get_frame_time(fc) : g_get_monotonic_time();
+        data->last_time = g_get_monotonic_time();
         data->tick_id = gtk_widget_add_tick_callback(data->widget, smooth_scroll_tick_cb, data, NULL);
     }
 
@@ -9631,6 +9734,10 @@ static void setup_mac_view_switcher(GtkWidget *vs) {
 static void configure_toolbar_views_recursive(GtkWidget *widget, gboolean is_sidebar)
 {
     if (!widget) return;
+    if (is_sidebar && GTK_IS_SCROLLED_WINDOW(widget)) {
+        gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(widget), GTK_POLICY_NEVER, GTK_POLICY_EXTERNAL);
+        gtk_scrolled_window_set_overlay_scrolling(GTK_SCROLLED_WINDOW(widget), TRUE);
+    }
     if (ADW_IS_TOOLBAR_VIEW(widget)) {
         AdwToolbarView *tv = ADW_TOOLBAR_VIEW(widget);
         if (is_sidebar) {
@@ -10939,30 +11046,10 @@ G_MODULE_EXPORT void on_screenshot_row_clicked(GtkWidget *widget, gpointer user_
 }
 
 
-static void (*orig_settings_scrolled_snapshot)(GtkWidget *widget, GtkSnapshot *snapshot) = NULL;
-
-static void mac_settings_scrolled_snapshot(GtkWidget *widget, GtkSnapshot *snapshot) {
-    if (!orig_settings_scrolled_snapshot) return;
-    orig_settings_scrolled_snapshot(widget, snapshot);
-}
-
-static void install_mac_settings_scroll_fade_hook(void) {
-    static gboolean installed = FALSE;
-    if (installed) return;
-    installed = TRUE;
-    g_type_ensure(GTK_TYPE_SCROLLED_WINDOW);
-    GtkWidgetClass *sw_klass = GTK_WIDGET_CLASS(g_type_class_ref(GTK_TYPE_SCROLLED_WINDOW));
-    if (sw_klass) {
-        orig_settings_scrolled_snapshot = sw_klass->snapshot;
-        sw_klass->snapshot = mac_settings_scrolled_snapshot;
-    }
-}
-
 static void init_mac_settings_css(void) {
     static gboolean css_inited = FALSE;
     if (css_inited) return;
     css_inited = TRUE;
-    install_mac_settings_scroll_fade_hook();
 
 
     GSettingsSchemaSource *source = g_settings_schema_source_get_default();
@@ -11010,12 +11097,29 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window, "
         "window.mac-settings-window.background, "
         "window.mac-settings-window > dialog-host, "
-        "window.mac-settings-window navigation-split-view, "
-        "window.mac-settings-window .content-pane, "
-        "window.mac-settings-window .mac-settings-content { "
-        "  background-color: #202022; "
-        "  background: #202022; "
+        "window.mac-settings-window navigation-split-view { "
+        "  background-color: transparent; "
+        "  background: transparent; "
         "  color: #ffffff; "
+        "} "
+        "window.mac-settings-window .content-pane, "
+        "window.mac-settings-window .mac-settings-content, "
+        "window.mac-settings-window navigation-split-view > widget:last-child { "
+        "  background-color: #202020; "
+        "  background: #202020; "
+        "  color: #ffffff; "
+        "} "
+        "window.mac-settings-window.csd:not(.maximized):not(.fullscreen), "
+        "window.mac-settings-window.background.csd:not(.maximized):not(.fullscreen) { "
+        "  border-radius: 22px; "
+        "  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.18), 0 10px 28px rgba(0, 0, 0, 0.24), 0 18px 42px rgba(0, 0, 0, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.13); "
+        "} "
+        "window.mac-settings-window.csd:not(.maximized):not(.fullscreen):backdrop, "
+        "window.mac-settings-window.background.csd:not(.maximized):not(.fullscreen):backdrop { "
+        "  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.10), 0 7px 24px rgba(0, 0, 0, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.10); "
+        "} "
+        "window.mac-settings-window.mac-theme-light.csd:not(.maximized):not(.fullscreen) { "
+        "  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.14), 0 10px 28px rgba(0, 0, 0, 0.16), 0 18px 42px rgba(0, 0, 0, 0.10), inset 0 0 0 1px rgba(0, 0, 0, 0.08); "
         "} "
         "window.mac-settings-window navigation-split-view > widget.sidebar-pane, "
         "window.mac-settings-window navigation-split-view .sidebar-pane, "
@@ -11025,22 +11129,19 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window navigation-split-view > widget:first-child, "
         "window.mac-settings-window .mac-settings-sidebar, "
         "window.mac-settings-window navigation-view-page.mac-settings-sidebar { "
-        "  margin: 6px 0px 6px 6px; "
+        "  margin: 0px; "
         "  border: none; "
-        "  border-radius: 14px; "
-        "  background-color: var(--mac-sidebar-bg, #18181a); "
-        "  background: var(--mac-sidebar-bg, #18181a); "
+        "  border-right: 1px solid rgba(0, 0, 0, 0.34); "
+        "  border-radius: 0px; "
+        "  background-color: var(--mac-sidebar-bg, #262628); "
+        "  background: var(--mac-sidebar-bg, #262628); "
         "  background-clip: padding-box; "
-        "  box-shadow: none; "
+        "  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.03); "
         "} "
-        "window.mac-settings-window.mac-theme-light, "
-        "window.mac-settings-window.mac-theme-light.background, "
-        "window.mac-settings-window.mac-theme-light > dialog-host, "
-        "window.mac-settings-window.mac-theme-light navigation-split-view, "
         "window.mac-settings-window.mac-theme-light .content-pane, "
         "window.mac-settings-window.mac-theme-light .mac-settings-content { "
-        "  background-color: #ebebf0; "
-        "  background: #ebebf0; "
+        "  background-color: #ffffff; "
+        "  background: #ffffff; "
         "  color: rgba(0, 0, 0, 0.88); "
         "} "
         "window.mac-settings-window.mac-theme-light navigation-split-view > widget.sidebar-pane, "
@@ -11049,18 +11150,16 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window.mac-theme-light navigation-split-view > widget:first-child, "
         "window.mac-settings-window.mac-theme-light .mac-settings-sidebar, "
         "window.mac-settings-window.mac-theme-light navigation-view-page.mac-settings-sidebar { "
-        "  background-color: #ffffff; "
-        "  background: #ffffff; "
+        "  background-color: rgba(244, 244, 248, 0.56); "
+        "  background: rgba(244, 244, 248, 0.56); "
+        "  border-right: 1px solid rgba(0, 0, 0, 0.07); "
+        "  box-shadow: none; "
         "  color: rgba(0, 0, 0, 0.88); "
         "} "
-        "window.mac-settings-window.mac-theme-dark, "
-        "window.mac-settings-window.mac-theme-dark.background, "
-        "window.mac-settings-window.mac-theme-dark > dialog-host, "
-        "window.mac-settings-window.mac-theme-dark navigation-split-view, "
         "window.mac-settings-window.mac-theme-dark .content-pane, "
         "window.mac-settings-window.mac-theme-dark .mac-settings-content { "
-        "  background-color: #202022; "
-        "  background: #202022; "
+        "  background-color: #202020; "
+        "  background: #202020; "
         "  color: #ffffff; "
         "} "
         "window.mac-settings-window.mac-theme-dark navigation-split-view > widget.sidebar-pane, "
@@ -11069,8 +11168,8 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window.mac-theme-dark navigation-split-view > widget:first-child, "
         "window.mac-settings-window.mac-theme-dark .mac-settings-sidebar, "
         "window.mac-settings-window.mac-theme-dark navigation-view-page.mac-settings-sidebar { "
-        "  background-color: #18181a; "
-        "  background: #18181a; "
+        "  background-color: rgba(24, 24, 28, 0.56); "
+        "  background: rgba(24, 24, 28, 0.56); "
         "  color: #ffffff; "
         "} "
         "window.mac-settings-window preferencesgroup > box > box.header, "
@@ -11103,7 +11202,7 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window .mac-settings-sidebar list.navigation-sidebar row { "
         "  min-height: 28px; "
         "  padding: 2px 8px; "
-        "  margin: 1.5px 26px 1.5px 10px; "
+        "  margin: 1.5px 12px; "
         "  border-radius: 7px; "
         "  font-size: 13px; "
         "  color: var(--mac-text-primary, @window_fg_color); "
@@ -11190,7 +11289,7 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window .mac-settings-account-row { "
         "  min-height: 48px; "
         "  padding: 6px 10px; "
-        "  margin: 6px 26px 18px 10px; "
+        "  margin: 6px 12px 18px 12px; "
         "  border-radius: 8px; "
         "  background-color: transparent; "
         "  border-width: 0; "
@@ -11230,6 +11329,111 @@ static void init_mac_settings_css(void) {
         "  font-size: 11px; "
         "  color: var(--mac-text-secondary, color-mix(in srgb, @window_fg_color 55%, transparent)); "
         "} "
+        "window.mac-settings-window list.mac-settings-sidebar-list row label.mac-update-red-badge, "
+        "window.mac-settings-window .mac-settings-sidebar list.navigation-sidebar row label.mac-update-red-badge, "
+        "window.mac-settings-window .mac-update-red-badge { "
+        "  background-color: #ff3b30; "
+        "  color: #ffffff; "
+        "  font-size: 10.5px; "
+        "  font-weight: 700; "
+        "  border-radius: 9999px; "
+        "  min-width: 24px; "
+        "  min-height: 18px; "
+        "  padding-top: 1px; "
+        "  padding-bottom: 1px; "
+        "  padding-left: 8px; "
+        "  padding-right: 8px; "
+        "  margin-left: 6px; "
+        "} "
+        "window.mac-settings-window .mac-update-card { "
+        "  background-color: var(--mac-card-bg, @card_bg_color); "
+        "  border: 1px solid var(--mac-card-border, color-mix(in srgb, @window_fg_color 8%, transparent)); "
+        "  border-radius: 14px; "
+        "  box-shadow: var(--mac-card-shadow, 0 1px 3px rgba(0, 0, 0, 0.06)); "
+        "  margin-left: 15px; "
+        "  margin-right: 15px; "
+        "} "
+        "window.mac-settings-window.mac-theme-light .mac-update-card { "
+        "  background-color: var(--mac-card-bg, @card_bg_color); "
+        "  border: 1px solid var(--mac-card-border, color-mix(in srgb, @window_fg_color 8%, transparent)); "
+        "} "
+        "window.mac-settings-window .mac-update-top-row { "
+        "  padding: 12px 16px; "
+        "} "
+        "window.mac-settings-window .mac-update-md-box { "
+        "  padding: 12px 16px; "
+        "} "
+        "window.mac-settings-window .mac-update-note { "
+        "  padding: 10px 16px; "
+        "} "
+        "window.mac-settings-window .mac-update-inst-card { "
+        "  padding: 12px 16px; "
+        "} "
+        "window.mac-settings-window .mac-update-lic-card { "
+        "  padding: 12px 16px; "
+        "} "
+        "window.mac-settings-window list.boxed-list row.mac-update-sys-row > box.header > box.prefixes > image.mac-update-sys-ico, "
+        "window.mac-settings-window .mac-update-sys-row image.mac-update-sys-ico, "
+        "window.mac-settings-window .mac-update-sys-row image { "
+        "  color: #ffffff; "
+        "  -gtk-icon-palette: error #ffffff, warning #ffffff, success #ffffff; "
+        "  opacity: 1.0; "
+        "  -gtk-icon-size: 16px; "
+        "  margin-left: 2px; "
+        "  margin-right: 5px; "
+        "  padding: 0px; "
+        "} "
+        "window.mac-settings-window.mac-theme-light list.boxed-list row.mac-update-sys-row > box.header > box.prefixes > image.mac-update-sys-ico, "
+        "window.mac-settings-window.mac-theme-light .mac-update-sys-row image.mac-update-sys-ico, "
+        "window.mac-settings-window.mac-theme-light .mac-update-sys-row image { "
+        "  color: rgba(0,0,0,0.85); "
+        "  -gtk-icon-palette: error rgba(0,0,0,0.85), warning rgba(0,0,0,0.85), success rgba(0,0,0,0.85); "
+        "} "
+        "window.mac-settings-window .mac-update-title { font-size: 13.5px; font-weight: 600; } "
+        "window.mac-settings-window .mac-update-sub { font-size: 11.5px; opacity: 0.65; } "
+        "window.mac-settings-window .mac-update-footer { font-size: 11.5px; opacity: 0.7; } "
+        "window.mac-settings-window .mac-update-btn { "
+        "  min-height: 26px; "
+        "  padding: 3px 12px; "
+        "  border-radius: 6px; "
+        "  font-size: 12px; "
+        "  font-weight: 500; "
+        "  transition: all 220ms cubic-bezier(0.25, 0.46, 0.45, 0.94); "
+        "} "
+        "window.mac-settings-window .mac-update-cancel-btn { "
+        "  min-width: 24px; "
+        "  min-height: 24px; "
+        "  padding: 0px; "
+        "  border-radius: 9999px; "
+        "  background-color: rgba(255,255,255,0.22); "
+        "  color: #ffffff; "
+        "  border: none; "
+        "  box-shadow: none; "
+        "  transition: all 220ms cubic-bezier(0.25, 0.46, 0.45, 0.94); "
+        "} "
+        "window.mac-settings-window.mac-theme-light .mac-update-cancel-btn { "
+        "  background-color: rgba(0,0,0,0.18); "
+        "  color: #ffffff; "
+        "} "
+        "window.mac-settings-window .mac-update-cancel-btn:hover { "
+        "  background-color: rgba(255,255,255,0.34); "
+        "} "
+        "window.mac-settings-window .mac-update-progress trough { "
+        "  min-height: 5px; "
+        "  border-radius: 9999px; "
+        "  background-color: rgba(255,255,255,0.14); "
+        "} "
+        "window.mac-settings-window.mac-theme-light .mac-update-progress trough { "
+        "  background-color: rgba(0,0,0,0.10); "
+        "} "
+        "window.mac-settings-window .mac-update-progress progress { "
+        "  min-height: 5px; "
+        "  border-radius: 9999px; "
+        "  background-color: @accent_bg_color; "
+        "} "
+        "window.mac-settings-window .mac-update-link-btn { color: #0a84ff; padding: 2px 0; font-size: 12.5px; } "
+        "window.mac-settings-window .mac-update-md-h { font-size: 13px; margin-top: 4px; } "
+        "window.mac-settings-window .mac-update-md-p { font-size: 12px; opacity: 0.9; } "
         "window.mac-settings-window .mac-settings-sidebar searchbar { "
         "  background: transparent; "
         "  border: none; "
@@ -11247,7 +11451,7 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window .mac-settings-sidebar searchbar entry { "
         "  min-height: 24px; "
         "  border-radius: 9999px; "
-        "  margin: 1.5px 19px 1.5px 3px; "
+        "  margin: 1.5px 5px; "
         "  background-color: var(--mac-input-bg, color-mix(in srgb, @window_fg_color 8%, transparent)); "
         "  border: 1px solid var(--mac-input-border, color-mix(in srgb, @window_fg_color 8%, transparent)); "
         "  color: var(--mac-text-primary, @window_fg_color); "
@@ -11751,14 +11955,14 @@ static void init_mac_settings_css(void) {
         "  margin: 0px 3px; "
         "  border-radius: 8px; "
         "} "
-        "window.mac-settings-window list.boxed-list row button:not(.text-button):not(.accent-button):not(.background-preview-button), "
-        "window.mac-settings-window adwactionrow button:not(.text-button):not(.accent-button):not(.background-preview-button), "
-        "window.mac-settings-window list.boxed-list row button.image-button:not(.accent-button):not(.background-preview-button), "
-        "window.mac-settings-window adwactionrow button.image-button:not(.accent-button):not(.background-preview-button), "
-        "window.mac-settings-window list.boxed-list row button.circular:not(.accent-button):not(.background-preview-button), "
-        "window.mac-settings-window adwactionrow button.circular:not(.accent-button):not(.background-preview-button), "
-        "window.mac-settings-window list.boxed-list row box.suffixes button:not(.text-button):not(.accent-button):not(.background-preview-button), "
-        "window.mac-settings-window adwactionrow box.suffixes button:not(.text-button):not(.accent-button):not(.background-preview-button), "
+        "window.mac-settings-window list.boxed-list row button:not(.text-button):not(.accent-button), "
+        "window.mac-settings-window adwactionrow button:not(.text-button):not(.accent-button), "
+        "window.mac-settings-window list.boxed-list row button.image-button:not(.accent-button), "
+        "window.mac-settings-window adwactionrow button.image-button:not(.accent-button), "
+        "window.mac-settings-window list.boxed-list row button.circular:not(.accent-button), "
+        "window.mac-settings-window adwactionrow button.circular:not(.accent-button), "
+        "window.mac-settings-window list.boxed-list row box.suffixes button:not(.text-button):not(.accent-button), "
+        "window.mac-settings-window adwactionrow box.suffixes button:not(.text-button):not(.accent-button), "
         "window.mac-settings-window ccwificonnectionrow button, "
         "window.mac-settings-window ccwificonnectionrow button.flat, "
         "window.mac-settings-window ccwificonnectionrow #qr_code_button, "
@@ -11774,10 +11978,10 @@ static void init_mac_settings_css(void) {
         "  border-radius: 9999px; "
         "  background-color: transparent; "
         "} "
-        "window.mac-settings-window list.boxed-list row button:not(.text-button):not(.accent-button):not(.background-preview-button):hover, "
-        "window.mac-settings-window adwactionrow button:not(.text-button):not(.accent-button):not(.background-preview-button):hover, "
-        "window.mac-settings-window list.boxed-list row button.image-button:not(.accent-button):not(.background-preview-button):hover, "
-        "window.mac-settings-window adwactionrow button.image-button:not(.accent-button):not(.background-preview-button):hover, "
+        "window.mac-settings-window list.boxed-list row button:not(.text-button):not(.accent-button):hover, "
+        "window.mac-settings-window adwactionrow button:not(.text-button):not(.accent-button):hover, "
+        "window.mac-settings-window list.boxed-list row button.image-button:not(.accent-button):hover, "
+        "window.mac-settings-window adwactionrow button.image-button:not(.accent-button):hover, "
         "window.mac-settings-window ccwificonnectionrow button:hover, "
         "window.mac-settings-window ccwificonnectionrow button.flat:hover, "
         "window.mac-settings-window ccwificonnectionrow #qr_code_button:hover, "
@@ -11786,10 +11990,10 @@ static void init_mac_settings_css(void) {
         "  border-radius: 9999px; "
         "  background-color: rgba(255, 255, 255, 0.12); "
         "} "
-        "window.mac-settings-window list.boxed-list row button:not(.text-button):not(.accent-button):not(.background-preview-button):active, "
-        "window.mac-settings-window adwactionrow button:not(.text-button):not(.accent-button):not(.background-preview-button):active, "
-        "window.mac-settings-window list.boxed-list row button.image-button:not(.accent-button):not(.background-preview-button):active, "
-        "window.mac-settings-window adwactionrow button.image-button:not(.accent-button):not(.background-preview-button):active, "
+        "window.mac-settings-window list.boxed-list row button:not(.text-button):not(.accent-button):active, "
+        "window.mac-settings-window adwactionrow button:not(.text-button):not(.accent-button):active, "
+        "window.mac-settings-window list.boxed-list row button.image-button:not(.accent-button):active, "
+        "window.mac-settings-window adwactionrow button.image-button:not(.accent-button):active, "
         "window.mac-settings-window ccwificonnectionrow button:active, "
         "window.mac-settings-window ccwificonnectionrow button.flat:active, "
         "window.mac-settings-window ccwificonnectionrow #qr_code_button:active, "
@@ -11797,34 +12001,6 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window ccwificonnectionrow #forget_button:active { "
         "  border-radius: 9999px; "
         "  background-color: rgba(255, 255, 255, 0.20); "
-        "} "
-        "window.mac-settings-window button.background-preview-button, "
-        "button.background-preview-button { "
-        "  min-width: 0px; "
-        "  min-height: 0px; "
-        "  padding: 3px; "
-        "  margin: 0px; "
-        "  border-radius: 10px; "
-        "  background-color: transparent; "
-        "  background-image: none; "
-        "  border: none; "
-        "  box-shadow: none; "
-        "  outline: none; "
-        "  transition: box-shadow 150ms ease-out; "
-        "} "
-        "window.mac-settings-window button.background-preview-button:hover, "
-        "button.background-preview-button:hover { "
-        "  border-radius: 10px; "
-        "  background-color: transparent; "
-        "  box-shadow: 0 0 0 2px alpha(var(--accent-bg-color, @accent_bg_color), 0.55); "
-        "} "
-        "window.mac-settings-window button.background-preview-button:checked, "
-        "button.background-preview-button:checked, "
-        "window.mac-settings-window button.background-preview-button:checked:hover, "
-        "button.background-preview-button:checked:hover { "
-        "  border-radius: 10px; "
-        "  background-color: transparent; "
-        "  box-shadow: 0 0 0 3px var(--accent-bg-color, @accent_bg_color); "
         "} "
         "navigation-split-view .sidebar-pane headerbar windowtitle, "
         "navigation-split-view .sidebar-pane headerbar label.title, "
@@ -12276,8 +12452,8 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window toolbarview > .top-bar, "
         "window.mac-settings-window toolbarview > .top-bar.flat { "
         "  min-height: 48px; "
-        "  background: #202022; "
-        "  background-color: #202022; "
+        "  background: #202020; "
+        "  background-color: #202020; "
         "  background-image: none; "
         "  border: none; "
         "  border-bottom: none; "
@@ -12297,13 +12473,12 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window .sidebar-pane toolbarview > .top-bar, "
         "window.mac-settings-window .sidebar-pane toolbarview > .top-bar headerbar { "
         "  min-height: 48px; "
-        "  background: var(--mac-sidebar-bg, #18181a); "
-        "  background-color: var(--mac-sidebar-bg, #18181a); "
+        "  background: var(--mac-sidebar-bg, #262628); "
+        "  background-color: var(--mac-sidebar-bg, #262628); "
         "  background-image: none; "
         "  border: none; "
         "  border-bottom: none; "
         "  box-shadow: none; "
-        "  margin-top: -7px; "
         "} "
         "window.mac-settings-window .mac-settings-sidebar scrolledwindow, "
         "window.mac-settings-window .mac-settings-sidebar scrolledwindow > viewport, "
@@ -12312,12 +12487,22 @@ static void init_mac_settings_css(void) {
         "  background: transparent; "
         "  background-color: transparent; "
         "} "
+        "window.mac-settings-window .mac-settings-sidebar scrolledwindow scrollbar, "
+        "window.mac-settings-window .sidebar-pane scrolledwindow scrollbar, "
+        "window.mac-settings-window .mac-settings-sidebar scrollbar, "
+        "window.mac-settings-window .sidebar-pane scrollbar { "
+        "  opacity: 0; "
+        "  min-width: 0px; "
+        "  min-height: 0px; "
+        "  margin: 0px; "
+        "  padding: 0px; "
+        "} "
         "window.mac-settings-window.mac-theme-light toolbarview > .top-bar, "
         "window.mac-settings-window.mac-theme-light toolbarview > .top-bar.flat, "
         "window.mac-settings-window.mac-theme-light headerbar:not(.mac-settings-sidebar-headerbar), "
         "window.mac-settings-window.mac-theme-light .mac-settings-content-headerbar { "
-        "  background-color: #ebebf0; "
-        "  background: #ebebf0; "
+        "  background-color: #ffffff; "
+        "  background: #ffffff; "
         "  border-bottom: 1px solid var(--mac-card-sep, rgba(0, 0, 0, 0.08)); "
         "} "
         "window.mac-settings-window.mac-theme-light .mac-settings-sidebar, "
@@ -12339,8 +12524,8 @@ static void init_mac_settings_css(void) {
         "navigation-split-view.mac-theme-light .mac-settings-sidebar toolbarview, "
         ".mac-settings-sidebar.mac-theme-light, "
         ".mac-settings-sidebar.mac-theme-light toolbarview { "
-        "  background-color: #ffffff; "
-        "  background: #ffffff; "
+        "  background-color: #f2f2f5; "
+        "  background: #f2f2f5; "
         "  color: rgba(0, 0, 0, 0.88); "
         "} "
         "window.mac-settings-window.mac-theme-light #app_search_entry { "
@@ -12352,31 +12537,30 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window.mac-theme-dark toolbarview > .top-bar.flat, "
         "window.mac-settings-window.mac-theme-dark headerbar:not(.mac-settings-sidebar-headerbar), "
         "window.mac-settings-window.mac-theme-dark .mac-settings-content-headerbar { "
-        "  background-color: #202022; "
-        "  background: #202022; "
+        "  background-color: #202020; "
+        "  background: #202020; "
         "  border-bottom: none; "
         "} "
         "window.mac-settings-window.mac-theme-dark .mac-settings-sidebar, "
+        "navigation-split-view.mac-theme-dark .mac-settings-sidebar, "
+        ".mac-settings-sidebar.mac-theme-dark { "
+        "  background-color: #262628; "
+        "  color: #ffffff; "
+        "} "
         "window.mac-settings-window.mac-theme-dark .mac-settings-sidebar toolbarview, "
         "window.mac-settings-window.mac-theme-dark .mac-settings-sidebar toolbarview > .top-bar, "
         "window.mac-settings-window.mac-theme-dark .mac-settings-sidebar toolbarview > .top-bar headerbar, "
         "window.mac-settings-window.mac-theme-dark .mac-settings-sidebar headerbar, "
         "window.mac-settings-window.mac-theme-dark .mac-settings-sidebar-headerbar, "
-        "window.mac-settings-window.mac-theme-dark navigation-split-view > widget:first-child, "
-        "window.mac-settings-window.mac-theme-dark navigation-split-view > widget:first-child toolbarview, "
-        "window.mac-settings-window.mac-theme-dark navigation-split-view > widget:first-child toolbarview > .top-bar, "
-        "window.mac-settings-window.mac-theme-dark navigation-split-view > widget:first-child headerbar, "
-        "window.mac-settings-window.mac-theme-dark .sidebar-pane, "
         "window.mac-settings-window.mac-theme-dark .sidebar-pane headerbar, "
         "window.mac-settings-window.mac-theme-dark .sidebar-pane toolbarview, "
         "window.mac-settings-window.mac-theme-dark .sidebar-pane toolbarview > .top-bar, "
         "window.mac-settings-window.mac-theme-dark .sidebar-pane toolbarview > .top-bar headerbar, "
-        "navigation-split-view.mac-theme-dark .mac-settings-sidebar, "
         "navigation-split-view.mac-theme-dark .mac-settings-sidebar toolbarview, "
-        ".mac-settings-sidebar.mac-theme-dark, "
         ".mac-settings-sidebar.mac-theme-dark toolbarview { "
-        "  background-color: #18181a; "
-        "  background: #18181a; "
+        "  background-color: transparent; "
+        "  background: transparent; "
+        "  background-image: none; "
         "  color: #ffffff; "
         "} "
         "window.mac-settings-window.mac-theme-dark #app_search_entry { "
@@ -12389,11 +12573,25 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window windowcontrols.start:dir(ltr), "
         "window.mac-settings-window headerbar windowcontrols.start:dir(ltr), "
         "window.mac-settings-window navigation-split-view headerbar windowcontrols.start:dir(ltr), "
-        "window.mac-settings-window .mac-settings-sidebar-headerbar windowcontrols.start:dir(ltr) { "
-        "  margin-top: 6px; "
-        "  margin-left: -1px; "
-        "  margin-bottom: 0px; "
+        "window.mac-settings-window .mac-settings-sidebar-headerbar { "
         "  padding-left: 0px; "
+        "  padding-top: 0px; "
+        "  padding-bottom: 0px; "
+        "} "
+        "window.mac-settings-window .mac-settings-sidebar-headerbar > windowhandle > box > box.start { "
+        "  margin-left: 0px; "
+        "  padding-left: 0px; "
+        "} "
+        "window.mac-settings-window .mac-settings-sidebar-headerbar windowcontrols.start:dir(ltr) { "
+        "  margin-top: 0px; "
+        "  margin-left: 0px; "
+        "  margin-bottom: 0px; "
+        "  padding-left: 14px; "
+        "  border-spacing: 6px; "
+        "} "
+        "window.mac-settings-window windowcontrols button { "
+        "  margin-top: 14px; "
+        "  margin-bottom: 14px; "
         "} "
         "window.mac-settings-window viewswitcher, "
         "window.mac-settings-window .mac-view-switcher, "
@@ -12449,14 +12647,34 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window toolbarview.undershoot-top scrolledwindow undershoot.top, "
         "window.mac-settings-window toolbarview.undershoot-top scrolledwindow > undershoot.top, "
         "window.mac-settings-window .panel-has-switcher preferencespage scrolledwindow undershoot.top, "
-        "window.mac-settings-window .panel-has-switcher scrolledwindow undershoot.top, "
+        "window.mac-settings-window .panel-has-switcher scrolledwindow undershoot.top { "
+        "  min-height: 48px; "
+        "  background: linear-gradient(to bottom, "
+        "    @window_bg_color 0%, "
+        "    alpha(@window_bg_color, 0.90) 16px, "
+        "    alpha(@window_bg_color, 0.40) 32px, "
+        "    transparent 48px); "
+        "  border: none; "
+        "  box-shadow: none; "
+        "  opacity: 1; "
+        "} "
         "window.mac-settings-window preferencespage scrolledwindow undershoot.bottom, "
         "window.mac-settings-window preferencespage > scrolledwindow > undershoot.bottom, "
         "window.mac-settings-window .content-pane scrolledwindow undershoot.bottom, "
         "window.mac-settings-window toolbarview.undershoot-bottom scrolledwindow undershoot.bottom, "
         "window.mac-settings-window toolbarview.undershoot-bottom scrolledwindow > undershoot.bottom, "
         "window.mac-settings-window .panel-has-switcher preferencespage scrolledwindow undershoot.bottom, "
-        "window.mac-settings-window .panel-has-switcher scrolledwindow undershoot.bottom, "
+        "window.mac-settings-window .panel-has-switcher scrolledwindow undershoot.bottom { "
+        "  min-height: 28px; "
+        "  background: linear-gradient(to top, "
+        "    @window_bg_color 0%, "
+        "    alpha(@window_bg_color, 0.90) 10px, "
+        "    alpha(@window_bg_color, 0.40) 18px, "
+        "    transparent 28px); "
+        "  border: none; "
+        "  box-shadow: none; "
+        "  opacity: 1; "
+        "} "
         "window.mac-settings-window .sidebar-pane scrolledwindow undershoot.top, "
         "window.mac-settings-window .sidebar-pane scrolledwindow > undershoot.top, "
         "window.mac-settings-window .sidebar-pane scrolledwindow.undershoot-top > undershoot.top, "
@@ -12508,9 +12726,7 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window.mac-theme-light .mac-settings-sidebar toolbarview.undershoot-bottom scrolledwindow > undershoot.bottom, "
         "window.mac-settings-window.mac-theme-light .mac-settings-sidebar-list undershoot.bottom { "
         "  min-height: 0px; "
-        "  min-width: 0px; "
-        "  background: none; "
-        "  background-color: transparent; "
+        "  background: transparent; "
         "  background-image: none; "
         "  border: none; "
         "  box-shadow: none; "
@@ -12543,9 +12759,9 @@ static void init_mac_settings_css(void) {
         "window.mac-settings-window .mc-toggle-group.mac-nav-pill { "
         "  padding: 0; "
         "  border-radius: 9999px; "
-        "  background-color: var(--mac-input-bg, color-mix(in srgb, @window_fg_color 8%, transparent)); "
-        "  border: 1px solid var(--mac-input-border, color-mix(in srgb, @window_fg_color 8%, transparent)); "
-        "  box-shadow: none; "
+        "  background: linear-gradient(180deg, rgba(0, 0, 0, 0.13) 0%, rgba(0, 0, 0, 0.15) 100%); "
+        "  border: 1px solid rgba(255, 255, 255, 0.08); "
+        "  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15), inset 1px 2px 1px -1px rgba(255, 255, 255, 0.08), inset -1px -1px 1px 0 rgba(255, 255, 255, 0.08); "
         "} "
         "window.mac-settings-window .mac-nav-pill > button, "
         "window.mac-settings-window .mc-toggle-group.mac-nav-pill > button, "
@@ -13136,6 +13352,8 @@ static void init_mac_settings_css(void) {
         GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 800
     );
     g_object_unref(provider);
+    reload_leftbar_css();
+    install_settings_scrolled_alpha_fade();
 }
 
 static GtkListBoxRow *create_account_row(AdwNavigationSplitView *split_view) {
@@ -13421,6 +13639,7 @@ static const char *get_panel_icon_name(const char *id) {
 
 static const char *get_panel_title_fallback(const char *id) {
     if (!id) return mac_tr("cc_panel_general", "Основні");
+    if (g_strcmp0(id, "mac-update") == 0) return "Оновлення macW1Y";
     if (g_strcmp0(id, "system") == 0) return mac_tr("cc_panel_general", "Основні");
     if (g_strcmp0(id, "wifi") == 0) return mac_tr("wifi", "Wi-Fi");
     if (g_strcmp0(id, "bluetooth") == 0) return mac_tr("bluetooth", "Bluetooth");
@@ -13885,6 +14104,13 @@ static void on_main_listbox_row_activated(GtkListBox *box, GtkListBoxRow *row, g
         return;
     }
 
+    if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "is_mac_update_sidebar_row"))) {
+        g_signal_stop_emission_by_name(box, "row-activated");
+        gtk_list_box_select_row(box, row);
+        open_mac_update_page_in_split_view(split_view);
+        return;
+    }
+
     if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "is_mac_styling_row"))) {
         g_signal_stop_emission_by_name(box, "row-activated");
         GtkWidget *page = get_mac_styling_page();
@@ -13905,7 +14131,7 @@ static void on_main_listbox_row_activated(GtkListBox *box, GtkListBoxRow *row, g
         AdwNavigationPage *cur_content = adw_navigation_split_view_get_content(split_view);
         if (cur_content) {
             const char *cur_cid = get_panel_id_from_widget(GTK_WIDGET(cur_content));
-            if (g_strcmp0(cur_cid, "mac-styling") == 0 || g_strcmp0(cur_cid, "widgets") == 0) {
+            if (g_strcmp0(cur_cid, "mac-styling") == 0 || g_strcmp0(cur_cid, "widgets") == 0 || g_strcmp0(cur_cid, "mac-update") == 0) {
                 switch_to_shell_panel_id(split_view, d->id);
             }
         }
@@ -14218,6 +14444,29 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
     format_property_rows_recursive(target_root);
     fix_accent_color_buttons(target_root);
     polish_background_panel(target_root);
+
+    /* Inject "Оновлення macW1Y" button under "Про систему" (about_row) in CcSystemPanel */
+    if (g_strcmp0(cur_id, "system") == 0 && !is_subpage) {
+        GtkWidget *about_w = find_widget_by_buildable_id(target_root, "about_row");
+        if (about_w && !g_object_get_data(G_OBJECT(about_w), "mac_update_sys_row_added")) {
+            GtkWidget *list_parent = gtk_widget_get_ancestor(about_w, GTK_TYPE_LIST_BOX);
+            if (list_parent) {
+                GtkWidget *upd_row = adw_action_row_new();
+                gtk_widget_add_css_class(upd_row, "mac-update-sys-row");
+                adw_preferences_row_set_title(ADW_PREFERENCES_ROW(upd_row), "Оновлення macW1Y");
+                GtkWidget *upd_ico = gtk_image_new_from_icon_name("software-update-available-symbolic");
+                gtk_image_set_pixel_size(GTK_IMAGE(upd_ico), 16);
+                gtk_widget_add_css_class(upd_ico, "mac-update-sys-ico");
+                gtk_widget_set_opacity(upd_ico, 1.0);
+                adw_action_row_add_prefix(ADW_ACTION_ROW(upd_row), upd_ico);
+                adw_action_row_add_suffix(ADW_ACTION_ROW(upd_row), gtk_image_new_from_icon_name("go-next-symbolic"));
+                gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(upd_row), TRUE);
+                g_signal_connect(upd_row, "activated", G_CALLBACK(on_system_mac_update_row_activated), split_view);
+                gtk_list_box_insert(GTK_LIST_BOX(list_parent), upd_row, 1);
+                g_object_set_data(G_OBJECT(about_w), "mac_update_sys_row_added", GINT_TO_POINTER(1));
+            }
+        }
+    }
 
     sync_sidebar_selection(split_view, cur_id);
 
@@ -14730,6 +14979,44 @@ static gboolean mac_fix_settings_window(gpointer user_data)
             GtkListBoxRow *account_row = create_account_row(split_view);
             gtk_list_box_append(main_listbox, GTK_WIDGET(account_row));
             g_object_set_data(G_OBJECT(main_listbox), "mac_account_row_added", GINT_TO_POINTER(1));
+        }
+
+        if (!g_object_get_data(G_OBJECT(main_listbox), "mac_update_sidebar_added")) {
+            g_mac_update_split_view = split_view;
+            GtkListBoxRow *upd_srow = GTK_LIST_BOX_ROW(gtk_list_box_row_new());
+            g_object_set_data(G_OBJECT(upd_srow), "is_mac_update_sidebar_row", GINT_TO_POINTER(1));
+            GtkWidget *ugrid = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+            gtk_widget_set_hexpand(ugrid, TRUE);
+            GtkWidget *ulbl = gtk_label_new("Оновлення macW1Y");
+            gtk_label_set_xalign(GTK_LABEL(ulbl), 0.0);
+            gtk_widget_set_hexpand(ulbl, TRUE);
+            gtk_widget_set_valign(ulbl, GTK_ALIGN_CENTER);
+            GtkWidget *ubadge = gtk_label_new("");
+            gtk_widget_add_css_class(ubadge, "mac-update-red-badge");
+            gtk_label_set_single_line_mode(GTK_LABEL(ubadge), TRUE);
+            gtk_label_set_xalign(GTK_LABEL(ubadge), 0.5);
+            gtk_widget_set_halign(ubadge, GTK_ALIGN_END);
+            gtk_widget_set_hexpand(ubadge, FALSE);
+            gtk_widget_set_valign(ubadge, GTK_ALIGN_CENTER);
+            gtk_box_append(GTK_BOX(ugrid), ulbl);
+            gtk_box_append(GTK_BOX(ugrid), ubadge);
+            gtk_list_box_row_set_child(upd_srow, ugrid);
+            MacPanelRowData *urd = g_new0(MacPanelRowData, 1);
+            urd->row = upd_srow;
+            urd->id = g_strdup("mac-update");
+            g_object_set_data_full(G_OBJECT(upd_srow), "data", urd, (GDestroyNotify)g_free);
+            gtk_list_box_append(main_listbox, GTK_WIDGET(upd_srow));
+            g_mac_update_sidebar_row = GTK_WIDGET(upd_srow);
+            g_mac_update_sidebar_badge = ubadge;
+            mac_update_sync_sidebar_badge();
+            g_object_set_data(G_OBJECT(main_listbox), "mac_update_sidebar_added", GINT_TO_POINTER(1));
+
+            char *open_flag = g_build_filename(g_get_home_dir(), ".cache", "macw1y", "open-update-page", NULL);
+            if (g_file_test(open_flag, G_FILE_TEST_EXISTS)) {
+                g_unlink(open_flag);
+                g_idle_add(open_mac_update_page_idle_cb, split_view);
+            }
+            g_free(open_flag);
         }
 
         GtkListBoxRow *widgets_row = g_object_get_data(G_OBJECT(split_view), "mac_widgets_row");

@@ -64,7 +64,9 @@ if [ "${1:-}" = "--mac-update" ]; then
     # Update binaries
     if [ -d "$SRC_ROOT/bin" ]; then
         cp -rf "$SRC_ROOT/bin/"* /usr/local/bin/ 2>/dev/null || true
-        chmod +x /usr/local/bin/mac* 2>/dev/null || true
+        for _b in "$SRC_ROOT/bin/"*; do
+            [ -f "$_b" ] && chmod +x "/usr/local/bin/$(basename "$_b")" 2>/dev/null || true
+        done
     fi
     # Update shared libraries
     if [ -d "$SRC_ROOT/lib" ]; then

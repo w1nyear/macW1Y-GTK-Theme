@@ -1773,6 +1773,9 @@ export function getSetupWizardInstance() {
 }
 
 export function startSetupWizard(force = false) {
+    if (Main.sessionMode?.isGreeter || Main.sessionMode?.currentMode === 'gdm' || Main.sessionMode?.currentMode === 'unlock-dialog') {
+        return false;
+    }
     const inst = getSetupWizardInstance();
     return inst.start({ force });
 }
