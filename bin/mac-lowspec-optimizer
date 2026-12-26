@@ -288,7 +288,7 @@ def apply_all():
     except Exception:
         pass
     try:
-        run_cmd("gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/EvalHelper --method org.gnome.Shell.Extensions.EvalHelper.Eval 'globalThis._macPureBlurMode = true; true;'")
+        run_cmd("gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/EvalHelper --method org.gnome.Shell.Extensions.EvalHelper.SetPureBlurMode true")
     except Exception:
         pass
     print(" • [5/6] Pure Blur mode: ✔ Glass shader disabled, native blur enabled.")
@@ -345,7 +345,7 @@ def restore_all():
             except Exception:
                 pass
     try:
-        run_cmd("gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/EvalHelper --method org.gnome.Shell.Extensions.EvalHelper.Eval 'globalThis._macPureBlurMode = false; true;'")
+        run_cmd("gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/EvalHelper --method org.gnome.Shell.Extensions.EvalHelper.SetPureBlurMode false")
     except Exception:
         pass
 

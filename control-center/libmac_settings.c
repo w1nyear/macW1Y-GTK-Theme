@@ -1152,12 +1152,6 @@ static void apply_alttab_settings(void) {
             "org.gnome.Shell.Extensions.EvalHelper",
             "SyncAltTabStyling",
             NULL, NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
-        g_dbus_connection_call(bus,
-            "org.gnome.Shell",
-            "/org/gnome/Shell/Extensions/EvalHelper",
-            "org.gnome.Shell.Extensions.EvalHelper",
-            "Eval",
-            g_variant_new("(s)", "globalThis._macSyncAltTabStyling?.()"), NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
         g_object_unref(bus);
     } else if (dbus_err) {
         g_error_free(dbus_err);
@@ -1298,12 +1292,6 @@ static void apply_dock_settings(void) {
             "org.gnome.Shell.Extensions.EvalHelper",
             "SyncDockStyling",
             NULL, NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
-        g_dbus_connection_call(bus,
-            "org.gnome.Shell",
-            "/org/gnome/Shell/Extensions/EvalHelper",
-            "org.gnome.Shell.Extensions.EvalHelper",
-            "Eval",
-            g_variant_new("(s)", "globalThis._macSyncDockStyling?.()"), NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
         g_object_unref(bus);
     } else if (dbus_err) {
         g_error_free(dbus_err);
@@ -1337,12 +1325,6 @@ static void apply_label_settings(void) {
             "org.gnome.Shell.Extensions.EvalHelper",
             "SyncLabelStyling",
             NULL, NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
-        g_dbus_connection_call(bus,
-            "org.gnome.Shell",
-            "/org/gnome/Shell/Extensions/EvalHelper",
-            "org.gnome.Shell.Extensions.EvalHelper",
-            "Eval",
-            g_variant_new("(s)", "globalThis._macSyncLabelStyling?.()"), NULL, G_DBUS_CALL_FLAGS_NONE, -1, NULL, NULL, NULL);
         g_object_unref(bus);
     }
 }

@@ -410,6 +410,7 @@ restore_system() {
     sudo rm -f /usr/local/bin/steam
     sudo rm -f /usr/local/bin/mac-sanitize-favorites.sh
     sudo rm -f /usr/local/bin/mac-generate-bookmarks.sh
+    sudo rm -f /etc/macw1y-eval-debug
     sudo rm -f /usr/local/bin/mac-clipboard
     sudo rm -f /usr/local/bin/mac-login-sound
     sudo rm -f /usr/local/bin/mac-uninstall-app

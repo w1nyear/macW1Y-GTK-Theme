@@ -66,12 +66,12 @@ def get_gsettings(schema, key):
     except Exception:
         return "N/A"
 
-def eval_js(js_code):
+def shell_active_extensions():
     try:
         res = subprocess.check_output(
             ["gdbus", "call", "--session", "--dest", "org.gnome.Shell",
              "--object-path", "/org/gnome/Shell/Extensions/EvalHelper",
-             "--method", "org.gnome.Shell.Extensions.EvalHelper.Eval", js_code],
+             "--method", "org.gnome.Shell.Extensions.EvalHelper.GetActiveExtensions"],
             text=True, stderr=subprocess.DEVNULL
         )
         return res.strip()
@@ -129,7 +129,7 @@ def run_diagnostics(auto_fix=False):
         except Exception:
             enabled_exts = set()
         if not enabled_exts:
-            ev_exts = eval_js("[...Main.extensionManager._extensions.values()].filter(e => e.state === 1).map(e => e.uuid).join('\\n')")
+            ev_exts = shell_active_extensions()
             if ev_exts and ev_exts.startswith("('"):
                 raw = ev_exts[2:].rsplit("',)", 1)[0].replace("\\n", "\n")
                 enabled_exts = {x.strip() for x in raw.splitlines() if x.strip()}

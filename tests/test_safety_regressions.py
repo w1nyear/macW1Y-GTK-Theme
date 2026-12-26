@@ -154,6 +154,57 @@ console.log(JSON.stringify(s.getItems().map(i=>i.text)));
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(json.loads(res.stdout), ["x" * 40 + "B", "x" * 40 + "A", "hello"])
 
+    EVAL_EXT = ROOT / "extensions/eval-helper@mactheme/extension.js"
+
+    def test_shell_code_execution_is_not_exported(self):
+        src = self.EVAL_EXT.read_text(encoding="utf-8")
+        iface = src[src.index("const EvalIface = `"):src.index("</node>`;")]
+        self.assertNotIn('name="Eval"', iface)
+        self.assertIn("unix::uid') === 0", src)
+        users = subprocess.run(["grep", "-rlE", r"EvalHelper\.Eval\b|\"Eval\"", "bin", "control-center",
+                                "gnome-control-center-overlay", "rust", "src", "--include=*", "-I"],
+                               cwd=ROOT, capture_output=True, text=True).stdout.split()
+        self.assertEqual(sorted(users), ["bin/macW1Y", "bin/test-macw1y-animations.py"])
+
+    def test_shell_methods(self):
+        src = self.EVAL_EXT.read_text(encoding="utf-8")
+        body = src[src.index("                ToggleLaunchpad: () => {"):src.index("                ShowEmptyTrashDialog: () => {")]
+        for name in ("ToggleLaunchpad", "ToggleClipboard", "SetPureBlurMode", "SetGraphicsProfile", "SetLocale",
+                     "SetKioskMode", "GetActiveExtensions", "ClearAnimationCache", "StopSetupWizard"):
+            self.assertIn(f'<method name="{name}">', src)
+        js = """
+const log=[]; const env={};
+const GLib={setenv:(k,v)=>{env[k]=v;},get_home_dir:()=>'/x'};
+const Meta={TabList:{NORMAL:0},WindowType:{NORMAL:0}};
+const win={get_window_type:()=>0,minimize:()=>log.push('min')};
+globalThis.display=null; const global={display:{get_tab_list:()=>[win]}};
+const Main={panel:{show:()=>log.push('show'),hide:()=>log.push('hide')},overview:{hide(){}},
+  extensionManager:{_extensions:new Map([['a',{state:1,uuid:'a@b'}],['b',{state:2,uuid:'off@b'}],['c',{state:1,uuid:'c@d'}]])}};
+const MacAnimationCache={clear:()=>log.push('clear')}, MacSetupWizard={stopSetupWizard:()=>log.push('stop')};
+const GRAPHICS_PROFILES=['high','balanced','performance','eco'];
+globalThis.toggleMacApplications=()=>log.push('pad');
+const m={""" + body + """};
+const r=[m.ToggleClipboard(),m.ToggleLaunchpad(),m.ToggleLaunchpad(),m.SetGraphicsProfile('eco'),m.SetGraphicsProfile("x';y"),
+ m.SetLocale('uk','uk_UA.UTF-8','uk:en'),m.SetLocale("uk');z('",'uk_UA.UTF-8','uk:en'),m.SetLocale('uk','a b','uk'),
+ m.SetPureBlurMode(true),m.SetKioskMode(true),m.SetKioskMode(false),m.ClearAnimationCache(),m.StopSetupWizard()];
+console.log(JSON.stringify({r,log,env,ext:m.GetActiveExtensions(),p:globalThis._macGraphicsProfile,l:globalThis._macModpackLocale}));
+"""
+        res = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        out = json.loads(res.stdout)
+        self.assertEqual(out["r"], [False, True, True, True, False, True, False, False, True, True, True, True, True])
+        self.assertEqual(out["log"], ["pad", "hide", "min", "show", "clear", "stop"])
+        self.assertEqual(out["env"], {"LANG": "uk_UA.UTF-8", "LANGUAGE": "uk:en", "LC_MESSAGES": "uk_UA.UTF-8"})
+        self.assertEqual((out["ext"], out["p"], out["l"]), ("a@b\nc@d", "eco", "uk"))
+
+    def test_extension_lock_matches_the_sources(self):
+        guard = load_script("bin/mac-extension-guard", self.tmp)
+        lock = json.loads((ROOT / "config/extensions.lock.json").read_text(encoding="utf-8"))["extensions"]
+        if list((ROOT / "extensions").glob("*/__pycache__")):
+            self.skipTest("extensions contain local __pycache__")
+        wrong = [u for u, i in lock.items() if guard.dir_hash(str(ROOT / "extensions" / u)) != i["sha256"]]
+        self.assertEqual(wrong, [])
+
 
 if __name__ == "__main__":
     unittest.main()
