@@ -205,6 +205,99 @@ console.log(JSON.stringify({r,log,env,ext:m.GetActiveExtensions(),p:globalThis._
         wrong = [u for u, i in lock.items() if guard.dir_hash(str(ROOT / "extensions" / u)) != i["sha256"]]
         self.assertEqual(wrong, [])
 
+    def test_verbose_boot_keeps_foreign_kernel_parameters(self):
+        src = (ROOT / "bin/mac-boot-config").read_text(encoding="utf-8")
+        ns = {"re": re}
+        exec(src[src.index("def update_cmdline("):src.index("def set_grub(")], ns)
+        edit = ns["update_cmdline"]
+        conf = 'A=1\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash resume=UUID=ab cryptdevice=/dev/x:y nvidia-drm.modeset=1 loglevel=3"\nB=2\n'
+        on = edit(conf, ["quiet"], ["splash", "systemd.show_status=1", "loglevel=4"])
+        off = edit(on, ["systemd.show_status"], ["quiet", "splash", "loglevel=3"])
+        for text in (on, off):
+            self.assertIn("resume=UUID=ab cryptdevice=/dev/x:y nvidia-drm.modeset=1", text)
+            self.assertEqual(text.count("splash"), 1)
+            self.assertTrue(text.startswith("A=1\n") and text.endswith("B=2\n"))
+        self.assertNotIn("quiet", on)
+        self.assertNotIn("show_status", off)
+        self.assertIn("'a=1 q'", edit("GRUB_CMDLINE_LINUX_DEFAULT='a=1'\n", [], ["q"]))
+        self.assertIn('="q"', edit("X=1", [], ["q"]))
+        self.assertNotIn('"GRUB_CMDLINE_LINUX_DEFAULT=.*"', src)
+
+    def _fake_cpu(self, driver, governors, hw_max):
+        freq = self.tmp / driver / "cpu0/cpufreq"
+        freq.mkdir(parents=True)
+        for name, value in (("cpuinfo_max_freq", hw_max), ("cpuinfo_min_freq", 400000), ("scaling_driver", driver),
+                            ("scaling_available_governors", governors), ("scaling_governor", "old"),
+                            ("scaling_max_freq", 1), ("scaling_min_freq", 1)):
+            (freq / name).write_text(f"{value}\n")
+        return freq
+
+    def test_game_mode_follows_the_real_cpu(self):
+        m = load_script("bin/mac-gamemode", self.tmp)
+        for driver, governors, epp, expected in (
+                ("acpi-cpufreq", "conservative ondemand userspace powersave performance schedutil", "balance_power", "schedutil"),
+                ("amd-pstate", "performance schedutil powersave", "performance", "performance"),
+                ("amd-pstate-epp", "performance powersave", "balance_power", "powersave"),
+                ("intel_pstate", "performance powersave", "performance", "powersave"),
+                ("odd-driver", "userspace powersave", "balance_power", "old")):
+            freq = self._fake_cpu(driver, governors, 5700000)
+            m.CPU_ROOT = str(self.tmp / driver)
+            m.set_cpu_freq("powersave", epp)
+            self.assertEqual((freq / "scaling_governor").read_text().strip(), expected, driver)
+            self.assertEqual((freq / "scaling_max_freq").read_text().strip(), "5700000")
+            m.set_cpu_freq("powersave", epp, max_share=m.REDUCED_RANGE)
+            self.assertEqual((freq / "scaling_max_freq").read_text().strip(), "4218000")
+        cpus = self.tmp / "cpus"
+        cpus.write_text("0-3,8\n")
+        self.assertEqual(m.read_cpu_list(str(cpus)), {0, 1, 2, 3, 8})
+        self.assertEqual(m.read_cpu_list(str(self.tmp / "none")), set())
+
+    def test_boot_update_touches_only_what_was_installed(self):
+        text = (ROOT / "install.sh").read_text(encoding="utf-8")
+        block = text[text.index('if [ "${1:-}" = "--mac-update" ]; then'):]
+        block = block[:block.index("    exit 0\nfi\n") + len("    exit 0\nfi\n")]
+        r = self.tmp / "root"
+        block = re.sub(r"(?<![\w}$\"/.])/(usr|etc|home)(?=/)", rf"{r}/\1", block).replace('"/usr/', f'"{r}/usr/')
+        block = re.sub(r'SRC_ROOT="\$\(cd .*', f'SRC_ROOT="{self.tmp}/src"', block)
+        src, ext = self.tmp / "src", ".local/share/gnome-shell/extensions"
+        for f in ("bin/mac-tool", "bin/steam", "bin/wine", "bin/gnome-shell", "lib/libmac_x.so", "lib/libmac_y.so", "version",
+                  "extensions/eval-helper@mactheme/a.js", "extensions/new@x/b.js", "config/extensions.lock.json", "systemd/m.service"):
+            (src / f).parent.mkdir(parents=True, exist_ok=True)
+            (src / f).write_text("new")
+        for f in ("usr/local/bin/steam", "usr/local/bin/gnome-shell", "usr/local/lib/libmac_x.so", "usr/lib/keep",
+                  f"home/root/{ext}/eval-helper@mactheme/a.js", f"home/daemon/{ext}/other@x/a.js"):
+            (r / f).parent.mkdir(parents=True, exist_ok=True)
+            (r / f).write_text("old")
+        res = run_bash('runuser(){ echo "as $2"; shift 3; "$@"; }; chown(){ :; }; set -- --mac-update\n' + block)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        read = lambda f: (r / f).read_text() if (r / f).exists() else None
+        self.assertEqual([read(f"usr/local/bin/{b}") for b in ("mac-tool", "steam", "wine", "gnome-shell")], ["new", "new", None, "old"])
+        self.assertEqual([read(f"usr/local/lib/{b}") for b in ("libmac_x.so", "libmac_y.so")], ["new", None])
+        self.assertEqual(read("usr/lib/libmac_x.so"), None)
+        self.assertEqual([read(f"home/root/{ext}/{f}") for f in ("eval-helper@mactheme/a.js", "new@x/b.js")], ["new", "new"])
+        self.assertFalse((r / f"home/daemon/{ext}/new@x").exists(), "users without macW1Y are left alone")
+
+    def test_boot_update_is_attempted_once(self):
+        m = load_script("bin/mac-update-checker", self.tmp)
+        m.SYS_DIR, m.PENDING_SYS_FILE, m.STAGED_DIR = self.tmp, self.tmp / "pending.json", self.tmp / "staged"
+        m.STAGED_DIR.mkdir()
+        (m.STAGED_DIR / "install.sh").write_text("exit 0\n")
+        m.PENDING_SYS_FILE.write_text("{}")
+        m.clear_fake_update = lambda: None
+        state = {}
+
+        class Hang(Exception):
+            pass
+
+        def popen(*a, **k):
+            state["pending"] = m.PENDING_SYS_FILE.exists()
+            raise Hang
+        m.subprocess = types.SimpleNamespace(run=lambda *a, **k: None, Popen=popen, DEVNULL=None)
+        with self.assertRaises(Hang):
+            m.boot_apply()
+        self.assertFalse(state["pending"], "a hung update must not start again on every boot")
+        self.assertIn("chown -R root:root {STAGED_DIR}", (ROOT / "bin/mac-update-checker").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

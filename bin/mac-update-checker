@@ -617,6 +617,11 @@ cat > {PENDING_SYS_FILE} << 'EOF'
 EOF
 chmod 644 {PENDING_SYS_FILE}
 {stage_copy_cmd}
+# The staged files run as root on the next boot, so the user session must not be able to edit them.
+if [ -d {STAGED_DIR} ]; then
+    chown -R root:root {STAGED_DIR}
+    chmod -R u+rwX,go+rX,go-w {STAGED_DIR}
+fi
 systemctl reboot
 """
     cmd = ["bash", "-c", stage_script] if os.geteuid() == 0 else ["pkexec", "bash", "-c", stage_script]
@@ -639,6 +644,9 @@ def boot_apply() -> int:
     except Exception:
         PENDING_SYS_FILE.unlink(missing_ok=True)
         return 0
+
+    # One attempt only: if this run hangs or loses power, the next boot must reach the desktop.
+    PENDING_SYS_FILE.unlink(missing_ok=True)
 
     is_fake = bool(pending.get("fake"))
     local_apply = bool(pending.get("local_apply"))

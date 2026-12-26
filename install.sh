@@ -63,9 +63,18 @@ if [ "${1:-}" = "--mac-update" ]; then
     SRC_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
     # Update binaries
     if [ -d "$SRC_ROOT/bin" ]; then
-        cp -rf "$SRC_ROOT/bin/"* /usr/local/bin/ 2>/dev/null || true
         for _b in "$SRC_ROOT/bin/"*; do
-            [ -f "$_b" ] && chmod +x "/usr/local/bin/$(basename "$_b")" 2>/dev/null || true
+            [ -f "$_b" ] || continue
+            _base="$(basename "$_b")"
+            # Own tools are always refreshed. Wrappers named after other programs (steam, wine,
+            # nautilus, google-chrome...) only where the installer has put them already.
+            case "$_base" in
+                mac*) ;;
+                gnome-shell) continue ;;
+                *) [ -e "/usr/local/bin/$_base" ] || continue ;;
+            esac
+            cp -df --remove-destination "$_b" "/usr/local/bin/$_base" 2>/dev/null || true
+            [ -L "$_b" ] || chmod 755 "/usr/local/bin/$_base" 2>/dev/null || true
         done
     fi
     # The shell wrapper belongs to /usr/bin (dpkg-divert) only.
@@ -77,10 +86,12 @@ if [ "${1:-}" = "--mac-update" ]; then
         for _lib in "$SRC_ROOT/lib/"*.so; do
             [ -f "$_lib" ] || continue
             _base="$(basename "$_lib")"
-            cp -f "$_lib" "/usr/local/lib/$_base" 2>/dev/null || true
-            cp -f "$_lib" "/usr/lib/$_base" 2>/dev/null || true
-            cp -f "$_lib" "/usr/lib/x86_64-linux-gnu/$_base" 2>/dev/null || true
-            chmod 755 "/usr/local/lib/$_base" "/usr/lib/$_base" "/usr/lib/x86_64-linux-gnu/$_base" 2>/dev/null || true
+            # Refresh the copies that exist; do not scatter new ones over system directories.
+            for _dir in /usr/local/lib /usr/lib /usr/lib64 /usr/lib/x86_64-linux-gnu; do
+                [ -f "$_dir/$_base" ] || continue
+                cp -f --remove-destination "$_lib" "$_dir/$_base" 2>/dev/null || true
+                chmod 755 "$_dir/$_base" 2>/dev/null || true
+            done
         done
     fi
     # Update /usr/share/mactheme assets, version, config, overlay
@@ -103,29 +114,30 @@ if [ "${1:-}" = "--mac-update" ]; then
             fi
         done
     fi
-    # Sync user home extensions & libs for all regular users
+    # Sync extensions & libs for the users who have macW1Y. Everything inside a home directory is
+    # written as that user: root following a user-made symlink could overwrite system files.
     for _uh in /home/*; do
-        [ -d "$_uh" ] || continue
+        [ -d "$_uh/.local/share/gnome-shell/extensions/eval-helper@mactheme" ] || continue
         _un="$(basename "$_uh")"
         id "$_un" >/dev/null 2>&1 || continue
-        if [ -d "$SRC_ROOT/extensions" ] && [ -d "$_uh/.local/share/gnome-shell/extensions" ]; then
+        runuser -u "$_un" -- env HOME="$_uh" SRC_ROOT="$SRC_ROOT" bash -c '
             for _ext in "$SRC_ROOT/extensions/"*; do
                 [ -d "$_ext" ] || continue
-                _uuid="$(basename "$_ext")"
-                rsync -a --delete "$_ext/" "$_uh/.local/share/gnome-shell/extensions/$_uuid/" 2>/dev/null || cp -rf "$_ext/"* "$_uh/.local/share/gnome-shell/extensions/$_uuid/" 2>/dev/null || true
-                chown -R "$_un:$_un" "$_uh/.local/share/gnome-shell/extensions/$_uuid" 2>/dev/null || true
-                [ -d "$_uh/.local/share/gnome-shell/extensions/$_uuid/schemas" ] && glib-compile-schemas "$_uh/.local/share/gnome-shell/extensions/$_uuid/schemas" 2>/dev/null || true
+                _dst="$HOME/.local/share/gnome-shell/extensions/$(basename "$_ext")"
+                mkdir -p "$_dst"
+                rsync -a --no-o --no-g --delete "$_ext/" "$_dst/" 2>/dev/null || cp -rf "$_ext/"* "$_dst/"
+                [ -d "$_dst/schemas" ] && glib-compile-schemas "$_dst/schemas"
             done
-        fi
-        if [ -d "$SRC_ROOT/lib" ] && [ -d "$_uh/.local/lib" ]; then
-            cp -f "$SRC_ROOT/lib/"*.so "$_uh/.local/lib/" 2>/dev/null || true
-            chown "$_un:$_un" "$_uh/.local/lib/"*.so 2>/dev/null || true
-        fi
-        [ -f "$SRC_ROOT/config/extensions.lock.json" ] && mkdir -p "$_uh/.config/macw1y" && cp -f "$SRC_ROOT/config/extensions.lock.json" "$_uh/.config/macw1y/extensions.lock.json" && chown "$_un:$_un" "$_uh/.config/macw1y/extensions.lock.json" 2>/dev/null || true
-        if [ -d "$SRC_ROOT/systemd" ] && [ -d "$_uh/.config/systemd/user" ]; then
-            cp -f "$SRC_ROOT/systemd/"*.service "$SRC_ROOT/systemd/"*.timer "$_uh/.config/systemd/user/" 2>/dev/null || true
-            chown "$_un:$_un" "$_uh/.config/systemd/user/"* 2>/dev/null || true
-        fi
+            for _lib in "$SRC_ROOT/lib/"*.so; do
+                [ -f "$HOME/.local/lib/$(basename "$_lib")" ] && cp -f --remove-destination "$_lib" "$HOME/.local/lib/"
+            done
+            mkdir -p "$HOME/.config/macw1y"
+            cp -f "$SRC_ROOT/config/extensions.lock.json" "$HOME/.config/macw1y/extensions.lock.json"
+            for _unit in "$SRC_ROOT/systemd/"*.service "$SRC_ROOT/systemd/"*.timer "$SRC_ROOT/systemd/user/"*; do
+                [ -f "$HOME/.config/systemd/user/$(basename "$_unit")" ] && cp -f --remove-destination "$_unit" "$HOME/.config/systemd/user/"
+            done
+            true
+        ' >/dev/null 2>&1 || true
     done
     # Update Plymouth script
     if [ -d "$SRC_ROOT/plymouth/macw1y-boot" ] && [ -d "/usr/share/plymouth/themes/macw1y-boot" ]; then

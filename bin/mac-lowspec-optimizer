@@ -15,6 +15,7 @@ Features:
 
 import sys
 import os
+import re
 import subprocess
 import json
 import shutil
@@ -105,6 +106,9 @@ def get_total_ram_bytes():
         pass
     return 4 * 1024 * 1024 * 1024
 
+# Name of the device created here. Fedora and others run their own zram swap, which is not ours to stop.
+ZRAM_STATE = "/run/macw1y-zram"
+
 def start_zram():
     """Initializes ZRAM compressed swap block device."""
     require_sudo()
@@ -137,6 +141,7 @@ def start_zram():
     subprocess.run(["sudo", "mkswap", dev], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     res = subprocess.run(["sudo", "swapon", "-p", "100", dev], capture_output=True, text=True)
     if res.returncode == 0:
+        subprocess.run(["sudo", "tee", ZRAM_STATE], input=dev, text=True, stdout=subprocess.DEVNULL, check=False)
         return True, f"ZRAM ({zram_size_mb} MB, zstd) активовано на {dev} з пріоритетом 100."
     else:
         return False, f"Помилка активації свопу ZRAM: {res.stderr.strip()}"
@@ -144,12 +149,15 @@ def start_zram():
 def stop_zram():
     """Deactivates and frees ZRAM swap devices."""
     require_sudo()
-    swaps = run_cmd("swapon --show 2>/dev/null")
-    for line in swaps.splitlines():
-        if "/dev/zram" in line:
-            dev = line.split()[0]
-            subprocess.run(["sudo", "swapoff", dev], check=False)
+    try:
+        with open(ZRAM_STATE, encoding="ascii") as f:
+            dev = f.read().strip()
+    except OSError:
+        return True, "ZRAM не створювався цією програмою."
+    if re.fullmatch(r"/dev/zram[0-9]+", dev):
+        if subprocess.run(["sudo", "swapoff", dev], check=False).returncode == 0:
             subprocess.run(["sudo", "zramctl", "--reset", dev], check=False)
+    subprocess.run(["sudo", "rm", "-f", ZRAM_STATE], check=False)
     return True, "ZRAM вимкнено та ресурси звільнено."
 
 def apply_sysctl_optimizations():
