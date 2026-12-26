@@ -382,6 +382,7 @@ def fetch_full_details() -> dict:
                     details["archive_size"] = format_bytes(int(archive_asset.get("size") or 0))
                     details["archive_url"] = str(archive_asset.get("browser_download_url") or "")
                     details["archive_name"] = str(archive_asset.get("name") or "")
+                    details["archive_digest"] = str(archive_asset.get("digest") or "")
                 else:
                     details["error"] = "GitHub release has no uploaded .tar.gz or .zip project archive"
 
@@ -528,6 +529,16 @@ def download_and_prepare() -> int:
                         frac = min(0.75, downloaded / (100 * 1024 * 1024))
                         eta = f"Завантажено {format_bytes(downloaded)}..."
                     write_progress("downloading", frac * 0.80, f"Завантаження macW1Y {latest}...", eta)
+
+        # GitHub publishes "sha256:<hex>" for uploaded release assets.
+        digest = str(details.get("archive_digest") or "")
+        if digest.startswith("sha256:"):
+            h = hashlib.sha256()
+            with archive_path.open("rb") as f:
+                for block in iter(lambda: f.read(1048576), b""):
+                    h.update(block)
+            if h.hexdigest() != digest[7:].lower():
+                raise ValueError("SHA-256 mismatch: the downloaded archive is damaged")
 
         write_progress("extracting", 0.82, f"Підготовка macW1Y {latest}...", "Розпакування файлів оновлення...")
         if ext == ".zip":
@@ -690,6 +701,12 @@ def boot_apply() -> int:
             left = max(5, int(round(60 - elapsed))) if elapsed < 55 else 5
             plymouth_msg(msg_for(left, frac))
             time.sleep(0.5)
+        if proc.returncode != 0:
+            (SYS_DIR / "last-update-error").write_text(f"install.sh exited with {proc.returncode}\n", encoding="utf-8")
+            print(f"Update failed: install.sh exited with {proc.returncode}", file=sys.stderr)
+    else:
+        (SYS_DIR / "last-update-error").write_text("install.sh not found in the staged update\n", encoding="utf-8")
+        print("Update failed: install.sh not found in the staged update", file=sys.stderr)
 
     plymouth_msg(msg_for(1, 1.0))
     PENDING_SYS_FILE.unlink(missing_ok=True)

@@ -68,6 +68,10 @@ if [ "${1:-}" = "--mac-update" ]; then
             [ -f "$_b" ] && chmod +x "/usr/local/bin/$(basename "$_b")" 2>/dev/null || true
         done
     fi
+    # The shell wrapper belongs to /usr/bin (dpkg-divert) only.
+    if grep -q 'GNOME Shell Launch Wrapper' /usr/local/bin/gnome-shell 2>/dev/null; then
+        rm -f /usr/local/bin/gnome-shell
+    fi
     # Update shared libraries
     if [ -d "$SRC_ROOT/lib" ]; then
         for _lib in "$SRC_ROOT/lib/"*.so; do
@@ -198,6 +202,32 @@ OPT_WRAPPERS="true"
 OPT_PERF_TWEAKS="true"
 OPT_SUDOERS="true"
 
+
+# Components chosen at the previous install. Loaded before the arguments are parsed, so
+# explicit --no-*/--with-* flags still win and updates do not re-add declined parts.
+COMPONENTS_FILE="$TARGET_HOME/.config/macw1y/components.conf"
+COMPONENT_VARS=(OPT_GTK OPT_EXTENSIONS OPT_ICONS OPT_FONTS OPT_WALLPAPERS OPT_SOUNDS OPT_GDM OPT_SHELL_OVERLAY OPT_GRUB OPT_PLYMOUTH OPT_GESTURES OPT_NATIVE_LIBS OPT_WRAPPERS OPT_PERF_TWEAKS OPT_SUDOERS)
+load_component_selection() {
+    [ -f "$COMPONENTS_FILE" ] || return 0
+    local key val known
+    while IFS='=' read -r key val; do
+        case "$val" in true|false) ;; *) continue ;; esac
+        for known in "${COMPONENT_VARS[@]}"; do
+            [ "$key" = "$known" ] && printf -v "$key" '%s' "$val"
+        done
+    done < "$COMPONENTS_FILE"
+    return 0
+}
+save_component_selection() {
+    local known
+    mkdir -p "$(dirname "$COMPONENTS_FILE")"
+    for known in "${COMPONENT_VARS[@]}"; do
+        printf '%s=%s\n' "$known" "${!known}"
+    done > "$COMPONENTS_FILE"
+    chown -R "${TARGET_USER}:${TARGET_USER}" "$(dirname "$COMPONENTS_FILE")" 2>/dev/null || true
+}
+load_component_selection
+
 DRY_RUN="false"
 STATE_DIR="${MACW1Y_STATE_DIR:-$TARGET_HOME/.local/state/macw1y}"
 STAGE_FAILURES=()
@@ -236,7 +266,7 @@ if [ "$1" = "--benchmark" ] || [ "$1" = "-benchmark" ]; then
         [ "$1" = "--cli" ] || [ "$1" = "-cli" ] && shift
         exec "$SCRIPT_DIR/bin/mac-liquid-benchmark" --cli "$@"
     else
-        exec "$SCRIPT_DIR/bin/mac-installer-gui" --benchmark "$@"
+        exec python3 "$SCRIPT_DIR/bin/mac-installer-gui" --benchmark "$@"
     fi
 fi
 
@@ -335,34 +365,8 @@ elif [ -z "$MAC_INSTALLER_CLI" ]; then
                     echo "[warning] Platform preflight reported issues; opening the GUI so the full error report is visible."
                 fi
             fi
-            _prep_bar() {
-                local cur=$1 tot=$2 msg=$3
-                local pct=$(( cur * 100 / tot ))
-                local fill=$(( cur * 24 / tot ))
-                local empty=$(( 24 - fill ))
-                printf "\r  [%-24s] %3d%%  %s" "$(printf '%*s' "$fill" '' | tr ' ' '#')" "$pct" "$msg"
-            }
-            _dis_exts=("ubuntu-dock@ubuntu.com" "tiling-assistant@ubuntu.com" "dash-to-dock@micxgx.gmail.com" "snapd-prompting@canonical.com" "web-search-provider@ubuntu.com")
-            _ena_exts=("user-theme@gnome-shell-extensions.gcampax.github.com" "eval-helper@mactheme" "blur-my-shell@aunetx" "dash2dock-motion@unmade.space" "appmenu@ChathurangaBW.github.io" "kiwi@kemma" "desktop-widgets@r3nhick" "macw1y-touchpad-gestures@mactheme" "compiz-alike-magic-lamp-effect@hermes83.github.com" "cupertino-dock-lite@rinzler69-wastaken.github.com" "custom-command-toggle@storageb.github.com" "liquid-glass@thinkingcoding1231.gmail.com" "quick-settings-scroll@diskmth.fr" "Rounded_Corners@lennart-k" "volume-percentage-quick-settings@imdarktom" "wack-lockscreen-clock@rinzler69-wastaken.github.com" "wifi-hotspot-quick-settings@aryan10.github.io" "ding@rastersoft.com")
-            _prep_tot=$(( ${#_dis_exts[@]} + ${#_ena_exts[@]} + 4 ))
-            _prep_cur=0
-            if command -v gnome-extensions >/dev/null 2>&1; then
-                for ext in "${_dis_exts[@]}"; do
-                    gnome-extensions disable "$ext" 2>/dev/null || true
-                    _prep_cur=$(( _prep_cur + 1 ))
-                    _prep_bar "$_prep_cur" "$_prep_tot" "Preparing modpack..."
-                done
-                for ext in "${_ena_exts[@]}"; do
-                    gnome-extensions enable "$ext" 2>/dev/null || true
-                    _prep_cur=$(( _prep_cur + 1 ))
-                    _prep_bar "$_prep_cur" "$_prep_tot" "Preparing modpack..."
-                done
-            fi
-            gsettings set org.gnome.shell.extensions.user-theme name "macW1Y-Dark" 2>/dev/null || true; _prep_cur=$(( _prep_cur + 1 )); _prep_bar "$_prep_cur" "$_prep_tot" "Preparing modpack..."
-            gsettings set org.gnome.desktop.interface gtk-theme "macW1Y-Dark" 2>/dev/null || true; _prep_cur=$(( _prep_cur + 1 )); _prep_bar "$_prep_cur" "$_prep_tot" "Preparing modpack..."
-            gsettings set org.gnome.desktop.interface icon-theme "macW1Y-dark" 2>/dev/null || true; _prep_cur=$(( _prep_cur + 1 )); _prep_bar "$_prep_cur" "$_prep_tot" "Preparing modpack..."
-            gsettings set org.gnome.desktop.interface font-name "default 10" 2>/dev/null || true; _prep_cur=$(( _prep_cur + 1 )); _prep_bar "$_prep_cur" "$_prep_tot" "Ready! Launching installer..."
-            printf "\n"
+            # Nothing is changed here: extensions and themes are applied by the install
+            # stages, after the user confirms and after the original theme is recorded.
             export MAC_INSTALLER_SCRIPT="$SCRIPT_DIR/install.sh"
             if [ "$MOCK_MODE" = "true" ]; then
                 export MAC_MOCK_INSTALLER="1"
@@ -476,7 +480,7 @@ require_root() {
 }
 
 macw1y_state() {
-    if [ -x "$SCRIPT_DIR/libexec/macw1y-state.py" ] && command -v python3 >/dev/null 2>&1; then
+    if [ -f "$SCRIPT_DIR/libexec/macw1y-state.py" ] && command -v python3 >/dev/null 2>&1; then
         python3 "$SCRIPT_DIR/libexec/macw1y-state.py" --state-dir "$STATE_DIR" "$@"
     fi
 }
@@ -493,6 +497,29 @@ macw1y_set_gsetting() {
         macw1y_state record-gsetting "$schema" "$key" 2>/dev/null || true
     fi
     run_as_user gsettings set "$schema" "$key" "$val" 2>/dev/null || true
+}
+
+# Tighten ownership and modes of the files shipped by macW1Y only. Everything else in
+# /usr/local and /etc/sudoers.d belongs to the user or to other software.
+secure_installed_files() {
+    local src name
+    for src in "$SCRIPT_DIR"/bin/*; do
+        name="$(basename "$src")"
+        [ -f "/usr/local/bin/$name" ] && [ ! -L "/usr/local/bin/$name" ] || continue
+        cmp -s "$src" "/usr/local/bin/$name" || continue
+        sudo chown root:root "/usr/local/bin/$name" 2>/dev/null || true
+        sudo chmod 755 "/usr/local/bin/$name" 2>/dev/null || true
+    done
+    for src in "$SCRIPT_DIR"/lib/*.so; do
+        name="$(basename "$src")"
+        [ -f "/usr/local/lib/$name" ] || continue
+        sudo chown root:root "/usr/local/lib/$name" 2>/dev/null || true
+        sudo chmod 644 "/usr/local/lib/$name" 2>/dev/null || true
+    done
+    [ -d /usr/share/mactheme ] && { sudo chown -R root:root /usr/share/mactheme 2>/dev/null || true; }
+    # The root-run part of the state helper must not lock the user out of the manifest.
+    [ -d "$STATE_DIR" ] && { sudo chown -R "${TARGET_USER}:${TARGET_USER}" "$STATE_DIR" 2>/dev/null || true; }
+    return 0
 }
 
 needs_root_privileges() {
@@ -1343,7 +1370,6 @@ install_themes() {
     if [ ! -s "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css" ] && [ -s "$TARGET_HOME/.config/gtk-4.0/gtk.css" ]; then
         cp -f "$TARGET_HOME/.config/gtk-4.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css"
     fi
-    rm -f "$TARGET_HOME/.config/gtk-3.0/bookmarks" 2>/dev/null || true
     if [ -f "$SCRIPT_DIR/bin/mac-generate-slider-glass.py" ]; then
         run_as_user python3 "$SCRIPT_DIR/bin/mac-generate-slider-glass.py" "orange" 2>/dev/null || true
     fi
@@ -1581,8 +1607,8 @@ EOF_CUR_THEME
         timeout 30 gtk-update-icon-cache -f -t "$ICONS_DIR/macW1Y-light" 2>/dev/null || true
         timeout 30 gtk-update-icon-cache -f -t "$ICONS_DIR/hicolor" 2>/dev/null || true
         run_as_user gsettings set org.gnome.desktop.interface icon-theme "macW1Y-dark" 2>/dev/null || true
-        timeout 60 run_as_user /usr/local/bin/mac-icon-normalizer 2>/dev/null || true
-        timeout 30 run_as_user /usr/local/bin/mac-sync-applications 2>/dev/null || true
+        run_as_user timeout 60 /usr/local/bin/mac-icon-normalizer 2>/dev/null || true
+        run_as_user timeout 30 /usr/local/bin/mac-sync-applications 2>/dev/null || true
     else
         gtk-update-icon-cache -f -t "$ICONS_DIR/macW1Y" 2>/dev/null || true
         gtk-update-icon-cache -f -t "$ICONS_DIR/macW1Y-dark" 2>/dev/null || true
@@ -1833,19 +1859,13 @@ install_extensions() {
     run_as_user systemctl --user unmask localsearch-3.service tracker-miner-fs-3.service 2>/dev/null || true
     run_as_user systemctl --user stop snap.snapd-desktop-integration.snapd-desktop-integration.service 2>/dev/null || true
     run_as_user systemctl --user mask snap.snapd-desktop-integration.snapd-desktop-integration.service 2>/dev/null || true
-    run_as_user gsettings set org.freedesktop.Tracker3.Miner.Files index-recursive-directories "[]" 2>/dev/null || true
-    run_as_user gsettings set org.freedesktop.Tracker3.Miner.Files index-single-directories "[]" 2>/dev/null || true
     run_as_user gsettings set org.freedesktop.Tracker3.Miner.Files throttle 20 2>/dev/null || true
 
     # Prevent GNOME Software/Shell from staging untrusted extension updates (downgrading user-theme on older GNOME)
     local EXT_UPDATES_PATH="$TARGET_HOME/.local/share/gnome-shell/extension-updates"
-    sudo rm -rf "$EXT_UPDATES_PATH" 2>/dev/null || rm -rf "$EXT_UPDATES_PATH" 2>/dev/null || true
-    touch "$EXT_UPDATES_PATH" 2>/dev/null || true
-    chmod 444 "$EXT_UPDATES_PATH" 2>/dev/null || true
-    chown "${TARGET_USER}:${TARGET_USER}" "$EXT_UPDATES_PATH" 2>/dev/null || true
+    # 0.11.1 replaced this directory with a read-only file, which blocked updates of every extension.
+    [ -f "$EXT_UPDATES_PATH" ] && rm -f "$EXT_UPDATES_PATH"
     run_as_user gsettings set org.gnome.shell allow-extension-installation true 2>/dev/null || true
-    run_as_user gsettings set org.gnome.software download-updates false 2>/dev/null || true
-    run_as_user gsettings set org.gnome.software download-updates-notify false 2>/dev/null || true
     # Land directly on desktop instead of Overview on GNOME 40+ across all distros
     if run_as_user gsettings writable org.gnome.shell start-in-overview >/dev/null 2>&1; then
         run_as_user gsettings set org.gnome.shell start-in-overview false 2>/dev/null || true
@@ -1999,9 +2019,12 @@ install_user_systemd_units() {
     local camera_dropin="gvfs-gphoto2-volume-monitor.service.d/50-macw1y-timeout.conf"
     rm -f "$USER_SYSTEMD/$camera_dropin"
     for unit_name in mac-theme-sync.service mac-app-manager.service mac-screenshot-daemon.service mac-integrity-check.service mac-integrity-check.timer macw1y-update-check.service macw1y-update-check.timer; do
-        if [ -f "$SCRIPT_DIR/systemd/$unit_name" ]; then
-            sync_or_update_file "$SCRIPT_DIR/systemd/$unit_name" "$USER_SYSTEMD/$unit_name" false
-        fi
+        for unit_src in "$SCRIPT_DIR/systemd/$unit_name" "$SCRIPT_DIR/systemd/user/$unit_name"; do
+            if [ -f "$unit_src" ]; then
+                sync_or_update_file "$unit_src" "$USER_SYSTEMD/$unit_name" false
+                break
+            fi
+        done
     done
     if [ -f "$SCRIPT_DIR/bin/mac-monitor-persist" ] && [ -f "$SCRIPT_DIR/systemd/mac-monitor-persist.service" ]; then
         mkdir -p "$TARGET_HOME/.local/bin"
@@ -2015,7 +2038,11 @@ install_user_systemd_units() {
     fi
     chown -R "${TARGET_USER}:${TARGET_USER}" "$USER_SYSTEMD" 2>/dev/null || true
     run_as_user systemctl --user daemon-reload 2>/dev/null || true
-    run_as_user systemctl --user enable --now mac-theme-sync.service mac-app-manager.service mac-screenshot-daemon.service mac-integrity-check.timer mac-monitor-persist.service macw1y-update-check.timer 2>/dev/null || true
+    # One by one: a single missing unit makes systemctl reject the whole list.
+    for unit_name in mac-theme-sync.service mac-app-manager.service mac-screenshot-daemon.service mac-integrity-check.timer mac-monitor-persist.service macw1y-update-check.timer; do
+        [ -f "$USER_SYSTEMD/$unit_name" ] || continue
+        run_as_user systemctl --user enable --now "$unit_name" 2>/dev/null || log_warning "Could not enable $unit_name"
+    done
 }
 
 install_mac_cli_and_overlays() {
@@ -2050,13 +2077,13 @@ install_mac_cli_and_overlays() {
         mac-clipboard mac-widget-picker mac-login-sound
         mac-generate-slider-glass.py update-mac-styling-css update-bms-menubar-blur
         mac-ensure-extensions.sh mac-sanitize-favorites.sh mac-generate-bookmarks.sh
-        macW1Y mac_i18n.py
+        macW1Y mac_i18n.py mac_info.py mac-update-checker
     )
     local b mode
     for b in "${MAC_BINS[@]}"; do
         if [ -f "$SCRIPT_DIR/bin/$b" ]; then
             mode=755
-            [ "$b" = "mac_i18n.py" ] && mode=644
+            case "$b" in *_i18n.py|*_info.py) mode=644 ;; esac
             sync_or_update_file "$SCRIPT_DIR/bin/$b" "$LOCAL_BIN/$b" false
             chmod "$mode" "$LOCAL_BIN/$b" 2>/dev/null || true
             sudo install -Dm"$mode" "$SCRIPT_DIR/bin/$b" "/usr/local/bin/$b" 2>/dev/null || true
@@ -2077,6 +2104,11 @@ install_mac_cli_and_overlays() {
         sudo ln -sf mac-gdm-bypass /usr/local/bin/mac-GDM-BYPASS 2>/dev/null || true
         sudo ln -sf /usr/local/bin/mac-gdm-bypass /usr/bin/mac-gdm-bypass 2>/dev/null || true
         sudo ln -sf /usr/local/bin/mac-gdm-bypass /usr/bin/mac-GDM-BYPASS 2>/dev/null || true
+    fi
+    if [ -f "$SCRIPT_DIR/systemd/mac-update-boot.service" ]; then
+        sudo install -Dm644 "$SCRIPT_DIR/systemd/mac-update-boot.service" /etc/systemd/system/mac-update-boot.service
+        sudo systemctl daemon-reload 2>/dev/null || true
+        sudo systemctl enable mac-update-boot.service 2>/dev/null || true
     fi
     install_user_systemd_units
 }
@@ -2864,12 +2896,8 @@ install_grub() {
     if [ "$DISTRO_ID" = "ubuntu" ]; then
         [ -f /etc/default/grub ] && [ ! -f /etc/default/grub.bak_mactheme ] && sudo cp /etc/default/grub /etc/default/grub.bak_mactheme
         [ -f /etc/grub.d/10_linux ] && [ ! -f /etc/grub.d/10_linux.bak_mactheme ] && sudo cp /etc/grub.d/10_linux /etc/grub.d/10_linux.bak_mactheme
-
-        if [ -f "$SCRIPT_DIR/grub/grub.default" ]; then
-            sudo cp "$SCRIPT_DIR/grub/grub.default" /etc/default/grub
-        else
-            sudo sed -i "s/^GRUB_THEME=.*/#GRUB_THEME=\"\/boot\/grub\/themes\/macw1y-boot\/theme.txt\"/" /etc/default/grub
-        fi
+        # grub-mkconfig runs every executable in /etc/grub.d, backups included.
+        [ -f /etc/grub.d/10_linux.bak_mactheme ] && sudo chmod a-x /etc/grub.d/10_linux.bak_mactheme
 
         if [ -f "$SCRIPT_DIR/grub/10_linux" ]; then
             sudo cp "$SCRIPT_DIR/grub/10_linux" /etc/grub.d/10_linux
@@ -2881,10 +2909,8 @@ install_grub() {
             sudo chmod 644 /etc/grub.d/30_uefi-firmware
         fi
 
-        if [ -f "$SCRIPT_DIR/grub/patch_grub_keys.py" ]; then
-            log_info "Applying binary key navigation patches for GRUB..."
-            sudo python3 "$SCRIPT_DIR/grub/patch_grub_keys.py" 2>/dev/null || true
-        fi
+        # GRUB binaries are never patched: a modified normal.mod/grubx64.efi has no
+        # upstream copy to return to and invalidates the Secure Boot signature.
     else
         # Non-Ubuntu (Debian, Fedora, Arch, CachyOS):
         # 1. Restore native 10_linux if previously overwritten
@@ -2896,43 +2922,45 @@ install_grub() {
         if [ -f /etc/default/grub.bak_mactheme ] && grep -q 'GRUB_DEFAULT="Ubuntu"' /etc/default/grub 2>/dev/null; then
             sudo cp /etc/default/grub.bak_mactheme /etc/default/grub
         fi
-        # 3. Non-destructively configure macW1Y theme and gfxmode in /etc/default/grub
-        if [ -f /etc/default/grub ]; then
-            [ ! -f /etc/default/grub.bak_mactheme ] && sudo cp /etc/default/grub /etc/default/grub.bak_mactheme
-            if grep -q '^GRUB_THEME=' /etc/default/grub; then
-                sudo sed -i 's|^GRUB_THEME=.*|GRUB_THEME="/boot/grub/themes/macw1y-boot/theme.txt"|' /etc/default/grub
-            else
-                echo 'GRUB_THEME="/boot/grub/themes/macw1y-boot/theme.txt"' | sudo tee -a /etc/default/grub >/dev/null
-            fi
-            if grep -q '^GRUB_DEFAULT="Ubuntu"' /etc/default/grub; then
-                sudo sed -i 's|^GRUB_DEFAULT="Ubuntu"$|GRUB_DEFAULT=0|' /etc/default/grub
-            fi
-            if grep -q '^GRUB_TERMINAL=' /etc/default/grub; then
-                sudo sed -i 's|^GRUB_TERMINAL=.*|# macW1Y: replaced GRUB_TERMINAL with gfxterm|' /etc/default/grub
-            fi
-            if grep -q '^GRUB_TERMINAL_OUTPUT=' /etc/default/grub; then
-                sudo sed -i 's|^GRUB_TERMINAL_OUTPUT=.*|GRUB_TERMINAL_OUTPUT="gfxterm"|' /etc/default/grub
-            else
-                echo 'GRUB_TERMINAL_OUTPUT="gfxterm"' | sudo tee -a /etc/default/grub >/dev/null
-            fi
-            if grep -q '^GRUB_TIMEOUT=' /etc/default/grub; then
-                sudo sed -i 's|^GRUB_TIMEOUT=.*|GRUB_TIMEOUT=5|' /etc/default/grub
-            else
-                echo 'GRUB_TIMEOUT=5' | sudo tee -a /etc/default/grub >/dev/null
-            fi
-            if grep -q '^GRUB_TIMEOUT_STYLE=' /etc/default/grub; then
-                sudo sed -i 's|^GRUB_TIMEOUT_STYLE=.*|GRUB_TIMEOUT_STYLE="menu"|' /etc/default/grub
-            else
-                echo 'GRUB_TIMEOUT_STYLE="menu"' | sudo tee -a /etc/default/grub >/dev/null
-            fi
-            if grep -q '^GRUB_GFXMODE=' /etc/default/grub; then
-                sudo sed -i 's|^GRUB_GFXMODE=.*|GRUB_GFXMODE="1920x1080,2560x1440,3840x2160,auto"|' /etc/default/grub
-            else
-                echo 'GRUB_GFXMODE="1920x1080,2560x1440,3840x2160,auto"' | sudo tee -a /etc/default/grub >/dev/null
-            fi
-            if ! grep -q '^GRUB_GFXPAYLOAD_LINUX=' /etc/default/grub; then
-                echo 'GRUB_GFXPAYLOAD_LINUX="keep"' | sudo tee -a /etc/default/grub >/dev/null
-            fi
+    fi
+
+    # Applies to every distribution; kernel parameters and unrelated keys are preserved.
+    # Non-destructively configure macW1Y theme and gfxmode in /etc/default/grub
+    if [ -f /etc/default/grub ]; then
+        [ ! -f /etc/default/grub.bak_mactheme ] && sudo cp /etc/default/grub /etc/default/grub.bak_mactheme
+        if grep -q '^GRUB_THEME=' /etc/default/grub; then
+            sudo sed -i 's|^GRUB_THEME=.*|GRUB_THEME="/boot/grub/themes/macw1y-boot/theme.txt"|' /etc/default/grub
+        else
+            echo 'GRUB_THEME="/boot/grub/themes/macw1y-boot/theme.txt"' | sudo tee -a /etc/default/grub >/dev/null
+        fi
+        if grep -q '^GRUB_DEFAULT="Ubuntu"' /etc/default/grub; then
+            sudo sed -i 's|^GRUB_DEFAULT="Ubuntu"$|GRUB_DEFAULT=0|' /etc/default/grub
+        fi
+        if grep -q '^GRUB_TERMINAL=' /etc/default/grub; then
+            sudo sed -i 's|^GRUB_TERMINAL=.*|# macW1Y: replaced GRUB_TERMINAL with gfxterm|' /etc/default/grub
+        fi
+        if grep -q '^GRUB_TERMINAL_OUTPUT=' /etc/default/grub; then
+            sudo sed -i 's|^GRUB_TERMINAL_OUTPUT=.*|GRUB_TERMINAL_OUTPUT="gfxterm"|' /etc/default/grub
+        else
+            echo 'GRUB_TERMINAL_OUTPUT="gfxterm"' | sudo tee -a /etc/default/grub >/dev/null
+        fi
+        if grep -q '^GRUB_TIMEOUT=' /etc/default/grub; then
+            sudo sed -i 's|^GRUB_TIMEOUT=.*|GRUB_TIMEOUT=5|' /etc/default/grub
+        else
+            echo 'GRUB_TIMEOUT=5' | sudo tee -a /etc/default/grub >/dev/null
+        fi
+        if grep -q '^GRUB_TIMEOUT_STYLE=' /etc/default/grub; then
+            sudo sed -i 's|^GRUB_TIMEOUT_STYLE=.*|GRUB_TIMEOUT_STYLE="menu"|' /etc/default/grub
+        else
+            echo 'GRUB_TIMEOUT_STYLE="menu"' | sudo tee -a /etc/default/grub >/dev/null
+        fi
+        if grep -q '^GRUB_GFXMODE=' /etc/default/grub; then
+            sudo sed -i 's|^GRUB_GFXMODE=.*|GRUB_GFXMODE="1920x1080,2560x1440,3840x2160,auto"|' /etc/default/grub
+        else
+            echo 'GRUB_GFXMODE="1920x1080,2560x1440,3840x2160,auto"' | sudo tee -a /etc/default/grub >/dev/null
+        fi
+        if ! grep -q '^GRUB_GFXPAYLOAD_LINUX=' /etc/default/grub; then
+            echo 'GRUB_GFXPAYLOAD_LINUX="keep"' | sudo tee -a /etc/default/grub >/dev/null
         fi
     fi
 
@@ -2947,6 +2975,10 @@ install_grub() {
     fi
 
     if [ -f "$SCRIPT_DIR/grub/40_custom" ]; then
+        if [ -f /etc/grub.d/40_custom ] && ! grep -q "macW1Y Startup Manager" /etc/grub.d/40_custom && [ ! -f /etc/grub.d/40_custom.bak_mactheme ]; then
+            sudo cp /etc/grub.d/40_custom /etc/grub.d/40_custom.bak_mactheme
+            sudo chmod a-x /etc/grub.d/40_custom.bak_mactheme
+        fi
         sudo cp "$SCRIPT_DIR/grub/40_custom" /etc/grub.d/40_custom
         sudo chmod 755 /etc/grub.d/40_custom
     fi
@@ -3006,6 +3038,7 @@ finalize_installation() {
     log_step "Finalizing and applying changes"
     
     save_version "$NEW_VERSION"
+    save_component_selection
     
     log_info "Restarting shell components..."
     run_as_user gnome-extensions disable blur-my-shell@aunetx 2>/dev/null || true
@@ -3054,21 +3087,12 @@ __GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1
 EOF_MEMCONF
         chown -R "${TARGET_USER}:${TARGET_USER}" "$TARGET_HOME/.config/environment.d" 2>/dev/null || true
 
-        # Record and mask unneeded evolution data services to conserve RAM
-        for evo_svc in evolution-addressbook-factory.service evolution-calendar-factory.service evolution-source-registry.service; do
-            macw1y_state record-service "$evo_svc" --scope user 2>/dev/null || true
-            run_as_user systemctl --user stop "$evo_svc" 2>/dev/null || true
-            run_as_user systemctl --user mask "$evo_svc" 2>/dev/null || true
-        done
-        mkdir -p "$TARGET_HOME/.config/autostart"
-        macw1y_state record-file "$TARGET_HOME/.config/autostart/org.gnome.Evolution-alarm-notify.desktop" --component perf-tweaks 2>/dev/null || true
-        cat << 'EOF_EVO' > "$TARGET_HOME/.config/autostart/org.gnome.Evolution-alarm-notify.desktop"
-[Desktop Entry]
-Type=Application
-Name=Evolution Alarm Notify
-Hidden=true
-EOF_EVO
-        chown -R "${TARGET_USER}:${TARGET_USER}" "$TARGET_HOME/.config/autostart" 2>/dev/null || true
+        # Undo the Evolution Data Server masking done by 0.11.1 and earlier: GNOME Calendar,
+        # Contacts and the shell calendar all depend on these services.
+        run_as_user systemctl --user unmask evolution-addressbook-factory.service evolution-calendar-factory.service evolution-source-registry.service 2>/dev/null || true
+        if grep -qx 'Name=Evolution Alarm Notify' "$TARGET_HOME/.config/autostart/org.gnome.Evolution-alarm-notify.desktop" 2>/dev/null; then
+            rm -f "$TARGET_HOME/.config/autostart/org.gnome.Evolution-alarm-notify.desktop"
+        fi
 
         if [ "$APPLY_LOW_SPEC" = "true" ]; then
             log_info "Applying Intel HD and low-spec hardware optimizations (ZRAM, sysctl, Eco profile)..."
@@ -3092,11 +3116,7 @@ EOF_EVO
     # Security hardening: ensure all system files are strictly owned by root:root and safe
     log_info "Verifying system file security and root permissions..."
     sudo rm -f /etc/sudoers.d/99-mactheme /etc/sudoers.d/99_mactheme 2>/dev/null || true
-    sudo chown root:root /usr/local/bin/* /usr/local/lib/* 2>/dev/null || true
-    sudo chmod 755 /usr/local/bin/* 2>/dev/null || true
-    sudo chmod 644 /usr/local/lib/*.so* 2>/dev/null || true
-    sudo chown -R root:root /usr/share/mactheme /etc/sudoers.d 2>/dev/null || true
-    sudo chmod 440 /etc/sudoers.d/* 2>/dev/null || true
+    secure_installed_files
     if command -v restorecon >/dev/null 2>&1; then
         sudo restorecon -RF /usr/local/bin /usr/local/lib /usr/lib64 /usr/share/mactheme /usr/share/themes /usr/share/gnome-shell /usr/share/glib-2.0 /etc/systemd/system /etc/grub.d /boot/grub2 2>/dev/null || true
     fi
@@ -3181,11 +3201,14 @@ run_incremental_update() {
     UNCHANGED_COUNT=0
     
     log_info "1/10 Checking fonts..."
+    if [ "$OPT_FONTS" = "true" ]; then
     sync_directory_tree "$SCRIPT_DIR/fonts/default" "$TARGET_HOME/.local/share/fonts/default" false
     sync_directory_tree "$SCRIPT_DIR/fonts/default" "/usr/local/share/fonts/default" true
     sync_directory_tree "$SCRIPT_DIR/fonts/Open_Runde" "$TARGET_HOME/.local/share/fonts/Open_Runde" false
     sync_directory_tree "$SCRIPT_DIR/fonts/Open_Runde" "/usr/local/share/fonts/Open_Runde" true
     
+    fi
+
     log_info "2/10 Checking UI themes..."
     rm -f "$TARGET_HOME/.themes/macW1Y-Dark/macW1Y-Dark" "$TARGET_HOME/.themes/macW1Y-Dark-solid/macW1Y-Dark-solid" 2>/dev/null || true
     sync_directory_tree "$SCRIPT_DIR/macW1Y-Dark" "$TARGET_HOME/.themes/macW1Y-Dark" false
@@ -3196,7 +3219,6 @@ run_incremental_update() {
     if [ ! -s "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css" ] && [ -s "$TARGET_HOME/.config/gtk-4.0/gtk.css" ]; then
         cp -f "$TARGET_HOME/.config/gtk-4.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css"
     fi
-    rm -f "$TARGET_HOME/.config/gtk-3.0/bookmarks" 2>/dev/null || true
     [ -f "$SCRIPT_DIR/bin/mac-generate-slider-glass.py" ] && run_as_user python3 "$SCRIPT_DIR/bin/mac-generate-slider-glass.py" "orange" 2>/dev/null || true
     sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$TARGET_HOME/.config/gtk-3.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css" "$TARGET_HOME/.themes"/macW1Y*/gtk-3.0/gtk.css "$TARGET_HOME/.themes"/macW1Y*/gtk-4.0/macw1y-components.css 2>/dev/null || true
     run_as_user gsettings set org.gnome.desktop.wm.preferences button-layout "close,minimize,maximize:" 2>/dev/null || true
@@ -3231,6 +3253,7 @@ run_incremental_update() {
     fi
 
     log_info "3/10 Checking icon themes..."
+    if [ "$OPT_ICONS" = "true" ]; then
     for theme_dir in macW1Y macW1Y-dark macW1Y-light; do
         if [ -d "$SCRIPT_DIR/icons/$theme_dir" ]; then
             sync_directory_tree "$SCRIPT_DIR/icons/$theme_dir" "$TARGET_HOME/.local/share/icons/$theme_dir" false
@@ -3294,8 +3317,10 @@ EOF_CUR_THEME_UP
         fi
     fi
     run_as_user gsettings set org.gnome.desktop.interface icon-theme "macW1Y-dark" 2>/dev/null || true
+    fi
 
     log_info "4/10 Checking macW1Y sound theme..."
+    if [ "$OPT_SOUNDS" = "true" ]; then
     if [ -d "$SCRIPT_DIR/sounds/macW1Y" ]; then
         sync_directory_tree "$SCRIPT_DIR/sounds/macW1Y" "$TARGET_HOME/.local/share/sounds/macW1Y" false
         if [ -w "/usr/share/sounds" ] || sudo -n true 2>/dev/null; then
@@ -3318,8 +3343,10 @@ EOF_CUR_THEME_UP
         grep -q "X-GNOME-Autostart-enabled=false" /usr/share/gdm/autostart/LoginWindow/libcanberra-ready-sound.desktop || echo "X-GNOME-Autostart-enabled=false" | sudo tee -a /usr/share/gdm/autostart/LoginWindow/libcanberra-ready-sound.desktop >/dev/null
         grep -q "Hidden=true" /usr/share/gdm/autostart/LoginWindow/libcanberra-ready-sound.desktop || echo "Hidden=true" | sudo tee -a /usr/share/gdm/autostart/LoginWindow/libcanberra-ready-sound.desktop >/dev/null
     fi
+    fi
 
     log_info "5/10 Checking wallpaper and Live Wallpaper assets..."
+    if [ "$OPT_WALLPAPERS" = "true" ]; then
     if [ -f "$SCRIPT_DIR/wallpapers/GoldenGate_Day.jpg" ]; then
         sync_or_update_file "$SCRIPT_DIR/wallpapers/GoldenGate_Day.jpg" "/usr/share/backgrounds/GoldenGate_Day.jpg" true
     fi
@@ -3331,6 +3358,7 @@ EOF_CUR_THEME_UP
     done
     if [ -f "$SCRIPT_DIR/wallpapers/macw1y-wallpapers.xml" ]; then
         sync_or_update_file "$SCRIPT_DIR/wallpapers/macw1y-wallpapers.xml" "/usr/share/gnome-background-properties/macw1y-wallpapers.xml" true
+    fi
     fi
 
     log_info "6/10 Checking GNOME Shell extensions..."
@@ -3420,16 +3448,11 @@ EOF_CUR_THEME_UP
         run_as_user systemctl --user unmask localsearch-3.service tracker-miner-fs-3.service 2>/dev/null || true
         run_as_user systemctl --user stop snap.snapd-desktop-integration.snapd-desktop-integration.service 2>/dev/null || true
         run_as_user systemctl --user mask snap.snapd-desktop-integration.snapd-desktop-integration.service 2>/dev/null || true
-        run_as_user gsettings set org.freedesktop.Tracker3.Miner.Files index-recursive-directories "[]" 2>/dev/null || true
-        run_as_user gsettings set org.freedesktop.Tracker3.Miner.Files index-single-directories "[]" 2>/dev/null || true
         run_as_user gsettings set org.freedesktop.Tracker3.Miner.Files throttle 20 2>/dev/null || true
         local EXT_UPDATES_PATH="$TARGET_HOME/.local/share/gnome-shell/extension-updates"
-        sudo rm -rf "$EXT_UPDATES_PATH" 2>/dev/null || rm -rf "$EXT_UPDATES_PATH" 2>/dev/null || true
-        touch "$EXT_UPDATES_PATH" 2>/dev/null || true
-        chmod 444 "$EXT_UPDATES_PATH" 2>/dev/null || true
-        chown "${TARGET_USER}:${TARGET_USER}" "$EXT_UPDATES_PATH" 2>/dev/null || true
+        # 0.11.1 replaced this directory with a read-only file, which blocked updates of every extension.
+        [ -f "$EXT_UPDATES_PATH" ] && rm -f "$EXT_UPDATES_PATH"
         run_as_user gsettings set org.gnome.shell allow-extension-installation true 2>/dev/null || true
-        run_as_user gsettings set org.gnome.software download-updates false 2>/dev/null || true
 
         if [ -f "$SCRIPT_DIR/config/fonts.conf" ]; then
             mkdir -p "$TARGET_HOME/.config/fontconfig" 2>/dev/null || true
@@ -3673,8 +3696,10 @@ EOF_UDIRS
     log_info "9/10 Checking Plymouth and GDM transition..."
     sudo rm -rf /etc/gnome-shell/ui/layout.js /etc/gnome-shell/ui 2>/dev/null || true
     sudo sed -i '/G_RESOURCE_OVERLAYS.*gnome-shell/d' /etc/environment 2>/dev/null || true
-    install_gnome_shell_overlay
-    if [ -d "$SCRIPT_DIR/plymouth/macw1y-boot" ]; then
+    if [ "$OPT_SHELL_OVERLAY" = "true" ]; then
+        install_gnome_shell_overlay
+    fi
+    if [ "$OPT_PLYMOUTH" = "true" ] && [ -d "$SCRIPT_DIR/plymouth/macw1y-boot" ]; then
         sync_directory_tree "$SCRIPT_DIR/plymouth/macw1y-boot" "/usr/share/plymouth/themes/macw1y-boot" true
         if command -v update-alternatives >/dev/null 2>&1; then
             sudo update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth "/usr/share/plymouth/themes/macw1y-boot/macw1y-boot.plymouth" 200 2>/dev/null || true
@@ -3690,47 +3715,12 @@ EOF
         macw1y_rebuild_initramfs
     fi
 
-    if macw1y_has_grub; then
     log_info "10/10 Checking GRUB bootloader..."
-    if [ -d "$SCRIPT_DIR/grub/macw1y-boot" ]; then
-        sync_directory_tree "$SCRIPT_DIR/grub/macw1y-boot" "/boot/grub/themes/macw1y-boot" true
-    fi
-    if [ -d "$SCRIPT_DIR/grub/macw1y-boot-usb" ]; then
-        sync_directory_tree "$SCRIPT_DIR/grub/macw1y-boot-usb" "/boot/grub/themes/macw1y-boot-usb" true
-    fi
-    if [ "$DISTRO_ID" = "ubuntu" ]; then
-        [ -f "$SCRIPT_DIR/grub/grub.default" ] && sync_or_update_file "$SCRIPT_DIR/grub/grub.default" "/etc/default/grub" true
-        [ -f "$SCRIPT_DIR/grub/10_linux" ] && sync_or_update_file "$SCRIPT_DIR/grub/10_linux" "/etc/grub.d/10_linux" true
-        [ -f "$SCRIPT_DIR/grub/30_uefi-firmware" ] && sync_or_update_file "$SCRIPT_DIR/grub/30_uefi-firmware" "/etc/grub.d/30_uefi-firmware" true
-        sudo chmod 755 /etc/grub.d/10_linux 2>/dev/null || true
-        sudo chmod 644 /etc/grub.d/30_uefi-firmware 2>/dev/null || true
-    fi
-    [ -f "$SCRIPT_DIR/grub/06_mac_theme_select" ] && sync_or_update_file "$SCRIPT_DIR/grub/06_mac_theme_select" "/etc/grub.d/06_mac_theme_select" true
-    if [ "$DISTRO_ID" != "ubuntu" ] && [ -f /etc/default/grub ] && grep -q '^GRUB_TERMINAL=' /etc/default/grub; then
-        sudo sed -i 's|^GRUB_TERMINAL=.*|# macW1Y: replaced GRUB_TERMINAL with gfxterm|' /etc/default/grub
-    fi
-    [ -f "$SCRIPT_DIR/grub/08_mac_usb_entry" ] && sync_or_update_file "$SCRIPT_DIR/grub/08_mac_usb_entry" "/etc/grub.d/08_mac_usb_entry" true
-    [ -f "$SCRIPT_DIR/grub/40_custom" ] && sync_or_update_file "$SCRIPT_DIR/grub/40_custom" "/etc/grub.d/40_custom" true
-    if [ -f "$SCRIPT_DIR/grub/generate_icons.py" ]; then
-        sudo mkdir -p /usr/share/mactheme/grub
-        sync_or_update_file "$SCRIPT_DIR/grub/generate_icons.py" "/usr/share/mactheme/grub/generate_icons.py" true
-        sudo chmod 755 /usr/share/mactheme/grub/generate_icons.py 2>/dev/null || true
-    fi
-    [ -f "$SCRIPT_DIR/systemd/mac-grub-status.service" ] && sync_or_update_file "$SCRIPT_DIR/systemd/mac-grub-status.service" "/etc/systemd/system/mac-grub-status.service" true
-    sudo chmod 755 /etc/grub.d/06_mac_theme_select /etc/grub.d/08_mac_usb_entry /etc/grub.d/40_custom 2>/dev/null || true
-    if [ -f /boot/grub2/grubenv ] && command -v grub2-editenv >/dev/null 2>&1; then
-        sudo grub2-editenv /boot/grub2/grubenv unset env_block 2>/dev/null || true
-    fi
-    if command -v update-grub >/dev/null 2>&1; then
-        sudo update-grub 2>/dev/null || true
-    elif command -v grub2-mkconfig >/dev/null 2>&1; then
-        sudo grub2-mkconfig -o /boot/grub2/grub.cfg 2>/dev/null || true
-    elif command -v grub-mkconfig >/dev/null 2>&1; then
-        sudo grub-mkconfig -o /boot/grub/grub.cfg 2>/dev/null || true
-    fi
-
+    if [ "$OPT_GRUB" = "true" ]; then
+        # Same code path as a fresh install: one place that backs up and edits the config.
+        install_grub
     else
-        log_info "GRUB update skipped for this bootloader."
+        log_info "GRUB is left untouched (component not selected)."
     fi
 
     log_info "Updating system caches..."
@@ -3783,21 +3773,12 @@ __GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1
 EOF_MEMCONF
         chown -R "${TARGET_USER}:${TARGET_USER}" "$TARGET_HOME/.config/environment.d" 2>/dev/null || true
 
-        # Record and mask unneeded evolution data services to conserve RAM
-        for evo_svc in evolution-addressbook-factory.service evolution-calendar-factory.service evolution-source-registry.service; do
-            macw1y_state record-service "$evo_svc" --scope user 2>/dev/null || true
-            run_as_user systemctl --user stop "$evo_svc" 2>/dev/null || true
-            run_as_user systemctl --user mask "$evo_svc" 2>/dev/null || true
-        done
-        mkdir -p "$TARGET_HOME/.config/autostart"
-        macw1y_state record-file "$TARGET_HOME/.config/autostart/org.gnome.Evolution-alarm-notify.desktop" --component perf-tweaks 2>/dev/null || true
-        cat << 'EOF_EVO' > "$TARGET_HOME/.config/autostart/org.gnome.Evolution-alarm-notify.desktop"
-[Desktop Entry]
-Type=Application
-Name=Evolution Alarm Notify
-Hidden=true
-EOF_EVO
-        chown -R "${TARGET_USER}:${TARGET_USER}" "$TARGET_HOME/.config/autostart" 2>/dev/null || true
+        # Undo the Evolution Data Server masking done by 0.11.1 and earlier: GNOME Calendar,
+        # Contacts and the shell calendar all depend on these services.
+        run_as_user systemctl --user unmask evolution-addressbook-factory.service evolution-calendar-factory.service evolution-source-registry.service 2>/dev/null || true
+        if grep -qx 'Name=Evolution Alarm Notify' "$TARGET_HOME/.config/autostart/org.gnome.Evolution-alarm-notify.desktop" 2>/dev/null; then
+            rm -f "$TARGET_HOME/.config/autostart/org.gnome.Evolution-alarm-notify.desktop"
+        fi
 
         if [ "$APPLY_LOW_SPEC" = "true" ]; then
             log_info "Applying Intel HD and low-spec hardware optimizations (ZRAM, sysctl, Eco profile)..."
@@ -3821,11 +3802,7 @@ EOF_EVO
     # Security hardening: ensure all system files are strictly owned by root:root and safe
     log_info "Verifying system file security and root permissions..."
     sudo rm -f /etc/sudoers.d/99-mactheme /etc/sudoers.d/99_mactheme 2>/dev/null || true
-    sudo chown root:root /usr/local/bin/* /usr/local/lib/* 2>/dev/null || true
-    sudo chmod 755 /usr/local/bin/* 2>/dev/null || true
-    sudo chmod 644 /usr/local/lib/*.so* 2>/dev/null || true
-    sudo chown -R root:root /usr/share/mactheme /etc/sudoers.d 2>/dev/null || true
-    sudo chmod 440 /etc/sudoers.d/* 2>/dev/null || true
+    secure_installed_files
     if command -v restorecon >/dev/null 2>&1; then
         sudo restorecon -RF /usr/local/bin /usr/local/lib /usr/lib64 /usr/share/mactheme /usr/share/themes /usr/share/gnome-shell /usr/share/glib-2.0 /etc/systemd/system /etc/grub.d /boot/grub2 2>/dev/null || true
     fi
@@ -3835,6 +3812,7 @@ EOF_EVO
     
     # Saving version
     save_version "$new_ver"
+    save_component_selection
     
     # Reloading extension
     run_as_user gnome-extensions disable blur-my-shell@aunetx 2>/dev/null || true
@@ -4007,6 +3985,7 @@ run_debug_install() {
         if [ -f "$bin_file" ] || [ -L "$bin_file" ]; then
             local b_name
             b_name="$(basename "$bin_file")"
+            [ "$b_name" = "gnome-shell" ] && continue
             cp -f "$bin_file" "$LOCAL_BIN/$b_name" 2>/dev/null || true
             chmod 755 "$LOCAL_BIN/$b_name" 2>/dev/null || true
             sudo cp -f "$bin_file" "/usr/local/bin/$b_name" 2>/dev/null || true
@@ -4266,7 +4245,7 @@ elif [ "$1" = "-debug_install" ] || [ "$1" = "--debug_install" ]; then
     exit 0
 elif [ "$1" = "-debug_uninstall" ] || [ "$1" = "--debug_uninstall" ] || [ "$1" = "--uninstall" ]; then
     print_banner
-    exec "$SCRIPT_DIR/libexec/macw1y-uninstall" --all
+    exec bash "$SCRIPT_DIR/libexec/macw1y-uninstall" --all
 elif [ "$1" = "--install" ] || [ "$1" = "-i" ] || [ "$1" = "--all" ] || [ "$1" = "-y" ] || [ "$1" = "--yes" ]; then
     print_banner
     run_full_install
@@ -4361,7 +4340,7 @@ case "$CHOICE" in
         run_clean_update "$INSTALLED_VER" "$NEW_VERSION"
         ;;
     4)
-        exec "$SCRIPT_DIR/libexec/macw1y-uninstall" --all
+        exec bash "$SCRIPT_DIR/libexec/macw1y-uninstall" --all
         ;;
     0)
         echo -e "\nOperation complete. Exiting installer."

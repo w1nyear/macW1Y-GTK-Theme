@@ -323,6 +323,14 @@ restore_ui() {
     rm -f "$TARGET_HOME/.config/systemd/user/mac-app-manager.service"
     rm -f "$TARGET_HOME/.config/systemd/user/mac-screenshot-daemon.service"
     run_as_user systemctl --user disable --now mac-monitor-persist.service 2>/dev/null || true
+    run_as_user systemctl --user disable --now macw1y-update-check.timer 2>/dev/null || true
+    rm -f "$TARGET_HOME/.config/systemd/user/macw1y-update-check."{service,timer}
+    run_as_user systemctl --user unmask evolution-addressbook-factory.service evolution-calendar-factory.service evolution-source-registry.service 2>/dev/null || true
+    [ -f "$TARGET_HOME/.local/share/gnome-shell/extension-updates" ] && rm -f "$TARGET_HOME/.local/share/gnome-shell/extension-updates"
+    run_as_user gsettings reset org.gnome.software download-updates 2>/dev/null || true
+    run_as_user gsettings reset org.gnome.software download-updates-notify 2>/dev/null || true
+    run_as_user gsettings reset org.gnome.shell disable-extension-version-validation 2>/dev/null || true
+    rm -f "$TARGET_HOME/.config/macw1y/components.conf"
     rm -f "$TARGET_HOME/.config/systemd/user/mac-monitor-persist.service"
     rm -f "$TARGET_HOME/.local/bin/mac-monitor-persist"
     rm -f "$TARGET_HOME/.config/systemd/user/org.gnome.Shell@.service.d/mac-transition.conf*"
@@ -423,6 +431,14 @@ restore_system() {
     sudo rm -f /usr/local/bin/mac-installer-gui
     sudo rm -f /usr/local/bin/macW1Y /usr/local/bin/macw1y
     sudo rm -f /etc/mac-gamemode.state
+    sudo systemctl disable mac-update-boot.service mac-session-preload.service 2>/dev/null || true
+    sudo rm -f /etc/systemd/system/mac-update-boot.service /etc/systemd/system/mac-session-preload.service
+    sudo rm -f /usr/local/bin/mac-update-checker /usr/local/bin/mac-session-preload /usr/local/bin/mac-fast-startup
+    sudo rm -f /etc/systemd/sleep.conf.d/99-macw1y-fast-startup.conf
+    sudo rm -f /etc/sudoers.d/99-mac-boot-config /usr/local/bin/mac-boot-config
+    sudo systemctl unmask NetworkManager-wait-online.service 2>/dev/null || true
+    sudo rm -f /etc/xdg/autostart/mac-ensure-extensions.desktop
+    sudo rm -rf /var/lib/macw1y
     sudo rm -f /etc/sysctl.d/99-macw1y-performance.conf
     sudo rm -f /etc/modprobe.d/nvidia-runtimepm.conf
     sudo rm -f /etc/xdg/autostart/nautilus-daemon.desktop
@@ -457,6 +473,8 @@ restore_system() {
     sudo rm -f "$TARGET_HOME/.config/environment.d/10-gnome-shell-overlay.conf"
     if [ -f /etc/environment ]; then
         sudo sed -i '/G_RESOURCE_OVERLAYS.*gnome-shell/d' /etc/environment 2>/dev/null || true
+        # Only the exact values written by the installer; user-defined ones stay.
+        sudo sed -i -E '/^(MALLOC_ARENA_MAX=2|MALLOC_TRIM_THRESHOLD_=131072|MALLOC_MMAP_THRESHOLD_=131072|MESA_SHADER_CACHE_MAX_SIZE=2G|__GL_SHADER_DISK_CACHE=1|__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1)$/d' /etc/environment 2>/dev/null || true
     fi
 
     # Відновлення оригінального бінарника gnome-shell
@@ -516,7 +534,11 @@ restore_system() {
         fi
         [ -f /etc/grub.d/30_uefi-firmware ] && sudo chmod 755 /etc/grub.d/30_uefi-firmware 2>/dev/null || true
         sudo rm -f /etc/grub.d/06_mac_theme_select /etc/grub.d/08_mac_usb_entry
-        if grep -q "macW1Y Startup Manager" /etc/grub.d/40_custom 2>/dev/null; then
+        if [ -f /etc/grub.d/40_custom.bak_mactheme ]; then
+            sudo cp /etc/grub.d/40_custom.bak_mactheme /etc/grub.d/40_custom
+            sudo chmod 755 /etc/grub.d/40_custom
+            sudo rm -f /etc/grub.d/40_custom.bak_mactheme
+        elif grep -q "macW1Y Startup Manager" /etc/grub.d/40_custom 2>/dev/null; then
             cat << 'EOF_CUSTOM' | sudo tee /etc/grub.d/40_custom >/dev/null
 #!/bin/sh
 exec tail -n +3 $0
@@ -553,7 +575,7 @@ run_state_rollback() {
     local rb_args=("--state-dir" "$STATE_DIR" "rollback")
     [ "$1" = "true" ] && rb_args+=("--dry-run")
     [ "$2" = "true" ] && rb_args+=("--remove-new")
-    if [ -f "$STATE_DIR/install-manifest.json" ] && [ -x "$SCRIPT_DIR/libexec/macw1y-state.py" ]; then
+    if [ -f "$STATE_DIR/install-manifest.json" ] && [ -f "$SCRIPT_DIR/libexec/macw1y-state.py" ]; then
         log_step "Restoring recorded pre-installation state from $STATE_DIR/install-manifest.json"
         if ! python3 "$SCRIPT_DIR/libexec/macw1y-state.py" "${rb_args[@]}"; then
             log_error "State rollback reported partial failures (see above)."

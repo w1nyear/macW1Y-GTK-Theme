@@ -262,6 +262,26 @@ _processing_trash = set()
 _recently_trashed = {}
 
 
+def wine_app_folder(text):
+    """Return the ~/.local/share/wine-apps/<app> folder referenced by a path or command."""
+    prefix = WINE_APPS_DIR + os.sep
+    start = text.find(prefix)
+    if start < 0:
+        return ""
+    name, sep, _ = text[start + len(prefix):].partition(os.sep)
+    return prefix + name if name and sep and name not in (".", "..") else ""
+
+
+def move_to_trash(folder):
+    """Recoverable removal: application folders may hold saves and documents."""
+    try:
+        Gio.File.new_for_path(folder).trash(None)
+        return True
+    except Exception as e:
+        print(f"[Uninstaller] Could not move {folder} to trash, leaving it in place: {e}")
+        return False
+
+
 def is_safe_to_delete(folder):
     if not folder or not os.path.isabs(folder):
         return False
@@ -2094,11 +2114,12 @@ def handle_trash(trashinfo_path):
         # Case 3: Wine Application
         if is_wine_app or "/.wine/" in real_path or "/.wine/" in exec_cmd or "/wine-apps/" in real_path:
             print(f"[Uninstaller] Detected Wine application: {app_name}")
+            target_folder = ""
             if "/wine-apps/" in real_path or "/wine-apps/" in exec_cmd:
-                for cand in glob.glob(os.path.join(WINE_APPS_DIR, "*")):
-                    if app_name.lower().replace(" ", "") in os.path.basename(cand).lower().replace(" ", ""):
-                        if is_safe_to_delete(cand):
-                            shutil.rmtree(cand, ignore_errors=True)
+                # Exactly the folder the launcher points to; names of other apps may overlap.
+                target_folder = wine_app_folder(real_path) or wine_app_folder(exec_cmd)
+                if is_safe_to_delete(target_folder):
+                    move_to_trash(target_folder)
             elif app_dir or real_path:
                 target_folder = app_dir or (os.path.dirname(real_path) if real_path else "")
                 if is_safe_to_delete(target_folder):

@@ -250,7 +250,7 @@ class ClipboardStore {
             cb.get_text(St.ClipboardType.CLIPBOARD, (_cb, text) => {
                 if (!text || text.trim().length === 0) return;
                 const trimmed = text.trim();
-                const hash = `txt_${trimmed.length}_${trimmed.slice(0, 40)}`;
+                const hash = `txt_${trimmed}`;
                 if (this._lastCaptureHash === hash) return;
                 this._lastCaptureHash = hash;
 
@@ -428,7 +428,7 @@ class ClipboardStore {
                 cb.set_content(St.ClipboardType.CLIPBOARD, 'text/uri-list', bytes);
             } else if (item.text) {
                 const trimmed = item.text.trim();
-                this._lastCaptureHash = `txt_${trimmed.length}_${trimmed.slice(0, 40)}`;
+                this._lastCaptureHash = `txt_${trimmed}`;
                 cb.set_text(St.ClipboardType.CLIPBOARD, item.text);
                 try { cb.set_text(St.ClipboardType.PRIMARY, item.text); } catch (_) {}
             }

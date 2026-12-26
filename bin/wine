@@ -65,7 +65,6 @@ else
     unset DXVK_FRAME_RATE
     unset MESA_VK_DEVICE_SELECT
     export DRI_PRIME=0
-    export MESA_LOADER_DRIVER_OVERRIDE=iris
 fi
 
 # Ensure critical runtime overrides are applied for stability.

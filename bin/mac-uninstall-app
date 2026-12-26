@@ -24,10 +24,14 @@ def main():
     if "/snap/" in real_path or "/var/lib/snapd/" in real_path:
         pkg_type = "snap"
         parts = real_path.split("/")
-        for i, p in enumerate(parts):
-            if p == "snap" and i + 1 < len(parts):
-                pkg_name = parts[i+1]
-                break
+        if "/var/lib/snapd/" in real_path:
+            # Exported launchers are named <snap>_<app>.desktop
+            pkg_name = os.path.basename(real_path).replace(".desktop", "").split("_")[0]
+        else:
+            for i, p in enumerate(parts):
+                if p == "snap" and i + 1 < len(parts):
+                    pkg_name = parts[i+1]
+                    break
     elif "/flatpak/" in real_path:
         pkg_type = "flatpak"
         pkg_name = os.path.basename(real_path).replace(".desktop", "")
@@ -53,7 +57,8 @@ def main():
                 res = subprocess.run(["dpkg", "-S", real_path], capture_output=True, text=True)
                 if res.returncode == 0:
                     pkg_type = "deb"
-                    pkg_name = res.stdout.split(":")[0].strip()
+                    # "pkg-a, pkg-b: /path" when several packages own the file
+                    pkg_name = res.stdout.split(": ")[0].split(",")[0].split(":")[0].strip()
             except Exception:
                 pass
     elif real_path.startswith(os.path.expanduser("~/.local/")):
