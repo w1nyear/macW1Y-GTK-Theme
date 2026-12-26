@@ -103,7 +103,7 @@ def main():
             prompt_text = f"Are you sure you want to uninstall \"{app_name}\" ({pkg_name}) from the system?" if pkg_name else f"Are you sure you want to remove the shortcut or application \"{app_name}\" from the system?"
         
     zenity_cmd = [
-        "zenity", "--question",
+        "zenity", "--question", "--no-markup",
         f"--title={title_q}",
         f"--text={prompt_text}",
         f"--ok-label={ok_lbl}",
@@ -148,7 +148,7 @@ def main():
                 os.remove(path)
             except Exception:
                 pass
-        subprocess.run(["zenity", "--info", f"--title={info_title}", f"--text={info_text}", "--timeout=3"])
+        subprocess.run(["zenity", "--info", "--no-markup", f"--title={info_title}", f"--text={info_text}", "--timeout=3"])
         subprocess.run(["/usr/local/bin/mac-sync-applications"])
     else:
         try:
@@ -157,7 +157,7 @@ def main():
         except Exception:
             err_title = "Помилка видалення" if loc.startswith("uk") else "Uninstall Failed"
             err_text = f"Не вдалося видалити {app_name} або операцію було скасовано." if loc.startswith("uk") else f"Failed to uninstall {app_name} or operation was cancelled."
-        subprocess.run(["zenity", "--warning", f"--title={err_title}", f"--text={err_text}", "--timeout=4"])
+        subprocess.run(["zenity", "--warning", "--no-markup", f"--title={err_title}", f"--text={err_text}", "--timeout=4"])
 
 if __name__ == "__main__":
     main()

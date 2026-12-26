@@ -152,6 +152,18 @@ else
     shift
 fi
 
+# Launchers written by earlier versions pass batch files as: cmd /c <file>
+if [ "$TARGET" = "cmd" ] && [ "${1:-}" = "/c" ] && [ -n "${2:-}" ]; then
+    TARGET="$2"
+    shift 2
+fi
+
+# C:\Program Files\App\app.exe -> <prefix>/dosdevices/c:/Program Files/App/app.exe
+if [[ "$TARGET" =~ ^[A-Za-z]:[\\/] ]]; then
+    _DRIVE="${TARGET:0:1}"
+    TARGET="${WINEPREFIX:-$HOME/.wine}/dosdevices/${_DRIVE,,}:/$(printf '%s' "${TARGET:3}" | tr '\\' '/')"
+fi
+
 if [[ "$TARGET" =~ ^file:// ]]; then
     TARGET=$(python3 -c "import urllib.parse, sys; print(urllib.parse.unquote(urllib.parse.urlsplit(sys.argv[1]).path))" "$TARGET" 2>/dev/null || echo "$TARGET")
 fi
@@ -193,13 +205,13 @@ fi
 TARGET_GPU=""
 if [ -f "$CONFIG_FILE" ]; then
     if [ "$IS_GAME" -eq 1 ]; then
-        TARGET_GPU=$(grep -o '"games"[[:space:]]*:[[:space:]]*[0-9]*' "$CONFIG_FILE" 2>/dev/null | grep -o '[0-9]*$')
+        TARGET_GPU=$(grep -o '"games"[[:space:]]*:[[:space:]]*[0-9]*' "$CONFIG_FILE" 2>/dev/null | grep -o '[0-9]*$' || true)
     fi
     if [ -z "$TARGET_GPU" ]; then
-        TARGET_GPU=$(grep -o '"apps"[[:space:]]*:[[:space:]]*[0-9]*' "$CONFIG_FILE" 2>/dev/null | grep -o '[0-9]*$')
+        TARGET_GPU=$(grep -o '"apps"[[:space:]]*:[[:space:]]*[0-9]*' "$CONFIG_FILE" 2>/dev/null | grep -o '[0-9]*$' || true)
     fi
     if [ -z "$TARGET_GPU" ]; then
-        TARGET_GPU=$(grep -o '"system"[[:space:]]*:[[:space:]]*[0-9]*' "$CONFIG_FILE" 2>/dev/null | grep -o '[0-9]*$')
+        TARGET_GPU=$(grep -o '"system"[[:space:]]*:[[:space:]]*[0-9]*' "$CONFIG_FILE" 2>/dev/null | grep -o '[0-9]*$' || true)
     fi
 fi
 
@@ -263,7 +275,7 @@ fi
 
 cd "$WORK_DIR"
 
-REAL_WINE=$(PATH=$(echo "$PATH" | sed -e 's|/usr/local/bin||g' -e 's|::|:|g') which wine 2>/dev/null || which wine 2>/dev/null)
+REAL_WINE=$(PATH=$(echo "$PATH" | sed -e 's|/usr/local/bin||g' -e 's|::|:|g') which wine 2>/dev/null || which wine 2>/dev/null || true)
 if [ -z "$REAL_WINE" ] || [ ! -x "$REAL_WINE" ]; then
     if [ -x "/usr/bin/wine" ]; then
         REAL_WINE="/usr/bin/wine"

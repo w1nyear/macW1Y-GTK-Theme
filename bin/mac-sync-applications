@@ -266,6 +266,15 @@ _processing_trash = set()
 _recently_trashed = {}
 
 
+def is_wine_shortcut(content):
+    """True for a launcher whose every command starts wine or the macW1Y wine runner."""
+    commands = re.findall(r"^Exec=(.*)$", content, re.M)
+    return bool(commands) and all(
+        re.match(r'(env\s+)?(WINEPREFIX=("[^"]*"|\S+)\s+)?"?(/usr/(local/)?bin/)?(wine(64|-stable|-development)?|mac-wine-runner)"?\s', c)
+        and not re.search(r"[;&|`$<>]", c)
+        for c in commands)
+
+
 def wine_app_folder(text):
     """Return the ~/.local/share/wine-apps/<app> folder referenced by a path or command."""
     prefix = WINE_APPS_DIR + os.sep
@@ -867,19 +876,25 @@ def _sync_internal():
         if not os.path.isdir(dtop_dir):
             continue
         # Remove leftover .lnk files
-        for lnk in glob.glob(os.path.join(dtop_dir, "*.lnk")):
+        # (Wine writes them next to a .desktop file of the same name.)
+        for lnk in glob.glob(os.path.join(glob.escape(dtop_dir), "*.lnk")):
             try:
-                os.remove(lnk)
+                if os.path.exists(lnk[:-4] + ".desktop"):
+                    os.remove(lnk)
             except Exception:
                 pass
         # Sanitize .desktop files
         for dt in glob.glob(os.path.join(dtop_dir, "*.desktop")):
             try:
+                with open(dt, "r", errors="ignore") as f:
+                    content = f.read()
+                # Only shortcuts of Windows programs. Marking every file on the desktop as
+                # trusted would let a downloaded launcher start without GNOME's question.
+                if not is_wine_shortcut(content):
+                    continue
                 os.chmod(dt, 0o755)
                 subprocess.run(["gio", "set", dt, "metadata::trusted", "true"],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                with open(dt, "r", errors="ignore") as f:
-                    content = f.read()
                 lines = content.splitlines()
                 new_lines = []
                 for line in lines:
@@ -889,7 +904,9 @@ def _sync_internal():
                             win_target = m.group(1).replace("\\\\", "/").replace("\\", "/")
                             if re.match(r'^[A-Za-z]:', win_target):
                                 win_target = os.path.join(home, ".wine/drive_c", win_target[3:])
-                            line = f'Exec=/usr/local/bin/mac-wine-runner "{win_target}" %U'
+                            # Wine's own command (a .lnk, another prefix) works; a guessed path does not.
+                            if win_target.lower().endswith(".exe") and os.path.isfile(win_target):
+                                line = f'Exec=/usr/local/bin/mac-wine-runner "{win_target}" %U'
                     new_lines.append(line)
                 if ("mac-wine-runner" in content or "X-Mac-Wine-App=true" in content or "Categories=Game" in content) and not any(l.startswith("PrefersNonDefaultGPU=") for l in new_lines):
                     new_lines.append("PrefersNonDefaultGPU=true")
@@ -2010,7 +2027,7 @@ def install_batch_script(filepath):
         desktop_content = f"""[Desktop Entry]
 Type=Application
 Name={clean_name}
-Exec=/usr/local/bin/mac-wine-runner cmd /c "{target_script}" %U
+Exec=/usr/local/bin/mac-wine-runner "{target_script}" %U
 Path={target_cwd}
 Icon=application-x-ms-dos-executable
 Terminal=false

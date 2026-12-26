@@ -21,6 +21,12 @@ if not os.path.exists(os.path.join(REPO_DIR, "info.json")):
 MANIFEST_PATH = os.path.join(REPO_DIR, "config/macw1y-manifest.json")
 HOME = os.path.expanduser("~")
 
+# The accents GNOME offers, in the shades of mac-generate-slider-glass.py
+ACCENT_COLORS = {
+    "orange": "#ff6a00", "blue": "#007aff", "teal": "#2190a4", "green": "#2ec27e", "yellow": "#e5a50a",
+    "red": "#e01b24", "pink": "#d56199", "purple": "#9141ac", "slate": "#6f8396",
+}
+
 def get_version():
     ver_candidates = [
         os.path.join(REPO_DIR, "version"),
@@ -194,9 +200,8 @@ def apply_theme_mode(is_light):
     # Sync GTK 3 tokens (Light vs Dark)
     gtk3_tokens_path = os.path.join(HOME, ".config/gtk-3.0/macw1y-tokens.css")
     accent_col = gsettings_get("org.gnome.desktop.interface", "accent-color") or "#ff6a00"
-    if accent_col == "orange": accent_col = "#ff6a00"
-    elif accent_col == "blue": accent_col = "#007aff"
-    elif not accent_col.startswith("#"): accent_col = "#ff6a00"
+    if not accent_col.startswith("#"):
+        accent_col = ACCENT_COLORS.get(accent_col, ACCENT_COLORS["orange"])
 
     if is_light:
         gtk3_tok_str = (
