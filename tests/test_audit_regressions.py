@@ -1,4 +1,4 @@
-"""Behavioural checks for the problems reported in issues #12-#25 (except #23)."""
+"""Behavioural checks for the problems reported in issues #12-#25."""
 import ast
 import importlib.machinery
 import importlib.util
@@ -108,6 +108,16 @@ class AuditRegressions(unittest.TestCase):
     def test_16_grub_binaries_are_not_patched(self):
         self.assertNotIn("patch_grub_keys.py", INSTALL)
 
+    def test_15_login_methods_change_only_on_request(self):
+        self.assertIn('GDM_DISABLE_AUTOLOGIN="false"', INSTALL)
+        self.assertIn('if [ "$GDM_DISABLE_FINGERPRINT" = "true" ]', INSTALL)
+        self.assertIn('if [ "$GDM_DISABLE_AUTOLOGIN" = "true" ] && [ -f "$gdm_config" ]', INSTALL)
+
+    def test_17_no_dangling_symlinks(self):
+        out = subprocess.run(["find", ".", "-path", "./.git", "-prune", "-o", "-xtype", "l", "-print"],
+                             cwd=ROOT, capture_output=True, text=True).stdout
+        self.assertEqual(out, "")
+
     def test_18_disk_utility_makes_no_false_claims(self):
         src = (ROOT / "src/mac_diskutility.c").read_text(encoding="utf-8")
         self.assertNotIn("Справний", src)
@@ -202,6 +212,25 @@ class AuditRegressions(unittest.TestCase):
                 res = subprocess.run(["bash", str(ROOT / "bin" / f), "env"], capture_output=True, text=True)
                 self.assertEqual(res.returncode, 0, res.stderr)
                 self.assertNotIn("__GLX_VENDOR_LIBRARY_NAME", res.stdout)
+
+    def test_23_airdrop_sender_is_valid_in_every_language(self):
+        m = load_script("bin/mac-airdrop", self.tmp)
+        calls = []
+        m.notify = lambda *a: None
+        m.subprocess = types.SimpleNamespace(Popen=lambda c, **k: calls.append(c), run=subprocess.run,
+                                             check_output=subprocess.check_output, DEVNULL=subprocess.DEVNULL)
+        photo = self.tmp / "photo.jpg"
+        photo.touch()
+        m.send_file(str(photo))
+        ast.parse(calls[0][2])
+        self.assertEqual(json.loads(calls[0][3])["file"], str(photo))
+
+    def test_25_game_mode_asks_for_rights(self):
+        out = subprocess.run(["grep", "-rlE", "sudo /usr/local/bin/mac-gamemode", "control-center", "extensions",
+                              "gnome-control-center-overlay", "--include=*.c", "--include=*.js"],
+                             cwd=ROOT, capture_output=True, text=True).stdout
+        self.assertEqual(out, "")
+        self.assertIn("polkit/io.github.macw1y.gamemode.policy", INSTALL)
 
     def test_25_timeout_wraps_a_real_program(self):
         self.assertNotRegex(INSTALL, r"timeout \d+ run_as_user")

@@ -401,6 +401,7 @@ restore_system() {
     log_info "Вимкнення Game Mode та видалення оптимізацій macW1Y..."
     sudo systemctl stop mac-gamemode.service 2>/dev/null || true
     sudo systemctl disable mac-gamemode.service 2>/dev/null || true
+    sudo rm -f /usr/share/polkit-1/actions/io.github.macw1y.gamemode.policy
     sudo rm -f /etc/systemd/system/mac-gamemode.service
     sudo rm -f /usr/local/bin/mac-gamemode
     sudo rm -f /usr/local/bin/gamemoderun

@@ -201,6 +201,8 @@ OPT_NATIVE_LIBS="true"
 OPT_WRAPPERS="true"
 OPT_PERF_TWEAKS="true"
 OPT_SUDOERS="true"
+GDM_DISABLE_AUTOLOGIN="false"
+GDM_DISABLE_FINGERPRINT="false"
 
 
 # Components chosen at the previous install. Loaded before the arguments are parsed, so
@@ -248,6 +250,8 @@ show_usage() {
     echo "  --benchmark, -benchmark          Run Liquid Glass GPU performance benchmark"
     echo "  --only-components LIST           Install only comma-separated components (gtk,extensions,icons,fonts,wallpapers,sounds)"
     echo "  --with-<name> / --no-<name>      Toggle gdm, shell-overlay, grub, plymouth, boot-themes, gestures, native-libs, wrappers, perf-tweaks, sudoers"
+    echo "  --disable-autologin              Turn off GDM automatic login (left as is by default)"
+    echo "  --disable-fingerprint-login      Turn off fingerprint login in GDM (left as is by default)"
     echo "  --help, -h, -?                   Show all launch parameters and options"
 }
 
@@ -311,6 +315,8 @@ while [ $# -gt 0 ]; do
         --no-perf-tweaks) OPT_PERF_TWEAKS="false" ;;
         --with-sudoers) OPT_SUDOERS="true" ;;
         --no-sudoers) OPT_SUDOERS="false" ;;
+        --disable-autologin) GDM_DISABLE_AUTOLOGIN="true" ;;
+        --disable-fingerprint-login) GDM_DISABLE_FINGERPRINT="true" ;;
         --only-components)
             shift
             OPT_GTK="false"; OPT_EXTENSIONS="false"; OPT_ICONS="false"
@@ -2391,6 +2397,13 @@ install_touchpad() {
 # ------------------------------------------------------------------------------
 # 10. Hardware GPU Drivers, Game Mode, and Application Acceleration
 # ------------------------------------------------------------------------------
+install_gamemode_policy() {
+    # The switches in Settings and the panel start the helper through pkexec.
+    if [ -f "$SCRIPT_DIR/polkit/io.github.macw1y.gamemode.policy" ]; then
+        sudo install -Dm644 "$SCRIPT_DIR/polkit/io.github.macw1y.gamemode.policy" /usr/share/polkit-1/actions/io.github.macw1y.gamemode.policy
+    fi
+}
+
 install_gamemode() {
     log_step "Stage 10/13: Installing hardware GPU drivers, Game Mode, and application acceleration"
     require_root
@@ -2403,6 +2416,7 @@ install_gamemode() {
             sudo chmod 755 "/usr/local/bin/$bin_file" 2>/dev/null || true
         fi
     done
+    install_gamemode_policy
 
     # 1.1 Deploy dconf templates for system-wide audit baseline
     sudo mkdir -p /usr/share/mactheme/dconf
@@ -2748,22 +2762,28 @@ install_gdm_transition() {
         sudo chmod 644 "$AS_USER" 2>/dev/null || true
     fi
 
-    sudo mkdir -p /etc/dconf/db/gdm.d
-    printf '[org/gnome/login-screen]\nenable-fingerprint-authentication=false\n' | sudo tee /etc/dconf/db/gdm.d/99-macw1y-auth >/dev/null
+    # Login methods are the user's choice: they change only when a flag asks for it.
+    if [ "$GDM_DISABLE_FINGERPRINT" = "true" ]; then
+        sudo mkdir -p /etc/dconf/db/gdm.d
+        printf '[org/gnome/login-screen]\nenable-fingerprint-authentication=false\n' | sudo tee /etc/dconf/db/gdm.d/99-macw1y-auth >/dev/null
+    else
+        # Written unconditionally by 0.11.1 and earlier.
+        sudo rm -f /etc/dconf/db/gdm.d/99-macw1y-auth
+    fi
     run_as_user gsettings set org.gnome.shell.extensions.wack-lockscreen-clock lockscreen-mode 'cupertino' 2>/dev/null || true
     run_as_user gsettings set org.gnome.shell.extensions.wack-lockscreen-clock cupertino-always-show-user true 2>/dev/null || true
     run_as_user gsettings set org.gnome.shell.extensions.wack-lockscreen-clock lockscreen-wallpaper-enable false 2>/dev/null || true
     run_as_user gsettings set org.gnome.shell.extensions.wack-lockscreen-clock lockscreen-wallpaper-path "/usr/share/backgrounds/GoldenGate_Day.jpg" 2>/dev/null || true
     run_as_user gsettings set org.gnome.desktop.screensaver picture-uri "file:///usr/share/backgrounds/GoldenGate_Day.jpg" 2>/dev/null || true
 
-    # 11. Disabling automatic login to display GDM lock screen
+    # 11. Automatic login skips the GDM lock screen; turned off only on request
     local gdm_config=/etc/gdm/custom.conf
     if [ -f /etc/gdm3/custom.conf ]; then
         gdm_config=/etc/gdm3/custom.conf
     elif [ -f /etc/gdm3/daemon.conf ]; then
         gdm_config=/etc/gdm3/daemon.conf
     fi
-    if [ -f "$gdm_config" ]; then
+    if [ "$GDM_DISABLE_AUTOLOGIN" = "true" ] && [ -f "$gdm_config" ]; then
         sudo sed -i 's|^AutomaticLoginEnable=.*|AutomaticLoginEnable=false|' "$gdm_config"
         sudo sed -i "s|^AutomaticLogin=.*|# AutomaticLogin=$TARGET_USER|" "$gdm_config"
     fi
@@ -3601,6 +3621,7 @@ EOF_CUR_THEME_UP
             sudo chmod +x "/usr/local/bin/$gb" 2>/dev/null || true
         fi
     done
+    install_gamemode_policy
     if [ -f "/etc/systemd/system/mac-hwinfo.service" ]; then
         sudo systemctl daemon-reload 2>/dev/null || true
         sudo systemctl enable mac-hwinfo.service 2>/dev/null || true

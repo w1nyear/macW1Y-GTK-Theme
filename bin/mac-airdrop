@@ -181,6 +181,9 @@ def get_wifi_interface():
         pass
     return 'wlp63s0'
 
+def default_device_name():
+    return os.uname().nodename or 'Linux'
+
 def load_config():
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     DEFAULT_DROP_DIR.mkdir(parents=True, exist_ok=True)
@@ -194,7 +197,7 @@ def load_config():
         'mode': 'everyone',  # 'off', 'contacts', 'everyone'
         'interface': get_wifi_interface(),
         'save_dir': str(DEFAULT_DROP_DIR),
-        'name': 'Vitaliy (MacBook Pro)'
+        'name': default_device_name()
     }
     save_config(cfg)
     return cfg
@@ -271,7 +274,7 @@ def alert(title, msg):
     except:
         pass
 
-cmd = [sys.executable, '-m', 'opendrop', 'receive', '-i', '{iface}', '-n', '{cfg.get("name", "Nitro")}']
+cmd = [sys.executable, '-m', 'opendrop', 'receive', '-i', '{iface}', '-n', '{cfg.get("name") or default_device_name()}']
 with open(r'{log_path}', 'a') as log_f:
     p = subprocess.Popen(cmd, cwd=str(save_dir), stdout=log_f, stderr=log_f)
     initial_files = set(os.listdir(save_dir)) if save_dir.exists() else set()
@@ -348,6 +351,46 @@ def open_folder():
     os.makedirs(save_dir, exist_ok=True)
     subprocess.Popen(['xdg-open', save_dir])
 
+SEND_SCRIPT = r"""
+import sys, os, subprocess, json, time
+P = json.loads(sys.argv[1])
+for py_ver in ["python3.14", "python3.13", "python3.12", "python3.11", "python3.10"]:
+    sp = os.path.expanduser('~/.local/lib/' + py_ver + '/site-packages')
+    if os.path.isdir(sp):
+        sys.path.insert(0, sp)
+from opendrop.cli import AirDropBrowser, AirDropConfig
+
+browser = AirDropBrowser(AirDropConfig(interface=P['iface'], computer_name=P['name']))
+receivers = []
+
+def on_add(info):
+    try:
+        receivers.append((info.name.split('.')[0], str(info.parsed_addresses()[0]), str(info.port)))
+    except Exception:
+        pass
+
+browser.start(callback_add=on_add)
+for _ in range(5):
+    time.sleep(1)
+    if receivers:
+        break
+browser.stop()
+
+if not receivers:
+    subprocess.run(['zenity', '--info', '--title=AirDrop', '--text=' + P['no_dev']])
+    sys.exit(0)
+
+cmd = ['zenity', '--list', '--title=' + P['title'], '--column=' + P['col_dev'],
+       '--column=' + P['col_ip'], '--column=' + P['col_port']]
+for r in receivers:
+    cmd.extend(r)
+p = subprocess.run(cmd, capture_output=True, text=True)
+if p.returncode == 0 and p.stdout.strip():
+    res = subprocess.run(['opendrop', 'send', '-i', P['iface'], '-r', p.stdout.strip(), '-f', P['file']])
+    if res.returncode == 0:
+        subprocess.run(['notify-send', '-a', 'AirDrop', 'AirDrop', P['sent']])
+"""
+
 def send_file(file_path=None):
     select_title = airdrop_tr('select_file')
     if not file_path or not os.path.exists(file_path):
@@ -372,50 +415,12 @@ def send_file(file_path=None):
     col_pt = airdrop_tr('col_port')
     sent_msg = airdrop_tr('sent_success', file_name=file_name)
 
-    # Run opendrop find with zenity progress / picker
-    script = f"""
-import sys, os, subprocess, json, time
-for py_ver in ["python3.14", "python3.13", "python3.12", "python3.11", "python3.10"]:
-    sp = os.path.expanduser(f'~/.local/lib/{{py_ver}}/site-packages')
-    if os.path.isdir(sp):
-        sys.path.insert(0, sp)
-from opendrop.cli import AirDropBrowser, AirDropConfig
-
-cfg = AirDropConfig(interface='{iface}', computer_name='Nitro')
-browser = AirDropBrowser(cfg)
-receivers = []
-
-def on_add(info):
-    try:
-        addr = info.parsed_addresses()[0]
-        name = info.name.split('.')[0]
-        receivers.append((name, str(addr), str(info.port)))
-    except:
-        pass
-
-browser.start(callback_add=on_add)
-# Wait up to 5 seconds for devices
-for _ in range(5):
-    time.sleep(1)
-    if receivers:
-        break
-browser.stop()
-
-if not receivers:
-    subprocess.run(['zenity', '--info', '--title=AirDrop', '--text={no_dev_text}'])
-    sys.exit(0)
-
-# Build zenity list
-cmd = ['zenity', '--list', '--title={recip_title}', '--column={col_dev}', '--column={col_ip}', '--column={col_pt}']
-for r in receivers:
-    cmd.extend([r[0], r[1], r[2]])
-p = subprocess.run(cmd, capture_output=True, text=True)
-if p.returncode == 0 and p.stdout.strip():
-    selected = p.stdout.strip()
-    subprocess.run(['opendrop', 'send', '-i', '{iface}', '-r', selected, '-f', r'{file_path}'])
-    subprocess.run(['notify-send', '-a', 'AirDrop', 'AirDrop', r'{sent_msg}'])
-"""
-    subprocess.Popen([sys.executable, '-c', script], start_new_session=True)
+    params = json.dumps({
+        'iface': iface, 'name': cfg.get('name') or default_device_name(), 'file': file_path,
+        'no_dev': no_dev_text, 'title': recip_title, 'col_dev': col_dev,
+        'col_ip': col_ip, 'col_port': col_pt, 'sent': sent_msg,
+    })
+    subprocess.Popen([sys.executable, '-c', SEND_SCRIPT, params], start_new_session=True)
 
 def print_status():
     cfg = load_config()
@@ -426,7 +431,7 @@ def print_status():
         'pid': pid,
         'interface': cfg.get('interface', get_wifi_interface()),
         'save_dir': cfg.get('save_dir', str(DEFAULT_DROP_DIR)),
-        'name': cfg.get('name', 'Vitaliy (MacBook Pro)')
+        'name': cfg.get('name', default_device_name())
     }
     print(json.dumps(info, ensure_ascii=False))
 

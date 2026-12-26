@@ -7697,12 +7697,12 @@ void on_game_mode_changed(void *widget, void *pspec, gpointer data) {
     int active = adw_switch_row_get_active(widget);
     if (active) {
         g_spawn_command_line_async("powerprofilesctl set performance", NULL);
-        g_spawn_command_line_async("sudo /usr/local/bin/mac-gamemode on", NULL);
+        g_spawn_command_line_async("pkexec /usr/local/bin/mac-gamemode on", NULL);
         adw_action_row_set_subtitle(ADW_ACTION_ROW(widget),
             mac_tr("power_performance_desc", "Швидкодія: Р-ядра (0-7) закріплено за іграми • Е-ядра (8-11) для фонових задач ОС"));
     } else {
         g_spawn_command_line_async("powerprofilesctl set balanced", NULL);
-        g_spawn_command_line_async("sudo /usr/local/bin/mac-gamemode off", NULL);
+        g_spawn_command_line_async("pkexec /usr/local/bin/mac-gamemode off", NULL);
         adw_action_row_set_subtitle(ADW_ACTION_ROW(widget),
             mac_tr("power_balanced_desc", "Баланс: стандартна швидкодія та динамічний розподіл ядер"));
     }
