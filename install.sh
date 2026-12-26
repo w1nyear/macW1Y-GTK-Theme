@@ -1347,6 +1347,33 @@ backup_original_user_themes() {
         [ -z "$orig_wm" ] || [[ "$orig_wm" =~ macW1Y ]] && orig_wm="$fallback_theme"
         [ -z "$orig_sys_cursor" ] || [[ "$orig_sys_cursor" =~ macW1Y ]] && orig_sys_cursor="$fallback_cursor"
 
+        # Kept as GVariant text, exactly as gsettings prints it. A value that already
+        # points at macW1Y is not the original one and is left out.
+        local entry name schema key val extra=""
+        for entry in \
+            "FONT org.gnome.desktop.interface font-name" \
+            "DOCUMENT_FONT org.gnome.desktop.interface document-font-name" \
+            "MONOSPACE_FONT org.gnome.desktop.interface monospace-font-name" \
+            "COLOR_SCHEME org.gnome.desktop.interface color-scheme" \
+            "ACCENT org.gnome.desktop.interface accent-color" \
+            "WALLPAPER org.gnome.desktop.background picture-uri" \
+            "WALLPAPER_DARK org.gnome.desktop.background picture-uri-dark" \
+            "WALLPAPER_OPTIONS org.gnome.desktop.background picture-options" \
+            "LOCK_WALLPAPER org.gnome.desktop.screensaver picture-uri" \
+            "ENABLED_EXTENSIONS org.gnome.shell enabled-extensions" \
+            "DISABLED_EXTENSIONS org.gnome.shell disabled-extensions"
+        do
+            read -r name schema key <<< "$entry"
+            val=$(run_as_user gsettings get "$schema" "$key" 2>/dev/null || true)
+            [ -n "$val" ] || continue
+            [[ "$val" =~ macW1Y|mactheme|GoldenGate ]] && continue
+            [[ "$name" == *FONT && "${val,,}" =~ ^\'default ]] && continue
+            extra+="ORIG_$name=$val"$'\n'
+        done
+        # The colour scheme and accent say nothing by themselves: on top of an older macW1Y
+        # they are its own values, not the user's.
+        [[ "$(run_as_user gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null || true)" =~ macW1Y ]] && extra=""
+
         cat << EOF_THEME_BACKUP > "$backup_file"
 ORIG_GTK="$orig_gtk"
 ORIG_ICON="$orig_icon"
@@ -1356,13 +1383,36 @@ ORIG_BUTTONS="$orig_buttons"
 ORIG_SOUND="$orig_sound"
 ORIG_SYS_CURSOR="$orig_sys_cursor"
 EOF_THEME_BACKUP
+        printf '%s' "$extra" >> "$backup_file"
         chown "${TARGET_USER}:${TARGET_USER}" "$backup_file" 2>/dev/null || true
     fi
+}
+
+# Keep the user's own GTK configuration before the theme is copied over it. The uninstaller
+# puts it back. A folder that already carries macW1Y files is not the user's original.
+backup_user_gtk_config() {
+    local dir src dst f
+    for dir in gtk-3.0 gtk-4.0; do
+        src="$TARGET_HOME/.config/$dir"
+        dst="$TARGET_HOME/.config/mac-styling/user-gtk/$dir"
+        [ -d "$src" ] && [ ! -d "$dst" ] || continue
+        [ -e "$src/macw1y-tokens.css" ] && continue
+        grep -qs 'macw1y-tokens.css\|MAC-STYLING-START' "$src/gtk.css" && continue
+        for f in gtk.css gtk-dark.css gtk-Dark.css gtk-Light.css settings.ini assets; do
+            [ -e "$src/$f" ] || [ -L "$src/$f" ] || continue
+            mkdir -p "$dst"
+            cp -a "$src/$f" "$dst/"
+            # cp would write through a link into the user's dotfiles.
+            if [ -L "$src/$f" ]; then rm -f "$src/$f"; fi
+        done
+    done
+    chown -R "${TARGET_USER}:${TARGET_USER}" "$TARGET_HOME/.config/mac-styling" 2>/dev/null || true
 }
 
 install_themes() {
     log_step "Stage 3/13: Installing macW1Y themes (GTK3, GTK4, Shell)"
     backup_original_user_themes
+    backup_user_gtk_config
     local THEMES_DIR="$TARGET_HOME/.themes"
     mkdir -p "$THEMES_DIR"
     
@@ -1469,6 +1519,9 @@ install_themes() {
         run_as_user gio mime application/x-desktop mac-app-launcher.desktop 2>/dev/null || true
     fi
     if [ -f "$SCRIPT_DIR/applications/wine.desktop" ]; then
+        if [ -f /usr/share/applications/wine.desktop ] && ! grep -q mac-wine-runner /usr/share/applications/wine.desktop; then
+            sudo cp -p /usr/share/applications/wine.desktop /usr/share/applications/wine.desktop.macw1y-orig
+        fi
         sudo cp -f "$SCRIPT_DIR/applications/wine.desktop" /usr/share/applications/wine.desktop
         for mt in application/x-ms-dos-executable application/x-msdownload application/x-msi application/x-bat application/vnd.microsoft.portable-executable; do
             run_as_user xdg-mime default wine.desktop "$mt" 2>/dev/null || true
@@ -2321,6 +2374,10 @@ install_mac_firefox_theme() {
         for prof_dir in "$ff_root"/*.default*; do
             [ -d "$prof_dir" ] || continue
             chrome_dir="$prof_dir/chrome"
+            # The user's own userChrome.css is set aside once and comes back on uninstall.
+            if [ -d "$chrome_dir" ] && [ ! -d "$chrome_dir/macW1Y" ] && [ ! -e "$prof_dir/chrome.macw1y-orig" ]; then
+                mv "$chrome_dir" "$prof_dir/chrome.macw1y-orig"
+            fi
             rm -rf "$chrome_dir"
             mkdir -p "$chrome_dir"
             cp -rf "$src_dir/macW1Y" "$chrome_dir/"
@@ -2648,6 +2705,11 @@ install_gdm_transition() {
     fi
 
     # 5. Neutralizing Ubuntu Yaru theme overrides
+    local ov
+    for ov in /usr/share/glib-2.0/schemas/10_ubuntu-settings.gschema.override /usr/share/glib-2.0/schemas/*mint*.override /usr/share/glib-2.0/schemas/*cinnamon*.override; do
+        # A package update brings the distribution's file back, so the copy is refreshed then.
+        if [ -f "$ov" ] && ! grep -q macW1Y "$ov"; then sudo cp -p "$ov" "$ov.macw1y-orig"; fi
+    done
     if [ -f /usr/share/glib-2.0/schemas/10_ubuntu-settings.gschema.override ]; then
         sudo sed -i 's|gtk-theme = "Yaru"|gtk-theme = "macW1Y-Dark"|g' /usr/share/glib-2.0/schemas/10_ubuntu-settings.gschema.override
         sudo sed -i 's|icon-theme = "Yaru"|icon-theme = "macW1Y-dark"|g' /usr/share/glib-2.0/schemas/10_ubuntu-settings.gschema.override
@@ -2743,7 +2805,8 @@ install_gdm_transition() {
             sudo update-alternatives --install /usr/share/gnome-shell/gdm-theme.gresource gdm-theme.gresource "$GRES_TARGET" 100 2>/dev/null || true
             sudo update-alternatives --set gdm-theme.gresource "$GRES_TARGET" 2>/dev/null || true
         else
-            if [ -f /usr/share/gnome-shell/gnome-shell-theme.gresource ] && [ ! -L /usr/share/gnome-shell/gnome-shell-theme.gresource ] && [ ! -f /usr/share/gnome-shell/gnome-shell-theme.gresource.orig ]; then
+            # A regular file that is not ours is the packaged one: after a GNOME update the old copy is stale.
+            if [ -f /usr/share/gnome-shell/gnome-shell-theme.gresource ] && [ ! -L /usr/share/gnome-shell/gnome-shell-theme.gresource ] && ! cmp -s "$GRES_TARGET" /usr/share/gnome-shell/gnome-shell-theme.gresource; then
                 sudo cp -f /usr/share/gnome-shell/gnome-shell-theme.gresource /usr/share/gnome-shell/gnome-shell-theme.gresource.orig 2>/dev/null || true
             fi
             sudo ln -sfn "$GRES_TARGET" /usr/share/gnome-shell/gnome-shell-theme.gresource 2>/dev/null || sudo cp -f "$GRES_TARGET" /usr/share/gnome-shell/gnome-shell-theme.gresource 2>/dev/null || true
@@ -3194,6 +3257,8 @@ run_full_install() {
         [ -d "$SCRIPT_DIR/gnome-control-center-overlay" ] && cp -f "$SCRIPT_DIR/lib/libmac_settings.so" "$SCRIPT_DIR/gnome-control-center-overlay/libmac_settings.so" 2>/dev/null || true
     fi
     sudo install -Dm644 "$SCRIPT_DIR/config/extensions.lock.json" /usr/share/mactheme/config/extensions.lock.json 2>/dev/null || true
+    # Before the first stage that changes a setting.
+    backup_original_user_themes || true
     [ "$OPT_FONTS" = "true" ] && { run_stage "fonts" install_fonts || true; }
     [ "$OPT_GTK" = "true" ] && { run_stage "gtk" install_themes || true; }
     [ "$OPT_ICONS" = "true" ] && { run_stage "icons" install_icons || true; }
@@ -3880,6 +3945,7 @@ run_clean_update() {
     local BKP_DIR="$TARGET_HOME/.config/macw1y/backups/pre_clean_update_$(date +%Y%m%d_%H%M%S)"
     mkdir -p "$BKP_DIR"
     [ -d "$TARGET_HOME/.themes" ] && cp -a "$TARGET_HOME/.themes" "$BKP_DIR/themes" 2>/dev/null || true
+    [ -d "$TARGET_HOME/.config/gtk-3.0" ] && cp -a "$TARGET_HOME/.config/gtk-3.0" "$BKP_DIR/gtk-3.0" 2>/dev/null || true
     [ -d "$TARGET_HOME/.config/gtk-4.0" ] && cp -a "$TARGET_HOME/.config/gtk-4.0" "$BKP_DIR/gtk-4.0" 2>/dev/null || true
     run_as_user dconf dump / > "$BKP_DIR/dconf_dump.ini" 2>/dev/null || true
     
@@ -3891,7 +3957,12 @@ run_clean_update() {
     rm -rf "$TARGET_HOME/.local/share/fonts/SF_Pro"
     sudo rm -rf "/usr/local/share/fonts/SF_Pro"
     
-    rm -rf "$TARGET_HOME/.config/gtk-3.0" "$TARGET_HOME/.config/gtk-4.0"
+    # gtk-3.0/bookmarks is the user's list of folders in the file manager sidebar.
+    backup_user_gtk_config
+    local gtk_dir
+    for gtk_dir in "$TARGET_HOME/.config/gtk-3.0" "$TARGET_HOME/.config/gtk-4.0"; do
+        [ -d "$gtk_dir" ] && find "$gtk_dir" -mindepth 1 -maxdepth 1 ! -name bookmarks ! -name servers -exec rm -rf {} +
+    done
     
     rm -rf "$TARGET_HOME/.local/share/gnome-control-center-overlay"
     rm -f "$TARGET_HOME/.local/bin/gnome-control-center" "$TARGET_HOME/.local/bin/mac-styling-settings" "$TARGET_HOME/.local/bin/gnome-theme-switcher"
@@ -3900,7 +3971,9 @@ run_clean_update() {
     rm -f "$TARGET_HOME/.local/share/applications/mac-styling-settings.desktop" "$TARGET_HOME/.local/share/applications/org.gnome.Settings.desktop"
     rm -f "$TARGET_HOME/.local/share/dbus-1/services/org.gnome.Settings.service" "$TARGET_HOME/.local/share/dbus-1/services/org.gnome.Nautilus.service" "$TARGET_HOME/.local/share/dbus-1/services/org.freedesktop.FileManager1.service" "$TARGET_HOME/.local/share/dbus-1/services/org.gnome.TextEditor.service" "$TARGET_HOME/.local/share/dbus-1/services/org.gnome.DiskUtility.service"
     sudo rm -f /usr/local/bin/gnome-text-editor /usr/local/lib/libmac_textedit.so /usr/local/bin/gnome-disks /usr/local/bin/mac-diskutility /usr/local/lib/libmac_diskutility.so 2>/dev/null || true
-    rm -rf "$TARGET_HOME/.config/mac-styling"
+    # The record of the original look stays: after this point only macW1Y values are left to read.
+    [ -d "$TARGET_HOME/.config/mac-styling" ] && find "$TARGET_HOME/.config/mac-styling" -mindepth 1 -maxdepth 1 \
+        ! -name backup_theme_state.conf ! -name user-gtk -exec rm -rf {} +
     rm -f "$TARGET_HOME/.config/environment.d/10-mac-theme.conf"
     
     rm -rf "$TARGET_HOME/.local/share/sounds/macW1Y"
@@ -3934,7 +4007,7 @@ run_clean_update() {
     sudo rm -rf /usr/share/mactheme/gnome-shell-overlay /usr/share/mactheme/gnome-control-center-overlay 2>/dev/null || true
     sudo rm -f /var/tmp/mactheme-overlay-* /tmp/mactheme-overlay-* /tmp/disable-mactheme-overlay /etc/mactheme/disable-overlay 2>/dev/null || true
     sudo rm -f /etc/systemd/user/org.gnome.Shell@.service.d/mac-transition.conf* 2>/dev/null || true
-    rm -f "$TARGET_HOME/.config/systemd/user/org.gnome.Shell@.service.d/mac-transition.conf*" 2>/dev/null || true
+    rm -f "$TARGET_HOME/.config/systemd/user/org.gnome.Shell@.service.d/mac-transition.conf"* 2>/dev/null || true
     rm -f "$TARGET_HOME/.config/environment.d/10-gnome-shell-overlay.conf" 2>/dev/null || true
     
     sudo systemctl stop plymouth-verbose-logger.service 2>/dev/null || true

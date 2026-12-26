@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import os, sys, fcntl, glob, subprocess, time, shutil, zipfile, tarfile, re, threading, tempfile, json, warnings
+import os, sys, fcntl, glob, subprocess, time, shutil, zipfile, tarfile, re, threading, tempfile, json, struct, warnings
 warnings.filterwarnings("ignore")
 import gi
 gi.require_version("Gio", "2.0")
@@ -954,17 +954,29 @@ def wait_for_file_ready(filepath, timeout=20):
     return os.path.exists(filepath) and os.path.getsize(filepath) > 0
 
 
+def appimage_payload_offset(path):
+    """Offset of the file system appended to an AppImage: the end of its ELF section table."""
+    with open(path, "rb") as f:
+        head = f.read(64)
+    if len(head) < 64 or head[:4] != b"\x7fELF":
+        return 0
+    order = "<" if head[5] == 1 else ">"
+    if head[4] == 2:
+        shoff, = struct.unpack_from(order + "Q", head, 40)
+        shentsize, shnum = struct.unpack_from(order + "HH", head, 58)
+    else:
+        shoff, = struct.unpack_from(order + "I", head, 32)
+        shentsize, shnum = struct.unpack_from(order + "HH", head, 46)
+    return shoff + shentsize * shnum
+
+
 def extract_appimage_metadata(dest_binary, temp_dir):
-    try:
-        subprocess.run([dest_binary, "--appimage-extract"], cwd=temp_dir,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
-    except Exception:
-        pass
-        
+    # Name and icon are read without starting the program: a file that merely
+    # appeared in ~/Applications must not run code on its own.
     squashfs_dir = os.path.join(temp_dir, "squashfs-root")
-    if not os.path.isdir(squashfs_dir) and shutil.which("unsquashfs"):
+    if shutil.which("unsquashfs"):
         try:
-            subprocess.run(["unsquashfs", "-d", squashfs_dir, dest_binary],
+            subprocess.run(["unsquashfs", "-o", str(appimage_payload_offset(dest_binary)), "-d", squashfs_dir, dest_binary],
                            cwd=temp_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
         except Exception:
             pass
@@ -983,6 +995,13 @@ def extract_appimage_metadata(dest_binary, temp_dir):
         "wmclass": "",
         "icon_file": ""
     }
+
+    if not os.path.isdir(squashfs_dir) and confirm_run(dest_binary):
+        try:
+            subprocess.run([dest_binary, "--appimage-extract"], cwd=temp_dir,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+        except Exception:
+            pass
 
     if not os.path.isdir(squashfs_dir):
         return embedded_meta
@@ -1010,6 +1029,9 @@ def extract_appimage_metadata(dest_binary, temp_dir):
                         embedded_meta["wmclass"] = line.split("=", 1)[1].strip()
         except Exception:
             pass
+    # Both become file names below, so a path must not get through.
+    embedded_meta["icon"] = os.path.basename(embedded_meta["icon"])
+    embedded_meta["wmclass"] = os.path.basename(embedded_meta["wmclass"])
 
     icon_candidates = []
     dir_icon = os.path.join(squashfs_dir, ".DirIcon")
@@ -1046,7 +1068,7 @@ def install_appimage(filepath):
         return
     print(f"[Installer] Installing AppImage: {filepath}")
     clean_name = extract_app_name(filepath)
-    safe_id = "".join(c for c in clean_name if c.isalnum() or c in "-_").lower()
+    safe_id = "".join(c for c in clean_name if c.isalnum() or c in "-_").lower() or "app"
     dest_binary = os.path.join(APPIMAGES_DIR, os.path.basename(filepath))
     
     try:
@@ -1060,6 +1082,7 @@ def install_appimage(filepath):
     app_comment = f"{clean_name} Application"
     categories = "Utility;Application;"
     startup_wmclass = ""
+    meta = {}
 
     # Attempt to extract icon and desktop metadata from AppImage
     temp_dir = tempfile.mkdtemp(prefix="appimage_ext_")
@@ -1124,6 +1147,10 @@ X-Mac-Real-Path={dest_binary}
             alias_path = os.path.join(LOCAL_APPS_DIR, alias)
             try:
                 if os.path.lexists(alias_path):
+                    # Only entries written here are replaced, never the user's own launcher.
+                    with open(alias_path, "r", errors="ignore") as existing:
+                        if "X-Mac-AppImage=true" not in existing.read():
+                            continue
                     os.remove(alias_path)
                 with open(alias_path, "w") as af:
                     af.write(desktop_content)
@@ -1142,45 +1169,93 @@ X-Mac-Real-Path={dest_binary}
                     sync_tr("app_installed_title"), sync_tr("app_installed_msg", name=clean_name)])
 
 
+def extract_archive(filepath, dest):
+    """Unpack a zip or tar into dest. Returns False when the file is neither."""
+    if zipfile.is_zipfile(filepath):
+        with zipfile.ZipFile(filepath, "r") as z:
+            for info in z.infolist():
+                out = z.extract(info, dest)
+                # zipfile drops the permissions, and without them no program is executable.
+                mode = (info.external_attr >> 16) & 0o777
+                if info.is_dir():
+                    continue
+                if not mode:
+                    with open(out, "rb") as fh:
+                        mode = 0o755 if fh.read(4) == b"\x7fELF" else 0o644
+                os.chmod(out, mode | 0o600)
+        return True
+    if tarfile.is_tarfile(filepath):
+        with tarfile.open(filepath, "r") as t:
+            if hasattr(tarfile, "data_filter"):
+                t.extractall(dest, filter="data")
+            else:
+                base = os.path.realpath(dest)
+                for m in t.getmembers():
+                    target = os.path.realpath(os.path.join(base, m.name))
+                    link = m.name if not (m.issym() or m.islnk()) else (
+                        os.path.join(os.path.dirname(m.name), m.linkname) if m.issym() else m.linkname)
+                    link = os.path.realpath(os.path.join(base, link))
+                    if m.isdev() or any(p != base and not p.startswith(base + os.sep) for p in (target, link)):
+                        raise ValueError(f"unsafe archive member: {m.name}")
+                t.extractall(dest)
+        return True
+    return False
+
+
+def looks_like_app(folder):
+    """An archive is an application only when it holds something that can be started."""
+    for root, _, files in os.walk(folder):
+        for f in files:
+            path = os.path.join(root, f)
+            if f.endswith((".desktop", ".sh", ".bin", ".py")) or f in ("install", "setup"):
+                return True
+            try:
+                with open(path, "rb") as fh:
+                    if fh.read(4) == b"\x7fELF":
+                        return True
+            except OSError:
+                pass
+    return False
+
+
 def install_archive(filepath):
     if not wait_for_file_ready(filepath):
         return
     print(f"[Installer] Installing Archive: {filepath}")
     clean_name = extract_app_name(filepath)
-    safe_id = "".join(c for c in clean_name if c.isalnum() or c in "-_").lower()
+    # Never empty: the folder below would then be INSTALLED_APPS_DIR itself.
+    safe_id = "".join(c for c in clean_name if c.isalnum() or c in "-_").lower() or "app"
     temp_dir = tempfile.mkdtemp(prefix="archive_ext_")
+    target_app_dir = os.path.join(INSTALLED_APPS_DIR, safe_id)
 
     try:
-        if zipfile.is_zipfile(filepath):
-            with zipfile.ZipFile(filepath, "r") as z:
-                z.extractall(temp_dir)
-        elif tarfile.is_tarfile(filepath):
-            with tarfile.open(filepath, "r") as t:
-                t.extractall(temp_dir)
-        else:
+        if not extract_archive(filepath, temp_dir):
             return
+        if not looks_like_app(temp_dir):
+            print(f"[Installer] {filepath} holds no application, leaving it in place")
+            return
+
+        # Find root content folder if archive had a single enclosing folder
+        root_content = temp_dir
+        sub_items = os.listdir(temp_dir)
+        if len(sub_items) == 1 and os.path.isdir(os.path.join(temp_dir, sub_items[0])):
+            root_content = os.path.join(temp_dir, sub_items[0])
+
+        # The previous version may hold settings or saves, so it goes to the trash.
+        if os.path.lexists(target_app_dir) and not move_to_trash(target_app_dir):
+            return
+        shutil.copytree(root_content, target_app_dir, symlinks=True)
     except Exception as e:
         print(f"[Installer] Archive extraction failed: {e}")
-        shutil.rmtree(temp_dir, ignore_errors=True)
         return
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
 
     # Delete the dropped archive from ~/Applications
     try:
         os.remove(filepath)
     except Exception:
         pass
-
-    # Find root content folder if archive had a single enclosing folder
-    root_content = temp_dir
-    sub_items = os.listdir(temp_dir)
-    if len(sub_items) == 1 and os.path.isdir(os.path.join(temp_dir, sub_items[0])):
-        root_content = os.path.join(temp_dir, sub_items[0])
-
-    target_app_dir = os.path.join(INSTALLED_APPS_DIR, safe_id)
-    if os.path.exists(target_app_dir):
-        shutil.rmtree(target_app_dir, ignore_errors=True)
-    shutil.copytree(root_content, target_app_dir)
-    shutil.rmtree(temp_dir, ignore_errors=True)
 
     # Check for installer scripts: setup.sh / install.sh
     installer_script = None

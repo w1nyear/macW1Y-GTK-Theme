@@ -73,6 +73,12 @@ if [ -f "$BACKUP_THEME_FILE" ]; then
     SAVED_ORIG_SYS_CURSOR=$(grep "^ORIG_SYS_CURSOR=" "$BACKUP_THEME_FILE" 2>/dev/null | cut -d= -f2- | tr -d '"\r')
 fi
 
+# Original value recorded by the installer, as GVariant text. Empty when there is no record.
+saved_setting() {
+    [ -f "$BACKUP_THEME_FILE" ] || return 0
+    sed -n "s/^ORIG_$1=//p" "$BACKUP_THEME_FILE" | head -n 1
+}
+
 print_banner() {
     clear 2>/dev/null || true
     echo -e "${C_RED}"
@@ -80,7 +86,7 @@ print_banner() {
     echo "  ║                                                                            ║"
     echo "  ║         m a c W 1 Y   U n i n s t a l l e r                               ║"
     echo "  ║         Повне відновлення стандартного вигляду та налаштувань GNOME        ║"
-    echo "  ║                         Release: macW1Y (v0.7)                             ║"
+    echo "  ║                         Release: macW1Y (v0.11)                            ║"
     echo "  ║                                                                            ║"
     echo "  ╚════════════════════════════════════════════════════════════════════════════╝"
     echo -e "${C_RESET}"
@@ -116,6 +122,242 @@ run_as_user() {
     fi
 }
 
+# Put the recorded value back, or let the distribution's default apply.
+restore_setting() {
+    local value
+    value="$(saved_setting "$1")"
+    if [ -n "$value" ]; then
+        run_as_user gsettings set "$2" "$3" "$value" 2>/dev/null || true
+    else
+        run_as_user gsettings reset "$2" "$3" 2>/dev/null || true
+    fi
+}
+
+# merge_lists CURRENT ORIGINAL OURS...: everything the user has, plus what was there before
+# macW1Y, without the entries that belong to macW1Y itself.
+merge_lists() {
+    python3 - "$@" << 'EOF_MERGE'
+import ast, sys
+
+def parse(text):
+    try:
+        return [str(x) for x in ast.literal_eval(text.replace("@as ", "") or "[]")]
+    except (SyntaxError, ValueError):
+        return []
+
+current, original, ours = parse(sys.argv[1]), parse(sys.argv[2]), set(sys.argv[3:])
+out = list(original)
+out += [x for x in current if x not in ours and x not in out]
+print(repr(out) if out else "")
+EOF_MERGE
+}
+
+# Files in the user's own folders are moved here, not deleted: the folders are shared with
+# other programs, and an edited stylesheet or launcher can still be picked up.
+REMOVED_DIR="$TARGET_HOME/.config/macw1y/removed_$(date +%Y%m%d_%H%M%S)"
+set_aside() {
+    local path="$1" keep
+    [ -e "$path" ] || [ -L "$path" ] || return 0
+    keep="$REMOVED_DIR/$(dirname "${path#"$TARGET_HOME"/}")"
+    run_as_user mkdir -p "$keep"
+    mv "$path" "$keep/"
+}
+
+# These carry the name of a real program (wine, steam, lutris...), and a user may have their
+# own file there: only a wrapper written by macW1Y counts.
+is_macw1y_wrapper() {
+    [ -f "$1" ] || return 1
+    cmp -s "$SCRIPT_DIR/bin/$2" "$1" && return 0
+    grep -Iq . "$1" && grep -Eq 'libmac[a-z_]*|find_mac_lib|/usr/local/bin/(mac-|prime-run)|macW1Y|Universal NVIDIA PRIME|Wrapper to force NVIDIA GPU' "$1"
+}
+
+remove_macw1y_bins() {
+    local source name
+    if is_macw1y_wrapper /usr/local/bin/bottles bottles; then sudo rm -f /usr/local/bin/bottles; fi
+    if is_macw1y_wrapper /usr/local/bin/gamescope gamescope; then sudo rm -f /usr/local/bin/gamescope; fi
+    if is_macw1y_wrapper /usr/local/bin/heroic heroic; then sudo rm -f /usr/local/bin/heroic; fi
+    if is_macw1y_wrapper /usr/local/bin/lutris lutris; then sudo rm -f /usr/local/bin/lutris; fi
+    if is_macw1y_wrapper /usr/local/bin/prismlauncher prismlauncher; then sudo rm -f /usr/local/bin/prismlauncher; fi
+    if is_macw1y_wrapper /usr/local/bin/wine wine; then sudo rm -f /usr/local/bin/wine; fi
+    if is_macw1y_wrapper /usr/local/bin/wine64 wine64; then sudo rm -f /usr/local/bin/wine64; fi
+    if is_macw1y_wrapper /usr/local/bin/nvidia-gpu nvidia-gpu; then sudo rm -f /usr/local/bin/nvidia-gpu; fi
+    if is_macw1y_wrapper /usr/local/bin/nvidia-run nvidia-run; then sudo rm -f /usr/local/bin/nvidia-run; fi
+    if is_macw1y_wrapper /usr/local/bin/DAMX DAMX; then sudo rm -f /usr/local/bin/DAMX; fi
+    if is_macw1y_wrapper /usr/local/bin/nitro-key-detection.sh nitro-key-detection.sh; then sudo rm -f /usr/local/bin/nitro-key-detection.sh; fi
+    if is_macw1y_wrapper /usr/local/bin/gnome-disks gnome-disks; then sudo rm -f /usr/local/bin/gnome-disks; fi
+    if is_macw1y_wrapper /usr/local/bin/gnome-text-editor gnome-text-editor; then sudo rm -f /usr/local/bin/gnome-text-editor; fi
+    if is_macw1y_wrapper /usr/local/bin/extension-manager extension-manager; then sudo rm -f /usr/local/bin/extension-manager; fi
+    sudo rm -f /usr/local/bin/mac-about
+    sudo rm -f /usr/local/bin/mac-hwinfo
+    sudo rm -f /usr/local/bin/mac-airdrop
+    sudo rm -f /usr/local/bin/mac-screenshot-process
+    sudo rm -f /usr/local/bin/mac-graphics-profile
+    sudo rm -f /usr/local/bin/mac-gpu-manager
+    sudo rm -f /usr/local/bin/mac-gpu-env-selector
+    sudo rm -f /usr/local/bin/mac-wine-runner
+    sudo rm -f /usr/local/bin/mac-diskutility
+    sudo rm -f /usr/local/bin/mac-styling-settings
+    sudo rm -f /usr/local/bin/mac-widgets-settings
+    sudo rm -f /usr/local/bin/mac-gdm-bypass
+    sudo rm -f /usr/local/bin/mac-GDM-BYPASS
+    sudo rm -f /usr/local/bin/mac-ensure-extensions.sh
+    sudo rm -f /usr/local/bin/mac-generate-slider-glass.py
+    sudo rm -f /usr/local/bin/mac_i18n.py
+    sudo rm -f /usr/local/bin/mac_info.py
+    sudo rm -f /usr/local/bin/update-mac-styling-css
+    sudo rm -f /usr/local/bin/update-bms-menubar-blur
+    sudo rm -f /usr/local/bin/toggle-launchpad.sh
+    if [ -L /usr/bin/macW1Y ]; then sudo rm -f /usr/bin/macW1Y; fi
+    if [ -L /usr/bin/macw1y ]; then sudo rm -f /usr/bin/macw1y; fi
+    if [ -L /usr/bin/mac-gdm-bypass ]; then sudo rm -f /usr/bin/mac-gdm-bypass; fi
+    if [ -L /usr/bin/mac-GDM-BYPASS ]; then sudo rm -f /usr/bin/mac-GDM-BYPASS; fi
+    # Second copies in the user's folder
+    for source in "$SCRIPT_DIR"/bin/*; do
+        name="$(basename "$source")"
+        case "$name" in
+            mac-*|mac_*|macW1Y|update-*|toggle-launchpad.sh|extension-manager|gnome-control-center)
+                if [ -f "$source" ] && [ -f "$TARGET_HOME/.local/bin/$name" ]; then set_aside "$TARGET_HOME/.local/bin/$name"; fi ;;
+        esac
+    done
+}
+
+# The launchers copied to the user's folder start /usr/local/bin wrappers. Left behind they
+# hide the packaged ones, so Files, Settings and Steam would vanish from the app grid.
+remove_user_launchers() {
+    local apps="$TARGET_HOME/.local/share/applications"
+    local services="$TARGET_HOME/.local/share/dbus-1/services"
+    local source file name copies
+    for source in "$SCRIPT_DIR"/applications/*.desktop; do
+        name="$(basename "$source")"
+        copies=("$apps/$name")
+        if [ "$name" = firefox_firefox.desktop ]; then copies+=("$apps/firefox-esr.desktop"); fi
+        for file in "${copies[@]}"; do
+            [ -f "$file" ] || continue
+            if grep -q '^Exec=/usr/local/bin/' "$file" || \
+               cmp -s <(sed "s|/home/vitaliy|$TARGET_HOME|g" "$source" | grep -Ev '^(Exec|StartupWMClass)=') <(grep -Ev '^(Exec|StartupWMClass)=' "$file"); then
+                set_aside "$file"
+            fi
+        done
+    done
+    for source in "$SCRIPT_DIR"/services/*.service; do
+        file="$services/$(basename "$source")"
+        if grep -qs '^Exec=/usr/local/bin/' "$file"; then set_aside "$file"; fi
+    done
+    # Windows programs stay installed: plain wine starts them without the macW1Y runner.
+    for file in "$apps"/*.desktop; do
+        if grep -qs '^Exec=/usr/local/bin/mac-wine-runner ' "$file"; then
+            sed -i 's|^Exec=/usr/local/bin/mac-wine-runner |Exec=wine |' "$file"
+        fi
+    done
+}
+
+remove_gtk_config() {
+    local version folder path
+    local saved="$TARGET_HOME/.config/mac-styling/user-gtk"
+    local dirs=("$TARGET_HOME/.config") snap_dir
+    for snap_dir in "$TARGET_HOME"/snap/*/*; do
+        if [ -d "$snap_dir/.config" ] && [ ! -L "$snap_dir" ]; then dirs+=("$snap_dir/.config"); fi
+    done
+    for folder in "${dirs[@]}"; do
+        for version in gtk-3.0 gtk-4.0; do
+            # Without the marker the stylesheet is somebody else's and stays.
+            grep -qs 'macw1y-tokens.css\|MAC-STYLING-START' "$folder/$version/gtk.css" "$folder/$version/gtk-Dark.css" || continue
+            for path in "$SCRIPT_DIR/$version"/*; do
+                set_aside "$folder/$version/$(basename "$path")"
+            done
+            for path in "$folder/$version"/macw1y-*.css "$folder/$version/gtk-Dark.css" "$folder/$version/gtk-dark.css"; do
+                set_aside "$path"
+            done
+        done
+    done
+    for version in gtk-3.0 gtk-4.0; do
+        if [ -d "$saved/$version" ]; then
+            mkdir -p "$TARGET_HOME/.config/$version"
+            cp -a "$saved/$version/." "$TARGET_HOME/.config/$version/"
+        fi
+    done
+}
+
+remove_firefox_theme() {
+    local root profile
+    for root in "$TARGET_HOME/snap/firefox/common/.mozilla/firefox" "$TARGET_HOME/.mozilla/firefox" \
+                "$TARGET_HOME/.config/mozilla/firefox" "$TARGET_HOME/.var/app/org.mozilla.firefox/.mozilla/firefox"; do
+        for profile in "$root"/*.default*; do
+            [ -d "$profile/chrome/macW1Y" ] || continue
+            set_aside "$profile/chrome"
+            if [ -d "$profile/chrome.macw1y-orig" ]; then
+                mv "$profile/chrome.macw1y-orig" "$profile/chrome"
+            elif [ -f "$profile/user.js" ]; then
+                sed -i '/toolkit\.legacyUserProfileCustomizations\.stylesheets", true/d' "$profile/user.js"
+            fi
+            if [ -f "$profile/user.js" ]; then
+                sed -i -E '/^user_pref\("(browser\.tabs\.inTitlebar", 1|browser\.tabs\.drawInTitlebar", true|browser\.uidensity", 0|layers\.acceleration\.force-enabled", true|mozilla\.widget\.use-argb-visuals", true|widget\.gtk\.rounded-bottom-corners\.enabled", true|svg\.context-properties\.content\.enabled", true)\);$/d' "$profile/user.js"
+            fi
+        done
+    done
+}
+
+remove_user_units() {
+    local unit
+    for unit in mac-theme-sync.service mac-app-manager.service mac-screenshot-daemon.service mac-integrity-check.timer mac-integrity-check.service mac-monitor-persist.service macw1y-update-check.timer macw1y-update-check.service; do
+        run_as_user systemctl --user disable --now "$unit" 2>/dev/null || true
+    done
+    rm -f "$TARGET_HOME/.config/systemd/user/mac-theme-sync.service"
+    rm -f "$TARGET_HOME/.config/systemd/user/mac-app-manager.service"
+    rm -f "$TARGET_HOME/.config/systemd/user/mac-screenshot-daemon.service"
+    rm -f "$TARGET_HOME/.config/systemd/user/mac-integrity-check.timer"
+    rm -f "$TARGET_HOME/.config/systemd/user/mac-integrity-check.service"
+    rm -f "$TARGET_HOME/.config/systemd/user/mac-monitor-persist.service"
+    rm -f "$TARGET_HOME/.config/systemd/user/macw1y-update-check.timer"
+    rm -f "$TARGET_HOME/.config/systemd/user/macw1y-update-check.service"
+    rm -f "$TARGET_HOME/.config/systemd/user/session.slice.d/50-priority.conf"
+    rm -f "$TARGET_HOME/.config/systemd/user/org.gnome.Shell@.service.d/mac-transition.conf"*
+    run_as_user systemctl --user daemon-reload 2>/dev/null || true
+}
+
+# The overrides make macW1Y the default theme of every account and of the login screen, so
+# "gsettings reset" would lead straight back to it.
+restore_schema_defaults() {
+    local f
+    sudo rm -f /usr/share/glib-2.0/schemas/99_mactheme.gschema.override
+    sudo rm -f /usr/share/glib-2.0/schemas/99_ubuntu.gschema.override
+    sudo rm -f /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.wack-lockscreen-clock.gschema.xml
+    sudo rm -f /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.desktop-widgets-r3nhick.gschema.xml
+    for f in /usr/share/glib-2.0/schemas/*.override; do
+        if [ -f "$f" ] && grep -q 'macW1Y\|GoldenGate_Day' "$f"; then
+            if [ -f "$f.macw1y-orig" ]; then
+                sudo cp -p "$f.macw1y-orig" "$f"
+            elif [ "$(basename "$f")" = 10_ubuntu-settings.gschema.override ]; then
+                sudo sed -i -E 's/"macW1Y(-[Dd]ark)?"/"Yaru"/g; s/GoldenGate_Day\.jpg/warty-final-ubuntu.png/g' "$f"
+            else
+                sudo sed -i -E '/(gtk|icon|cursor)-theme = "macW1Y/d' "$f"
+            fi
+        fi
+    done
+    sudo rm -f /usr/share/glib-2.0/schemas/*.macw1y-orig
+    sudo glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
+}
+
+restore_shell_theme() {
+    local ours=/usr/share/gnome-shell/theme/macW1Y-Dark/gnome-shell-theme.gresource
+    local packaged=/usr/share/gnome-shell/gnome-shell-theme.gresource
+    if command -v update-alternatives >/dev/null 2>&1; then
+        sudo update-alternatives --remove gdm-theme.gresource "$ours" 2>/dev/null || true
+    fi
+    if [ "$(readlink "$packaged" 2>/dev/null)" = "$ours" ] || { [ -f "$ours" ] && [ ! -L "$packaged" ] && cmp -s "$ours" "$packaged"; }; then
+        if [ -f "$packaged.orig" ]; then
+            # Built next to the target and renamed: GNOME Shell does not start without this file.
+            sudo cp -p "$packaged.orig" "$packaged.new"
+            sudo mv -f "$packaged.new" "$packaged"
+        else
+            log_warning "Немає копії $packaged: перевстановіть пакет gnome-shell, щоб повернути стандартну тему входу."
+            return 0
+        fi
+    fi
+    sudo rm -f /usr/share/gnome-shell/gnome-shell-theme.gresource.orig
+    sudo rm -rf /usr/share/gnome-shell/theme/macW1Y-Dark
+}
+
 require_root() {
     if [ "$EUID" -ne 0 ]; then
         log_info "Для видалення системних служб потрібні права адміністратора (sudo)."
@@ -128,6 +370,9 @@ require_root() {
 # ------------------------------------------------------------------------------
 restore_ui() {
     log_step "Повне відновлення інтерфейсу та параметрів GNOME..."
+
+    # First: the theme watcher would answer the changes below by applying macW1Y again.
+    remove_user_units
 
     # Список усіх 21 розширень macW1Y
     local ALL_MAC_EXTS=(
@@ -168,12 +413,24 @@ restore_ui() {
     done
     sudo rm -rf /usr/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com 2>/dev/null || true
 
-    log_info "Скидання списків розширень GNOME Shell до заводських налаштувань..."
-    run_as_user gsettings reset org.gnome.shell enabled-extensions 2>/dev/null || true
-    run_as_user gsettings reset org.gnome.shell disabled-extensions 2>/dev/null || true
+    log_info "Повернення власного списку розширень користувача..."
+    local ext_orig ext_list
+    ext_orig="$(saved_setting ENABLED_EXTENSIONS)"
+    ext_list="$(merge_lists "$(run_as_user gsettings get org.gnome.shell enabled-extensions 2>/dev/null || true)" "$ext_orig" "${ALL_MAC_EXTS[@]}" 2>/dev/null || true)"
+    if [ -n "$ext_list" ]; then
+        run_as_user gsettings set org.gnome.shell enabled-extensions "$ext_list" 2>/dev/null || true
+    else
+        run_as_user gsettings reset org.gnome.shell enabled-extensions 2>/dev/null || true
+    fi
+    restore_setting DISABLED_EXTENSIONS org.gnome.shell disabled-extensions
 
-    # Повторна активація стандартних розширень системи
+    # Повторна активація стандартних розширень системи (коли немає запису про початковий стан)
     if [ "$IS_UBUNTU" = "true" ]; then
+        run_as_user systemctl --user unmask snap.snapd-desktop-integration.snapd-desktop-integration.service 2>/dev/null || true
+    fi
+    if [ -n "$ext_orig" ]; then
+        :
+    elif [ "$IS_UBUNTU" = "true" ]; then
         log_info "Повторна активація стандартних розширень Ubuntu..."
         local UBUNTU_DEFAULT_EXTS=(
             "ubuntu-dock@ubuntu.com"
@@ -184,7 +441,6 @@ restore_ui() {
         for ext_id in "${UBUNTU_DEFAULT_EXTS[@]}"; do
             run_as_user gnome-extensions enable "$ext_id" 2>/dev/null || true
         done
-        run_as_user systemctl --user unmask snap.snapd-desktop-integration.snapd-desktop-integration.service 2>/dev/null || true
     elif [ "$IS_FEDORA" = "true" ]; then
         if [ -d /usr/share/gnome-shell/extensions/background-logo@fedorahosted.org ]; then
             run_as_user gnome-extensions enable "background-logo@fedorahosted.org" 2>/dev/null || true
@@ -245,20 +501,27 @@ restore_ui() {
     run_as_user gsettings set org.gnome.desktop.sound theme-name "$orig_sound" 2>/dev/null || true
 
     # Скидання кольорової схеми та акцентного кольору
-    run_as_user gsettings reset org.gnome.desktop.interface accent-color 2>/dev/null || true
-    run_as_user gsettings reset org.gnome.desktop.interface color-scheme 2>/dev/null || true
+    restore_setting ACCENT org.gnome.desktop.interface accent-color
+    restore_setting COLOR_SCHEME org.gnome.desktop.interface color-scheme
     run_as_user dconf write /org/gnome/shell/extensions/user-theme/name "''" 2>/dev/null || true
 
     # Відновлення стандартних шрифтів GNOME
     log_info "Відновлення стандартних шрифтів GNOME..."
-    run_as_user gsettings reset org.gnome.desktop.interface font-name 2>/dev/null || true
-    run_as_user gsettings reset org.gnome.desktop.interface document-font-name 2>/dev/null || true
-    run_as_user gsettings reset org.gnome.desktop.interface monospace-font-name 2>/dev/null || true
+    restore_setting FONT org.gnome.desktop.interface font-name
+    restore_setting DOCUMENT_FONT org.gnome.desktop.interface document-font-name
+    restore_setting MONOSPACE_FONT org.gnome.desktop.interface monospace-font-name
     run_as_user gsettings reset org.gnome.desktop.wm.preferences titlebar-font 2>/dev/null || true
 
     # Відновлення закріплених програм у доці (видалення launchpad.desktop)
-    log_info "Відновлення стандартного списку закріплених програм..."
-    run_as_user gsettings reset org.gnome.shell favorite-apps 2>/dev/null || true
+    log_info "Видалення ярликів macW1Y із закріплених програм..."
+    local favorites
+    favorites="$(merge_lists "$(run_as_user gsettings get org.gnome.shell favorite-apps 2>/dev/null || true)" "" \
+        launchpad.desktop mac-app-launcher.desktop mac-widgets-settings.desktop mac-styling-settings.desktop org.macw1y.About.desktop 2>/dev/null || true)"
+    if [ -n "$favorites" ]; then
+        run_as_user gsettings set org.gnome.shell favorite-apps "$favorites" 2>/dev/null || true
+    else
+        run_as_user gsettings reset org.gnome.shell favorite-apps 2>/dev/null || true
+    fi
 
     # Скидання звукових ефектів та аудіозворотного зв'язку
     run_as_user gsettings reset org.gnome.desktop.sound event-sounds 2>/dev/null || true
@@ -276,11 +539,12 @@ restore_ui() {
 
     # Відновлення стандартних шпалер робочого столу
     log_info "Відновлення оригінальних шпалер системи..."
-    run_as_user gsettings reset org.gnome.desktop.background picture-uri 2>/dev/null || true
-    run_as_user gsettings reset org.gnome.desktop.background picture-uri-dark 2>/dev/null || true
-    run_as_user gsettings reset org.gnome.desktop.screensaver picture-uri 2>/dev/null || true
+    restore_setting WALLPAPER org.gnome.desktop.background picture-uri
+    restore_setting WALLPAPER_DARK org.gnome.desktop.background picture-uri-dark
+    restore_setting WALLPAPER_OPTIONS org.gnome.desktop.background picture-options
+    restore_setting LOCK_WALLPAPER org.gnome.desktop.screensaver picture-uri
 
-    if [ "$IS_UBUNTU" = "true" ]; then
+    if [ "$IS_UBUNTU" = "true" ] && [ -z "$(saved_setting WALLPAPER)" ]; then
         if [ -f "/usr/share/backgrounds/warty-final-ubuntu.png" ]; then
             run_as_user gsettings set org.gnome.desktop.background picture-uri "file:///usr/share/backgrounds/warty-final-ubuntu.png" 2>/dev/null || true
             run_as_user gsettings set org.gnome.desktop.background picture-uri-dark "file:///usr/share/backgrounds/warty-final-ubuntu.png" 2>/dev/null || true
@@ -298,9 +562,10 @@ restore_ui() {
     rm -rf "$TARGET_HOME/.icons/macW1Y"* "$TARGET_HOME/.icons/macw1y"*
     rm -rf "$TARGET_HOME/.local/share/icons/macW1Y"* "$TARGET_HOME/.local/share/icons/macw1y"*
     rm -rf "$TARGET_HOME/.local/share/fonts/SF_Pro" "$TARGET_HOME/.local/share/fonts/Default"*
-    # Remove macW1Y-specific CSS files without deleting user's entire gtk-3.0 / gtk-4.0 directories
-    rm -f "$TARGET_HOME/.config/gtk-3.0/macw1y-"*.css "$TARGET_HOME/.config/gtk-4.0/macw1y-"*.css 2>/dev/null || true
-    rm -f "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css" "$TARGET_HOME/.config/gtk-4.0/gtk-dark.css" 2>/dev/null || true
+    # Only the files macW1Y put there: bookmarks and the user's own CSS stay in gtk-3.0 / gtk-4.0
+    remove_gtk_config
+    remove_firefox_theme
+    remove_user_launchers
     rm -rf "$TARGET_HOME/.config/macW1Y" "$TARGET_HOME/.local/share/macW1Y"
     rm -rf "$TARGET_HOME/.local/share/sounds/macW1Y"
     rm -rf "$TARGET_HOME/.cache/mac-clipboard"
@@ -333,7 +598,7 @@ restore_ui() {
     rm -f "$TARGET_HOME/.config/macw1y/components.conf"
     rm -f "$TARGET_HOME/.config/systemd/user/mac-monitor-persist.service"
     rm -f "$TARGET_HOME/.local/bin/mac-monitor-persist"
-    rm -f "$TARGET_HOME/.config/systemd/user/org.gnome.Shell@.service.d/mac-transition.conf*"
+    rm -f "$TARGET_HOME/.config/systemd/user/org.gnome.Shell@.service.d/mac-transition.conf"*
     run_as_user update-desktop-database "$TARGET_HOME/.local/share/applications" 2>/dev/null || true
 
     log_success "Користувацький інтерфейс GNOME повністю повернено до стандарту!"
@@ -380,6 +645,18 @@ restore_system() {
     sudo rm -f /usr/share/backgrounds/GoldenGate* 2>/dev/null || true
     sudo rm -f /usr/share/applications/launchpad.desktop /usr/share/applications/mac-app-launcher.desktop 2>/dev/null || true
 
+    sudo rm -f /usr/share/applications/org.macw1y.About.desktop
+    sudo rm -f /usr/share/gnome-background-properties/macw1y-wallpapers.xml
+    sudo rm -f /etc/fonts/conf.d/50-macw1y-fonts.conf
+    if grep -qs mac-wine-runner /usr/share/applications/wine.desktop; then
+        if [ -f /usr/share/applications/wine.desktop.macw1y-orig ]; then
+            sudo mv -f /usr/share/applications/wine.desktop.macw1y-orig /usr/share/applications/wine.desktop
+        else
+            sudo rm -f /usr/share/applications/wine.desktop
+        fi
+    fi
+    sudo rm -f /usr/share/applications/wine.desktop.macw1y-orig
+
     # Жести тачпада
     log_info "Зупинка та видалення демона жестів тачпада..."
     sudo systemctl stop mac-touchpad-daemon.service 2>/dev/null || true
@@ -389,6 +666,7 @@ restore_system() {
     sudo rm -f /usr/local/lib/libmac_3fg_drag.so
     sudo rm -f /etc/mac-touchpad.conf
     sudo rm -f /etc/udev/rules.d/99-uinput.rules
+    sudo rm -f /etc/udev/rules.d/99-macw1y-iphone-gphoto.rules
     sudo udevadm control --reload-rules 2>/dev/null || true
 
     # Стан курсора Snap
@@ -442,7 +720,16 @@ restore_system() {
     sudo rm -f /etc/xdg/autostart/mac-ensure-extensions.desktop
     sudo rm -rf /var/lib/macw1y
     sudo rm -f /etc/sysctl.d/99-macw1y-performance.conf
-    sudo rm -f /etc/modprobe.d/nvidia-runtimepm.conf
+    # Not installed by current versions; the user or the driver package may own a file with this name.
+    if cmp -s "$SCRIPT_DIR/etc/modprobe.d/nvidia-runtimepm.conf" /etc/modprobe.d/nvidia-runtimepm.conf; then
+        sudo rm -f /etc/modprobe.d/nvidia-runtimepm.conf
+    fi
+    sudo systemctl disable --now mac-hwinfo.service 2>/dev/null || true
+    sudo rm -f /etc/systemd/system/mac-hwinfo.service
+    sudo rm -f /etc/systemd/system/system.slice.d/50-macw1y-priority.conf
+    sudo rm -rf /run/macw1y
+    # prime-run is gone above, and the wine, lutris, heroic... wrappers cannot start without it.
+    remove_macw1y_bins
     sudo rm -f /etc/xdg/autostart/nautilus-daemon.desktop
     sudo rm -rf /etc/macW1Y
 
@@ -471,13 +758,16 @@ restore_system() {
     sudo rm -f /etc/gnome-shell/ui/layout.js
     sudo rm -f /var/tmp/mactheme-overlay-* /tmp/mactheme-overlay-* /tmp/disable-mactheme-overlay /etc/mactheme/disable-overlay
     sudo rm -f /etc/systemd/user/org.gnome.Shell@.service.d/mac-transition.conf*
-    sudo rm -f "$TARGET_HOME/.config/systemd/user/org.gnome.Shell@.service.d/mac-transition.conf*"
+    sudo rm -f "$TARGET_HOME/.config/systemd/user/org.gnome.Shell@.service.d/mac-transition.conf"*
     sudo rm -f "$TARGET_HOME/.config/environment.d/10-gnome-shell-overlay.conf"
     if [ -f /etc/environment ]; then
         sudo sed -i '/G_RESOURCE_OVERLAYS.*gnome-shell/d' /etc/environment 2>/dev/null || true
         # Only the exact values written by the installer; user-defined ones stay.
         sudo sed -i -E '/^(MALLOC_ARENA_MAX=2|MALLOC_TRIM_THRESHOLD_=131072|MALLOC_MMAP_THRESHOLD_=131072|MESA_SHADER_CACHE_MAX_SIZE=2G|__GL_SHADER_DISK_CACHE=1|__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1)$/d' /etc/environment 2>/dev/null || true
     fi
+
+    restore_shell_theme
+    restore_schema_defaults
 
     # Відновлення оригінального бінарника gnome-shell
     if [ -f "/usr/bin/gnome-shell.real" ]; then
@@ -495,6 +785,7 @@ restore_system() {
     fi
 
     sudo rm -f /etc/dconf/db/gdm.d/99-macw1y-auth
+    sudo rm -f /etc/dconf/db/gdm.d/99-wack-lockscreen
     sudo rm -f /etc/dconf/db/gdm.d/99-macw1y* /etc/dconf/db/local.d/99-mactheme* /etc/dconf/db/local.d/99-macw1y* 2>/dev/null || true
     sudo dconf update 2>/dev/null || true
 
@@ -506,6 +797,10 @@ restore_system() {
     sudo rm -f /usr/local/bin/plymouth-verbose-logger
     sudo rm -rf /usr/share/plymouth/themes/macw1y-boot
     sudo rm -f /etc/systemd/system/plymouth-quit.service.d/override.conf
+    sudo rm -f /etc/systemd/system/plymouth-start.service.d/verbose-logger.conf
+    if command -v update-alternatives >/dev/null 2>&1; then
+        sudo update-alternatives --remove default.plymouth /usr/share/plymouth/themes/macw1y-boot/macw1y-boot.plymouth 2>/dev/null || true
+    fi
     sudo rm -f /etc/dracut.conf.d/10-intel-kms.conf
     if command -v plymouth-set-default-theme >/dev/null 2>&1; then
         if [ "$IS_UBUNTU" = "true" ]; then
@@ -518,6 +813,8 @@ restore_system() {
     fi
 
     # GRUB
+    sudo systemctl disable mac-grub-status.service 2>/dev/null || true
+    sudo rm -f /etc/systemd/system/mac-grub-status.service
     if command -v bootctl >/dev/null 2>&1 && bootctl is-installed 2>/dev/null; then
         log_info "Виявлено systemd-boot; очищення тем GRUB..."
         sudo rm -rf /boot/grub/themes/macw1y-boot /boot/grub2/themes/macw1y-boot /boot/grub/themes/macw1y-boot-usb
@@ -610,8 +907,9 @@ run_full_uninstall() {
 # CLI Flags
 if [ "$1" = "--dry-run" ] || [ "$1" = "--plan" ]; then
     print_banner
-    run_state_rollback "true" "false"
-    rb_rc=$?
+    # "|| rb_rc=" keeps "set -e" from ending the script before the message below.
+    rb_rc=0
+    run_state_rollback "true" "false" || rb_rc=$?
     if [ "$rb_rc" -eq 2 ]; then
         echo "No install manifest found at $STATE_DIR/install-manifest.json."
         echo "Dry-run would fall back to legacy macW1Y artifact cleanup (preserving ~/.config/gtk-3.0 and packages)."
@@ -622,8 +920,12 @@ elif [ "$1" = "--rollback" ]; then
     print_banner
     REMOVE_NEW="false"
     [ "$2" = "--remove-new" ] && REMOVE_NEW="true"
-    run_state_rollback "false" "$REMOVE_NEW"
-    exit $?
+    rb_rc=0
+    run_state_rollback "false" "$REMOVE_NEW" || rb_rc=$?
+    if [ "$rb_rc" -eq 2 ]; then
+        log_error "No install manifest found at $STATE_DIR/install-manifest.json, nothing to roll back."
+    fi
+    exit "$rb_rc"
 elif [ "$1" = "--all" ] || [ "$1" = "-y" ] || [ "$1" = "--yes" ]; then
     print_banner
     run_full_uninstall
