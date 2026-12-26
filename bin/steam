@@ -53,6 +53,16 @@ if [ "$TARGET_GAME_GPU" -eq 1 ] && which nvidia-smi >/dev/null 2>&1; then
     export __GLX_VENDOR_LIBRARY_NAME=nvidia
     unset DRI_PRIME
     unset MESA_VK_DEVICE_SELECT
+elif [ "$TARGET_GAME_GPU" -eq 1 ]; then
+    # AMD/Intel discrete GPU: Mesa selects it; with a single GPU nothing has to be set.
+    unset __NV_PRIME_RENDER_OFFLOAD
+    unset __GLX_VENDOR_LIBRARY_NAME
+    _nodes=(/dev/dri/renderD*)
+    if [ "${#_nodes[@]}" -gt 1 ]; then
+        export DRI_PRIME=1
+    else
+        unset DRI_PRIME
+    fi
 else
     # Route games to Integrated Intel UHD Graphics
     unset __NV_PRIME_RENDER_OFFLOAD

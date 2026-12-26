@@ -1,23 +1,35 @@
 #!/usr/bin/env python3
 """
-mac-gamemode: Advanced Gaming Performance & Thermal Orchestrator for macW1Y
-Supports Acer Nitro V15 ANV15-51 (Intel i5-13420H + NVIDIA RTX 3050 Laptop GPU)
-Provides 3 distinct modes:
-  1. Gaming (Turbo 4.6 GHz, P-core thread pinning, RTX 3050 Dynamic Boost, ACPI balanced-performance)
-  2. Balanced (Dynamic 0.8-4.6 GHz, EPP balance_performance, ACPI balanced, quiet idle)
-  3. Quiet (Dynamic 0.8-3.4 GHz, EPP power, ACPI quiet, fan noise reduction)
+mac-gamemode: Gaming Performance & Thermal Orchestrator for macW1Y
+CPU limits and core types are read from the running system. Modes:
+  1. Gaming (full turbo, performance EPP, games on P-cores of hybrid CPUs)
+  2. Balanced (full range, balanced EPP)
+  3. Quiet (reduced maximum frequency, power EPP on battery)
 """
 import sys, os, time, glob, subprocess, re
 import stat
 
 STATE_FILE = '/etc/mac-gamemode.state'
+CPU_ROOT = '/sys/devices/system/cpu'
 
-# Intel Core i5-13420H Topology:
-# Cores 0-3 (Threads 0-7): 4 Performance Cores (P-cores, up to 4.60 GHz Turbo, 12MB L3 Cache)
-# Cores 4-7 (Threads 8-11): 4 Efficient Cores (E-cores, up to 3.40 GHz Turbo, 4MB L2 Cache)
-P_CORES = {0, 1, 2, 3, 4, 5, 6, 7}
-E_CORES = {8, 9, 10, 11}
-ALL_CORES = set(range(12))
+
+def read_cpu_list(path):
+    """Parse a kernel cpulist such as "0-7,16"; empty when the file is missing."""
+    cpus = set()
+    try:
+        with open(path) as f:
+            for part in f.read().strip().split(','):
+                if part:
+                    first, _, last = part.partition('-')
+                    cpus.update(range(int(first), int(last or first) + 1))
+    except (OSError, ValueError):
+        return set()
+    return cpus
+
+
+# Present only on hybrid Intel CPUs. Everywhere else both sets stay empty and nothing is pinned.
+P_CORES = read_cpu_list('/sys/devices/cpu_core/cpus')
+E_CORES = read_cpu_list('/sys/devices/cpu_atom/cpus')
 
 # Thermal limits:
 # Intel Raptor Lake TjMax is 100.0°C.
@@ -28,11 +40,11 @@ GAME_RECOVERY_TEMP = 92.0
 LOADING_HARD_LIMIT = 88.0
 LOADING_RECOVERY_TEMP = 80.0
 
-HARDWARE_MAX_FREQ = 4600000  # 4.60 GHz max hardware Turbo
+FULL_RANGE = 1.0             # Share of the hardware maximum frequency
+REDUCED_RANGE = 0.74         # Quiet and thermal guard modes
 TARGET_MIN_FREQ = 800000     # 800 MHz cool idle downclock
 DESKTOP_EPP = 'balance_power'
 BURST_EPP = 'balance_performance'
-THERMAL_MAX_FREQ = 3400000
 
 GAME_EXCLUDES = {
     'systemd', 'oom_reaper', 'khungtaskd', 'switcheroo-control',
@@ -166,7 +178,7 @@ def is_bg_process(comm, cmdline):
     return False
 
 def is_on_battery():
-    for p in ['/sys/class/power_supply/ACAD/online', '/sys/class/power_supply/AC/online']:
+    for p in sorted(glob.glob('/sys/class/power_supply/A*/online')):
         if os.path.exists(p):
             try:
                 with open(p, 'r') as f:
@@ -186,6 +198,10 @@ def set_platform_profile(profile):
         '/sys/firmware/acpi/platform_profile',
         '/sys/devices/platform/acer-wmi/platform-profile/platform-profile-0/profile'
     ]
+    # The fixed profile is a workaround for Acer firmware. Other machines keep the
+    # profile chosen by power-profiles-daemon.
+    if not os.path.exists('/sys/devices/platform/acer-wmi'):
+        return
     for p in targets:
         if os.path.exists(p):
             try:
@@ -219,50 +235,59 @@ def apply_sysctl(params):
         except Exception:
             pass
 
-def set_cpu_freq(governor='powersave', epp='balance_performance', min_freq=TARGET_MIN_FREQ, max_freq=HARDWARE_MAX_FREQ, turbo=True):
-    """
-    Configures Intel P-State scaling:
-    - turbo=True: maintains Intel Turbo Boost enabled (no_turbo = 0) up to hardware max (4.6 GHz).
-    - Uses EPP (energy_performance_preference) for smooth dynamic frequency transitions.
-    """
-    no_turbo_path = '/sys/devices/system/cpu/intel_pstate/no_turbo'
-    if os.path.exists(no_turbo_path):
-        try:
-            with open(no_turbo_path, 'w') as f:
-                f.write('0\n' if turbo else '1\n')
-        except Exception:
-            pass
+def _read_sys(path, default=''):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
 
-    for cpu in glob.glob('/sys/devices/system/cpu/cpu[0-9]*'):
-        gov_path = os.path.join(cpu, 'cpufreq', 'scaling_governor')
-        epp_path = os.path.join(cpu, 'cpufreq', 'energy_performance_preference')
-        min_path = os.path.join(cpu, 'cpufreq', 'scaling_min_freq')
-        max_path = os.path.join(cpu, 'cpufreq', 'scaling_max_freq')
-        
-        if os.path.exists(max_path):
-            try:
-                with open(max_path, 'w') as f:
-                    f.write(f'{max_freq}\n')
-            except Exception:
-                pass
-        if os.path.exists(gov_path):
-            try:
-                with open(gov_path, 'w') as f:
-                    f.write(f'{governor}\n')
-            except Exception:
-                pass
+
+def _write_sys(path, value):
+    try:
+        with open(path, 'w') as f:
+            f.write(f'{value}\n')
+    except OSError:
+        pass
+
+
+def pick_governor(driver, available, wanted, epp):
+    """"powersave" scales dynamically only with intel_pstate and amd-pstate in active mode.
+
+    With acpi-cpufreq and the passive drivers it locks the CPU at its lowest frequency.
+    Returns None when the current governor should be left alone.
+    """
+    if driver in ('intel_pstate', 'amd-pstate-epp', 'amd_pstate_epp'):
+        choices = [wanted]
+    elif epp == 'performance':
+        choices = ['performance', 'schedutil', 'ondemand']
+    else:
+        choices = ['schedutil', 'ondemand', 'conservative']
+    return next((g for g in choices if g in available), None)
+
+
+def set_cpu_freq(governor='powersave', epp='balance_performance', min_freq=TARGET_MIN_FREQ, max_share=FULL_RANGE, turbo=True):
+    """Apply governor, EPP and frequency limits relative to each core's own hardware range."""
+    no_turbo_path = os.path.join(CPU_ROOT, 'intel_pstate', 'no_turbo')
+    if os.path.exists(no_turbo_path):
+        _write_sys(no_turbo_path, 0 if turbo else 1)
+
+    for cpu in glob.glob(os.path.join(CPU_ROOT, 'cpu[0-9]*')):
+        freq = os.path.join(cpu, 'cpufreq')
+        hw_max = _read_sys(os.path.join(freq, 'cpuinfo_max_freq'))
+        hw_min = _read_sys(os.path.join(freq, 'cpuinfo_min_freq'))
+        if not hw_max.isdigit() or not hw_min.isdigit():
+            continue
+        hw_max, hw_min = int(hw_max), int(hw_min)
+        _write_sys(os.path.join(freq, 'scaling_max_freq'), max(hw_min, int(hw_max * max_share)))
+        _write_sys(os.path.join(freq, 'scaling_min_freq'), min(hw_max, max(hw_min, min_freq)))
+        chosen = pick_governor(_read_sys(os.path.join(freq, 'scaling_driver')),
+                               _read_sys(os.path.join(freq, 'scaling_available_governors')).split(), governor, epp)
+        if chosen:
+            _write_sys(os.path.join(freq, 'scaling_governor'), chosen)
+        epp_path = os.path.join(freq, 'energy_performance_preference')
         if os.path.exists(epp_path):
-            try:
-                with open(epp_path, 'w') as f:
-                    f.write(f'{epp}\n')
-            except Exception:
-                pass
-        if os.path.exists(min_path):
-            try:
-                with open(min_path, 'w') as f:
-                    f.write(f'{min_freq}\n')
-            except Exception:
-                pass
+            _write_sys(epp_path, epp)
 
 def set_wifi_powersave(enable):
     try:
@@ -355,10 +380,10 @@ def optimize_processes():
     """
     Optimizes CPU scheduling and priority:
     - Wayland compositor / input server (`gnome-shell`, `mutter`, `xwayland`) gets nice -18 so desktop/Overview/Launchpad/Dock input never starves against 3D games.
-    - Game processes and all their threads are pinned to P-CORES (0-7: 4.60 GHz, 12MB L3 Cache) with nice -10, ionice class 2 level 1.
+    - Game processes and all their threads are pinned to P-CORES of hybrid CPUs with nice -10, ionice class 2 level 1.
     - Windows-style Foreground Boosting: the active focused desktop window gets nice -7 and ionice class 2 level 1.
     - Previous boosted desktop apps are safely restored to nice 0 when they lose focus.
-    - Background indexing/heavy jobs are pinned to E-CORES (8-11) with idle priority (nice 19, ionice class 3).
+    - Background indexing/heavy jobs are pinned to E-CORES with idle priority (nice 19, ionice class 3).
     """
     global _last_boosted_pid
     focused_pid = get_focused_pid()
@@ -408,6 +433,8 @@ def optimize_processes():
                     except Exception:
                         pass
                     try:
+                        if not P_CORES:
+                            raise OSError('not a hybrid CPU')
                         os.sched_setaffinity(pid, P_CORES)
                         task_dir = f'/proc/{pid}/task'
                         if os.path.exists(task_dir):
@@ -431,7 +458,8 @@ def optimize_processes():
                     except Exception:
                         pass
                     try:
-                        os.sched_setaffinity(pid, E_CORES)
+                        if E_CORES:
+                            os.sched_setaffinity(pid, E_CORES)
                     except Exception:
                         pass
                     _proc_opt_cache[pid] = tag
@@ -551,10 +579,10 @@ def apply_game_boost_mode(throttled=False):
     Maintains full Turbo and performance EPP up to silicon hardware TjMax (100°C).
     """
     if throttled:
-        set_cpu_freq('powersave', 'balance_performance', TARGET_MIN_FREQ, HARDWARE_MAX_FREQ, turbo=True)
+        set_cpu_freq('powersave', 'balance_performance', TARGET_MIN_FREQ, FULL_RANGE, turbo=True)
         set_gpu_performance(True, throttled=True)
     else:
-        set_cpu_freq('powersave', 'performance', TARGET_MIN_FREQ, HARDWARE_MAX_FREQ, turbo=True)
+        set_cpu_freq('powersave', 'performance', TARGET_MIN_FREQ, FULL_RANGE, turbo=True)
         set_gpu_performance(True, throttled=False)
 
     apply_sysctl({
@@ -573,9 +601,9 @@ def apply_game_boost_mode(throttled=False):
 def apply_app_loading_burst(throttled=False):
     """
     Mode: Application Loading / Responsiveness Boost.
-    Allows CPU to boost freely up to 4.60 GHz for short tasks and app responsiveness.
+    Allows CPU to boost freely for short tasks and app responsiveness.
     """
-    set_cpu_freq('powersave', BURST_EPP, TARGET_MIN_FREQ, HARDWARE_MAX_FREQ, turbo=True)
+    set_cpu_freq('powersave', BURST_EPP, TARGET_MIN_FREQ, FULL_RANGE, turbo=True)
     apply_sysctl({
         'vm.swappiness': '25',
         'vm.vfs_cache_pressure': '60',
@@ -587,10 +615,10 @@ def apply_app_loading_burst(throttled=False):
 def apply_desktop_cool_mode():
     """
     Mode: Balanced (Default Desktop).
-    Allows full dynamic scaling (0.8 - 4.60 GHz with Turbo enabled).
+    Allows full dynamic scaling with turbo enabled.
     Provides equal snappy responsiveness on AC and Battery.
     """
-    set_cpu_freq('powersave', DESKTOP_EPP, TARGET_MIN_FREQ, HARDWARE_MAX_FREQ, turbo=True)
+    set_cpu_freq('powersave', DESKTOP_EPP, TARGET_MIN_FREQ, FULL_RANGE, turbo=True)
     apply_sysctl({
         'vm.swappiness': '25',
         'vm.vfs_cache_pressure': '60',
@@ -605,7 +633,7 @@ def apply_desktop_cool_mode():
 
 def apply_thermal_guard_mode():
     """Reduce sustained desktop heat without disabling short foreground bursts."""
-    set_cpu_freq('powersave', 'power', TARGET_MIN_FREQ, THERMAL_MAX_FREQ, turbo=True)
+    set_cpu_freq('powersave', 'power', TARGET_MIN_FREQ, REDUCED_RANGE, turbo=True)
     set_gpu_performance(False)
     set_wifi_powersave(True)
     optimize_processes()
@@ -618,7 +646,7 @@ def apply_quiet_mode():
     On battery: uses 'power' for maximum battery life.
     """
     epp = 'power' if is_on_battery() else 'balance_power'
-    set_cpu_freq('powersave', epp, TARGET_MIN_FREQ, 3400000, turbo=True)
+    set_cpu_freq('powersave', epp, TARGET_MIN_FREQ, REDUCED_RANGE, turbo=True)
     apply_sysctl({
         'vm.swappiness': '60',
         'vm.vfs_cache_pressure': '100',
@@ -633,7 +661,7 @@ def apply_quiet_mode():
     optimize_processes()
 
 def daemon_loop():
-    print(f'mac-gamemode: daemon started (Dynamic Boost: Turbo up to {HARDWARE_MAX_FREQ//1000000} GHz, Game Limit <= {GAME_HARD_LIMIT}°C)', flush=True)
+    print(f'mac-gamemode: daemon started (Game Limit <= {GAME_HARD_LIMIT}°C)', flush=True)
     current_mode = None
     last_optimize_time = 0
     game_overtemp_count = 0
@@ -737,7 +765,7 @@ def daemon_loop():
                         print(f'mac-gamemode: [THERMAL GUARD] Temp={peak_temp:.1f}°C -> efficient desktop policy', flush=True)
                     else:
                         apply_desktop_cool_mode()
-                        print(f'mac-gamemode: Mode -> DESKTOP_NORMAL (Dynamic 0.8-4.60 GHz, Temp={peak_temp:.1f}°C)', flush=True)
+                        print(f'mac-gamemode: Mode -> DESKTOP_NORMAL (Temp={peak_temp:.1f}°C)', flush=True)
                     current_mode = target_mode
                     last_optimize_time = now
                 elif now - last_optimize_time >= 3.0:
@@ -754,11 +782,11 @@ if __name__ == '__main__':
     if cmd in ['on', 'game', 'gaming']:
         set_manual_override('gaming')
         apply_game_boost_mode()
-        print('mac-gamemode: Gaming Mode ENABLED (Turbo 4.6 GHz, P-cores, RTX 3050 Boost)')
+        print('mac-gamemode: Gaming Mode ENABLED')
     elif cmd in ['off', 'balanced']:
         set_manual_override('balanced')
         apply_desktop_cool_mode()
-        print('mac-gamemode: Balanced Mode ENABLED (Dynamic 0.8-4.6 GHz, Cool Desktop)')
+        print('mac-gamemode: Balanced Mode ENABLED')
     elif cmd in ['quiet', 'silent']:
         set_manual_override('quiet')
         apply_quiet_mode()

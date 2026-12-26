@@ -1809,7 +1809,7 @@ function _setPowerProfile(profile) {
         let modeCmd = 'balanced';
         if (profile === 'performance') modeCmd = 'on';
         else if (profile === 'power-saver') modeCmd = 'quiet';
-        GLib.spawn_command_line_async(`sudo /usr/local/bin/mac-gamemode ${modeCmd}`);
+        GLib.spawn_command_line_async(`pkexec /usr/local/bin/mac-gamemode ${modeCmd}`);
     } catch (_) {}
 
     const p = _panel;

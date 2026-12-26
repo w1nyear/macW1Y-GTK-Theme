@@ -9245,3 +9245,8 @@ Task #938:
 1308. 2026-12-26 — Виправлено квадратний виріз тіней на кутах вікон (`extensions/kiwi@kemma/apps/macWindowManagement.js`):
    - У шейдері `_WINDOW_CORNER_BODY` (`mac-global-window-corners`) прибрано гілку `else if (in_corner_quad && dist > 0.0)`, яка обрізала існуючу тінь вікна (`exp(-dist * 0.16)`) виключно всередині кутового квадрата `in_corner_quad`, залишаючи різкий квадратний стик на кутах; залишено лише плавне заокруглення кутів всередині `in_frame && in_corner_quad`.
    - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/macWindowManagement.js`, оновлено `extensions.lock.json`, гарячо перезавантажено `macWindowManagement` у поточній сесії GNOME Shell, пройдено `mac-extension-guard verify` (`21/21`) та `mac-audit-sync check` (`100% PASS`).
+
+1309. 2026-12-26 — Інтегровано PR #26 (`Redm00use:fix/audit-0.11.1`, виправлення до Issues #12–#25) у гілку розробки `macW1Y 0.12`:
+   - Збережено всі локальні напрацювання `0.12` (GRUB USB/Thunderbolt hotplug, фікси `tahoeNotifications.js` та `macWindowManagement.js`, крос-дистрибутивність і виправлення до Issue #11) та об'єднано з правками PR #26 у `install.sh`, `bin/*`, `libexec/*`, `extensions/*`, `icons/*`, `polkit/*`, `src/*`, `rust/*`, `tests/*`.
+   - Оновлено `--mac-update` у `install.sh` (`rsync -ac`) для надійного оновлення файлів розширень, оновлено хеші в `config/extensions.lock.json`, синхронізовано розширення, `bin/mac-gdm-bypass`, `/usr/local/bin/*`, `polkit` та створено `/etc/macw1y-eval-debug` для dev-доступу `EvalHelper`.
+   - Пройдено `bash -n install.sh`, `unittest` (`119/121` — `test_audit_regressions.py` 100% PASS; 2 JS-тести потребують `node`, відсутній у системі), `mac-extension-guard verify` (`21/21`) та `mac-audit-sync check` (`100% PASS`).

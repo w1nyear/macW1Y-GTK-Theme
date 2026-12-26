@@ -29,7 +29,9 @@ class TestCrossDistroAndWizard(unittest.TestCase):
     def test_no_hardcoded_vitaliy_in_locale_and_blur_scripts(self):
         apply_locale = (ROOT / "bin" / "mac-apply-locale").read_text(encoding="utf-8")
         self.assertNotIn("/home/vitaliy", apply_locale)
-        self.assertIn("_macDesktopWidgetsController", apply_locale)
+        self.assertIn("EvalHelper.SetLocale", apply_locale)
+        eval_helper = (ROOT / "extensions" / "eval-helper@mactheme" / "extension.js").read_text(encoding="utf-8")
+        self.assertIn("_macDesktopWidgetsController", eval_helper)
         blur_script = (ROOT / "bin" / "update-bms-menubar-blur").read_text(encoding="utf-8")
         self.assertNotIn("/home/vitaliy", blur_script)
 

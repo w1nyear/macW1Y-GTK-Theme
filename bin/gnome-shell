@@ -6,6 +6,10 @@
 if [ ! -x "$REAL_SHELL" ]; then
     REAL_SHELL="/usr/bin/gnome-shell.orig"
 fi
+# Without a diverted binary the packaged shell is still at /usr/bin/gnome-shell.
+if [ ! -x "$REAL_SHELL" ] && [ -x /usr/bin/gnome-shell ] && ! grep -q 'GNOME Shell Launch Wrapper' /usr/bin/gnome-shell 2>/dev/null; then
+    REAL_SHELL="/usr/bin/gnome-shell"
+fi
 if [ ! -x "$REAL_SHELL" ]; then
     echo "macW1Y [CRITICAL]: Real GNOME Shell binary not found at /usr/bin/gnome-shell.real or .orig" >&2
     exit 127

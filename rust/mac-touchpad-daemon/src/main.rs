@@ -33,6 +33,9 @@ const O_RDONLY: c_int = 0;
 const O_WRONLY: c_int = 1;
 const O_NONBLOCK: c_int = 0o4000;
 const POLLIN: i16 = 0x0001;
+const POLLERR: i16 = 0x0008;
+const POLLHUP: i16 = 0x0010;
+const POLLNVAL: i16 = 0x0020;
 const SIGPIPE: c_int = 13;
 const SIG_IGN: usize = 1;
 
@@ -390,10 +393,13 @@ fn main() {
         signal(SIGPIPE, SIG_IGN);
     }
 
-    let touch_fd = open_touchpad_device();
+    let mut touch_fd = open_touchpad_device();
     if touch_fd < 0 {
-        eprintln!("[mac-touchpad-daemon] Error: Touchpad device not found in /dev/input!");
-        std::process::exit(1);
+        eprintln!("[mac-touchpad-daemon] No touchpad in /dev/input, waiting for one");
+        while touch_fd < 0 {
+            std::thread::sleep(std::time::Duration::from_secs(10));
+            touch_fd = open_touchpad_device();
+        }
     }
 
     let uinput_fd = create_uinput_device();
@@ -450,6 +456,11 @@ fn main() {
             };
             unsafe {
                 poll(&mut pfd as *mut PollFd, 1, 15);
+            }
+            if pfd.revents & (POLLERR | POLLHUP | POLLNVAL) != 0 {
+                // Unplugged: poll() now returns at once, looping would take a full core.
+                eprintln!("[mac-touchpad-daemon] Touchpad disconnected, restarting");
+                return;
             }
             continue;
         }

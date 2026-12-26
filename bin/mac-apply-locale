@@ -475,54 +475,10 @@ def apply_keyboard_layout(xkb_code):
     return
 
 def notify_gnome_shell(lang_code, posix, lang_env):
-    js = f"""(() => {{
-        const GLib = imports.gi.GLib;
-        const Gettext = imports.gettext;
-        GLib.setenv('LANG', '{posix}', true);
-        GLib.setenv('LANGUAGE', '{lang_env}', true);
-        GLib.setenv('LC_MESSAGES', '{posix}', true);
-        try {{
-            Gettext.setlocale(Gettext.LocaleCategory.ALL, '{posix}');
-        }} catch (_) {{}}
-        globalThis._macModpackLocale = '{lang_code}';
-
-        // Update clock / date menu in top bar
-        try {{
-            if (Main.panel?.statusArea?.dateMenu?._clock) {{
-                if (typeof Main.panel.statusArea.dateMenu._clock.notify === 'function') {{
-                    Main.panel.statusArea.dateMenu._clock.notify('clock');
-                }}
-            }}
-        }} catch (_) {{}}
-
-        // Notify menubar if present
-        try {{
-            if (globalThis._macMenuBarController && typeof globalThis._macMenuBarController.updateLocale === 'function') {{
-                globalThis._macMenuBarController.updateLocale('{lang_code}');
-            }}
-        }} catch (_) {{}}
-
-        // Notify AppMenu if present
-        try {{
-            if (globalThis._macAppMenuExtension && typeof globalThis._macAppMenuExtension.updateLocale === 'function') {{
-                globalThis._macAppMenuExtension.updateLocale('{lang_code}');
-            }}
-        }} catch (_) {{}}
-
-        // Notify Desktop Widgets if present
-        try {{
-            if (globalThis._macDesktopWidgetsController && typeof globalThis._macDesktopWidgetsController.updateLocale === 'function') {{
-                globalThis._macDesktopWidgetsController.updateLocale('{lang_code}');
-            }}
-        }} catch (_) {{}}
-
-        return true;
-    }})()"""
-
     try:
         cmd = ["gdbus", "call", "--session", "--dest", "org.gnome.Shell",
                "--object-path", "/org/gnome/Shell/Extensions/EvalHelper",
-               "--method", "org.gnome.Shell.Extensions.EvalHelper.Eval", js]
+               "--method", "org.gnome.Shell.Extensions.EvalHelper.SetLocale", lang_code, posix, lang_env]
         subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     except Exception:
         pass

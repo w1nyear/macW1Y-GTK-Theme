@@ -62,7 +62,9 @@ function _consumeMorphFrom() {
 
 
 try {
-    GLib.mkdir_with_parents(IMAGES_DIR, 0o755);
+    GLib.mkdir_with_parents(IMAGES_DIR, 0o700);
+    // Also tightens the directory created by earlier versions.
+    Gio.File.new_for_path(CACHE_DIR).set_attribute_uint32('unix::mode', 0o700, Gio.FileQueryInfoFlags.NONE, null);
 } catch (_) {}
 
 function formatTimeAgo(timestamp) {
@@ -190,6 +192,8 @@ class ClipboardStore {
             const cb = St.Clipboard.get_default();
             const mimes = Array.from(cb.get_mimetypes(St.ClipboardType.CLIPBOARD) || []);
             if (mimes.length === 0) return;
+            // Password managers (KeePassXC, KDE) mark secrets with this type.
+            if (mimes.includes('x-kde-passwordManagerHint')) return;
 
 
             if (mimes.some(m => m.startsWith('image/'))) {
@@ -250,7 +254,7 @@ class ClipboardStore {
             cb.get_text(St.ClipboardType.CLIPBOARD, (_cb, text) => {
                 if (!text || text.trim().length === 0) return;
                 const trimmed = text.trim();
-                const hash = `txt_${trimmed.length}_${trimmed.slice(0, 40)}`;
+                const hash = `txt_${trimmed}`;
                 if (this._lastCaptureHash === hash) return;
                 this._lastCaptureHash = hash;
 
@@ -428,7 +432,7 @@ class ClipboardStore {
                 cb.set_content(St.ClipboardType.CLIPBOARD, 'text/uri-list', bytes);
             } else if (item.text) {
                 const trimmed = item.text.trim();
-                this._lastCaptureHash = `txt_${trimmed.length}_${trimmed.slice(0, 40)}`;
+                this._lastCaptureHash = `txt_${trimmed}`;
                 cb.set_text(St.ClipboardType.CLIPBOARD, item.text);
                 try { cb.set_text(St.ClipboardType.PRIMARY, item.text); } catch (_) {}
             }

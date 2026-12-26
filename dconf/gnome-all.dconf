@@ -31,11 +31,6 @@ show-logical-cpus=false
 window-height=778
 window-width=1337
 
-[org/freedesktop/tracker/miner/files]
-index-recursive-directories=@as []
-index-single-directories=@as []
-throttle=20
-
 [org/gnome/Loupe]
 show-properties=false
 
@@ -49,22 +44,6 @@ restore-session=false
 restore-window-size=false
 use-system-font=false
 window-size=(uint32 120, uint32 30)
-
-[org/gnome/Ptyxis/Profiles/2e3d0a57697030bc1d7286ca6acea541]
-palette='macOS'
-
-[org/gnome/Ptyxis/Profiles/cb25149b3177fffbeaba42b46ac5118f]
-palette='Vs Code'
-
-[org/gnome/Ptyxis/Profiles/fdeeded7c6afd076814425e76ad24e65]
-opacity=1.0
-palette='Vs Code'
-
-[org/gnome/Weather]
-locations=[<(uint32 2, <('Kyiv', 'UKKK', true, [(0.87967503764377286, 0.53148185187090402)], [(0.88022771360470919, 0.53261631588470038)])>)>]
-window-height=533
-window-maximized=false
-window-width=550
 
 [org/gnome/baobab/ui]
 is-maximized=false
@@ -93,37 +72,6 @@ window-state=(1247, 738, false)
 [org/gnome/desktop/a11y/magnifier]
 cross-hairs-length=58
 
-[org/gnome/desktop/app-folders]
-folder-children=['System', 'Utilities', 'YaST', 'Pardus', '1022cd65-504d-4627-8076-7d978edb89a4', 'df8a314e-89f6-4c7f-ad4a-eec3eaef93e5']
-
-[org/gnome/desktop/app-folders/folders/1022cd65-504d-4627-8076-7d978edb89a4]
-apps=['libreoffice_impress.desktop', 'libreoffice_draw.desktop', 'libreoffice_math.desktop', 'libreoffice_writer.desktop', 'libreoffice_calc.desktop', 'libreoffice_base.desktop', 'libreoffice_libreoffice.desktop']
-name='Офіс'
-
-[org/gnome/desktop/app-folders/folders/Pardus]
-categories=['X-Pardus-Apps']
-name='X-Pardus-Apps.directory'
-translate=true
-
-[org/gnome/desktop/app-folders/folders/System]
-apps=['nm-connection-editor.desktop', 'org.gnome.baobab.desktop', 'org.gnome.DiskUtility.desktop', 'im-config.desktop', 'org.gnome.Logs.desktop', 'org.gnome.Sysprof.desktop', 'desktop-security-center_desktop-security-center.desktop', 'com.github.FontManager.FontManager.desktop', 'org.gnome.GTK4ThemeSwitcher.desktop', 'com.github.FontManager.FontViewer.desktop', 'org.gnome.Yelp.desktop', 'firefox_firefox.desktop', 'org.gnome.Characters.desktop']
-name='X-GNOME-Shell-System.directory'
-translate=true
-
-[org/gnome/desktop/app-folders/folders/Utilities]
-apps=['org.gnome.Papers.desktop', 'org.gnome.font-viewer.desktop', 'org.gnome.Loupe.desktop', 'org.gnome.seahorse.Application.desktop']
-name='X-GNOME-Shell-Utilities.directory'
-translate=true
-
-[org/gnome/desktop/app-folders/folders/YaST]
-categories=['X-SuSE-YaST']
-name='suse-yast.directory'
-translate=true
-
-[org/gnome/desktop/app-folders/folders/df8a314e-89f6-4c7f-ad4a-eec3eaef93e5]
-apps=['Counter-Strike 2.desktop', 'Watch_Dogs 2.desktop', 'Euro Truck Simulator 2.desktop', 'Lossless Scaling.desktop']
-name='Ігри'
-
 [org/gnome/desktop/background]
 color-shading-type='solid'
 picture-options='zoom'
@@ -131,14 +79,6 @@ picture-uri='file:///usr/share/backgrounds/GoldenGate_Day.jpg'
 picture-uri-dark='file:///usr/share/backgrounds/GoldenGate_Day.jpg'
 primary-color='#000000000000'
 secondary-color='#000000000000'
-
-[org/gnome/desktop/break-reminders/eyesight]
-play-sound=true
-
-[org/gnome/desktop/break-reminders/movement]
-duration-seconds=uint32 300
-interval-seconds=uint32 1800
-play-sound=true
 
 [org/gnome/desktop/input-sources]
 current=uint32 1
@@ -159,91 +99,6 @@ icon-theme='macW1Y-dark'
 monospace-font-name='DefaultMono 10'
 show-battery-percentage=false
 
-[org/gnome/desktop/notifications]
-application-children=['update-manager', 'org-gnome-ptyxis', 'firefox-firefox', 'antigravity-antigravity', 'telegram-desktop-telegram-desktop', 'zoom-client-zoom-client', 'snapd-desktop-integration-snapd-desktop-integration', 'org-gnome-settings', 'google-chrome', 'com-teamviewer-teamviewer', 'com-mattjakeman-extensionmanager', 'org-gnome-nautilus', 'steam', 'apport-gtk', 'firmware-updater-firmware-updater', 'rustdesk', 'ai-opencode-desktop', 'org-gnome-boxes', 'steam-steam', 'discord-discord', 'wine-capcut', 'capcut', 'gnome-power-panel', 'discord', 'chatgpt']
-show-banners=true
-
-[org/gnome/desktop/notifications/application/ai-opencode-desktop]
-application-id='ai.opencode.desktop.desktop'
-
-[org/gnome/desktop/notifications/application/antigravity-antigravity]
-application-id='antigravity_antigravity.desktop'
-
-[org/gnome/desktop/notifications/application/anydesk]
-enable=true
-
-[org/gnome/desktop/notifications/application/apport-gtk]
-application-id='apport-gtk.desktop'
-
-[org/gnome/desktop/notifications/application/capcut]
-application-id='CapCut.desktop'
-
-[org/gnome/desktop/notifications/application/chatgpt]
-application-id='chatgpt.desktop'
-
-[org/gnome/desktop/notifications/application/com-mattjakeman-extensionmanager]
-application-id='com.mattjakeman.ExtensionManager.desktop'
-
-[org/gnome/desktop/notifications/application/com-teamviewer-teamviewer]
-application-id='com.teamviewer.TeamViewer.desktop'
-
-[org/gnome/desktop/notifications/application/discord-discord]
-application-id='discord_discord.desktop'
-
-[org/gnome/desktop/notifications/application/discord]
-application-id='discord.desktop'
-
-[org/gnome/desktop/notifications/application/firefox-firefox]
-application-id='firefox_firefox.desktop'
-
-[org/gnome/desktop/notifications/application/firmware-updater-firmware-updater]
-application-id='firmware-updater_firmware-updater.desktop'
-
-[org/gnome/desktop/notifications/application/gnome-power-panel]
-application-id='gnome-power-panel.desktop'
-
-[org/gnome/desktop/notifications/application/google-chrome]
-application-id='google-chrome.desktop'
-
-[org/gnome/desktop/notifications/application/org-gnome-baobab]
-enable=true
-
-[org/gnome/desktop/notifications/application/org-gnome-boxes]
-application-id='org.gnome.Boxes.desktop'
-
-[org/gnome/desktop/notifications/application/org-gnome-nautilus]
-application-id='org.gnome.Nautilus.desktop'
-
-[org/gnome/desktop/notifications/application/org-gnome-ptyxis]
-application-id='org.gnome.Ptyxis.desktop'
-
-[org/gnome/desktop/notifications/application/org-gnome-settings]
-application-id='org.gnome.Settings.desktop'
-
-[org/gnome/desktop/notifications/application/rustdesk]
-application-id='rustdesk.desktop'
-
-[org/gnome/desktop/notifications/application/snapd-desktop-integration-snapd-desktop-integration]
-application-id='snapd-desktop-integration_snapd-desktop-integration.desktop'
-
-[org/gnome/desktop/notifications/application/steam-steam]
-application-id='steam_steam.desktop'
-
-[org/gnome/desktop/notifications/application/steam]
-application-id='steam.desktop'
-
-[org/gnome/desktop/notifications/application/telegram-desktop-telegram-desktop]
-application-id='telegram-desktop_telegram-desktop.desktop'
-
-[org/gnome/desktop/notifications/application/update-manager]
-application-id='update-manager.desktop'
-
-[org/gnome/desktop/notifications/application/wine-capcut]
-application-id='wine-capcut.desktop'
-
-[org/gnome/desktop/notifications/application/zoom-client-zoom-client]
-application-id='zoom-client_zoom-client.desktop'
-
 [org/gnome/desktop/peripherals/keyboard]
 numlock-state=false
 
@@ -252,9 +107,6 @@ two-finger-scrolling-enabled=true
 
 [org/gnome/desktop/privacy]
 report-technical-problems=false
-
-[org/gnome/desktop/screen-time-limits]
-daily-limit-seconds=uint32 28800
 
 [org/gnome/desktop/screensaver]
 color-shading-type='solid'
@@ -265,9 +117,6 @@ secondary-color='#000000000000'
 
 [org/gnome/desktop/search-providers]
 sort-order=['org.gnome.Settings.desktop', 'org.gnome.Contacts.desktop', 'org.gnome.Nautilus.desktop']
-
-[org/gnome/desktop/session]
-idle-delay=uint32 0
 
 [org/gnome/desktop/sound]
 allow-volume-above-100-percent=true
@@ -313,33 +162,16 @@ default-zoom-level='small'
 default-folder-viewer='icon-view'
 migrated-gtk-settings=true
 
-[org/gnome/nautilus/window-state]
-initial-size=(1158, 624)
-initial-size-file-chooser=(890, 550)
-maximized=false
-
-[org/gnome/ptyxis/profiles/2e3d0a57697030bc1d7286ca6acea541]
-opacity=0.88
-
 [org/gnome/settings-daemon/plugins/color]
 night-light-schedule-automatic=false
 
-[org/gnome/settings-daemon/plugins/power]
-idle-dim=false
-sleep-inactive-ac-timeout=3600
-sleep-inactive-ac-type='nothing'
-sleep-inactive-battery-type='nothing'
-
 [org/gnome/shell]
 allow-extension-installation=true
-app-picker-layout=[{'org.gnome.clocks.desktop': <{'position': <0>}>, 'org.gnome.Calculator.desktop': <{'position': <1>}>, 'com.mattjakeman.ExtensionManager.desktop': <{'position': <2>}>, 'org.gnome.tweaks.desktop': <{'position': <3>}>, 'update-manager.desktop': <{'position': <4>}>, 'firmware-updater_firmware-updater.desktop': <{'position': <5>}>, 'gnome-language-selector.desktop': <{'position': <6>}>, 'net.nokyan.Resources.desktop': <{'position': <7>}>, 'org.gnome.TextEditor.desktop': <{'position': <8>}>, 'Utilities': <{'position': <9>}>, 'System': <{'position': <10>}>, 'zoom-client_zoom-client.desktop': <{'position': <11>}>, 'discord_discord.desktop': <{'position': <12>}>, 'damx.desktop': <{'position': <13>}>, 'com.dev47apps.droidcam.desktop': <{'position': <14>}>, 'nvidia-settings.desktop': <{'position': <15>}>, 'steam-nvidia.desktop': <{'position': <16>}>, 'snap-store_snap-store.desktop': <{'position': <17>}>, 'wine.desktop': <{'position': <18>}>, '1022cd65-504d-4627-8076-7d978edb89a4': <{'position': <19>}>, 'org.gnome.Weather.desktop': <{'position': <20>}>, 'gay.pancake.lsfg-vk-ui.desktop': <{'position': <21>}>, 'screenruler.desktop': <{'position': <22>}>, 'info.desktop': <{'position': <23>}>, 'liner.desktop': <{'position': <24>}>, 'PrismLauncher.desktop': <{'position': <25>}>, 'df8a314e-89f6-4c7f-ad4a-eec3eaef93e5': <{'position': <26>}>, 'serein.desktop': <{'position': <27>}>, 'dev.khcrysalis.PlumeImpactor.desktop': <{'position': <28>}>, 'mpv.desktop': <{'position': <29>}>, 'cz.viceverse.serein.desktop': <{'position': <30>}>, 'org.prismlauncher.PrismLauncher.desktop': <{'position': <31>}>, 'rustdesk.desktop': <{'position': <32>}>, 'com.anthropic.Claude.desktop': <{'position': <33>}>, 'deepseek-linux_deepseek-linux.desktop': <{'position': <34>}>, 'ai.opencode.desktop.desktop': <{'position': <35>}>}]
-command-history=['killall -3 gnome-shell', 'logout', 'r', 'ls', 'kill ./gui.sh', 'kill gui.sh']
 disable-extension-version-validation=true
 disable-user-extensions=false
 disabled-extensions=['apps-menu@gnome-shell-extensions.gcampax.github.com', 'ubuntu-dock@ubuntu.com', 'snapd-prompting@canonical.com', 'snapd-search-provider@canonical.com', 'web-search-provider@ubuntu.com', 'tiling-assistant@ubuntu.com', 'dash-to-dock@micxgx.gmail.com', 'spotlight@nin', 'live-lockscreen@nick-redwill', 'stage-manager@gnome-stage-manager']
 enabled-extensions=['Rounded_Corners@lennart-k', 'custom-command-toggle@storageb.github.com', 'volume-percentage-quick-settings@imdarktom', 'quick-settings-scroll@diskmth.fr', 'wifi-hotspot-quick-settings@aryan10.github.io', 'top-bar-organizer@julian.gse.jsts.xyz', 'run-cmd@custom.extension', 'macos-touchpad-gestures@mactheme', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'desktop-widgets@r3nhick', 'wack-lockscreen-clock@rinzler69-wastaken.github.com', 'cupertino-dock-lite@rinzler69-wastaken.github.com', 'macw1y-touchpad-gestures@mactheme', 'blur-my-shell@aunetx', 'compiz-alike-magic-lamp-effect@hermes83.github.com', 'liquid-glass@thinkingcoding1231.gmail.com', 'appmenu@ChathurangaBW.github.io', 'dash2dock-motion@unmade.space', 'kiwi@kemma', 'eval-helper@mactheme', 'ding@rastersoft.com']
 favorite-apps=['org.gnome.Nautilus.desktop', 'launchpad.desktop', 'google-chrome.desktop', 'antigravity_antigravity.desktop', 'chatgpt.desktop', 'org.gnome.Ptyxis.desktop', 'telegram-desktop_telegram-desktop.desktop', 'steam_steam.desktop', 'org.gnome.Boxes.desktop', 'spotify_spotify.desktop', 'discord.desktop', 'org.gnome.Settings.desktop']
-last-selected-power-profile='power-saver'
 welcome-dialog-last-shown-version='50.1'
 
 [org/gnome/shell/extensions/appmenu]
@@ -830,15 +662,8 @@ toggle-message-tray=['<Super>m']
 [org/gnome/shell/ubuntu]
 startup-sound='warty-startup'
 
-[org/gnome/shell/weather]
-automatic-location=true
-locations=[<(uint32 2, <('Kyiv', 'UKKK', true, [(0.87967503764377286, 0.53148185187090402)], [(0.88022771360470919, 0.53261631588470038)])>)>]
-
 [org/gnome/shell/window-switcher]
 app-icon-mode='app-icon-only'
-
-[org/gnome/shell/world-clocks]
-locations=@av []
 
 [org/gnome/system/location]
 enabled=false

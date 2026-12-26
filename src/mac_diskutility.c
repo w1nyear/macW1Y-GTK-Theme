@@ -874,8 +874,8 @@ static void on_first_aid_run(GtkButton *btn, gpointer user_data)
     }
     g_strstrip(out);
     char msg[640];
-    snprintf(msg, sizeof(msg), "Перевірку «%s» завершено без помилок.\n%s",
-             e->name, out[0] ? out : "Структура тома в нормі.");
+    snprintf(msg, sizeof(msg), "Відомості про «%s». Файлову систему не перевірено: для цього потрібен fsck на відключеному томі.\n%s",
+             e->name, out[0] ? out : "Немає даних.");
     gtk_label_set_text(GTK_LABEL(status_lbl), msg);
 }
 
@@ -1092,43 +1092,8 @@ static void on_erase_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
 
 static void on_restore_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
 {
-    MacDiskCtx *ctx = (MacDiskCtx *)user_data;
-    DiskEntry *e = get_selected_entry(ctx);
-    char title[192];
-    snprintf(title, sizeof(title), "Відновити «%s»?", e ? e->name : "Том");
-    GtkWidget *vbox = NULL;
-    GtkWidget *dlg = make_sheet_dialog(ctx, 440, -1, title,
-                                       "Виберіть том-джерело або образ диска для відновлення на цільовий розділ.", &vbox);
-
-    const char *srcs[65] = {0};
-    int sc = 0;
-    for (int i = 0; i < ctx->entry_count && sc < 63; i++) {
-        if (!ctx->entries[i].is_disk && (!e || g_strcmp0(ctx->entries[i].path, e->path) != 0)) {
-            srcs[sc++] = ctx->entries[i].name;
-        }
-    }
-    if (sc == 0) srcs[sc++] = "Образ диска (.img / .iso)";
-    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
-    GtkWidget *lbl = gtk_label_new("Відновити з:");
-    GtkWidget *dd = gtk_drop_down_new_from_strings(srcs);
-    gtk_widget_set_hexpand(dd, TRUE);
-    gtk_box_append(GTK_BOX(row), lbl);
-    gtk_box_append(GTK_BOX(row), dd);
-    gtk_box_append(GTK_BOX(vbox), row);
-
-    GtkWidget *bot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *sp = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-    gtk_widget_set_hexpand(sp, TRUE);
-    GtkWidget *b_cancel = gtk_button_new_with_label("Скасувати");
-    GtkWidget *b_ok = gtk_button_new_with_label("Відновити");
-    gtk_widget_add_css_class(b_ok, "mac-du-btn-orange");
-    g_signal_connect_swapped(b_cancel, "clicked", G_CALLBACK(gtk_window_destroy), dlg);
-    g_signal_connect_swapped(b_ok, "clicked", G_CALLBACK(gtk_window_destroy), dlg);
-    gtk_box_append(GTK_BOX(bot), sp);
-    gtk_box_append(GTK_BOX(bot), b_cancel);
-    gtk_box_append(GTK_BOX(bot), b_ok);
-    gtk_box_append(GTK_BOX(vbox), bot);
-    gtk_window_present(GTK_WINDOW(dlg));
+    show_info_sheet((MacDiskCtx *)user_data, "Відновлення недоступне",
+                    "Відновлення томів ще не реалізовано. Скористайтеся стандартною програмою «Диски» (gnome-disks).");
 }
 
 static void on_mount_toggle_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
@@ -1167,7 +1132,7 @@ static void on_more_smart_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_da
     gtk_popover_popdown(GTK_POPOVER(pop));
     DiskEntry *e = get_selected_entry(ctx);
     char info[512];
-    snprintf(info, sizeof(info), "Пристрій: %s\nМодель: %s\nІнтерфейс: %s\nСтан S.M.A.R.T.: Перевірено (Справний)",
+    snprintf(info, sizeof(info), "Пристрій: %s\nМодель: %s\nІнтерфейс: %s\nСтан S.M.A.R.T.: не перевіряється цією програмою",
              e ? e->path : "—",
              e && e->model[0] ? e->model : "NVMe / SSD",
              e && e->tran[0] ? e->tran : "PCIe / NVMe");

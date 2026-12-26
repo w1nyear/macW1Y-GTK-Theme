@@ -266,8 +266,9 @@ int main(void) {
 
     int touch_fd = open_touchpad_device();
     if (touch_fd < 0) {
-        fprintf(stderr, "[mac-touchpad-daemon] Error: Touchpad device not found in /dev/input!\n");
-        return 1;
+        fprintf(stderr, "[mac-touchpad-daemon] No touchpad in /dev/input, waiting for one\n");
+        while ((touch_fd = open_touchpad_device()) < 0)
+            sleep(10);
     }
 
     uinput_fd = create_uinput_device();
@@ -305,8 +306,17 @@ int main(void) {
 
         ssize_t n = read(touch_fd, &ev, sizeof(ev));
         if (n < (ssize_t)sizeof(ev)) {
-            struct pollfd pfd = { .fd = touch_fd, .events = POLLIN };
-            poll(&pfd, 1, 15);
+            /* poll() ignores a negative descriptor, so sock_fd may be unset. */
+            struct pollfd pfd[2] = {
+                { .fd = touch_fd, .events = POLLIN },
+                { .fd = sock_fd, .events = POLLIN },
+            };
+            poll(pfd, 2, 1000);
+            if (pfd[0].revents & (POLLERR | POLLHUP | POLLNVAL)) {
+                /* Unplugged: poll() now returns at once, looping would take a full core. */
+                fprintf(stderr, "[mac-touchpad-daemon] Touchpad disconnected, restarting\n");
+                return 0;
+            }
             continue;
         }
 

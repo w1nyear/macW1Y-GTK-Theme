@@ -382,6 +382,11 @@ if [ "$1" = "eval" ] || [ "$1" = "js" ]; then
         echo "Usage: macW1Y eval <javascript_expression>"
         exit 1
     fi
+    if [ ! -f /etc/macw1y-eval-debug ]; then
+        echo -e "${C_YELLOW}Eval is a development feature and is disabled.${C_RESET}"
+        echo "Enable: sudo touch /etc/macw1y-eval-debug, then log out and in again."
+        exit 1
+    fi
     gdbus call --session --dest org.gnome.Shell \
         --object-path /org/gnome/Shell/Extensions/EvalHelper \
         --method org.gnome.Shell.Extensions.EvalHelper.Eval "$*"

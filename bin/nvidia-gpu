@@ -16,4 +16,9 @@ export DXVK_FRAME_RATE=0
 export DXVK_ASYNC=1
 export MANGOHUD_CONFIG="fps_limit=0"
 
+if [ ! -e /proc/driver/nvidia/version ]; then
+    # No NVIDIA driver: forcing its GLX vendor would break OpenGL.
+    unset __NV_PRIME_RENDER_OFFLOAD __GLX_VENDOR_LIBRARY_NAME
+fi
+
 exec "$@"

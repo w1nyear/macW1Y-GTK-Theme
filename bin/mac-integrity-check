@@ -72,12 +72,13 @@ def check_integrity():
                 manifest = json.load(f)
             th = manifest.get("theme", {})
             checks = [
-                ("org.gnome.desktop.interface", "gtk-theme", th.get("gtk_theme")),
-                ("org.gnome.desktop.interface", "icon-theme", th.get("icon_theme")),
-                ("org.gnome.shell.extensions.user-theme", "name", th.get("shell_theme")),
+                ("org.gnome.desktop.interface", "gtk-theme", th.get("gtk_theme"), "OPT_GTK"),
+                ("org.gnome.desktop.interface", "icon-theme", th.get("icon_theme"), "OPT_ICONS"),
+                ("org.gnome.shell.extensions.user-theme", "name", th.get("shell_theme"), "OPT_GTK"),
             ]
-            for schema, key, expected in checks:
-                if not expected:
+            declined = declined_components()
+            for schema, key, expected, component in checks:
+                if not expected or component in declined:
                     continue
                 cur = subprocess.check_output(["gsettings", "get", schema, key], text=True).strip().strip("'\"")
                 if cur != expected:
@@ -93,7 +94,7 @@ def check_integrity():
         "/usr/share/mactheme/config/extensions.lock.json",
     ]
     lock_path = next((p for p in lock_candidates if os.path.isfile(p)), lock_candidates[0])
-    if os.path.exists(lock_path):
+    if os.path.exists(lock_path) and "OPT_EXTENSIONS" not in declined_components():
         try:
             with open(lock_path) as f:
                 lock = json.load(f).get("extensions", {})
@@ -110,6 +111,19 @@ def check_integrity():
             pass
 
     return issues
+
+def declined_components():
+    """Components the user turned off at install time (written by install.sh)."""
+    declined = set()
+    try:
+        with open(os.path.expanduser("~/.config/macw1y/components.conf"), encoding="utf-8") as f:
+            for line in f:
+                key, _, value = line.strip().partition("=")
+                if value == "false":
+                    declined.add(key)
+    except OSError:
+        pass
+    return declined
 
 def get_integrity_locale():
     try:

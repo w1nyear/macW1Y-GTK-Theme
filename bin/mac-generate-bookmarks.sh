@@ -78,9 +78,9 @@ create_compat_symlink "$DOWNLOAD_DIR" "Downloads"
 create_compat_symlink "$PICTURES_DIR" "Pictures"
 create_compat_symlink "$VIDEOS_DIR" "Videos"
 
-# Also if vitaliy had 'Десктоп', ensure that symlink exists if target is Desktop
-if [ "$DESKTOP_DIR" != "$TARGET_HOME/Десктоп" ] && [ ! -e "$TARGET_HOME/Десктоп" ]; then
-    ln -sfn "$DESKTOP_DIR" "$TARGET_HOME/Десктоп" 2>/dev/null || true
+# This script runs at every login: once the user has bookmarks, they are theirs.
+if [ -s "$BOOKMARKS_FILE" ]; then
+    exit 0
 fi
 
 # Helper function to encode path into URI

@@ -354,10 +354,10 @@ class KioskGuard:
         self.saved_switch_windows = None
         self.active = False
 
-    def eval_shell(self, js_code):
+    def set_kiosk_mode(self, enabled):
         cmd = ["gdbus", "call", "--session", "--dest", "org.gnome.Shell",
                "--object-path", "/org/gnome/Shell/Extensions/EvalHelper",
-               "--method", "org.gnome.Shell.Extensions.EvalHelper.Eval", js_code]
+               "--method", "org.gnome.Shell.Extensions.EvalHelper.SetKioskMode", "true" if enabled else "false"]
         try:
             res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False)
             return res.returncode == 0
@@ -389,24 +389,7 @@ class KioskGuard:
         except Exception:
             pass
 
-        js = """(() => {
-            if (typeof Main !== 'undefined' && Main.panel) {
-                Main.panel.hide();
-            }
-            if (typeof Main !== 'undefined' && Main.overview) {
-                Main.overview.hide();
-            }
-            try {
-                let wins = global.display.get_tab_list(0, null);
-                for (let w of wins) {
-                    if (w.get_window_type() === 0) {
-                        w.minimize();
-                    }
-                }
-            } catch (_) {}
-            return true;
-        })()"""
-        self.eval_shell(js)
+        self.set_kiosk_mode(True)
 
     def leave(self):
         if not self.active:
@@ -425,13 +408,7 @@ class KioskGuard:
         except Exception:
             pass
 
-        js = """(() => {
-            if (typeof Main !== 'undefined' && Main.panel) {
-                Main.panel.show();
-            }
-            return true;
-        })()"""
-        self.eval_shell(js)
+        self.set_kiosk_mode(False)
 
 kiosk_guard = KioskGuard()
 atexit.register(kiosk_guard.leave)
