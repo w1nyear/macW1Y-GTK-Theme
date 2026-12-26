@@ -141,6 +141,18 @@ def update_ini_file(path, key_values):
             f.writelines(new_lines)
     return modified
 
+def update_xresources(path, values):
+    """Set single resources; terminal colours, fonts and DPI in the same file are the user's."""
+    lines = []
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8", errors="surrogateescape") as f:
+            lines = f.read().splitlines()
+    kept = [l for l in lines if l.split(":", 1)[0].strip() not in values]
+    new = kept + [f"{k}: {v}" for k, v in values.items()]
+    if new != lines:
+        with open(path, "w", encoding="utf-8", errors="surrogateescape") as f:
+            f.write("\n".join(new) + "\n")
+
 def main():
     lock_fd = acquire_lock()
     print("[mac-apply-theme] Applying Single Source of Truth (SSOT)...")
@@ -219,9 +231,7 @@ def main():
     # 5b. Universal Cursor Enforcement (Xresources, X11, GTK2, Snaps)
     try:
         xresources_path = os.path.join(HOME, ".Xresources")
-        xr_content = "Xcursor.theme: macW1Y\nXcursor.size: 24\n"
-        with open(xresources_path, "w") as xrf:
-            xrf.write(xr_content)
+        update_xresources(xresources_path, {"Xcursor.theme": "macW1Y", "Xcursor.size": "24"})
         if shutil.which("xrdb"):
             subprocess.run(["xrdb", "-merge", xresources_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         
@@ -241,12 +251,12 @@ def main():
             for k, v in lg.items():
                 if k == "schema": continue
                 gk = k.replace("_", "-")
-                if isinstance(v, float):
+                if isinstance(v, bool):  # before int: True is an int as well
+                    if gsettings_set(lg_schema, gk, v, "bool"): changes_count += 1
+                elif isinstance(v, float):
                     if gsettings_set(lg_schema, gk, v, "float"): changes_count += 1
                 elif isinstance(v, int):
                     if gsettings_set(lg_schema, gk, v, "int"): changes_count += 1
-                elif isinstance(v, bool):
-                    if gsettings_set(lg_schema, gk, v, "bool"): changes_count += 1
                 else:
                     if gsettings_set(lg_schema, gk, str(v)): changes_count += 1
     except Exception:
@@ -296,20 +306,20 @@ def main():
     if os.path.exists(overlay_src):
         try:
             subprocess.run(["sudo", "mkdir", "-p", "/usr/share/mactheme/gnome-shell-overlay/ui"], check=False)
-            if not os.path.exists(orig_dst):
-                # Extract upstream layout.js for safe rollback backup
-                import glob
-                libs = glob.glob("/usr/lib/gnome-shell/libshell-*.so")
-                if libs:
-                    with tempfile.NamedTemporaryFile(prefix="macw1y-layout-", suffix=".js") as original:
-                        subprocess.run(
-                            ["gresource", "extract", libs[0], "/org/gnome/shell/ui/layout.js"],
-                            stdout=original,
-                            check=False,
-                        )
-                        original.flush()
+            # Extract upstream layout.js each time: after a GNOME update the old copy is stale
+            import glob
+            libs = sorted(glob.glob("/usr/lib/gnome-shell/libshell-*.so"), key=os.path.getmtime)
+            if libs:
+                with tempfile.NamedTemporaryFile(prefix="macw1y-layout-", suffix=".js") as original:
+                    res_o = subprocess.run(
+                        ["gresource", "extract", libs[-1], "/org/gnome/shell/ui/layout.js"],
+                        stdout=original,
+                        check=False,
+                    )
+                    original.flush()
+                    if res_o.returncode == 0 and os.path.getsize(original.name) > 0 and get_file_md5(original.name) != get_file_md5(orig_dst):
                         subprocess.run(["sudo", "cp", "-f", original.name, orig_dst], check=False)
-                    subprocess.run(["sudo", "chmod", "644", orig_dst], check=False)
+                        subprocess.run(["sudo", "chmod", "644", orig_dst], check=False)
 
             patcher = os.path.join(REPO_DIR, "dependencies/patch-layout-js.py")
             if not os.path.exists(patcher):
@@ -326,6 +336,13 @@ def main():
                     subprocess.run(["sudo", "cp", "-f", src_for_dst, overlay_dst], check=False)
                     subprocess.run(["sudo", "chmod", "644", overlay_dst], check=False)
                     changes_count += 1
+                # bin/gnome-shell uses the overlay only with the version it was made for
+                real_shell = "/usr/bin/gnome-shell.real" if os.path.exists("/usr/bin/gnome-shell.real") else "/usr/bin/gnome-shell"
+                shell_ver = subprocess.run([real_shell, "--version"], capture_output=True, text=True, check=False).stdout
+                major = "".join(c if c.isdigit() else " " for c in shell_ver).split()
+                if major:
+                    subprocess.run(["sudo", "tee", os.path.join(os.path.dirname(overlay_dst), "built-for")],
+                                   input=major[0] + "\n", text=True, stdout=subprocess.DEVNULL, check=False)
             finally:
                 try:
                     os.unlink(tmp_patched)

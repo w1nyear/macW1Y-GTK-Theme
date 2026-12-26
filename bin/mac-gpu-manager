@@ -3,7 +3,9 @@ import sys
 import os
 import subprocess
 import pwd
+import glob
 import json
+import shutil
 
 STATE_FILE = '/etc/mac-gpu.state'
 TARGETS_FILE = '/etc/mac-gpu-targets.json'
@@ -138,6 +140,31 @@ def apply_user_systemd_env(enable=True):
                 cmd = ['sudo', '-u', u.pw_name, 'env', f'XDG_RUNTIME_DIR=/run/user/{uid}', 'systemctl', '--user', 'unset-environment'] + var_names
                 subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+def nvidia_power_controls():
+    """power/control of every NVIDIA function; the slot differs between machines."""
+    found = []
+    for vendor in glob.glob('/sys/bus/pci/devices/*/vendor'):
+        try:
+            with open(vendor) as f:
+                if f.read().strip() == '0x10de':
+                    found.append(os.path.join(os.path.dirname(vendor), 'power/control'))
+        except OSError:
+            pass
+    return found
+
+def sync_applications_of_caller():
+    """This tool runs as root, the application folder belongs to the user who asked."""
+    try:
+        uid = int(os.environ.get('SUDO_UID') or os.environ.get('PKEXEC_UID') or 0)
+        user = pwd.getpwuid(uid)
+    except (KeyError, ValueError):
+        return
+    if uid == 0:
+        return
+    cmd = ['runuser', '-u', user.pw_name, '--', 'env', f'HOME={user.pw_dir}', f'XDG_RUNTIME_DIR=/run/user/{uid}',
+           f'DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus', 'mac-sync-applications']
+    subprocess.run(cmd, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 def disable_nvidia_sleep():
     """Keep NVIDIA GPU continuously powered so that HDMI hotplug and display stream work without sleeping."""
     # 1. Remove runtimepm configs that set NVreg_DynamicPowerManagement=0x02
@@ -171,8 +198,7 @@ def disable_nvidia_sleep():
             pass
 
     # 4. Immediately wake up and lock PCI power control in live system
-    for pci_path in ['/sys/bus/pci/devices/0000:01:00.0/power/control',
-                     '/sys/bus/pci/devices/0000:01:00.1/power/control']:
+    for pci_path in nvidia_power_controls():
         if os.path.exists(pci_path):
             try:
                 with open(pci_path, 'w') as f:
@@ -192,8 +218,7 @@ def enable_nvidia_sleep():
         except OSError:
             pass
 
-    for pci_path in ['/sys/bus/pci/devices/0000:01:00.0/power/control',
-                     '/sys/bus/pci/devices/0000:01:00.1/power/control']:
+    for pci_path in nvidia_power_controls():
         if os.path.exists(pci_path):
             try:
                 with open(pci_path, 'w') as f:
@@ -204,7 +229,8 @@ def enable_nvidia_sleep():
 def set_mode(mode):
     os.makedirs('/etc/environment.d', exist_ok=True)
     enable_nvidia_sleep()
-    if get_current_prime() != 'on-demand':
+    # prime-select exists on Ubuntu only
+    if shutil.which('prime-select') and get_current_prime() != 'on-demand':
         subprocess.run(['prime-select', 'on-demand'], check=False)
     for p in (ENV_FILE, TARGETS_FILE, os.path.expanduser('~/.config/mac-gpu-targets.json')):
         if os.path.exists(p):
@@ -220,7 +246,7 @@ def set_mode(mode):
         pass
     apply_user_systemd_env(enable=False)
     try:
-        subprocess.run(['mac-sync-applications'], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        sync_applications_of_caller()
     except Exception:
         pass
     with open(STATE_FILE, 'w') as f:
@@ -297,6 +323,11 @@ def main():
             idx = int(target)
             if 0 <= idx < len(MODES):
                 target = MODES[idx]
+        if target not in MODES:
+            print(f"Unknown mode: {target}. Use one of: {', '.join(MODES)}", file=sys.stderr)
+            sys.exit(1)
+        if target != 'hybrid':
+            print(f"Mode '{target}' is no longer supported, using hybrid.", file=sys.stderr)
         set_mode(target)
 
     elif action in ('status', 'info'):

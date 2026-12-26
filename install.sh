@@ -2605,13 +2605,16 @@ install_gnome_shell_overlay() {
     # 2. Back up original upstream layout.js
     sudo mkdir -p /usr/share/mactheme/gnome-shell-overlay/ui
     local orig_target="/usr/share/mactheme/gnome-shell-overlay/ui/layout.js.orig"
-    if [ ! -f "$orig_target" ]; then
+    # Taken again on every run: after a GNOME update the old copy no longer matches the shell.
+    local libshell layout_tmp
+    libshell=$(ls -t /usr/lib/gnome-shell/libshell-*.so 2>/dev/null | head -n1 || true)
+    if [ -n "$libshell" ] && command -v gresource >/dev/null 2>&1; then
         log_info "Creating backup of upstream GNOME Shell layout.js..."
-        local libshell=$(ls /usr/lib/gnome-shell/libshell-*.so 2>/dev/null | head -n1)
-        if [ -n "$libshell" ] && command -v gresource >/dev/null 2>&1; then
-            gresource extract "$libshell" /org/gnome/shell/ui/layout.js 2>/dev/null | sudo tee "$orig_target" >/dev/null || true
-            sudo chmod 644 "$orig_target" 2>/dev/null || true
+        layout_tmp="$(mktemp)"
+        if gresource extract "$libshell" /org/gnome/shell/ui/layout.js > "$layout_tmp" 2>/dev/null && [ -s "$layout_tmp" ]; then
+            sudo install -m 644 "$layout_tmp" "$orig_target"
         fi
+        rm -f "$layout_tmp"
     fi
 
     # 3. Deploy customized layout.js (spliced onto distro's own layout.js.orig when possible so GNOME 48-51 all work)
@@ -2636,6 +2639,9 @@ install_gnome_shell_overlay() {
             log_success "Deployed layout.js overlay to /usr/share/mactheme/gnome-shell-overlay/ui/layout.js"
         fi
     fi
+
+    # bin/gnome-shell uses the overlay only with the version it was made for.
+    "$shell_bin" --version 2>/dev/null | grep -oE '[0-9]+' | head -n1 | sudo tee /usr/share/mactheme/gnome-shell-overlay/ui/built-for >/dev/null || true
 
     if [ ! -f /usr/bin/gnome-shell.real ]; then
         sudo dpkg-divert --add --rename --divert /usr/bin/gnome-shell.real /usr/bin/gnome-shell

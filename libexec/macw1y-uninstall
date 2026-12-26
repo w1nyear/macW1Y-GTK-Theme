@@ -315,6 +315,14 @@ remove_user_units() {
     run_as_user systemctl --user daemon-reload 2>/dev/null || true
 }
 
+# The Eco mode turned services off and set up its own swap. It also changes desktop settings
+# when it goes back, so this runs before they are restored.
+restore_eco_mode() {
+    if [ -x /usr/local/bin/mac-lowspec-optimizer ] && [ -f /etc/systemd/system/macw1y-zram.service ]; then
+        sudo env SUDO_UID="$TARGET_UID" /usr/local/bin/mac-lowspec-optimizer restore >/dev/null 2>&1 || true
+    fi
+}
+
 # The overrides make macW1Y the default theme of every account and of the login screen, so
 # "gsettings reset" would lead straight back to it.
 restore_schema_defaults() {
@@ -610,6 +618,7 @@ restore_ui() {
 restore_system() {
     log_step "Вимкнення та видалення системних служб і компонентів macW1Y..."
     require_root
+    restore_eco_mode
 
     # Відновлення системної теми курсора
     log_info "Відновлення системної теми курсора..."
@@ -719,6 +728,9 @@ restore_system() {
     sudo systemctl unmask NetworkManager-wait-online.service 2>/dev/null || true
     sudo rm -f /etc/xdg/autostart/mac-ensure-extensions.desktop
     sudo rm -rf /var/lib/macw1y
+    sudo systemctl disable macw1y-zram.service 2>/dev/null || true
+    sudo rm -f /etc/systemd/system/macw1y-zram.service
+    sudo rm -f /etc/sysctl.d/99-macw1y-tuning.conf
     sudo rm -f /etc/sysctl.d/99-macw1y-performance.conf
     # Not installed by current versions; the user or the driver package may own a file with this name.
     if cmp -s "$SCRIPT_DIR/etc/modprobe.d/nvidia-runtimepm.conf" /etc/modprobe.d/nvidia-runtimepm.conf; then
@@ -892,6 +904,7 @@ run_full_uninstall() {
     if [ "$rb_status" -eq 1 ]; then
         log_warning "State rollback had partial failures; continuing with legacy cleanup."
     fi
+    restore_eco_mode
     echo "PROGRESS:40:Restoring GNOME interface..."
     restore_ui
     echo "PROGRESS:75:Removing system components..."

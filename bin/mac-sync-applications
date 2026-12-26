@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import os, sys, fcntl, glob, subprocess, time, shutil, zipfile, tarfile, re, threading, tempfile, json, struct, warnings
+import os, sys, fcntl, glob, subprocess, time, shutil, zipfile, tarfile, re, threading, tempfile, json, struct, shlex, warnings
 warnings.filterwarnings("ignore")
 import gi
 gi.require_version("Gio", "2.0")
@@ -264,6 +264,56 @@ if not os.path.exists(APP_STORE_ICON):
 _trash_lock = threading.Lock()
 _processing_trash = set()
 _recently_trashed = {}
+
+
+def launch_key(cmdline):
+    """The whole command without field codes. Its first word alone is the same for every
+    Flatpak ("flatpak run ..."), every "env ..." and every LibreOffice component."""
+    try:
+        parts = shlex.split(cmdline)
+    except ValueError:
+        parts = cmdline.split()
+    parts = [p for p in parts if not re.fullmatch(r"%[a-zA-Z]|@@u?", p)]
+    if parts and os.path.basename(parts[0]) == "env":
+        parts = parts[1:]
+        while parts and re.match(r"(__NV_PRIME_RENDER_OFFLOAD|__GLX_VENDOR_LIBRARY_NAME|BAMF_DESKTOP_FILE_HINT)=", parts[0]):
+            parts = parts[1:]
+    return tuple(parts)
+
+
+def own_launcher(base):
+    """The user's launcher that overrides a system one, unless it is a copy written here."""
+    path = os.path.join(LOCAL_APPS_DIR, base)
+    try:
+        with open(path, errors="ignore") as f:
+            real = re.search(r"^X-Mac-Real-Path=(.*)$", f.read(), re.M)
+    except OSError:
+        return ""
+    if real and real.group(1).strip().endswith(".desktop") and os.path.realpath(real.group(1).strip()) != os.path.realpath(path):
+        return ""
+    return path
+
+
+def write_gpu_preference(path, lines):
+    """Add the discrete GPU hint to the main section; later sections are actions."""
+    end = next((i for i, l in enumerate(lines) if l.startswith("[") and l.strip() != "[Desktop Entry]"), len(lines))
+    while end and not lines[end - 1].strip():
+        end -= 1
+    head = [l if l.endswith("\n") else l + "\n" for l in lines[:end]]
+    with open(path, "w") as f:
+        f.writelines(head + ["PrefersNonDefaultGPU=true\n", "X-KDE-RunOnDiscreteGpu=true\n"] + lines[end:])
+
+
+def drop_orphan_copies():
+    """Copies made here for the discrete GPU would outlive the package they came from."""
+    for path in glob.glob(os.path.join(glob.escape(LOCAL_APPS_DIR), "*.desktop")):
+        try:
+            with open(path, errors="ignore") as f:
+                real = re.search(r"^X-Mac-Real-Path=(/.*\.desktop)$", f.read(), re.M)
+            if real and not real.group(1).startswith(LOCAL_APPS_DIR + os.sep) and not os.path.exists(real.group(1)):
+                os.remove(path)
+        except OSError:
+            pass
 
 
 def is_wine_shortcut(content):
@@ -655,6 +705,7 @@ def _sync_internal():
         os.path.join(home, ".local/share/applications/wine/Programs")
     ]
     
+    drop_orphan_copies()
     seen_ids = set()
     used_names = set()
     active_links = set()
@@ -671,6 +722,8 @@ def _sync_internal():
                 base = file
                 if base in seen_ids:
                     continue
+                if root != LOCAL_APPS_DIR:
+                    f = own_launcher(base) or f
                 if base in ('wine.desktop', 'winetricks.desktop', 'mac-widgets-settings.desktop', 'mac-styling-settings.desktop') or base.startswith(('winecfg', 'wine-wineboot', 'winefile', 'wineconsole', 'winedbg', 'winepath')):
                     continue
                 try:
@@ -694,11 +747,7 @@ def _sync_internal():
                     if m_wine:
                         target_key = ("wine", os.path.normcase(os.path.realpath(m_wine.group(1)) if os.path.exists(m_wine.group(1)) else m_wine.group(1).lower()))
                     else:
-                        c_clean = re.sub(r'%[a-zA-Z]', '', cmdline).strip()
-                        c_clean = re.sub(r'^env\s+__NV_PRIME_RENDER_OFFLOAD=1\s+__GLX_VENDOR_LIBRARY_NAME=nvidia\s+', '', c_clean).strip()
-                        parts = c_clean.split()
-                        target_bin = parts[0] if parts else base
-                        target_key = ("bin", os.path.normcase(target_bin))
+                        target_key = ("bin", launch_key(cmdline) or base)
 
                     if target_key in seen_targets:
                         prev_target_fn, prev_dest_path, prev_src = seen_targets[target_key]
@@ -823,7 +872,14 @@ def _sync_internal():
 
                         # Keep ~/.local/share/applications synchronized with standard hybrid GPU policy
                         local_dest = os.path.join(LOCAL_APPS_DIR, base)
-                        if run_on_discrete and base not in SYSTEM_DESKTOP_EXCLUDES:
+                        if f == local_dest:
+                            # The user's own launcher (or an AppImage entry) keeps its content.
+                            if run_on_discrete and not any(l.startswith("PrefersNonDefaultGPU=") for l in lines):
+                                try:
+                                    write_gpu_preference(local_dest, lines)
+                                except OSError:
+                                    pass
+                        elif run_on_discrete and base not in SYSTEM_DESKTOP_EXCLUDES:
                             try:
                                 with open(local_dest, "w") as ldf:
                                     ldf.writelines(clean_lines)
@@ -2103,6 +2159,20 @@ def install_binary_installer(filepath):
                     sync_tr("installed_title"), sync_tr("bin_done_msg", name=clean_name)])
 
 
+def command_path(exec_cmd):
+    """First word of an Exec line, with quotes and spaces handled."""
+    try:
+        parts = shlex.split(exec_cmd)
+    except ValueError:
+        parts = exec_cmd.split()
+    return parts[0] if parts else ""
+
+
+def mentions_path(content, path):
+    """True when the text names exactly this path or something inside it, not "<path>2"."""
+    return bool(path) and re.search(re.escape(path) + r"""(?=[/"'\s]|$)""", content) is not None
+
+
 def handle_trash(trashinfo_path):
     time.sleep(0.5)
     if not os.path.exists(trashinfo_path):
@@ -2168,35 +2238,29 @@ def handle_trash(trashinfo_path):
 
         # Fallbacks based on Exec command path
         if not app_dir and INSTALLED_APPS_DIR in exec_cmd:
-            clean_exec = exec_cmd.strip('"\'').split()[0]
+            clean_exec = command_path(exec_cmd)
             rel = os.path.relpath(clean_exec, INSTALLED_APPS_DIR)
             folder_name = rel.split(os.sep)[0]
             app_dir = os.path.join(INSTALLED_APPS_DIR, folder_name)
             is_installed_app = True
 
         if not real_path and APPIMAGES_DIR in exec_cmd:
-            clean_exec = exec_cmd.strip('"\'').split()[0]
+            clean_exec = command_path(exec_cmd)
             real_path = clean_exec
             is_appimage = True
 
         # Case 1: AppImage
         if is_appimage or "/appimages/" in real_path or "/appimages/" in exec_cmd:
-            bin_target = real_path if real_path.startswith(APPIMAGES_DIR) else ""
-            if not bin_target:
-                for cand in glob.glob(os.path.join(APPIMAGES_DIR, "*")):
-                    if app_name.lower().replace(" ", "") in os.path.basename(cand).lower().replace(" ", ""):
-                        bin_target = cand
-                        break
-            if bin_target and os.path.exists(bin_target):
-                try:
-                    os.remove(bin_target)
-                except Exception:
-                    pass
+            # Only the file the launcher starts: a similar name may belong to another program.
+            bin_target = next((p for p in (real_path, command_path(exec_cmd))
+                               if p.startswith(APPIMAGES_DIR + os.sep)), "")
+            if bin_target and os.path.isfile(bin_target):
+                move_to_trash(bin_target)
             # Remove desktop file in ~/.local/share/applications
             for df in glob.glob(os.path.join(LOCAL_APPS_DIR, "*.desktop")):
                 try:
                     content = open(df, errors="ignore").read()
-                    if bin_target and bin_target in content and "X-Mac-AppImage=true" in content:
+                    if mentions_path(content, bin_target) and "X-Mac-AppImage=true" in content:
                         os.remove(df)
                 except Exception:
                     pass
@@ -2220,11 +2284,12 @@ def handle_trash(trashinfo_path):
                         subprocess.run(["bash", uninst], cwd=target_dir, timeout=30)
                     except Exception:
                         pass
-                shutil.rmtree(target_dir, ignore_errors=True)
+                if os.path.exists(target_dir):
+                    move_to_trash(target_dir)
             for df in glob.glob(os.path.join(LOCAL_APPS_DIR, "*.desktop")):
                 try:
                     content = open(df, errors="ignore").read()
-                    if target_dir and target_dir in content and "X-Mac-Installed-App=true" in content:
+                    if mentions_path(content, target_dir) and "X-Mac-Installed-App=true" in content:
                         os.remove(df)
                 except Exception:
                     pass
@@ -2261,8 +2326,8 @@ def handle_trash(trashinfo_path):
                             subprocess.run(["wine", uninst, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], timeout=30)
                         except Exception:
                             pass
-                    if is_safe_to_delete(target_folder):
-                        shutil.rmtree(target_folder, ignore_errors=True)
+                    if os.path.exists(target_folder) and is_safe_to_delete(target_folder):
+                        move_to_trash(target_folder)
 
             # Safely delete specific matching desktop files in LOCAL_APPS_DIR
             clean_candidates = [
@@ -2281,7 +2346,7 @@ def handle_trash(trashinfo_path):
                 try:
                     content = open(df, errors="ignore").read()
                     if "X-Mac-Wine-App=true" in content:
-                        if (real_path and real_path in content) or (target_folder and target_folder in content):
+                        if mentions_path(content, real_path) or mentions_path(content, target_folder):
                             os.remove(df)
                 except Exception:
                     pass

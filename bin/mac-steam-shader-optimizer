@@ -69,7 +69,10 @@ if [ -f "$CONFIG_FILE" ]; then
 fi
 
 # 2. Configure Vulkan Driver & Offload based on selected GPU
-if [ "$TARGET_GPU" -eq 1 ]; then
+if [ "$TARGET_GPU" -eq 1 ] && [ ! -e /proc/driver/nvidia/version ]; then
+    # AMD or Intel only: Mesa picks the device, a driver file of another vendor would hide it
+    unset __NV_PRIME_RENDER_OFFLOAD __GLX_VENDOR_LIBRARY_NAME VK_DRIVER_FILES VK_ICD_FILENAMES
+elif [ "$TARGET_GPU" -eq 1 ]; then
     # Discrete NVIDIA GPU selected
     export __NV_PRIME_RENDER_OFFLOAD=1
     export __GLX_VENDOR_LIBRARY_NAME=nvidia
@@ -89,7 +92,7 @@ else
     unset __NV_PRIME_RENDER_OFFLOAD
     unset __GLX_VENDOR_LIBRARY_NAME
     unset __VK_LAYER_NV_optimus
-    if [ -f "/usr/share/vulkan/icd.d/intel_icd.json" ]; then
+    if [ -f "/usr/share/vulkan/icd.d/intel_icd.json" ] && grep -qs 0x8086 /sys/class/drm/card*/device/vendor; then
         export VK_DRIVER_FILES="/usr/share/vulkan/icd.d/intel_icd.json"
         export VK_ICD_FILENAMES="/usr/share/vulkan/icd.d/intel_icd.json"
     fi
@@ -212,7 +215,6 @@ case "$1" in
         clean_stale_caches
         ;;
     status)
-        local dirs
         read -r -a dirs <<< "$(get_steam_dirs)"
         for sdir in "${dirs[@]}"; do
             if [ -d "$sdir" ]; then
@@ -225,8 +227,9 @@ case "$1" in
         done
         ;;
     *)
+        # Runs before every Steam start: the caches are removed only by "clean". On Intel and
+        # AMD they are the current ones, and rebuilding them each time makes games stutter.
         install_wrappers
-        clean_stale_caches
         verify_cs2_config
         ;;
 esac

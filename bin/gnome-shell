@@ -108,6 +108,14 @@ if [ ! -f "$OVERLAY" ]; then
     done
 fi
 
+# layout.js belongs to one GNOME version. After a distribution upgrade the old one would stop
+# the shell, and the login screen has no watchdog to recover.
+BUILT_FOR=$(cat "$(dirname "$OVERLAY")/built-for" 2>/dev/null || true)
+if [ -n "$BUILT_FOR" ] && [ -n "$GNOME_MAJOR" ] && [ "$BUILT_FOR" != "$GNOME_MAJOR" ]; then
+    logger -t mactheme "Overlay was made for GNOME $BUILT_FOR, running $GNOME_MAJOR. Bypassing it, run install.sh --update." 2>/dev/null || true
+    bypass_overlay "$@"
+fi
+
 if [ -f "$OVERLAY" ]; then
     # Record launch timestamp for crash detection (user sessions only)
     if [ "$IS_GDM" -eq 0 ]; then
