@@ -26,11 +26,10 @@ find "$CAPCUT_BASE" -maxdepth 6 -type d -path "*/CapCut/Apps/*" 2>/dev/null | wh
     [ -f "$app_dir/CapCut.exe" ] || continue
 
     # 1. Fix metasecml.dll
-    if [ -f "$app_dir/metasecml.dll" ] && [ ! -f "$app_dir/metasecml_real.dll" ]; then
+    # Without the replacement at hand the original must stay, or CapCut does not start at all.
+    if [ -f "$PROXY_DLL" ] && [ -f "$app_dir/metasecml.dll" ] && [ ! -f "$app_dir/metasecml_real.dll" ]; then
         mv "$app_dir/metasecml.dll" "$app_dir/metasecml_real.dll"
-        if [ -f "$PROXY_DLL" ]; then
-            cp "$PROXY_DLL" "$app_dir/metasecml.dll"
-        fi
+        cp "$PROXY_DLL" "$app_dir/metasecml.dll"
     elif [ -f "$PROXY_DLL" ] && [ -f "$app_dir/metasecml_real.dll" ]; then
         # Ensure proxy is up to date
         cp "$PROXY_DLL" "$app_dir/metasecml.dll"

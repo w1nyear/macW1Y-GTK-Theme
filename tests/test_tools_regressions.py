@@ -1,4 +1,6 @@
 """App folder sync, Eco mode, GPU and Steam helpers, theme files, shell overlay version."""
+import contextlib
+import io
 import json
 import os
 import pathlib
@@ -212,6 +214,30 @@ class Tools(Base):
         self.assertNotIn("local:", res.stderr)
         subprocess.run(["bash", tool, "clean"], env=env, check=True, capture_output=True)
         self.assertFalse(cache.exists())
+
+    def test_light_theme_is_healthy(self):
+        m = load_script("bin/mac-diagnostics", self.tmp)
+        manifest = json.loads(pathlib.Path(m.MANIFEST_PATH).read_text(encoding="utf-8"))["theme"]
+        values = {"color-scheme": "prefer-light", "gtk-theme": "macW1Y-Light", "icon-theme": "macW1Y", "name": "macW1Y-Light",
+                  "cursor-theme": manifest["cursor_theme"], "font-name": manifest["font_name"], "theme-name": manifest["sound_theme"]}
+        m.get_gsettings = lambda schema, key: values[key]
+        m.LOCK_PATH = str(self.tmp / "none")
+        m.subprocess = types.SimpleNamespace(check_output=lambda *a, **k: "1\n")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            m.run_diagnostics()
+        self.assertNotIn("Expected", out.getvalue().split("2.")[0])
+
+    def test_capcut_library_stays_without_a_replacement(self):
+        app = ".wine/drive_c/users/me/AppData/Local/CapCut/Apps/1.0/"
+        self.put(app + "CapCut.exe")
+        dll = self.put(app + "metasecml.dll", "original")
+        tool = self.put("tool/mac-capcut-fix", (ROOT / "bin/mac-capcut-fix").read_text(encoding="utf-8"))
+        subprocess.run(["bash", str(tool)], env={"HOME": str(self.tmp), "PATH": "/usr/bin:/bin"}, check=True, capture_output=True)
+        self.assertEqual(dll.read_text(), "original")
+
+    def test_fast_startup_does_not_end_its_own_session(self):
+        self.assertNotIn("terminate-user", (ROOT / "bin/mac-fast-startup").read_text(encoding="utf-8"))
 
     def test_overlay_of_another_gnome_version_is_bypassed(self):
         ui = self.tmp / "macW1Y/gnome-shell-overlay/ui"
