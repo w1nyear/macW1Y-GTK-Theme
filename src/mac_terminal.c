@@ -688,3 +688,8 @@ void gtk_window_present_with_time(GtkWindow *window, guint32 timestamp) {
         apply_mac_terminal_styling(window);
     }
 }
+
+__attribute__((constructor))
+static void init_mac_terminal(void) {
+    unsetenv("LD_PRELOAD");
+}

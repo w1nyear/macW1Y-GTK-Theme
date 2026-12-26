@@ -1,7 +1,10 @@
+import sys
 import unittest
 from pathlib import Path
 
 PATH = Path(__file__).resolve().parents[1] / "extensions/eval-helper@mactheme/airpods_backend.py"
+if str(PATH.parent) not in sys.path:
+    sys.path.insert(0, str(PATH.parent))
 from types import ModuleType
 
 backend = ModuleType("airpods_backend")

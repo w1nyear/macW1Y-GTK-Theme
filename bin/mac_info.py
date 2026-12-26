@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 DEFAULT_NAME = "macW1Y"
-DEFAULT_VERSION = "0.11"
+DEFAULT_VERSION = "0.12"
 DEFAULT_CODENAME = "Tahoe"
 
 def find_version_file():

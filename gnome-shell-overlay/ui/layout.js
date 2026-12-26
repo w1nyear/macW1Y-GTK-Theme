@@ -1515,7 +1515,7 @@ export const LayoutManager = GObject.registerClass({
         }
 
         try {
-            GLib.spawn_command_line_async('env MACW1Y_FORCE_STARTUP_SOUND=1 /usr/local/bin/mac-login-sound');
+            GLib.spawn_command_line_async('/usr/local/bin/mac-login-sound');
         } catch (_) {}
 
 

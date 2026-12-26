@@ -38,6 +38,7 @@ class GuardTests(unittest.TestCase):
             original = scope['dir_hash'](root)
             (root / 'link').symlink_to('extension.js')
             self.assertNotEqual(original, scope['dir_hash'](root))
+            scope['dir_hash'].__globals__['FAST_HASH_BIN'] = None
             with patch('builtins.open', side_effect=PermissionError('denied')):
                 with self.assertRaises(PermissionError):
                     scope['dir_hash'](root)

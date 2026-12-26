@@ -9,7 +9,9 @@ Generates:
 
 import os
 import sys
+import io
 import datetime
+from concurrent.futures import ThreadPoolExecutor
 from PIL import Image, ImageDraw, ImageFont
 
 W, H = 1920, 1080
@@ -223,7 +225,7 @@ def draw_top_bar(im, d):
     margin_right = int(round(24 * S))
     gap_items = int(round(16 * S))
 
-    now_str = datetime.datetime.now().strftime('%H:%M')
+    now_str = (datetime.datetime.now() + datetime.timedelta(seconds=3)).strftime('%H:%M')
     time_box = d.textbbox((0, 0), now_str, font=f_time)
     time_tw = time_box[2] - time_box[0]
     time_th = time_box[3] - time_box[1]
@@ -467,110 +469,91 @@ def main():
     for u2 in usb2_dirs:
         os.makedirs(f'{u2}/icons', exist_ok=True)
 
-    # 1. 3-card layout screens (Standard without USB)
-    print(f"1. Rendering 3-card layout screens (OS='{os_label}')...")
-    s3_os = render_3item_screen('os', os_label)
-    s3_uefi = render_3item_screen('uefi')
-    s3_options = render_3item_screen('options')
-    s3_shutdown = render_3item_screen('shutdown')
-    s3_restart = render_3item_screen('restart')
+    # 1-4. Render all unique screens in parallel, encode PNG once (compress_level=1), and write to all targets
+    def _encode_png(im):
+        buf = io.BytesIO()
+        im.save(buf, format='PNG', compress_level=1)
+        return buf.getvalue()
 
-    for b in base_dirs:
-        icons_dir = f'{b}/icons'
-        for alias in os_aliases:
-            s3_os.save(f'{icons_dir}/{alias}.png')
+    def _write_many(png_bytes, paths):
+        for p in paths:
+            with open(p, 'wb') as fh:
+                fh.write(png_bytes)
 
-        s3_uefi.save(f'{icons_dir}/uefi-firmware.png')
-        s3_uefi.save(f'{icons_dir}/uefi.png')
-        s3_uefi.save(f'{icons_dir}/efi.png')
-
-        s3_options.save(f'{icons_dir}/options.png')
-        s3_options.save(f'{icons_dir}/recovery.png')
-        s3_options.save(f'{icons_dir}/safe-mode.png')
-
-        s3_shutdown.save(f'{icons_dir}/shutdown.png')
-        s3_shutdown.save(f'{icons_dir}/poweroff.png')
-        s3_shutdown.save(f'{icons_dir}/halt.png')
-
-        s3_restart.save(f'{icons_dir}/restart.png')
-        s3_restart.save(f'{icons_dir}/reboot.png')
-
-        # Dummy transparent for rescan
-        trans = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-        trans.save(f'{icons_dir}/rescan.png')
-
-        # Create transparent 1x1 select_*.png so GRUB never draws default boxes
-        trans_1px = Image.new('RGBA', (1, 1), (0, 0, 0, 0))
-        trans_1px.save(f'{b}/select_c.png')
-        trans_1px.save(f'{b}/select_w.png')
-        trans_1px.save(f'{b}/select_e.png')
+    def _ensure_static_files(dirs, has_rescan=True):
+        trans_bytes = None
+        trans1_bytes = None
+        for d in dirs:
+            if has_rescan:
+                rp = f'{d}/icons/rescan.png'
+                if not os.path.exists(rp):
+                    if trans_bytes is None:
+                        trans_bytes = _encode_png(Image.new('RGBA', (W, H), (0, 0, 0, 0)))
+                    with open(rp, 'wb') as fh:
+                        fh.write(trans_bytes)
+            for sname in ('select_c.png', 'select_w.png', 'select_e.png'):
+                sp = f'{d}/{sname}'
+                if not os.path.exists(sp):
+                    if trans1_bytes is None:
+                        trans1_bytes = _encode_png(Image.new('RGBA', (1, 1), (0, 0, 0, 0)))
+                    with open(sp, 'wb') as fh:
+                        fh.write(trans1_bytes)
 
     ext1_name, ext2_name = get_external_boot_labels()
     print(f"Detected external labels: ext1='{ext1_name}', ext2='{ext2_name}'")
 
-    # 2. 5 Animation Frames
-    print("2. Rendering slide animation frames...")
-    frames = [
-        render_transition_frame(0.2, ext_name=ext1_name),
-        render_transition_frame(0.4, ext_name=ext1_name),
-        render_transition_frame(0.6, ext_name=ext1_name),
-        render_transition_frame(0.8, ext_name=ext1_name),
-        render_transition_frame(1.0, ext_name=ext1_name)
-    ]
-    for b in base_dirs:
-        for idx, f in enumerate(frames):
-            f.save(f'{b}/anim/frame{idx + 1}.png')
+    tasks = {
+        's3_os': lambda: _encode_png(render_3item_screen('os', os_label)),
+        's3_uefi': lambda: _encode_png(render_3item_screen('uefi')),
+        's3_options': lambda: _encode_png(render_3item_screen('options')),
+        's3_shutdown': lambda: _encode_png(render_3item_screen('shutdown')),
+        's3_restart': lambda: _encode_png(render_3item_screen('restart')),
+        'f1': lambda: _encode_png(render_transition_frame(0.2, ext_name=ext1_name)),
+        'f2': lambda: _encode_png(render_transition_frame(0.4, ext_name=ext1_name)),
+        'f3': lambda: _encode_png(render_transition_frame(0.6, ext_name=ext1_name)),
+        'f4': lambda: _encode_png(render_transition_frame(0.8, ext_name=ext1_name)),
+        'f5': lambda: _encode_png(render_transition_frame(1.0, ext_name=ext1_name)),
+        's4_usb': lambda: _encode_png(render_4item_screen('usb', ext_name=ext1_name)),
+        's4_os': lambda: _encode_png(render_4item_screen('os', ext_name=ext1_name, os_name=os_label)),
+        's4_uefi': lambda: _encode_png(render_4item_screen('uefi', ext_name=ext1_name)),
+        's4_options': lambda: _encode_png(render_4item_screen('options', ext_name=ext1_name)),
+        's4_shutdown': lambda: _encode_png(render_4item_screen('shutdown', ext_name=ext1_name)),
+        's4_restart': lambda: _encode_png(render_4item_screen('restart', ext_name=ext1_name)),
+        's5_usb1': lambda: _encode_png(render_5item_screen('usb1', ext1_name=ext1_name, ext2_name=ext2_name)),
+        's5_usb2': lambda: _encode_png(render_5item_screen('usb2', ext1_name=ext1_name, ext2_name=ext2_name)),
+        's5_os': lambda: _encode_png(render_5item_screen('os', ext1_name=ext1_name, ext2_name=ext2_name, os_name=os_label)),
+        's5_uefi': lambda: _encode_png(render_5item_screen('uefi', ext1_name=ext1_name, ext2_name=ext2_name)),
+        's5_options': lambda: _encode_png(render_5item_screen('options', ext1_name=ext1_name, ext2_name=ext2_name)),
+        's5_shutdown': lambda: _encode_png(render_5item_screen('shutdown', ext1_name=ext1_name, ext2_name=ext2_name)),
+        's5_restart': lambda: _encode_png(render_5item_screen('restart', ext1_name=ext1_name, ext2_name=ext2_name)),
+    }
 
-    # 3. 4-card layout screens (With USB drive)
-    print(f"3. Rendering 4-card layout screens (USB connected: {ext1_name})...")
-    s4_usb = render_4item_screen('usb', ext_name=ext1_name)
-    s4_os = render_4item_screen('os', ext_name=ext1_name, os_name=os_label)
-    s4_uefi = render_4item_screen('uefi', ext_name=ext1_name)
-    s4_options = render_4item_screen('options', ext_name=ext1_name)
-    s4_shutdown = render_4item_screen('shutdown', ext_name=ext1_name)
-    s4_restart = render_4item_screen('restart', ext_name=ext1_name)
+    workers = min(len(tasks), max(2, (os.cpu_count() or 4)))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futs = {k: pool.submit(fn) for k, fn in tasks.items()}
+        pngs = {k: f.result() for k, f in futs.items()}
+
+    for b in base_dirs:
+        icons_dir = f'{b}/icons'
+        _write_many(pngs['s3_os'], [f'{icons_dir}/{alias}.png' for alias in os_aliases])
+        _write_many(pngs['s3_uefi'], [f'{icons_dir}/uefi-firmware.png', f'{icons_dir}/uefi.png', f'{icons_dir}/efi.png'])
+        _write_many(pngs['s3_options'], [f'{icons_dir}/options.png', f'{icons_dir}/recovery.png', f'{icons_dir}/safe-mode.png'])
+        _write_many(pngs['s3_shutdown'], [f'{icons_dir}/shutdown.png', f'{icons_dir}/poweroff.png', f'{icons_dir}/halt.png'])
+        _write_many(pngs['s3_restart'], [f'{icons_dir}/restart.png', f'{icons_dir}/reboot.png'])
+        for idx in range(1, 6):
+            with open(f'{b}/anim/frame{idx}.png', 'wb') as fh:
+                fh.write(pngs[f'f{idx}'])
+    _ensure_static_files(base_dirs)
 
     for u in usb_dirs:
         icons_dir = f'{u}/icons'
-        s4_usb.save(f'{icons_dir}/usb.png')
-        s4_usb.save(f'{icons_dir}/external.png')
-        s4_usb.save(f'{icons_dir}/drive.png')
-
-        for alias in os_aliases:
-            s4_os.save(f'{icons_dir}/{alias}.png')
-
-        s4_uefi.save(f'{icons_dir}/uefi-firmware.png')
-        s4_uefi.save(f'{icons_dir}/uefi.png')
-        s4_uefi.save(f'{icons_dir}/efi.png')
-
-        s4_options.save(f'{icons_dir}/options.png')
-        s4_options.save(f'{icons_dir}/recovery.png')
-        s4_options.save(f'{icons_dir}/safe-mode.png')
-
-        s4_shutdown.save(f'{icons_dir}/shutdown.png')
-        s4_shutdown.save(f'{icons_dir}/poweroff.png')
-        s4_shutdown.save(f'{icons_dir}/halt.png')
-
-        s4_restart.save(f'{icons_dir}/restart.png')
-        s4_restart.save(f'{icons_dir}/reboot.png')
-
-        trans = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-        trans.save(f'{icons_dir}/rescan.png')
-
-        trans_1px = Image.new('RGBA', (1, 1), (0, 0, 0, 0))
-        trans_1px.save(f'{u}/select_c.png')
-        trans_1px.save(f'{u}/select_w.png')
-        trans_1px.save(f'{u}/select_e.png')
-
-    # 4. 5-card layout screens (Dual boot choices on external drive)
-    print(f"4. Rendering 5-card layout screens (Dual boot: {ext1_name}, {ext2_name})...")
-    s5_usb1 = render_5item_screen('usb1', ext1_name=ext1_name, ext2_name=ext2_name)
-    s5_usb2 = render_5item_screen('usb2', ext1_name=ext1_name, ext2_name=ext2_name)
-    s5_os = render_5item_screen('os', ext1_name=ext1_name, ext2_name=ext2_name, os_name=os_label)
-    s5_uefi = render_5item_screen('uefi', ext1_name=ext1_name, ext2_name=ext2_name)
-    s5_options = render_5item_screen('options', ext1_name=ext1_name, ext2_name=ext2_name)
-    s5_shutdown = render_5item_screen('shutdown', ext1_name=ext1_name, ext2_name=ext2_name)
-    s5_restart = render_5item_screen('restart', ext1_name=ext1_name, ext2_name=ext2_name)
+        _write_many(pngs['s4_usb'], [f'{icons_dir}/usb.png', f'{icons_dir}/external.png', f'{icons_dir}/drive.png'])
+        _write_many(pngs['s4_os'], [f'{icons_dir}/{alias}.png' for alias in os_aliases])
+        _write_many(pngs['s4_uefi'], [f'{icons_dir}/uefi-firmware.png', f'{icons_dir}/uefi.png', f'{icons_dir}/efi.png'])
+        _write_many(pngs['s4_options'], [f'{icons_dir}/options.png', f'{icons_dir}/recovery.png', f'{icons_dir}/safe-mode.png'])
+        _write_many(pngs['s4_shutdown'], [f'{icons_dir}/shutdown.png', f'{icons_dir}/poweroff.png', f'{icons_dir}/halt.png'])
+        _write_many(pngs['s4_restart'], [f'{icons_dir}/restart.png', f'{icons_dir}/reboot.png'])
+    _ensure_static_files(usb_dirs)
 
     import shutil
     import glob
@@ -589,44 +572,19 @@ def main():
 
     for u2 in usb2_dirs:
         icons_dir = f'{u2}/icons'
-        s5_usb1.save(f'{icons_dir}/usb1.png')
-        s5_usb2.save(f'{icons_dir}/usb2.png')
-
-        # Remove ambiguous usb.png in 5-item theme so usb2 never falls back to usb.png
         if os.path.exists(f'{icons_dir}/usb.png'):
             try:
                 os.remove(f'{icons_dir}/usb.png')
             except OSError:
                 pass
-
-        s5_usb1.save(f'{icons_dir}/external.png')
-        s5_usb1.save(f'{icons_dir}/drive.png')
-
-        for alias in os_aliases:
-            s5_os.save(f'{icons_dir}/{alias}.png')
-
-        s5_uefi.save(f'{icons_dir}/uefi-firmware.png')
-        s5_uefi.save(f'{icons_dir}/uefi.png')
-        s5_uefi.save(f'{icons_dir}/efi.png')
-
-        s5_options.save(f'{icons_dir}/options.png')
-        s5_options.save(f'{icons_dir}/recovery.png')
-        s5_options.save(f'{icons_dir}/safe-mode.png')
-
-        s5_shutdown.save(f'{icons_dir}/shutdown.png')
-        s5_shutdown.save(f'{icons_dir}/poweroff.png')
-        s5_shutdown.save(f'{icons_dir}/halt.png')
-
-        s5_restart.save(f'{icons_dir}/restart.png')
-        s5_restart.save(f'{icons_dir}/reboot.png')
-
-        trans = Image.new('RGBA', (W, H), (0, 0, 0, 0))
-        trans.save(f'{icons_dir}/rescan.png')
-
-        trans_1px = Image.new('RGBA', (1, 1), (0, 0, 0, 0))
-        trans_1px.save(f'{u2}/select_c.png')
-        trans_1px.save(f'{u2}/select_w.png')
-        trans_1px.save(f'{u2}/select_e.png')
+        _write_many(pngs['s5_usb1'], [f'{icons_dir}/usb1.png', f'{icons_dir}/external.png', f'{icons_dir}/drive.png'])
+        _write_many(pngs['s5_usb2'], [f'{icons_dir}/usb2.png'])
+        _write_many(pngs['s5_os'], [f'{icons_dir}/{alias}.png' for alias in os_aliases])
+        _write_many(pngs['s5_uefi'], [f'{icons_dir}/uefi-firmware.png', f'{icons_dir}/uefi.png', f'{icons_dir}/efi.png'])
+        _write_many(pngs['s5_options'], [f'{icons_dir}/options.png', f'{icons_dir}/recovery.png', f'{icons_dir}/safe-mode.png'])
+        _write_many(pngs['s5_shutdown'], [f'{icons_dir}/shutdown.png', f'{icons_dir}/poweroff.png', f'{icons_dir}/halt.png'])
+        _write_many(pngs['s5_restart'], [f'{icons_dir}/restart.png', f'{icons_dir}/reboot.png'])
+    _ensure_static_files(usb2_dirs)
 
     print("All theme assets generated successfully!")
 

@@ -5,7 +5,7 @@
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(dirname "$SCRIPT_DIR")"
-VERSION="0.11"
+VERSION="0.12"
 for _info_path in "$REPO_DIR/info.json" "$SCRIPT_DIR/info.json" "/usr/share/mactheme/info.json" "$HOME/.local/share/macW1Y/info.json"; do
     if [ -f "$_info_path" ]; then
         _v=$(grep -Po '"version":\s*"\K[^"]+' "$_info_path" 2>/dev/null || sed -n 's/.*"version"[^"]*"\([^"]*\)".*/\1/p' "$_info_path" 2>/dev/null)
@@ -292,7 +292,7 @@ if arg_lower == "stop":
     raise SystemExit(0)
 
 # Determine installed version
-installed = "0.11"
+installed = "0.12"
 for vp in (
     pathlib.Path(__file__).resolve().parent.parent / "version",
     pathlib.Path("/usr/share/mactheme/version"),
@@ -332,7 +332,7 @@ if arg:
 else:
     parts = [int(x) for x in re.findall(r"\d+", installed)]
     if not parts:
-        target_ver = "0.11"
+        target_ver = "0.12"
     elif len(parts) < 3:
         parts.append(1)
         target_ver = ".".join(str(x) for x in parts)

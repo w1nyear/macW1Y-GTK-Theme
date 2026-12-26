@@ -157,6 +157,14 @@ let setClipIfChanged = () => {};
 let syncGlassCaptureClip = () => {};
 let ensureGlassAllocated = () => {};
 let queueGlassRedraw = () => {};
+let addGlassWakeListener = null;
+let removeGlassWakeListener = null;
+let isActorNearGlass = null;
+let glassRefreshDue = null;
+let glassRefreshDone = null;
+let glassNeedsStructureSync = null;
+let glassForceRefresh = null;
+let glassMarkDirty = null;
 
 async function ensureLiquidGlassLoaded() {
     if (_lgLoaded && LiquidEffect)
@@ -179,6 +187,14 @@ async function ensureLiquidGlassLoaded() {
             if (utilMod.syncGlassCaptureClip) syncGlassCaptureClip = utilMod.syncGlassCaptureClip;
             if (utilMod.ensureGlassAllocated) ensureGlassAllocated = utilMod.ensureGlassAllocated;
             if (utilMod.queueGlassRedraw) queueGlassRedraw = utilMod.queueGlassRedraw;
+            if (utilMod.addGlassWakeListener) addGlassWakeListener = utilMod.addGlassWakeListener;
+            if (utilMod.removeGlassWakeListener) removeGlassWakeListener = utilMod.removeGlassWakeListener;
+            if (utilMod.isActorNearGlass) isActorNearGlass = utilMod.isActorNearGlass;
+            if (utilMod.glassRefreshDue) glassRefreshDue = utilMod.glassRefreshDue;
+            if (utilMod.glassRefreshDone) glassRefreshDone = utilMod.glassRefreshDone;
+            if (utilMod.glassNeedsStructureSync) glassNeedsStructureSync = utilMod.glassNeedsStructureSync;
+            if (utilMod.glassForceRefresh) glassForceRefresh = utilMod.glassForceRefresh;
+            if (utilMod.glassMarkDirty) glassMarkDirty = utilMod.glassMarkDirty;
             _lgLoaded = Boolean(LiquidEffect);
         } catch (e) {
             console.warn(`[mac-widget-gallery] LiquidGlass load warning: ${e}`);
@@ -200,7 +216,49 @@ function getLgSettings() {
     }
 }
 
-function getContextMenuGlassParams() {
+let _cachedGlassParams = null;
+let _cachedGlassParamsAt = 0;
+let _cachedLiquidFps = 60;
+let _cachedLiquidFpsAt = 0;
+
+function getLiquidFps() {
+    const now = GLib.get_monotonic_time();
+    if (now - _cachedLiquidFpsAt < 500000)
+        return _cachedLiquidFps;
+    _cachedLiquidFpsAt = now;
+    try {
+        const fpsPath = GLib.build_filenamev([GLib.get_user_config_dir(), 'macW1Y', 'glass-fps']);
+        const f = Gio.File.new_for_path(fpsPath);
+        if (f.query_exists(null)) {
+            const [ok, bytes] = f.load_contents(null);
+            if (ok) {
+                const v = parseInt(new TextDecoder().decode(bytes).trim(), 10);
+                if (Number.isFinite(v) && v >= 10 && v <= 240) {
+                    _cachedLiquidFps = v;
+                    return _cachedLiquidFps;
+                }
+            }
+        }
+        const confPath = GLib.build_filenamev([GLib.get_user_config_dir(), 'mac-styling', 'styling.json']);
+        const sf = Gio.File.new_for_path(confPath);
+        if (sf.query_exists(null)) {
+            const [ok, bytes] = sf.load_contents(null);
+            if (ok) {
+                const d = JSON.parse(new TextDecoder().decode(bytes));
+                if (typeof d?.liquid_fps === 'number' && d.liquid_fps >= 10 && d.liquid_fps <= 240) {
+                    _cachedLiquidFps = Math.round(d.liquid_fps);
+                    return _cachedLiquidFps;
+                }
+            }
+        }
+    } catch (_) {}
+    return _cachedLiquidFps;
+}
+
+function getContextMenuGlassParams(forceRefresh = false) {
+    const now = GLib.get_monotonic_time();
+    if (!forceRefresh && _cachedGlassParams && (now - _cachedGlassParamsAt < 500000))
+        return _cachedGlassParams;
     const s = getLgSettings();
     let stJson = null;
     try {
@@ -228,7 +286,8 @@ function getContextMenuGlassParams() {
     const g = (parseInt(hex.substring(2, 4), 16) || 0) / 255;
     const b = (parseInt(hex.substring(4, 6), 16) || 0) / 255;
 
-    return {
+    _cachedGlassParamsAt = now;
+    _cachedGlassParams = {
         tintColor: [r, g, b],
         tintStrength,
         blurRadius,
@@ -239,6 +298,7 @@ function getContextMenuGlassParams() {
         shadowIntensity,
         shadowRadius,
     };
+    return _cachedGlassParams;
 }
 
 export function getWidgetSettings() {
@@ -433,8 +493,70 @@ export class WidgetGallery {
                 if (!this._isOpen) {
                     ui.root.hide();
                     ui.backdrop.hide();
+                    try { ui.gridBox?.destroy_all_children?.(); } catch (_) {}
                 }
             },
+        });
+    }
+
+    getDragBounds() {
+        if (!this._isOpen || !this._geom)
+            return null;
+        return {
+            x: this._geom.x,
+            y: this._geom.y,
+            w: this._geom.w,
+            h: this._geom.h,
+        };
+    }
+
+    beginExternalDrag() {
+        if (!this._isOpen || !this._geom)
+            return false;
+        this._extDragOrigin = { x: this._geom.x, y: this._geom.y };
+        return true;
+    }
+
+    moveExternalDrag(dx, dy) {
+        if (!this._isOpen || !this._geom || !this._cached?.root)
+            return;
+        const wa = this._geom.workArea;
+        const nx = Math.max(wa.x, Math.min(wa.x + wa.width - this._geom.w, Math.round(this._geom.x + dx)));
+        const ny = Math.max(wa.y, Math.min(wa.y + wa.height - this._geom.h, Math.round(this._geom.y + dy)));
+        if (nx === this._geom.x && ny === this._geom.y)
+            return;
+        this._geom.x = nx;
+        this._geom.y = ny;
+        this._cached.root.set_position(nx, ny);
+        this._scheduleDragGlassSync();
+    }
+
+    endExternalDrag() {
+        this._extDragOrigin = null;
+        if (this._isOpen && this._geom)
+            this._syncGlass(this._geom.monitor, this._geom.x, this._geom.y, this._geom.w, this._geom.h, false);
+    }
+
+    _scheduleDragGlassSync() {
+        if (!this._isOpen || !this._geom)
+            return;
+        const now = GLib.get_monotonic_time();
+        const minIntervalUs = Math.max(4000, Math.round(1000000 / Math.max(10, getLiquidFps())));
+        if (now - (this._lastGlassSyncUs || 0) >= minIntervalUs) {
+            this._lastGlassSyncUs = now;
+            this._syncGlass(this._geom.monitor, this._geom.x, this._geom.y, this._geom.w, this._geom.h, false);
+            return;
+        }
+        if (this._dragGlassTimerId)
+            return;
+        const remMs = Math.max(1, Math.ceil((minIntervalUs - (now - (this._lastGlassSyncUs || 0))) / 1000));
+        this._dragGlassTimerId = GLib.timeout_add(GLib.PRIORITY_HIGH_IDLE, remMs, () => {
+            this._dragGlassTimerId = 0;
+            if (!this._isOpen || !this._geom)
+                return GLib.SOURCE_REMOVE;
+            this._lastGlassSyncUs = GLib.get_monotonic_time();
+            this._syncGlass(this._geom.monitor, this._geom.x, this._geom.y, this._geom.w, this._geom.h, false);
+            return GLib.SOURCE_REMOVE;
         });
     }
 
@@ -447,57 +569,90 @@ export class WidgetGallery {
 
     _startGlassTick() {
         this._stopGlassTick();
-        const refresh = () => {
+        const flushGlass = (needStruct = false) => {
             if (!this._isOpen || !this._geom)
                 return;
-            if (this._glassDebounceId)
+            const st = this._cached?.glassStack;
+            if (!st)
                 return;
-            this._glassDebounceId = GLib.timeout_add(GLib.PRIORITY_LOW, 32, () => {
-                this._glassDebounceId = 0;
-                if (!this._isOpen || !this._geom)
-                    return GLib.SOURCE_REMOVE;
-                const st = this._cached?.glassStack;
-                if (st) {
-                    try {
-                        st.wcm?.sync?.();
-                        st.effect?.markBackdropDirty?.();
-                        queueGlassRedraw(st.liquidBox, st.bgActor);
-                    } catch (_) {}
+            const now = GLib.get_monotonic_time();
+            const minIntervalUs = Math.max(4000, Math.round(1000000 / Math.max(10, getLiquidFps())));
+            if (now - (this._lastGlassSyncUs || 0) < minIntervalUs) {
+                if (!this._glassDebounceId) {
+                    const remMs = Math.max(1, Math.ceil((minIntervalUs - (now - (this._lastGlassSyncUs || 0))) / 1000));
+                    this._glassDebounceId = GLib.timeout_add(GLib.PRIORITY_HIGH_IDLE, remMs, () => {
+                        this._glassDebounceId = 0;
+                        flushGlass(needStruct);
+                        return GLib.SOURCE_REMOVE;
+                    });
                 }
-                return GLib.SOURCE_REMOVE;
-            });
+                return;
+            }
+            this._lastGlassSyncUs = now;
+            try {
+                if (needStruct || glassNeedsStructureSync?.(st.bgActor)) {
+                    st.wcm?.sync?.();
+                    st.uiSampler?.refresh?.();
+                }
+                st.effect?.markBackdropDirty?.();
+                queueGlassRedraw(st.liquidBox, st.bgActor);
+                glassRefreshDone?.(st.bgActor);
+            } catch (_) {}
+        };
+
+        const scheduleFrame = (needStruct = false) => {
+            if (!this._isOpen || !this._geom)
+                return;
+            if (needStruct)
+                this._pendingStructSync = true;
+            if (this._glassLaterId)
+                return;
+            try {
+                this._glassLaterId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
+                    this._glassLaterId = 0;
+                    const ns = Boolean(this._pendingStructSync);
+                    this._pendingStructSync = false;
+                    flushGlass(ns);
+                    return GLib.SOURCE_REMOVE;
+                });
+            } catch (_) {
+                flushGlass(needStruct);
+            }
         };
 
         this._glassWatchIds = [];
         try {
-            this._glassWatchIds.push([global.display, global.display.connect('restacked', refresh)]);
-            this._glassWatchIds.push([global.display, global.display.connect('window-created', refresh)]);
-            this._glassWatchIds.push([global.display, global.display.connect('grab-op-end', refresh)]);
-            this._glassWatchIds.push([global.window_group, global.window_group.connect('child-added', refresh)]);
-            this._glassWatchIds.push([global.window_group, global.window_group.connect('child-removed', refresh)]);
+            const onStruct = () => {
+                const st = this._cached?.glassStack;
+                if (st) glassForceRefresh?.(st.bgActor, 200);
+                scheduleFrame(true);
+            };
+            this._glassWatchIds.push([global.display, global.display.connect('restacked', onStruct)]);
+            this._glassWatchIds.push([global.display, global.display.connect('window-created', onStruct)]);
+            this._glassWatchIds.push([global.display, global.display.connect('grab-op-end', onStruct)]);
+            this._glassWatchIds.push([global.window_group, global.window_group.connect('child-added', onStruct)]);
+            this._glassWatchIds.push([global.window_group, global.window_group.connect('child-removed', onStruct)]);
+            this._glassWatchIds.push([Main.layoutManager._backgroundGroup, Main.layoutManager._backgroundGroup.connect('child-added', onStruct)]);
         } catch (_) {}
 
-        // Also watch desktop background changes
-        try {
-            this._glassWatchIds.push([Main.layoutManager._backgroundGroup, Main.layoutManager._backgroundGroup.connect('child-added', refresh)]);
-        } catch (_) {}
-
-        // Light 250ms sync for window moves/animations without GPU overload
-        this._tickId = GLib.timeout_add(GLib.PRIORITY_LOW, 250, () => {
-            if (!this._isOpen || !this._geom) {
-                this._tickId = 0;
-                return GLib.SOURCE_REMOVE;
-            }
-            const st = this._cached?.glassStack;
-            if (st) {
-                try {
-                    st.wcm?.sync?.();
-                    st.effect?.markBackdropDirty?.();
-                    queueGlassRedraw(st.liquidBox, st.bgActor);
-                } catch (_) {}
-            }
-            return GLib.SOURCE_CONTINUE;
-        });
+        if (addGlassWakeListener) {
+            this._glassWakeUnsub = (damagedActor, reason) => {
+                if (!this._isOpen || !this._geom)
+                    return;
+                const st = this._cached?.glassStack;
+                if (!st)
+                    return;
+                const isStructReason = reason === 'restacked' || reason === 'background' ||
+                    reason === 'window-moved' || reason === 'size-change' ||
+                    reason === 'destroy' || reason === 'layout';
+                if (isStructReason || !damagedActor || isActorNearGlass?.(damagedActor, st.bgActor)) {
+                    if (glassMarkDirty)
+                        glassMarkDirty(st.bgActor);
+                    scheduleFrame(isStructReason);
+                }
+            };
+            try { addGlassWakeListener(this._glassWakeUnsub); } catch (_) {}
+        }
     }
 
     _stopGlassTick() {
@@ -505,9 +660,21 @@ export class WidgetGallery {
             try { GLib.source_remove(this._tickId); } catch (_) {}
             this._tickId = 0;
         }
+        if (this._glassLaterId) {
+            try { global.compositor.get_laters().remove(this._glassLaterId); } catch (_) {}
+            this._glassLaterId = 0;
+        }
+        if (this._dragGlassTimerId) {
+            try { GLib.source_remove(this._dragGlassTimerId); } catch (_) {}
+            this._dragGlassTimerId = 0;
+        }
         if (this._glassDebounceId) {
             try { GLib.source_remove(this._glassDebounceId); } catch (_) {}
             this._glassDebounceId = 0;
+        }
+        if (this._glassWakeUnsub) {
+            try { removeGlassWakeListener?.(this._glassWakeUnsub); } catch (_) {}
+            this._glassWakeUnsub = null;
         }
         if (this._glassWatchIds) {
             for (const [obj, id] of this._glassWatchIds) {
@@ -798,11 +965,13 @@ export class WidgetGallery {
                 this._geom.x = nx;
                 this._geom.y = ny;
                 ui.root.set_position(nx, ny);
-                this._syncGlass(this._geom.monitor, nx, ny, this._geom.w, this._geom.h, false);
+                this._scheduleDragGlassSync();
                 return Clutter.EVENT_STOP;
             }
             if (t === Clutter.EventType.BUTTON_RELEASE) {
                 this._cancelWindowDrag();
+                if (this._isOpen && this._geom)
+                    this._syncGlass(this._geom.monitor, this._geom.x, this._geom.y, this._geom.w, this._geom.h, false);
                 return Clutter.EVENT_STOP;
             }
             return Clutter.EVENT_PROPAGATE;
@@ -1065,15 +1234,32 @@ export class WidgetGallery {
                 modStyle = mod.style(theme) || '';
         } catch (_) {}
 
-        const body = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'widget-box',
+        const wrapper = new St.Widget({
             width: realW,
             height: realH,
             reactive: false,
             clip_to_allocation: true,
-            style: `${modStyle}; border-radius: 22px !important; background-color: rgba(24, 24, 30, 0.82) !important; border: 1px solid rgba(255, 255, 255, 0.16) !important; color: #ffffff; padding: 12px;`,
+            style: `border-radius: ${theme.radius ?? 22}px; background-color: rgba(24, 24, 30, 0.82); border: 1px solid rgba(255, 255, 255, 0.16);`,
         });
+
+        const actor = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: `widget widget-${mod.type} widget-${mod.type}-${sizeKey}`,
+            width: realW,
+            height: realH,
+            reactive: false,
+            clip_to_allocation: true,
+            style: `${modStyle}; color: ${theme.text || '#ffffff'};`,
+        });
+        const body = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'widget-body',
+            x_expand: true,
+            y_expand: true,
+            clip_to_allocation: true,
+        });
+        actor.add_child(body);
+        wrapper.add_child(actor);
 
         let rendered = false;
         try {
@@ -1098,7 +1284,7 @@ export class WidgetGallery {
                     sizeForWidget: (w) => this._realWidgetDimensions(w?.type || mod.type, w?.size || sizeKey),
                     settings,
                     events: ctrl?._eventsClient || null,
-                    paneRoot: body,
+                    paneRoot: wrapper,
                     onPhotoChange: () => {},
                     suppressAppClick: () => {},
                 });
@@ -1111,6 +1297,7 @@ export class WidgetGallery {
 
         if (!rendered) {
             body.destroy_all_children();
+            actor.set_style('padding: 12px; color: #ffffff;');
             const iconBox = new St.BoxLayout({
                 width: 40,
                 height: 40,
@@ -1137,8 +1324,8 @@ export class WidgetGallery {
             }));
         }
 
-        body.set_pivot_point(0.0, 0.0);
-        body.set_scale(scale, scale);
+        wrapper.set_pivot_point(0.0, 0.0);
+        wrapper.set_scale(scale, scale);
 
         const scaledWrap = new Clutter.Actor({
             width: scaledW,
@@ -1146,7 +1333,7 @@ export class WidgetGallery {
             clip_to_allocation: true,
             reactive: false,
         });
-        scaledWrap.add_child(body);
+        scaledWrap.add_child(wrapper);
         return { actor: scaledWrap, w: scaledW, h: scaledH };
     }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ==============================================================================
 #  macW1Y Transformation Modpack (macW1Y Release)
-#  Installer & Maintenance System - Version 0.11
+#  Installer & Maintenance System - Version 0.12
 # ==============================================================================
 
 set -e
@@ -54,7 +54,7 @@ get_project_version() {
             fi
         fi
     done
-    echo "0.11"
+    echo "0.12"
 }
 NEW_VERSION="$(get_project_version)"
 
@@ -75,8 +75,9 @@ if [ "${1:-}" = "--mac-update" ]; then
             _base="$(basename "$_lib")"
             cp -f "$_lib" "/usr/local/lib/$_base" 2>/dev/null || true
             cp -f "$_lib" "/usr/lib/$_base" 2>/dev/null || true
-            cp -f "$_lib" "/usr/lib/x86_64-linux-gnu/$_base" 2>/dev/null || true
-            chmod 755 "/usr/local/lib/$_base" "/usr/lib/$_base" "/usr/lib/x86_64-linux-gnu/$_base" 2>/dev/null || true
+            [ -d /usr/lib64 ] && cp -f "$_lib" "/usr/lib64/$_base" 2>/dev/null || true
+            [ -d /usr/lib/x86_64-linux-gnu ] && cp -f "$_lib" "/usr/lib/x86_64-linux-gnu/$_base" 2>/dev/null || true
+            chmod 755 "/usr/local/lib/$_base" "/usr/lib/$_base" "/usr/lib64/$_base" "/usr/lib/x86_64-linux-gnu/$_base" 2>/dev/null || true
         done
     fi
     # Update /usr/share/mactheme assets, version, config, overlay
@@ -180,7 +181,7 @@ fi
 
 source "$SCRIPT_DIR/dependencies/boot-tools.sh"
 
-# Default component selection: preserve full macW1Y v0.11 installation flow by default,
+# Default component selection: preserve full macW1Y v0.12 installation flow by default,
 # while allowing modular --only-components / --no-* / --with-* overrides and --dry-run planning.
 OPT_GTK="true"
 OPT_EXTENSIONS="true"
@@ -948,6 +949,8 @@ detect_current_desktop_environment() {
         de="lxqt"
     elif [[ "$d_lower" =~ lxde ]]; then
         de="lxde"
+    elif command -v gnome-shell >/dev/null 2>&1; then
+        de="gnome"
     elif command -v cinnamon-session >/dev/null 2>&1 || [ -f /usr/bin/cinnamon ]; then
         de="cinnamon"
     elif command -v mate-session >/dev/null 2>&1 || [ -f /usr/bin/mate-session ]; then
@@ -958,8 +961,6 @@ detect_current_desktop_environment() {
         de="kde"
     elif command -v lxqt-session >/dev/null 2>&1; then
         de="lxqt"
-    elif command -v gnome-shell >/dev/null 2>&1; then
-        de="gnome"
     fi
 
     echo "$de"
@@ -975,7 +976,7 @@ ensure_gnome_desktop_environment() {
         return 0
     fi
 
-    log_step "Desktop Environment Migration: Detected '$current_de'. Migrating to GNOME Desktop Environment and removing '$current_de'"
+    log_step "Desktop Environment Setup: Detected '$current_de'. Installing GNOME Desktop Environment alongside '$current_de'..."
 
     if [ "$MOCK_MODE" = "true" ]; then
         log_info "[Mock Mode] Simulating GNOME installation and removal of '$current_de'..."
@@ -1042,7 +1043,21 @@ ensure_gnome_desktop_environment() {
         fi
     fi
 
-    log_info "Step 2/3: Removing old desktop environment ('$current_de')..."
+    local do_remove_old_de="false"
+    if [ "${OPT_REMOVE_OLD_DE:-false}" = "true" ]; then
+        do_remove_old_de="true"
+    elif [ -t 0 ] && [ "$current_de" != "unknown" ] && [ "$current_de" != "gnome" ]; then
+        local ans=""
+        read -r -p "Remove previous desktop environment '$current_de'? [y/N]: " ans || true
+        [[ "$ans" =~ ^[Yy]$ ]] && do_remove_old_de="true"
+    fi
+
+    if [ "$do_remove_old_de" = "true" ]; then
+        log_info "Step 2/3: Removing old desktop environment ('$current_de')..."
+    else
+        log_info "Step 2/3: Keeping existing desktop environment ('$current_de') intact (safe mode)."
+    fi
+    if [ "$do_remove_old_de" = "true" ]; then
     case "$current_de" in
         cinnamon)
             case "$DISTRO_FAMILY" in
@@ -1161,6 +1176,7 @@ ensure_gnome_desktop_environment() {
             log_info "No specific removal profile for '$current_de'. GNOME has been configured as primary DE."
             ;;
     esac
+    fi
 
     log_info "Step 3/3: Validating GNOME Shell environment..."
     if ! command -v gnome-shell >/dev/null 2>&1; then
@@ -1190,13 +1206,15 @@ install_dependencies() {
 
     if [ ! -f "$SYS_LIB_DIR/girepository-1.0/Blur-1.0.typelib" ] && [ ! -f "/usr/lib/girepository-1.0/Blur-1.0.typelib" ]; then
         log_info "Building and installing gnome-rounded-blur library for hardware-accelerated rounded blur..."
+        local GRB_COMMIT="d0e6aa6ce945f548c4f54e9e49ffdd53ed46dfbe"
         local BUILD_TMP
         BUILD_TMP="$(mktemp -d /tmp/gnome-rounded-blur.XXXXXX)"
-        if git clone --depth 1 https://github.com/kancko/gnome-rounded-blur "$BUILD_TMP" 2>/dev/null; then
+        chown "${TARGET_USER}:${TARGET_USER}" "$BUILD_TMP" 2>/dev/null || true
+        if run_as_user bash -c "set -e; git init -q '$BUILD_TMP' && cd '$BUILD_TMP' && git remote add origin https://github.com/kancko/gnome-rounded-blur && git fetch --depth 1 origin '$GRB_COMMIT' && git checkout -q '$GRB_COMMIT'" 2>/dev/null; then
             (
                 cd "$BUILD_TMP"
-                meson setup build --prefix=/usr 2>/dev/null || true
-                meson compile -C build 2>/dev/null || true
+                run_as_user meson setup build --prefix=/usr 2>/dev/null || true
+                run_as_user meson compile -C build 2>/dev/null || true
                 sudo meson install -C build 2>/dev/null || true
                 sudo mkdir -p /usr/lib/girepository-1.0 "$SYS_LIB_DIR/girepository-1.0"
                 if [ -f "$SYS_LIB_DIR/girepository-1.0/Blur-1.0.typelib" ]; then
@@ -1343,11 +1361,13 @@ install_themes() {
     if [ ! -s "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css" ] && [ -s "$TARGET_HOME/.config/gtk-4.0/gtk.css" ]; then
         cp -f "$TARGET_HOME/.config/gtk-4.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css"
     fi
-    rm -f "$TARGET_HOME/.config/gtk-3.0/bookmarks" 2>/dev/null || true
     if [ -f "$SCRIPT_DIR/bin/mac-generate-slider-glass.py" ]; then
         run_as_user python3 "$SCRIPT_DIR/bin/mac-generate-slider-glass.py" "orange" 2>/dev/null || true
     fi
     (cd "$TARGET_HOME/.config/gtk-4.0" && ln -sfn gtk-Dark.css gtk-dark.css 2>/dev/null || true)
+    for _tdir in "$TARGET_HOME/.themes"/macW1Y*/gtk-4.0; do
+        [ -d "$_tdir" ] && [ -f "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" ] && ln -sfn "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" "$_tdir/macw1y-leftbar.css" 2>/dev/null || true
+    done
     sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$TARGET_HOME/.config/gtk-3.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css" "$TARGET_HOME/.themes"/macW1Y*/gtk-3.0/gtk.css "$TARGET_HOME/.themes"/macW1Y*/gtk-4.0/macw1y-components.css 2>/dev/null || true
     chown -R "${TARGET_USER}:${TARGET_USER}" "$TARGET_HOME/.config/gtk-3.0" "$TARGET_HOME/.config/gtk-4.0"
     
@@ -2865,12 +2885,6 @@ install_grub() {
         [ -f /etc/default/grub ] && [ ! -f /etc/default/grub.bak_mactheme ] && sudo cp /etc/default/grub /etc/default/grub.bak_mactheme
         [ -f /etc/grub.d/10_linux ] && [ ! -f /etc/grub.d/10_linux.bak_mactheme ] && sudo cp /etc/grub.d/10_linux /etc/grub.d/10_linux.bak_mactheme
 
-        if [ -f "$SCRIPT_DIR/grub/grub.default" ]; then
-            sudo cp "$SCRIPT_DIR/grub/grub.default" /etc/default/grub
-        else
-            sudo sed -i "s/^GRUB_THEME=.*/#GRUB_THEME=\"\/boot\/grub\/themes\/macw1y-boot\/theme.txt\"/" /etc/default/grub
-        fi
-
         if [ -f "$SCRIPT_DIR/grub/10_linux" ]; then
             sudo cp "$SCRIPT_DIR/grub/10_linux" /etc/grub.d/10_linux
             sudo chmod 755 /etc/grub.d/10_linux
@@ -2896,43 +2910,44 @@ install_grub() {
         if [ -f /etc/default/grub.bak_mactheme ] && grep -q 'GRUB_DEFAULT="Ubuntu"' /etc/default/grub 2>/dev/null; then
             sudo cp /etc/default/grub.bak_mactheme /etc/default/grub
         fi
-        # 3. Non-destructively configure macW1Y theme and gfxmode in /etc/default/grub
-        if [ -f /etc/default/grub ]; then
-            [ ! -f /etc/default/grub.bak_mactheme ] && sudo cp /etc/default/grub /etc/default/grub.bak_mactheme
-            if grep -q '^GRUB_THEME=' /etc/default/grub; then
-                sudo sed -i 's|^GRUB_THEME=.*|GRUB_THEME="/boot/grub/themes/macw1y-boot/theme.txt"|' /etc/default/grub
-            else
-                echo 'GRUB_THEME="/boot/grub/themes/macw1y-boot/theme.txt"' | sudo tee -a /etc/default/grub >/dev/null
-            fi
-            if grep -q '^GRUB_DEFAULT="Ubuntu"' /etc/default/grub; then
-                sudo sed -i 's|^GRUB_DEFAULT="Ubuntu"$|GRUB_DEFAULT=0|' /etc/default/grub
-            fi
-            if grep -q '^GRUB_TERMINAL=' /etc/default/grub; then
-                sudo sed -i 's|^GRUB_TERMINAL=.*|# macW1Y: replaced GRUB_TERMINAL with gfxterm|' /etc/default/grub
-            fi
-            if grep -q '^GRUB_TERMINAL_OUTPUT=' /etc/default/grub; then
-                sudo sed -i 's|^GRUB_TERMINAL_OUTPUT=.*|GRUB_TERMINAL_OUTPUT="gfxterm"|' /etc/default/grub
-            else
-                echo 'GRUB_TERMINAL_OUTPUT="gfxterm"' | sudo tee -a /etc/default/grub >/dev/null
-            fi
-            if grep -q '^GRUB_TIMEOUT=' /etc/default/grub; then
-                sudo sed -i 's|^GRUB_TIMEOUT=.*|GRUB_TIMEOUT=5|' /etc/default/grub
-            else
-                echo 'GRUB_TIMEOUT=5' | sudo tee -a /etc/default/grub >/dev/null
-            fi
-            if grep -q '^GRUB_TIMEOUT_STYLE=' /etc/default/grub; then
-                sudo sed -i 's|^GRUB_TIMEOUT_STYLE=.*|GRUB_TIMEOUT_STYLE="menu"|' /etc/default/grub
-            else
-                echo 'GRUB_TIMEOUT_STYLE="menu"' | sudo tee -a /etc/default/grub >/dev/null
-            fi
-            if grep -q '^GRUB_GFXMODE=' /etc/default/grub; then
-                sudo sed -i 's|^GRUB_GFXMODE=.*|GRUB_GFXMODE="1920x1080,2560x1440,3840x2160,auto"|' /etc/default/grub
-            else
-                echo 'GRUB_GFXMODE="1920x1080,2560x1440,3840x2160,auto"' | sudo tee -a /etc/default/grub >/dev/null
-            fi
-            if ! grep -q '^GRUB_GFXPAYLOAD_LINUX=' /etc/default/grub; then
-                echo 'GRUB_GFXPAYLOAD_LINUX="keep"' | sudo tee -a /etc/default/grub >/dev/null
-            fi
+    fi
+
+    # Non-destructively configure macW1Y theme and gfxmode in /etc/default/grub (preserving user kernel params)
+    if [ -f /etc/default/grub ]; then
+        [ ! -f /etc/default/grub.bak_mactheme ] && sudo cp /etc/default/grub /etc/default/grub.bak_mactheme
+        if grep -q '^GRUB_THEME=' /etc/default/grub; then
+            sudo sed -i 's|^GRUB_THEME=.*|GRUB_THEME="/boot/grub/themes/macw1y-boot/theme.txt"|' /etc/default/grub
+        else
+            echo 'GRUB_THEME="/boot/grub/themes/macw1y-boot/theme.txt"' | sudo tee -a /etc/default/grub >/dev/null
+        fi
+        if grep -q '^GRUB_DEFAULT="Ubuntu"' /etc/default/grub; then
+            sudo sed -i 's|^GRUB_DEFAULT="Ubuntu"$|GRUB_DEFAULT=0|' /etc/default/grub
+        fi
+        if grep -q '^GRUB_TERMINAL=' /etc/default/grub; then
+            sudo sed -i 's|^GRUB_TERMINAL=.*|# macW1Y: replaced GRUB_TERMINAL with gfxterm|' /etc/default/grub
+        fi
+        if grep -q '^GRUB_TERMINAL_OUTPUT=' /etc/default/grub; then
+            sudo sed -i 's|^GRUB_TERMINAL_OUTPUT=.*|GRUB_TERMINAL_OUTPUT="gfxterm"|' /etc/default/grub
+        else
+            echo 'GRUB_TERMINAL_OUTPUT="gfxterm"' | sudo tee -a /etc/default/grub >/dev/null
+        fi
+        if grep -q '^GRUB_TIMEOUT=' /etc/default/grub; then
+            sudo sed -i 's|^GRUB_TIMEOUT=.*|GRUB_TIMEOUT=5|' /etc/default/grub
+        else
+            echo 'GRUB_TIMEOUT=5' | sudo tee -a /etc/default/grub >/dev/null
+        fi
+        if grep -q '^GRUB_TIMEOUT_STYLE=' /etc/default/grub; then
+            sudo sed -i 's|^GRUB_TIMEOUT_STYLE=.*|GRUB_TIMEOUT_STYLE="menu"|' /etc/default/grub
+        else
+            echo 'GRUB_TIMEOUT_STYLE="menu"' | sudo tee -a /etc/default/grub >/dev/null
+        fi
+        if grep -q '^GRUB_GFXMODE=' /etc/default/grub; then
+            sudo sed -i 's|^GRUB_GFXMODE=.*|GRUB_GFXMODE="1920x1080,2560x1440,3840x2160,auto"|' /etc/default/grub
+        else
+            echo 'GRUB_GFXMODE="1920x1080,2560x1440,3840x2160,auto"' | sudo tee -a /etc/default/grub >/dev/null
+        fi
+        if ! grep -q '^GRUB_GFXPAYLOAD_LINUX=' /etc/default/grub; then
+            echo 'GRUB_GFXPAYLOAD_LINUX="keep"' | sudo tee -a /etc/default/grub >/dev/null
         fi
     fi
 
@@ -2947,8 +2962,20 @@ install_grub() {
     fi
 
     if [ -f "$SCRIPT_DIR/grub/40_custom" ]; then
+        [ -f /etc/grub.d/40_custom ] && [ ! -f /etc/grub.d/40_custom.bak_mactheme ] && sudo cp /etc/grub.d/40_custom /etc/grub.d/40_custom.bak_mactheme
         sudo cp "$SCRIPT_DIR/grub/40_custom" /etc/grub.d/40_custom
         sudo chmod 755 /etc/grub.d/40_custom
+    fi
+    if [ -f "$SCRIPT_DIR/grub/macw1y-usb-rescan.efi" ]; then
+        [ -d /boot/grub ] && sudo cp -f "$SCRIPT_DIR/grub/macw1y-usb-rescan.efi" /boot/grub/macw1y-usb-rescan.efi 2>/dev/null || true
+        [ -d /boot/grub2 ] && sudo cp -f "$SCRIPT_DIR/grub/macw1y-usb-rescan.efi" /boot/grub2/macw1y-usb-rescan.efi 2>/dev/null || true
+        for _esp in /boot/efi /efi /boot; do
+            if [ -d "$_esp/EFI" ]; then
+                sudo mkdir -p "$_esp/EFI/macw1y" 2>/dev/null || true
+                sudo cp -f "$SCRIPT_DIR/grub/macw1y-usb-rescan.efi" "$_esp/EFI/macw1y/macw1y-usb-rescan.efi" 2>/dev/null || true
+                break
+            fi
+        done
     fi
 
     sudo mkdir -p /usr/share/mactheme/grub
@@ -3196,8 +3223,10 @@ run_incremental_update() {
     if [ ! -s "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css" ] && [ -s "$TARGET_HOME/.config/gtk-4.0/gtk.css" ]; then
         cp -f "$TARGET_HOME/.config/gtk-4.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css"
     fi
-    rm -f "$TARGET_HOME/.config/gtk-3.0/bookmarks" 2>/dev/null || true
     [ -f "$SCRIPT_DIR/bin/mac-generate-slider-glass.py" ] && run_as_user python3 "$SCRIPT_DIR/bin/mac-generate-slider-glass.py" "orange" 2>/dev/null || true
+    for _tdir in "$TARGET_HOME/.themes"/macW1Y*/gtk-4.0; do
+        [ -d "$_tdir" ] && [ -f "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" ] && ln -sfn "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" "$_tdir/macw1y-leftbar.css" 2>/dev/null || true
+    done
     sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$TARGET_HOME/.config/gtk-3.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css" "$TARGET_HOME/.themes"/macW1Y*/gtk-3.0/gtk.css "$TARGET_HOME/.themes"/macW1Y*/gtk-4.0/macw1y-components.css 2>/dev/null || true
     run_as_user gsettings set org.gnome.desktop.wm.preferences button-layout "close,minimize,maximize:" 2>/dev/null || true
     if [ -d "$TARGET_HOME/snap" ]; then
@@ -3710,7 +3739,21 @@ EOF
         sudo sed -i 's|^GRUB_TERMINAL=.*|# macW1Y: replaced GRUB_TERMINAL with gfxterm|' /etc/default/grub
     fi
     [ -f "$SCRIPT_DIR/grub/08_mac_usb_entry" ] && sync_or_update_file "$SCRIPT_DIR/grub/08_mac_usb_entry" "/etc/grub.d/08_mac_usb_entry" true
-    [ -f "$SCRIPT_DIR/grub/40_custom" ] && sync_or_update_file "$SCRIPT_DIR/grub/40_custom" "/etc/grub.d/40_custom" true
+    if [ -f "$SCRIPT_DIR/grub/40_custom" ]; then
+        [ -f /etc/grub.d/40_custom ] && [ ! -f /etc/grub.d/40_custom.bak_mactheme ] && sudo cp /etc/grub.d/40_custom /etc/grub.d/40_custom.bak_mactheme
+        sync_or_update_file "$SCRIPT_DIR/grub/40_custom" "/etc/grub.d/40_custom" true
+    fi
+    if [ -f "$SCRIPT_DIR/grub/macw1y-usb-rescan.efi" ]; then
+        [ -d /boot/grub ] && sync_or_update_file "$SCRIPT_DIR/grub/macw1y-usb-rescan.efi" "/boot/grub/macw1y-usb-rescan.efi" true
+        [ -d /boot/grub2 ] && sync_or_update_file "$SCRIPT_DIR/grub/macw1y-usb-rescan.efi" "/boot/grub2/macw1y-usb-rescan.efi" true
+        for _esp in /boot/efi /efi /boot; do
+            if [ -d "$_esp/EFI" ]; then
+                sudo mkdir -p "$_esp/EFI/macw1y" 2>/dev/null || true
+                sync_or_update_file "$SCRIPT_DIR/grub/macw1y-usb-rescan.efi" "$_esp/EFI/macw1y/macw1y-usb-rescan.efi" true
+                break
+            fi
+        done
+    fi
     if [ -f "$SCRIPT_DIR/grub/generate_icons.py" ]; then
         sudo mkdir -p /usr/share/mactheme/grub
         sync_or_update_file "$SCRIPT_DIR/grub/generate_icons.py" "/usr/share/mactheme/grub/generate_icons.py" true
@@ -3869,6 +3912,7 @@ run_clean_update() {
     local BKP_DIR="$TARGET_HOME/.config/macw1y/backups/pre_clean_update_$(date +%Y%m%d_%H%M%S)"
     mkdir -p "$BKP_DIR"
     [ -d "$TARGET_HOME/.themes" ] && cp -a "$TARGET_HOME/.themes" "$BKP_DIR/themes" 2>/dev/null || true
+    [ -d "$TARGET_HOME/.config/gtk-3.0" ] && cp -a "$TARGET_HOME/.config/gtk-3.0" "$BKP_DIR/gtk-3.0" 2>/dev/null || true
     [ -d "$TARGET_HOME/.config/gtk-4.0" ] && cp -a "$TARGET_HOME/.config/gtk-4.0" "$BKP_DIR/gtk-4.0" 2>/dev/null || true
     run_as_user dconf dump / > "$BKP_DIR/dconf_dump.ini" 2>/dev/null || true
     
@@ -3973,7 +4017,7 @@ get_debug_installed_version() {
     elif [ -f "$TARGET_HOME/.local/share/macW1Y/debug.version" ]; then
         cat "$TARGET_HOME/.local/share/macW1Y/debug.version" 2>/dev/null | tr -d 'v \n\r'
     elif [ -x "/usr/local/bin/macW1Y" ] || [ -x "/usr/bin/macW1Y" ]; then
-        echo "${NEW_VERSION:-0.11}"
+        echo "${NEW_VERSION:-0.12}"
     fi
 }
 

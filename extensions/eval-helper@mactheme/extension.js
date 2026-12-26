@@ -91,9 +91,9 @@ function getSystemAccentColor() {
     try {
         const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
         const name = settings.get_string('accent-color');
-        return ACCENT_COLOR_MAP[name] || '#ff6a00';
+        return ACCENT_COLOR_MAP[name] || ACCENT_COLOR_MAP['blue'];
     } catch (_) {
-        return '#ff6a00';
+        return ACCENT_COLOR_MAP['blue'];
     }
 }
 
@@ -4554,7 +4554,7 @@ void main() {
                 if (!this._ifaceSettings)
                     this._ifaceSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
                 const accentKey = this._ifaceSettings.get_string('accent-color') || 'orange';
-                const hexColor = ACCENT_COLOR_MAP[accentKey] || '#ff6a00';
+                const hexColor = ACCENT_COLOR_MAP[accentKey] || ACCENT_COLOR_MAP['blue'];
                 if (Main.layoutManager?.uiGroup) {
                     Main.layoutManager.uiGroup.set_style(`-st-accent-color: ${hexColor}; -st-accent-fg-color: #ffffff;`);
                 }
@@ -5018,7 +5018,7 @@ void main() {
                         }
 
                         try {
-                            GLib.spawn_command_line_async('env MACW1Y_FORCE_STARTUP_SOUND=1 /usr/local/bin/mac-login-sound');
+                            GLib.spawn_command_line_async('/usr/local/bin/mac-login-sound');
                         } catch (_) {}
 
                         if (lm._systemBackground) {

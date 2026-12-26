@@ -1317,21 +1317,15 @@ if (corner_r > 0.5 && frame_w > 1.0 && frame_h > 1.0) {
     float alpha = 1.0 - smoothstep(-1.25 * fw, 0.25, dist);
     bool in_frame = (px.x >= fMin.x && px.x <= fMax.x && px.y >= fMin.y && px.y <= fMax.y);
     bool in_corner_quad = (abs(p.x) > halfSize.x - r) && (abs(p.y) > halfSize.y - r);
-    if (in_frame) {
-        if (in_corner_quad) {
-            cogl_color_out *= alpha;
-        }
-    } else if (in_corner_quad && dist > 0.0) {
-        float max_margin = max(1.0, max(frame_x, frame_y));
-        float sh_fade = exp(-dist * 0.16) * (1.0 - smoothstep(max_margin * 0.5, max_margin, dist));
-        cogl_color_out *= clamp(sh_fade, 0.0, 1.0);
+    if (in_frame && in_corner_quad) {
+        cogl_color_out *= alpha;
     }
 }
 `;
 
 function _createWindowCornerEffect() {
     if (Clutter.ShaderEffect.prototype.set_shader_source) {
-        if (!globalThis.__macWindowCornerShaderClass) {
+        if (!globalThis.__macWindowCornerShaderClassV2) {
             const shaderSrc = `
                 uniform sampler2D tex;
                 ${_WINDOW_CORNER_DECL}
@@ -1342,16 +1336,16 @@ function _createWindowCornerEffect() {
                 }
             `;
             try {
-                globalThis.__macWindowCornerShaderClass = GObject.registerClass(
-                class MacGlobalWindowCornerEffect extends Clutter.ShaderEffect {
+                globalThis.__macWindowCornerShaderClassV2 = GObject.registerClass(
+                class MacGlobalWindowCornerEffectV2 extends Clutter.ShaderEffect {
                     constructor() {
                         super();
                         this.set_shader_source(shaderSrc);
                     }
                 });
             } catch (_dupErr) {
-                globalThis.__macWindowCornerShaderClass = GObject.registerClass({
-                    GTypeName: `MacGlobalWindowCornerEffect_${Date.now()}`,
+                globalThis.__macWindowCornerShaderClassV2 = GObject.registerClass({
+                    GTypeName: `MacGlobalWindowCornerEffectV2_${Date.now()}`,
                 }, class extends Clutter.ShaderEffect {
                     constructor() {
                         super();
@@ -1360,7 +1354,7 @@ function _createWindowCornerEffect() {
                 });
             }
         }
-        return new globalThis.__macWindowCornerShaderClass();
+        return new globalThis.__macWindowCornerShaderClassV2();
     }
     return Clutter.ShaderEffect.new_with_snippet(
         Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, _WINDOW_CORNER_DECL, _WINDOW_CORNER_BODY)

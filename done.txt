@@ -9140,3 +9140,108 @@ Task #938:
    - `extensions/liquid-glass@thinkingcoding1231.gmail.com/extension.js`: прибрано постійний 50ms діагностичний семплер `_ringSamplerId` у простої (тепер запускається лише при `Ctrl+Alt+L`), вимкнено в поточній сесії через `EvalHelper`.
    - `bin/mac-lowspec-optimizer`: додано команду `tune-memory` (ZRAM `zstd` + `sysctl` для плавної багатозадачності без вимкнення візуальних ефектів).
    - Пройдено `py_compile`, `mac-extension-guard verify`, `mac-i18n-verify`, `/usr/local/bin/mac-integrity-check` і `mac-audit-sync check` (100% PASS).
+
+================================================================================
+               macW1Y v0.12 — Журнал виконаних завдань розробки
+================================================================================
+Початок циклу розробки версії macW1Y v0.12 (базова гілка main, оновлення 0.12)
+
+1290. 2026-12-24 — Випуск macW1Y v0.11.1 та виправлення критичних регресій оновлення:
+   - `control-center/libmac_settings.c`, `control-center/mac_update_ui.c`: синхронізовано з `gnome-control-center-overlay/` (відновлено `init_leftbar_preview`, `leftbar_blur`/`leftbar_tint`, сторінку оновлень та панель Mac-стилізації) і перезібрано `libmac_settings.so`.
+   - `extensions/eval-helper@mactheme/extension.js` (рядки 819-825) та `macSetupWizard.js` (рядки 1775-1781): додано захист від запуску `MacSetupWizard` у режимі GDM/екрану блокування (`isGreeter`, `gdm`, `unlock-dialog`).
+   - `bin/plymouth-verbose-logger`, `install.sh` (рядки 64-70): відновлено виконувані права `+x` для всіх файлів з `bin/` у `--mac-update`, усунуто `status=203/EXEC` у `plymouth-verbose-logger.service`.
+   - Зафіксовано реліз `0.11.1` у локальному коміті `d9b81675`.
+
+1291. 2026-12-25 — Перехід проєкту та системи на версію macW1Y v0.12:
+   - Оновлено версію на `0.12` у `version`, `info.json`, `README.md`, `SECURITY.md`, `install.sh`, `config/mac-styling/{version,info.json}`, `config/gtk-{3.0,4.0}/macw1y-*.css` та CLI-утилітах у `bin/` (`macW1Y`, `mac_info.py`, `mac-update-checker`, `mac-audit-sync`, `mac-about`, `mac-build-theme`, `mac-installer-gui`, `mac-i18n-verify`, `mac-lowspec-optimizer`, `mac-theme-sync`, `mac-setup-wizard`, `mac-graphics-profile`).
+   - Синхронізовано системні файли версій (`/usr/share/mactheme/version`, `/etc/macW1Y/version`, `~/.local/share/macW1Y/version`, `~/.config/mac-styling/version`) і `/usr/local/bin/`.
+
+1292. 2026-12-25 — Виправлення зникнення скляного фону сповіщень під час анімації виїзду вправо (`extensions/kiwi@kemma/apps/tahoeNotifications.js`):
+   - `_syncToastGlass()` (рядки 1393-1475): прибрано пропуск карток із `slot._leaving` у формуванні `regions` та `maxSlotAlpha`, додано обчислення `isSliding` для `slot._leaving` / `!slot._entered` / активних `translation_x`/`translation_y` і захист від нульового/від'ємного `clipW`/`clipH`.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeNotifications.js`, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, перевірено гарячим перезавантаженням `kiwi@kemma` і `notify-send`.
+
+1293. 2026-12-25 — Виправлено помилку `ERROR: ld.so: object ... from LD_PRELOAD cannot be preloaded` у терміналі (`src/mac_terminal.c`):
+   - `src/mac_terminal.c` (рядки 691-695): додано `__attribute__((constructor)) init_mac_terminal()`, який викликає `unsetenv("LD_PRELOAD")` після завантаження бібліотек у процес `ptyxis` (аналогічно до `mac_nautilus.c` і `mac_textedit.c`), щоб дочірні оболонки (`bash`), `sudo`, `snap` та `flatpak` процеси не успадковували `LD_PRELOAD` із хоста.
+   - Перезібрано `lib/libmac_terminal.so`, синхронізовано у `/usr/local/lib/`, `/usr/lib/x86_64-linux-gnu/`, `/usr/lib/` та `~/.local/lib/`, пройдено `mac-audit-sync check` (100% PASS).
+
+1294. 2026-12-25 — Виправлено прозорість вікон у GTK3/GTK4-діалогах і системних програмах (`bin/mac-leftbar-wallpaper`):
+   - `bin/mac-leftbar-wallpaper` (рядки 45-169): прибрано глобальне правило `window.background.csd:not(.ptyxis-window) { background-color: transparent; }` і розділено генерацію на `GTK4_CSS` (прозорість лише для вікон із живим розмитим leftbar: `mac-settings-window`, `nautilus-window`, `mac-du-window`) та `GTK3_CSS` (без прозорості вікна, щоб діалоги типу `apport-gtk` та інші GTK3-програми залишалися непрозорими).
+   - Синхронізовано `/usr/local/bin/mac-leftbar-wallpaper`, перегенеровано `~/.config/gtk-3.0/macw1y-leftbar.css` і `~/.config/gtk-4.0/macw1y-leftbar.css`, пройдено `mac-audit-sync check` (100% PASS).
+
+1295. 2026-12-25 — Доопрацьовано меню віджетів (3-пальцеве перетягування, FPS скла з Mac-стилізації, продуктивність і точна верстка віджетів):
+   - `extensions/desktop-widgets@r3nhick/widgetGallery.js`:
+     - Підключено канонічний потік оновлення скла `liquid-glass` (`addGlassWakeListener`, `glassRefreshDue`, `glassRefreshDone`, `glassNeedsStructureSync`, `glassForceRefresh`, `glassMarkDirty`) замість фіксованого `250ms` таймера; частота оновлення фону (і в простої при русі вікон позаду, і при перетягуванні меню) береться з `liquid_fps` (`~/.config/macW1Y/glass-fps` / `styling.json`, з кешем 500мс) без навантаження на CPU у простої.
+     - Додано `getDragBounds()`, `beginExternalDrag()`, `moveExternalDrag(dx, dy)`, `endExternalDrag()` для переміщення галереї віджетів 3-пальцевим жестом тачпада.
+     - У `close()` додано очищення `gridBox` після завершення анімації, щоб таймери прев'ю-віджетів не працювали при закритому меню.
+     - У `_renderRealWidgetPreview()` відтворено ідентичну до `extension.js` ієрархію акторів (`wrapper` -> `actor` із `widget widget-${type} widget-${type}-${sizeKey}` -> `body` із `widget-body` та `paneRoot: wrapper`) замість `widget-box` з зайвим `padding: 12px`, щоб розміщення елементів у галереї на 100% збігалося з віджетами на робочому столі.
+   - `extensions/macw1y-touchpad-gestures@mactheme/gestureImpl.js`: у `_handleDragStart()`, `_handleDragMove()`, `_handleDragEnd()` додано підтримку перетягування відкритої галереї віджетів (`globalThis.__macWidgetGallery`) 3-пальцевим жестом.
+   - Синхронізовано розширення, оновлено `config/extensions.lock.json` та `~/.config/macw1y/extensions.lock.json`, гарячо перезавантажено обидва розширення через `EvalHelper`, пройдено `mac-extension-guard verify` (`21/21`) та `mac-audit-sync check` (`100% PASS`).
+
+1296. 2026-12-25 — Прискорено генерацію екранів та часу GRUB у понад 10 разів (`grub/generate_icons.py`):
+   - `grub/generate_icons.py` (рядки 10-16, 232, 480-582): переведено рендер усіх 23 унікальних екранів у паралельний `ThreadPoolExecutor`, кожен PNG стискається в пам'яті один раз із `compress_level=1` (`_encode_png`) і записується в усі аліаси та теми (`_write_many`), додано `+3s` корекції часу до перезавантаження та пропущено перезапис незмінних `rescan.png` / `select_*.png`.
+   - Синхронізовано `/usr/share/mactheme/grub/generate_icons.py` та перевірено на реальному запуску: час виконання зменшився з **7.2–8.6 с** до **0.691 с**.
+
+1297. 2026-12-25 — Додано UEFI hotplug-пересканування USB-пристроїв у запущеному GRUB (`macw1y-usb-rescan.efi`):
+   - `grub/macw1y-usb-rescan.c` (рядки 1-69) та скомпільований `grub/macw1y-usb-rescan.efi` (50 КБ, `PE32+ executable for EFI (application), x86-64`): викликає UEFI `ConnectController(..., Recursive=TRUE)` по `PCI_IO`, `USB_IO`, `BLOCK_IO` та `AllHandles` з паузою `150ms` для ініціалізації щойно підключених USB 3.0 / Type-C / Thunderbolt накопичувачів.
+   - `grub/40_custom` (рядки 14-48): у `menuentry 'Rescan'` (`R` / `Tab`) додано пошук і запуск `macw1y-usb-rescan.efi` через `chainloader` + `boot` перед `configfile grub.cfg`.
+   - `install.sh` (рядки 2953-2962, 3723-3732): додано розгортання `macw1y-usb-rescan.efi` у `/boot/grub/`, `/boot/grub2/` та `/boot/efi/EFI/macw1y/` (або `/efi/EFI/macw1y/`) для всіх дистрибутивів.
+   - Розгорнуто `/etc/grub.d/40_custom`, `/boot/grub/macw1y-usb-rescan.efi`, `/boot/efi/EFI/macw1y/macw1y-usb-rescan.efi`, виконано `update-grub`, пройдено `bash -n install.sh` та `mac-audit-sync check` (`100% PASS`).
+
+1298. 2026-12-25 — Додано перезапуск `grubx64.efi` всередині `macw1y-usb-rescan.efi` для оновлення списку дисків `efidisk` (`grub/macw1y-usb-rescan.c`):
+   - `grub/macw1y-usb-rescan.c` (рядки 57-129): додано `relaunch_grub()`, який після `ConnectController` (`250ms` + `100ms` stall для USB Mass Storage) знаходить `\EFI\<distro>\grubx64.efi` / `\EFI\BOOT\BOOTX64.EFI` на ESP і запускає новий екземпляр `grubx64.efi` через `LoadImage` + `StartImage`, щоб `efidisk` пересканував усі нові `BlockIo`-пристрої.
+   - Перекомпільовано `grub/macw1y-usb-rescan.efi` (`50K`) та розгорнуто у `/boot/grub/macw1y-usb-rescan.efi` і `/boot/efi/EFI/macw1y/macw1y-usb-rescan.efi`.
+
+1299. 2026-12-25 — Додано підтримку hotplug через Thunderbolt 4 / USB4 у `macw1y-usb-rescan.efi` (`grub/macw1y-usb-rescan.c`):
+   - `grub/macw1y-usb-rescan.c` (рядки 34-56, 158-190): додано `EFI_PCI_ROOT_BRIDGE_IO_PROTOCOL` (для Thunderbolt 4 PCIe Root Port `00:07.0` і Thunderbolt USB Controller `00:0d.0`), `EFI_NVM_EXPRESS_PASS_THRU_PROTOCOL_GUID` та `reconnect_protocol_handles()` для `EFI_USB2_HC_PROTOCOL_GUID` (`DisconnectController` -> `150ms` -> `ConnectController(..., TRUE)` + `350ms` settle), щоб UEFI xHCI-драйвер примусово пересканував Type-C / Thunderbolt порти при гарячому підключенні.
+   - Перекомпільовано `grub/macw1y-usb-rescan.efi` (`51K`) та оновлено `/boot/grub/macw1y-usb-rescan.efi` і `/boot/efi/EFI/macw1y/macw1y-usb-rescan.efi`.
+
+1300. 2026-12-25 — Усунуто подвійне програвання звуку запуску ПК при вході в систему (`bin/mac-login-sound`, `eval-helper`, `layout.js`):
+   - `extensions/eval-helper@mactheme/extension.js` (рядок 5021) та `gnome-shell-overlay/ui/layout.js` (рядок 1518): прибрано примусовий прапорець `MACW1Y_FORCE_STARTUP_SOUND=1` при виклику `/usr/local/bin/mac-login-sound`, щоб на Ubuntu не дублювався нативний звук `warty-startup` GNOME Shell, але зберігався на Debian/Fedora/Arch/CachyOS.
+   - `bin/mac-login-sound` (рядки 17-26): додано перевірку порожнього `STARTUP_SOUND` і виправлено визначення процесу `gnome-shell.real` (`pgrep -u "$(id -u)" -f '(^|/)gnome-shell(\.real)?(\s|$)'`).
+   - Синхронізовано `/usr/local/bin/mac-login-sound`, `/usr/share/mactheme/gnome-shell-overlay/ui/layout.js`, `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js`, оновлено `extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`) та `mac-audit-sync check` (`100% PASS`).
+
+1301. 2026-12-25 — Комплексне виправлення GTK4 CSS, Spotlight, тестів і перевірка продуктивності (`bin/mac-build-theme`, `searchDialog.js`, `tests/`, `test-macw1y-animations.py`):
+   - `bin/mac-build-theme` (рядок 174): видалено невалідну для GTK4 CSS-властивість `overflow: hidden;` у `macw1y-components.css` та перекомпільовано всі 4 теми (`0` помилок парсера GTK4/GTK3).
+   - `extensions/appmenu@ChathurangaBW.github.io/searchDialog.js` (рядки 4960-4982): у `prewarmSpotlight()` додано `dlg` до `Main.layoutManager.uiGroup` (із `visible = false`) перед побудовою `_appsView`, щоб прибрати попередження `st_widget_get_theme_node ... not in the stage`.
+   - `bin/gnome-shell`: виставлено права `+x`.
+   - `tests/` (`test_airpods_backend.py`, `test_airpods_assets.py`, `test_cross_distro_and_wizard.py`, `test_extension_guard.py`, `test_kali_regressions.py`, `test_monitor_persist.py`, `extensions/ding-patches/desktopIconItem.js`) та `bin/test-macw1y-animations.py` (Scenarios 9, 11): актуалізовано під поточну архітектуру `0.12` (Rust-бінарники, `SharedLiquidEffect`, `Promise.all`/`850ms` reveal, `READY` scheduler).
+   - Перевірено повний стек: `unittest` (`90/90 OK`), `test-macw1y-animations.py` (`12/12, 100.0%`), `mac-extension-guard verify` (`21/21`), `mac-i18n-verify` (`PASS`), `mac-audit-sync check` (`100% PASS`), `/usr/local/bin/mac-integrity-check` (`green`), `bash -n install.sh` (0 кирилиці).
+
+1302. 2026-12-25 — Аудит хардкодів і розширення крос-дистрибутивної підтримки (`Ubuntu`, `Debian`, `Fedora`, `Arch`, `CachyOS`):
+   - `info.json`, `config/mac-styling/info.json`: оновлено опис із `for Ubuntu` на мультидистрибутивний `for Linux (Ubuntu, Debian, Fedora, Arch, CachyOS)`.
+   - `install.sh` (рядки 76-81): у режим `--mac-update` додано розгортання спільних `.so` бібліотек до `/usr/lib64/` для Fedora разом із `/usr/local/lib`, `/usr/lib` та `/usr/lib/x86_64-linux-gnu`.
+   - `extensions/eval-helper@mactheme/extension.js` (рядки 94, 96, 4557): замінено зашитий помаранчевий fallback `#ff6a00` на стандартний глобальний `ACCENT_COLOR_MAP['blue']`.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js`, оновлено `extensions.lock.json`, пройдено `unittest` (`90/90 OK`), `mac-extension-guard verify` (`21/21`), `mac-i18n-verify`, `mac-audit-sync check` (`100% PASS`) та `bash -n install.sh`.
+
+1303. 2026-12-25 — Виправлено розмір скляної пілюлі кнопки «Редагувати віджети» у Центрі сповіщень (`extensions/kiwi@kemma/apps/tahoeNotifications.js`):
+   - `_syncEditPillGlass()` (рядок 2850): замінено `const m = 12` на `const m = SHADER_PADDING` (`20px`), щоб шейдер скла не обрізав висоту кнопки до вузької смужки (`bh - 16px`), а точно відповідав її реальному розміру; оновлено `padding: 6px 18px` у `EDIT_PILL_STYLE`/`EDIT_PILL_HOVER`.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeNotifications.js`, оновлено `extensions.lock.json`, гарячо перезавантажено `kiwi@kemma`, пройдено `mac-extension-guard verify` (`21/21`) та `mac-audit-sync check` (`100% PASS`).
+
+1304. 2026-12-25 — Оновлено кнопку очищення сповіщень у Центрі сповіщень (`extensions/kiwi@kemma/apps/tahoeNotifications.js`, `extensions/kiwi@kemma/stylesheet.css`):
+   - Кнопка `tahoe-nc-clear` тепер за замовчуванням компактна кругла (`28×28` px) з іконкою хрестика (`window-close-symbolic`); при першому натисканні плавно розгортається вліво з появою тексту «Закрити всі», а при повторному натисканні очищує сповіщення (`_clearAll()`) і плавно згортається назад у круг.
+   - Додано окремий стек шейдера скла `clearPill` (`nc-clear-pill`) через спільний хелпер `_syncPillGlass()` з параметрами розмиття, затемнення (`_widgetGlassFill()`) та бліку (`rim_intensity: 0.14`, `rim_width: 5.0`, `rim_light_color_intensity: 1.5`).
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/`, оновлено `extensions.lock.json`, гарячо перезавантажено у поточній сесії та перевірено у GNOME Shell (`28×28` → `104×28` → `28×28`), пройдено `mac-extension-guard verify` (`21/21`) та `mac-audit-sync check` (`100% PASS`).
+
+1305. 2026-12-25 — Прив'язано параметри скла кнопок «Закрити всі» та «Редагувати віджети» до налаштувань «Мак стилізація → Центр керування» (`extensions/kiwi@kemma/apps/tahoeNotifications.js`):
+   - `_loadNotifStyling()` тепер зчитує `cc_blur` і `cc_tint` із `~/.config/mac-styling/styling.json`; додано `_applyCCPillGlassParams()` і оновлено `_syncPillGlass()` для живого підхоплення `cc_blur` та `cc_tint` для обох скляних кнопок (`clearPill` і `editPill`) із параметрами світла/бліку, ідентичними модулям Центру керування.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeNotifications.js`, оновлено `extensions.lock.json`, гарячо перезавантажено у поточній сесії, перевірено збіг живих значень (`blur: 3`, `cc_tint: 17`), пройдено `mac-extension-guard verify` (`21/21`) та `mac-audit-sync check` (`100% PASS`).
+
+1306. 2026-12-25 — Живе додавання сповіщень у відкритий Центр сповіщень і стек повідомлень до 3 карток (`extensions/kiwi@kemma/apps/tahoeNotifications.js`):
+   - `_onTrayToastNotification()`: вимкнено показ плаваючих банерів поверх відкритого Центру сповіщень (`if (isNCOpen()) return`).
+   - `_watchTray()` + `_onNcNotificationAdded()`: замінено повний `_rebuild()` при надходженні сповіщення у відкритий NC на плавне інкрементальне додавання — для нового додатку існуючі картки плавно зсуваються вниз (`translation_y`), а нова з'їжджає зверху; для того ж додатку попередні картки (до 2 під низом) плавно зменшуються і опускаються (`scale: 0.94/0.88`, `y: 10/19`), а нова з'являється поверх.
+   - `_buildGroupStack()` + `g.getGlassRegions()`: у згорнутому стеку відображається максимум `3` картки (`MAX_STACK_VISIBLE = 3`, кожна зі своїм скляним регіоном Liquid Glass), решта ховаються в `g.held`; при розгортанні (`_expandGroup()`) показуються всі картки.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/tahoeNotifications.js`, оновлено `extensions.lock.json`, гарячо перезавантажено та перевірено через `notify-send` у GNOME Shell (`totalCards: 4`, `visCardsInContainer: 3`, `heldCount: 1`, `glassRegionsCount: 3`, `expandedCount: 4`), пройдено `mac-extension-guard verify` (`21/21`) та `mac-audit-sync check` (`100% PASS`).
+
+1307. 2026-12-26 — Виправлено всі зауваження з GitHub Issue #11 (`Redm00use`) у `install.sh`, `bin/mac-boot-config` та `macw1y-leftbar.css`:
+   - `detect_current_desktop_environment()` (`install.sh`): при порожніх `XDG_CURRENT_DESKTOP`/`DESKTOP_SESSION` перевірка `gnome-shell` перенесена на перше місце (GNOME + KDE тепер визначається як `gnome`, а не `kde`).
+   - `ensure_gnome_desktop_environment()` (`install.sh`): вимкнено автоматичне видалення інших DE без явної згоди користувача (лише за `OPT_REMOVE_OLD_DE=true` або явним підтвердженням `[y/N]`).
+   - `run_clean_update()` (`install.sh`): додано резервне копіювання `~/.config/gtk-3.0` у `$BKP_DIR/gtk-3.0` перед очищенням.
+   - `install_themes()` / `run_update()` (`install.sh`): прибрано видалення `~/.config/gtk-3.0/bookmarks`.
+   - `mac-boot-config set-verbose` (`bin/mac-boot-config`) і `install_grub()` (`install.sh`): замість повного перезапису `GRUB_CMDLINE_LINUX_DEFAULT` та `/etc/default/grub` на Ubuntu використовується неруйнівне оновлення параметрів (`_merge_grub_cmdline()`), яке зберігає всі користувацькі параметри ядра (`cryptdevice=`, `resume=`, `nvidia-drm.modeset=1` тощо); додано бекап `/etc/grub.d/40_custom` (`.bak_mactheme`) перед перезаписом.
+   - `gnome-rounded-blur` (`install.sh`): зафіксовано коміт `d0e6aa6ce945f548c4f54e9e49ffdd53ed46dfbe`, клонування і збірка (`git`, `meson setup/compile`) виконуються від `$TARGET_USER`, а `sudo` використовується лише для `meson install` і `ldconfig`.
+   - Замінено захардкоджені симлінки `macw1y-leftbar.css` у `/home/vitaliy/...` (`config/gtk-4.0/` та `macW1Y-*/gtk-4.0/`) на реальні файли, а в `install.sh` прив'язано динамічне лінкування до `$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css`.
+   - Перевірено `bash -n install.sh`, `py_compile`, `_merge_grub_cmdline` та `mac-audit-sync check` (`100% PASS`); опубліковано відповідь у GitHub Issue #11 (без закриття issue).
+
+1308. 2026-12-26 — Виправлено квадратний виріз тіней на кутах вікон (`extensions/kiwi@kemma/apps/macWindowManagement.js`):
+   - У шейдері `_WINDOW_CORNER_BODY` (`mac-global-window-corners`) прибрано гілку `else if (in_corner_quad && dist > 0.0)`, яка обрізала існуючу тінь вікна (`exp(-dist * 0.16)`) виключно всередині кутового квадрата `in_corner_quad`, залишаючи різкий квадратний стик на кутах; залишено лише плавне заокруглення кутів всередині `in_frame && in_corner_quad`.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/apps/macWindowManagement.js`, оновлено `extensions.lock.json`, гарячо перезавантажено `macWindowManagement` у поточній сесії GNOME Shell, пройдено `mac-extension-guard verify` (`21/21`) та `mac-audit-sync check` (`100% PASS`).

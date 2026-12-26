@@ -1,4 +1,4 @@
-/* macW1Y 0.11 — Master Unified Component Stylesheet for GTK 4 / Libadwaita */
+/* macW1Y 0.12 — Master Unified Component Stylesheet for GTK 4 / Libadwaita */
 /* DO NOT EDIT DIRECTLY: Generated from config/macw1y-tokens.json */
 
 /* =========================================================================
@@ -25,7 +25,6 @@ messagedialog.csd:not(.maximized):not(.fullscreen),
 preferencesdialog.csd:not(.maximized):not(.fullscreen),
 .window-frame:not(.maximized):not(.fullscreen) {
   border-radius: var(--mac-window-radius, 24px);
-  overflow: hidden;
 }
 
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > toolbarview,

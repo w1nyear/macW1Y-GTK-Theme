@@ -4960,6 +4960,10 @@ export function ensureSearchDialog() {
 export async function prewarmSpotlight() {
     try {
         const dlg = ensureSearchDialog();
+        if (dlg && !dlg.get_parent()) {
+            dlg.visible = false;
+            Main.layoutManager.uiGroup.add_child(dlg);
+        }
         if (dlg && !dlg._glass) {
             await dlg._initGlass().catch(() => {});
         }
@@ -4973,8 +4977,6 @@ export async function prewarmSpotlight() {
         if (dlg && !dlg._isOpen && !dlg._gpuPrewarmed) {
             dlg._gpuPrewarmed = true;
             try {
-                if (!dlg.get_parent())
-                    Main.layoutManager.uiGroup.add_child(dlg);
                 const mon = Main.layoutManager.primaryMonitor;
                 if (mon) {
                     dlg.set_position(0, 0);

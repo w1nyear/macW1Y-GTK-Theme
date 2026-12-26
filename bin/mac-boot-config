@@ -272,8 +272,24 @@ def set_pclogo(enable):
     else:
         notify_user(_boot_tr("boot_cfg_title", "Boot Settings"), _boot_tr("boot_pclogo_off", "PC vendor logo disabled (replaced with macW1Y Apple logo)."))
 
+def _merge_grub_cmdline(c, add_tokens, remove_prefixes):
+    m = re.search(r'^GRUB_CMDLINE_LINUX_DEFAULT="([^"]*)"', c, re.M)
+    existing = m.group(1).split() if m else []
+    kept = [
+        tok for tok in existing
+        if not any(tok == p or tok.startswith(p + "=") for p in remove_prefixes)
+    ]
+    for tok in add_tokens:
+        if tok not in kept:
+            kept.append(tok)
+    new_line = f'GRUB_CMDLINE_LINUX_DEFAULT="{" ".join(kept)}"'
+    if m:
+        return re.sub(r'^GRUB_CMDLINE_LINUX_DEFAULT=.*', new_line, c, flags=re.M)
+    return c + "\n" + new_line + "\n"
+
 def set_verbose(enable):
     c = read_grub_default()
+    remove_keys = ["quiet", "splash", "systemd.show_status", "loglevel", "bgrt.disable", "vt.global_cursor_default"]
     if enable:
         try:
             for theme in ["apple-mac", "macw1y-boot"]:
@@ -287,10 +303,11 @@ def set_verbose(enable):
             subprocess.run(["systemctl", "enable", "plymouth-verbose-logger.service"], check=False)
         except Exception:
             pass
-        if re.search(r"^GRUB_CMDLINE_LINUX_DEFAULT=.*", c, re.M):
-            c = re.sub(r"^GRUB_CMDLINE_LINUX_DEFAULT=.*", 'GRUB_CMDLINE_LINUX_DEFAULT="splash systemd.show_status=1 loglevel=4 bgrt.disable=1 vt.global_cursor_default=0"', c, flags=re.M)
-        else:
-            c += '\nGRUB_CMDLINE_LINUX_DEFAULT="splash systemd.show_status=1 loglevel=4 bgrt.disable=1 vt.global_cursor_default=0"\n'
+        c = _merge_grub_cmdline(
+            c,
+            ["splash", "systemd.show_status=1", "loglevel=4", "bgrt.disable=1", "vt.global_cursor_default=0"],
+            remove_keys,
+        )
     else:
         try:
             for theme in ["apple-mac", "macw1y-boot"]:
@@ -309,10 +326,11 @@ def set_verbose(enable):
             subprocess.run(["systemctl", "disable", "--now", "plymouth-verbose-logger.service"], check=False)
         except Exception:
             pass
-        if re.search(r"^GRUB_CMDLINE_LINUX_DEFAULT=.*", c, re.M):
-            c = re.sub(r"^GRUB_CMDLINE_LINUX_DEFAULT=.*", 'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash bgrt.disable=1 vt.global_cursor_default=0 loglevel=3"', c, flags=re.M)
-        else:
-            c += '\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash bgrt.disable=1 vt.global_cursor_default=0 loglevel=3"\n'
+        c = _merge_grub_cmdline(
+            c,
+            ["quiet", "splash", "bgrt.disable=1", "vt.global_cursor_default=0", "loglevel=3"],
+            remove_keys,
+        )
 
     write_grub_default(c)
     update_grub()

@@ -416,7 +416,10 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
 
     _setLabelName(text) {
         this._currentFileName = text;
-        this._eventBox.set_tooltip_text(text);
+        if (this._eventBox.set_has_tooltip)
+            this._eventBox.set_has_tooltip(false);
+        else
+            this._eventBox.set_tooltip_text(null);
         let lastCutPos = -1;
         let newText = '';
         for (let pos = 0; pos < text.length; pos++) {

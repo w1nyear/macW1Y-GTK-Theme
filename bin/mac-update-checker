@@ -59,8 +59,8 @@ def parse_ver(s: str) -> tuple:
 def release_version(tag: str) -> tuple:
     """Return the numeric version represented by a GitHub release tag.
 
-    Releases are commonly tagged as ``0.11``, ``v0.11`` or
-    ``macW1Y-0.11``.  The updater must compare the version, not the exact
+    Releases are commonly tagged as ``0.12``, ``v0.12`` or
+    ``macW1Y-0.12``.  The updater must compare the version, not the exact
     spelling of the tag.
     """
     match = re.search(r"(?<!\d)(\d+(?:\.\d+){1,})(?!\d)", str(tag or ""))
@@ -70,7 +70,7 @@ def release_version(tag: str) -> tuple:
 def bump_patch_version(ver: str) -> str:
     parts = [int(x) for x in re.findall(r"\d+", ver.strip())]
     if not parts:
-        return "0.11"
+        return "0.12"
     if len(parts) < 3:
         parts.append(1)
     else:
@@ -91,7 +91,7 @@ def get_installed_version() -> str:
             return v
     except Exception:
         pass
-    return "0.11"
+    return "0.12"
 
 
 def get_lang() -> str:
@@ -455,7 +455,7 @@ def download_and_prepare() -> int:
         except Exception:
             pass
 
-    latest = str(details.get("latest") or "0.11")
+    latest = str(details.get("latest") or "0.12")
     is_fake = bool(details.get("fake")) or (read_fake_update() is not None)
 
     if is_fake:
@@ -579,7 +579,7 @@ def reboot_and_install() -> int:
     fake_data = read_fake_update() or {}
     local_source = str(fake_data.get("local_source") or "").strip()
     local_apply = bool(local_source and Path(local_source, "install.sh").is_file())
-    latest = str(details.get("latest") or "0.11")
+    latest = str(details.get("latest") or "0.12")
     lang = get_lang()
     payload = {
         "fake": is_fake,

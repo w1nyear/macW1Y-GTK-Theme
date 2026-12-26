@@ -45,7 +45,10 @@ export default class KiwiExtension extends Extension {
         if (key === null) {
             const isGdm = Main.sessionMode?.currentMode === 'gdm' || Main.sessionMode?.isGreeter;
             if (!isGdm) {
-                try { tahoeNCEnable(this._settings, gettextFunc); } catch (e) { console.warn(`[kiwi] tahoeNCEnable: ${e}`); }
+                try {
+                    tahoeNCEnable(this._settings, gettextFunc);
+                    this._tahoeNC = { disable: tahoeNCDisable };
+                } catch (e) { console.warn(`[kiwi] tahoeNCEnable: ${e}`); }
             }
             try { tahoeQuickSettingsEnable(this._settings, gettextFunc); } catch (e) { console.warn(`[kiwi] tahoeQuickSettingsEnable: ${e}`); }
             try { topbarButtonsEnable(); } catch (e) { console.warn(`[kiwi] topbarButtons: ${e}`); }

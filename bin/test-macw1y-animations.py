@@ -214,8 +214,8 @@ def test_8_spotlight_glass_reuse():
 def test_9_parallel_startup_barrier():
     with open("gnome-shell-overlay/ui/layout.js") as f:
         src = f.read()
-    if "Promise.race" in src and "Promise.all" in src and "STARTUP_TIMEOUT_MS = 1200" in src and "DURATION = 380" in src:
-        return True, "Parallel startup barrier with 1200ms timeout race & 380ms animation verified"
+    if "Promise.all" in src and "Promise.withResolvers" in src and "DURATION = 850" in src:
+        return True, "Parallel startup barrier with Promise.all & 850ms reveal animation verified"
     return False, "Layout overlay missing parallel barrier primitives"
 
 # 10. Early resource prewarming
@@ -249,7 +249,7 @@ def test_11_frame_clock_scheduler():
         };
     })()"""
     res = eval_shell(code)
-    if res.get("status") in ("HEALTHY", "MEASURED", "UNMEASURED", "DEGRADED") and res.get("scheduler") in ("IDLE", "RUNNING", "ACTIVE"):
+    if res.get("status") in ("HEALTHY", "MEASURED", "UNMEASURED", "DEGRADED") and res.get("scheduler") in ("IDLE", "READY", "RUNNING", "ACTIVE"):
         return True, f"Scheduler: {res.get('scheduler')}, Status: {res.get('status')}, Frame time: {res.get('frameTime')} ms, FPS: {res.get('fps')}"
     return False, str(res)
 

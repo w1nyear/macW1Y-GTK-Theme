@@ -379,10 +379,10 @@ def get_version():
         if os.path.isfile(c):
             try:
                 with open(c, "r", encoding="utf-8") as f:
-                    return json.load(f).get("version", "0.11")
+                    return json.load(f).get("version", "0.12")
             except Exception:
                 pass
-    return "0.11"
+    return "0.12"
 
 def get_status():
     st = load_state()

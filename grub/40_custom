@@ -18,13 +18,30 @@ menuentry 'Rescan' --class rescan --hotkey=r --hotkey=R --hotkey=tab $menuentry_
 	insmod fat
 	insmod ext2
 	insmod chain
-	if [ -f (\$root)/boot/grub/grub.cfg ]; then
-		configfile (\$root)/boot/grub/grub.cfg
-	elif [ -f (\$root)/boot/grub2/grub.cfg ]; then
-		configfile (\$root)/boot/grub2/grub.cfg
-	elif [ -f (\$root)/grub2/grub.cfg ]; then
-		configfile (\$root)/grub2/grub.cfg
-	elif [ -f (\$root)/grub/grub.cfg ]; then
-		configfile (\$root)/grub/grub.cfg
+	set mac_rescan_efi=""
+	if [ -f ($root)/boot/grub/macw1y-usb-rescan.efi ]; then
+		set mac_rescan_efi="($root)/boot/grub/macw1y-usb-rescan.efi"
+	elif [ -f ($root)/boot/grub2/macw1y-usb-rescan.efi ]; then
+		set mac_rescan_efi="($root)/boot/grub2/macw1y-usb-rescan.efi"
+	elif [ -f ($root)/grub2/macw1y-usb-rescan.efi ]; then
+		set mac_rescan_efi="($root)/grub2/macw1y-usb-rescan.efi"
+	elif [ -f ($root)/grub/macw1y-usb-rescan.efi ]; then
+		set mac_rescan_efi="($root)/grub/macw1y-usb-rescan.efi"
+	elif search --no-floppy --file /EFI/macw1y/macw1y-usb-rescan.efi --set=mac_esp; then
+		set mac_rescan_efi="($mac_esp)/EFI/macw1y/macw1y-usb-rescan.efi"
+	fi
+	if [ -n "$mac_rescan_efi" ]; then
+		if chainloader "$mac_rescan_efi"; then
+			boot
+		fi
+	fi
+	if [ -f ($root)/boot/grub/grub.cfg ]; then
+		configfile ($root)/boot/grub/grub.cfg
+	elif [ -f ($root)/boot/grub2/grub.cfg ]; then
+		configfile ($root)/boot/grub2/grub.cfg
+	elif [ -f ($root)/grub2/grub.cfg ]; then
+		configfile ($root)/grub2/grub.cfg
+	elif [ -f ($root)/grub/grub.cfg ]; then
+		configfile ($root)/grub/grub.cfg
 	fi
 }

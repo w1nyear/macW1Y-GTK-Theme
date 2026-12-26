@@ -14,14 +14,14 @@ fi
 
 # If the setting is explicitly disabled, do not play. Missing schemas are treated as enabled
 # so the feature remains available on Fedora, Arch, Debian and Kali.
-if [ "$STARTUP_SOUND" = "false" ] || [ "$STARTUP_SOUND" = "0" ]; then
+if [ -z "$STARTUP_SOUND" ] || [ "$STARTUP_SOUND" = "false" ] || [ "$STARTUP_SOUND" = "0" ]; then
     exit 0
 fi
 
 # 2. Prevent duplicate chime only when Ubuntu GNOME Shell owns the native sound.
 if [ "${MACW1Y_FORCE_STARTUP_SOUND:-0}" != "1" ] && \
    gsettings list-schemas 2>/dev/null | grep -qx 'org.gnome.shell.ubuntu' && \
-   pgrep -u "$(id -u)" -x gnome-shell >/dev/null 2>&1; then
+   pgrep -u "$(id -u)" -f '(^|/)gnome-shell(\.real)?(\s|$)' >/dev/null 2>&1; then
     exit 0
 fi
 
