@@ -5,15 +5,24 @@ unset MESA_VK_DEVICE_SELECT
 unset VK_DRIVER_FILES
 unset VK_ICD_FILENAMES
 
-export __NV_PRIME_RENDER_OFFLOAD=1
-export __GLX_VENDOR_LIBRARY_NAME=nvidia
-export PROTON_ENABLE_NVAPI=1
-export DXVK_ENABLE_NVAPI=1
-export PROTON_HIDE_NVIDIA_GPU=0
+if [ -e /proc/driver/nvidia/version ]; then
+    export __NV_PRIME_RENDER_OFFLOAD=1
+    export __GLX_VENDOR_LIBRARY_NAME=nvidia
+    export PROTON_ENABLE_NVAPI=1
+    export DXVK_ENABLE_NVAPI=1
+    export PROTON_HIDE_NVIDIA_GPU=0
+else
+    # No NVIDIA driver: forcing its GLX vendor would break OpenGL on AMD/Intel.
+    :
+fi
 export __GL_SYNC_TO_VBLANK=0
 export vblank_mode=0
 export DXVK_FRAME_RATE=0
 export DXVK_ASYNC=1
 export MANGOHUD_CONFIG="fps_limit=0"
 
-exec /usr/games/gamemoderun "$@"
+for candidate in /usr/games/gamemoderun /usr/bin/gamemoderun; do
+    [ -x "$candidate" ] && exec "$candidate" "$@"
+done
+echo "macW1Y: gamemode is not installed, starting without it." >&2
+exec "$@"

@@ -774,7 +774,11 @@ class MacAnimationCacheEngine {
         }
         this._signals = [];
 
-        for (const [key] of this._resources) {
+        this.clear();
+    }
+
+    clear() {
+        for (const key of [...this._resources.keys()]) {
             this.remove(key);
         }
         this._resources.clear();

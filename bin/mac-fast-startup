@@ -57,8 +57,8 @@ def main():
         return 0
     if cmd == "hibernate-shutdown":
         if ready:
-            # Close user GUI apps gracefully before saving kernel+driver image
-            os.system("loginctl terminate-user \"$USER\" >/dev/null 2>&1 || true")
+            # The session is saved with the image. Ending it here would stop this program too,
+            # before it asks for hibernation, and unsaved documents would be lost.
             res = subprocess.run(["systemctl", "hibernate"])
             if res.returncode == 0:
                 return 0

@@ -16,7 +16,7 @@ fn main() {
         Some("org.gnome.Shell"),
         "/org/gnome/Shell/Extensions/EvalHelper",
         Some("org.gnome.Shell.Extensions.EvalHelper"),
-        "Eval",
-        &("globalThis.toggleMacClipboard ? globalThis.toggleMacClipboard() : 'not loaded'",),
+        "ToggleClipboard",
+        &(),
     );
 }

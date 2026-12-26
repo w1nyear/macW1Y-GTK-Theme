@@ -186,8 +186,7 @@ def apply_profile(profile_key):
         
     # 3. Inform GNOME Shell via EvalHelper
     try:
-        eval_code = f"globalThis._macGraphicsProfile = '{profile_key}'; 'ok';"
-        run_cmd(f"gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/EvalHelper --method org.gnome.Shell.Extensions.EvalHelper.Eval \"{eval_code}\"")
+        run_cmd(f"gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/EvalHelper --method org.gnome.Shell.Extensions.EvalHelper.SetGraphicsProfile {profile_key}")
     except Exception:
         pass
 
@@ -199,9 +198,12 @@ def resolve_effective_profile():
     if req == "auto" or auto_adapt:
         bat = get_battery_info()
         if bat["present"] and bat["status"] == "Discharging":
-            if bat["capacity"] <= 25:
-                return "performance", "Battery critically low (<=25%)"
-            return "balanced", "Battery discharging"
+            low = bat["capacity"] <= 25
+            limit = "performance" if low else "balanced"
+            order = ["high", "balanced", "performance", "eco"]
+            # Only ever lighter: "eco" must not turn into "balanced" on battery.
+            if req not in order or order.index(req) < order.index(limit):
+                return limit, "Battery critically low (<=25%)" if low else "Battery discharging"
         else:
             if req == "auto":
                 return "balanced", "AC power connected"

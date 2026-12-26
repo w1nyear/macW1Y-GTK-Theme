@@ -24,12 +24,64 @@ try {
     Blur = (await import('gi://Blur')).default;
 } catch (_) {}
 
-const EvalIface = `
-<node>
-  <interface name="org.gnome.Shell.Extensions.EvalHelper">
+// Running arbitrary code over D-Bus is for development only. Every process of the user can
+// reach the session bus, so the switch is a file that only root can create:
+//   sudo touch /etc/macw1y-eval-debug   (then log out and in again)
+const EVAL_DEBUG_FILE = '/etc/macw1y-eval-debug';
+const EvalMethodXml = `
     <method name="Eval">
       <arg type="s" direction="in" name="code"/>
       <arg type="s" direction="out" name="result"/>
+    </method>`;
+
+function isEvalDebugEnabled() {
+    try {
+        const info = Gio.File.new_for_path(EVAL_DEBUG_FILE).query_info(
+            'standard::type,unix::uid', Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null);
+        return info.get_file_type() === Gio.FileType.REGULAR &&
+            info.get_attribute_uint32('unix::uid') === 0;
+    } catch (_) {
+        return false;
+    }
+}
+
+const GRAPHICS_PROFILES = ['high', 'balanced', 'performance', 'eco'];
+
+const EvalIface = `
+<node>
+  <interface name="org.gnome.Shell.Extensions.EvalHelper">
+    <method name="ToggleLaunchpad">
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="ToggleClipboard">
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="SetPureBlurMode">
+      <arg type="b" direction="in" name="enabled"/>
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="SetGraphicsProfile">
+      <arg type="s" direction="in" name="profile"/>
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="SetLocale">
+      <arg type="s" direction="in" name="code"/>
+      <arg type="s" direction="in" name="posix"/>
+      <arg type="s" direction="in" name="language"/>
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="SetKioskMode">
+      <arg type="b" direction="in" name="enabled"/>
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="GetActiveExtensions">
+      <arg type="s" direction="out" name="uuids"/>
+    </method>
+    <method name="ClearAnimationCache">
+      <arg type="b" direction="out" name="success"/>
+    </method>
+    <method name="StopSetupWizard">
+      <arg type="b" direction="out" name="success"/>
     </method>
     <method name="ShowEmptyTrashDialog">
       <arg type="b" direction="out" name="success"/>
@@ -613,9 +665,18 @@ export default class EvalHelper extends Extension {
                 try { globalThis._macEvalHelperDbusImpl.unexport(); } catch (_) {}
                 globalThis._macEvalHelperDbusImpl = null;
             }
-            const nodeInfo = Gio.DBusNodeInfo.new_for_xml(EvalIface);
+            const evalDebug = isEvalDebugEnabled();
+            if (evalDebug)
+                console.warn(`[EvalHelper] ${EVAL_DEBUG_FILE} exists: any process of this user can run code in GNOME Shell`);
+            const nodeInfo = Gio.DBusNodeInfo.new_for_xml(evalDebug
+                ? EvalIface.replace('EvalHelper">', `EvalHelper">${EvalMethodXml}`)
+                : EvalIface);
             this._dbusImpl = Gio.DBusExportedObject.wrapJSObject(nodeInfo.interfaces[0], {
                 EvalAsync: async (params, invocation) => {
+                    if (!evalDebug) {
+                        invocation.return_dbus_error('org.gnome.Shell.Extensions.EvalHelper.Disabled', 'Eval is disabled');
+                        return;
+                    }
                     const [code] = params;
                     let out = 'null';
                     try {
@@ -627,6 +688,109 @@ export default class EvalHelper extends Extension {
                         out = `ERROR: ${e?.name}: ${e?.message}\n${e?.stack || e}`;
                     }
                     invocation.return_value(new GLib.Variant('(s)', [out]));
+                },
+                ToggleLaunchpad: () => {
+                    try {
+                        const now = Date.now();
+                        if (globalThis._lastLaunchpadToggle && now - globalThis._lastLaunchpadToggle < 300)
+                            return true;
+                        globalThis._lastLaunchpadToggle = now;
+                        if (typeof globalThis.toggleMacApplications === 'function') {
+                            globalThis.toggleMacApplications();
+                            return true;
+                        }
+                        import(`file://${GLib.get_home_dir()}/.local/share/gnome-shell/extensions/appmenu@ChathurangaBW.github.io/applications_menu.js`)
+                            .then(mod => mod.toggleApplicationsDialog())
+                            .catch(() => {
+                                if (Main.overview.visible) Main.overview.hide();
+                                else Main.overview.showApps();
+                            });
+                        return true;
+                    } catch (e) {
+                        console.error(`[EvalHelper] ToggleLaunchpad error: ${e}`);
+                        return false;
+                    }
+                },
+                ToggleClipboard: () => {
+                    try {
+                        if (typeof globalThis.toggleMacClipboard !== 'function') return false;
+                        globalThis.toggleMacClipboard();
+                        return true;
+                    } catch (e) {
+                        console.error(`[EvalHelper] ToggleClipboard error: ${e}`);
+                        return false;
+                    }
+                },
+                SetPureBlurMode: (enabled) => {
+                    globalThis._macPureBlurMode = enabled;
+                    return true;
+                },
+                SetGraphicsProfile: (profile) => {
+                    if (!GRAPHICS_PROFILES.includes(profile)) return false;
+                    globalThis._macGraphicsProfile = profile;
+                    return true;
+                },
+                SetLocale: (code, posix, language) => {
+                    if (!/^[A-Za-z]{2,3}([_-][A-Za-z]{2,4})?$/.test(code) ||
+                        !/^[A-Za-z]{2,3}(_[A-Za-z]{2,4})?(\.[A-Za-z0-9-]+)?(@[a-z]+)?$/.test(posix) ||
+                        !/^[A-Za-z_@.:-]{2,80}$/.test(language))
+                        return false;
+                    GLib.setenv('LANG', posix, true);
+                    GLib.setenv('LANGUAGE', language, true);
+                    GLib.setenv('LC_MESSAGES', posix, true);
+                    try {
+                        const Gettext = imports.gettext;
+                        Gettext.setlocale(Gettext.LocaleCategory.ALL, posix);
+                    } catch (_) {}
+                    globalThis._macModpackLocale = code;
+                    try { Main.panel?.statusArea?.dateMenu?._clock?.notify?.('clock'); } catch (_) {}
+                    for (const name of ['_macMenuBarController', '_macAppMenuExtension', '_macDesktopWidgetsController']) {
+                        try { globalThis[name]?.updateLocale?.(code); } catch (_) {}
+                    }
+                    return true;
+                },
+                SetKioskMode: (enabled) => {
+                    try {
+                        if (!enabled) {
+                            Main.panel?.show();
+                            return true;
+                        }
+                        Main.panel?.hide();
+                        Main.overview?.hide();
+                        for (const w of global.display.get_tab_list(Meta.TabList.NORMAL, null)) {
+                            if (w.get_window_type() === Meta.WindowType.NORMAL) w.minimize();
+                        }
+                        return true;
+                    } catch (e) {
+                        console.error(`[EvalHelper] SetKioskMode error: ${e}`);
+                        return false;
+                    }
+                },
+                GetActiveExtensions: () => {
+                    try {
+                        return [...Main.extensionManager._extensions.values()]
+                            .filter(e => e.state === 1).map(e => e.uuid).join('\n');
+                    } catch (_) {
+                        return '';
+                    }
+                },
+                ClearAnimationCache: () => {
+                    try {
+                        MacAnimationCache.clear();
+                        return true;
+                    } catch (e) {
+                        console.error(`[EvalHelper] ClearAnimationCache error: ${e}`);
+                        return false;
+                    }
+                },
+                StopSetupWizard: () => {
+                    try {
+                        MacSetupWizard.stopSetupWizard();
+                        return true;
+                    } catch (e) {
+                        console.error(`[EvalHelper] StopSetupWizard error: ${e}`);
+                        return false;
+                    }
                 },
                 ShowEmptyTrashDialog: () => {
                     try {

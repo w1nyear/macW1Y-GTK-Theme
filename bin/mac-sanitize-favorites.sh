@@ -21,6 +21,7 @@ import sys
 import shutil
 import subprocess
 import ast
+import shlex
 
 def which_exists(cmd):
     return shutil.which(cmd) is not None
@@ -134,7 +135,11 @@ def is_app_installed_and_valid(app_id):
     if not exec_cmd:
         return False
 
-    parts = exec_cmd.split()
+    # Launchers of AppImages and unpacked programs quote the path: Exec="/home/me/App.AppImage" %U
+    try:
+        parts = shlex.split(exec_cmd)
+    except ValueError:
+        parts = exec_cmd.split()
     if not parts:
         return False
     bin_name = parts[0]
@@ -217,9 +222,9 @@ def find_best_terminal():
 def read_favorites_from_gsettings():
     try:
         out = subprocess.check_output(['gsettings', 'get', 'org.gnome.shell', 'favorite-apps'], text=True).strip()
-        return ast.literal_eval(out)
+        return ast.literal_eval(out.replace('@as ', ''))
     except Exception:
-        return []
+        return None
 
 def write_favorites_to_gsettings(favs):
     # Format as GSettings array string: ['app1.desktop', 'app2.desktop']
@@ -243,6 +248,10 @@ def main():
             pass
 
     current_favs = read_favorites_from_gsettings()
+    if current_favs is None:
+        # Unknown is not empty: writing now would replace the user's dock with the defaults.
+        print("mac-sanitize-favorites: cannot read favorite-apps, leaving them as they are.", file=sys.stderr)
+        return
 
     # Combine input and current favorites while preserving order and uniqueness
     combined_favs = []

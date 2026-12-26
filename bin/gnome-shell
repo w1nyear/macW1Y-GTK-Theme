@@ -6,6 +6,10 @@
 if [ ! -x "$REAL_SHELL" ]; then
     REAL_SHELL="/usr/bin/gnome-shell.orig"
 fi
+# Without a diverted binary the packaged shell is still at /usr/bin/gnome-shell.
+if [ ! -x "$REAL_SHELL" ] && [ -x /usr/bin/gnome-shell ] && ! grep -q 'GNOME Shell Launch Wrapper' /usr/bin/gnome-shell 2>/dev/null; then
+    REAL_SHELL="/usr/bin/gnome-shell"
+fi
 if [ ! -x "$REAL_SHELL" ]; then
     echo "macW1Y [CRITICAL]: Real GNOME Shell binary not found at /usr/bin/gnome-shell.real or .orig" >&2
     exit 127
@@ -102,6 +106,14 @@ if [ ! -f "$OVERLAY" ]; then
             break
         fi
     done
+fi
+
+# layout.js belongs to one GNOME version. After a distribution upgrade the old one would stop
+# the shell, and the login screen has no watchdog to recover.
+BUILT_FOR=$(cat "$(dirname "$OVERLAY")/built-for" 2>/dev/null || true)
+if [ -n "$BUILT_FOR" ] && [ -n "$GNOME_MAJOR" ] && [ "$BUILT_FOR" != "$GNOME_MAJOR" ]; then
+    logger -t mactheme "Overlay was made for GNOME $BUILT_FOR, running $GNOME_MAJOR. Bypassing it, run install.sh --update." 2>/dev/null || true
+    bypass_overlay "$@"
 fi
 
 if [ -f "$OVERLAY" ]; then

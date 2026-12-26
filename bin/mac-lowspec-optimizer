@@ -15,31 +15,54 @@ Features:
 
 import sys
 import os
+import pwd
+import re
 import subprocess
 import json
 import shutil
 import tempfile
 from datetime import datetime
 
-CONFIG_DIR = os.path.expanduser("~/.config/macW1Y")
+def session_user():
+    """The person at the desktop when this runs through sudo or pkexec, otherwise None."""
+    if os.geteuid() != 0:
+        return None
+    try:
+        user = pwd.getpwuid(int(os.environ.get("SUDO_UID") or os.environ.get("PKEXEC_UID") or 0))
+    except (KeyError, ValueError):
+        return None
+    return user if user.pw_uid else None
+
+SESSION_USER = session_user()
+USER_HOME = SESSION_USER.pw_dir if SESSION_USER else os.path.expanduser("~")
+
+def as_user(cmd):
+    """Desktop settings and user services live in the user's session, root has none of them."""
+    if not SESSION_USER:
+        return cmd
+    run_dir = f"/run/user/{SESSION_USER.pw_uid}"
+    return ["runuser", "-u", SESSION_USER.pw_name, "--", "env", f"HOME={USER_HOME}", f"XDG_RUNTIME_DIR={run_dir}",
+            f"DBUS_SESSION_BUS_ADDRESS=unix:path={run_dir}/bus"] + cmd
+
+CONFIG_DIR = os.path.join(USER_HOME, ".config/macW1Y")
 SYSTEM_STATE_FILE = "/etc/macW1Y/lowspec-engine.json"
 USER_STATE_FILE = os.path.join(CONFIG_DIR, "lowspec-engine.json")
-SYSCTL_CONF = "/etc/sysctl.d/99-macw1y-performance.conf"
+# Its own file: 99-macw1y-performance.conf comes from the installer and must survive "restore".
+# The name sorts after it, so these values win while the mode is on.
+SYSCTL_CONF = "/etc/sysctl.d/99-macw1y-tuning.conf"
+SHARED_SYSCTL_CONF = "/etc/sysctl.d/99-macw1y-performance.conf"
+SYSCTL_MARK = "# macW1Y Low-Spec & Performance Engine"
 SERVICE_FILE = "/etc/systemd/system/macw1y-zram.service"
 USER_PURE_BLUR = os.path.join(CONFIG_DIR, "pure-blur")
 SYS_PURE_BLUR = "/etc/macW1Y/pure-blur"
 
 def get_target_state_paths():
-    paths = [SYSTEM_STATE_FILE, USER_STATE_FILE]
-    sudo_user = os.environ.get("SUDO_USER")
-    if sudo_user:
-        u_conf = os.path.expanduser(f"~{sudo_user}/.config/macW1Y/lowspec-engine.json")
-        if u_conf not in paths:
-            paths.append(u_conf)
-    return paths
+    return [SYSTEM_STATE_FILE, USER_STATE_FILE]
 
 def load_state():
-    for p in get_target_state_paths():
+    # Newest first: a run without root cannot refresh the system copy.
+    found = [p for p in get_target_state_paths() if os.path.exists(p)]
+    for p in sorted(found, key=os.path.getmtime, reverse=True):
         if os.path.exists(p):
             try:
                 with open(p, "r", encoding="utf-8") as f:
@@ -48,15 +71,18 @@ def load_state():
                 pass
     return {"enabled": False}
 
+def give_to_user(path):
+    if SESSION_USER and path.startswith(USER_HOME + os.sep):
+        for p in (os.path.dirname(path), path):
+            os.chown(p, SESSION_USER.pw_uid, SESSION_USER.pw_gid, follow_symlinks=False)
+
 def save_state(state):
     for p in get_target_state_paths():
         try:
             os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, "w", encoding="utf-8") as f:
                 json.dump(state, f, indent=2, ensure_ascii=False)
-            sudo_user = os.environ.get("SUDO_USER")
-            if sudo_user and p.startswith(f"/home/{sudo_user}"):
-                subprocess.run(["chown", "-R", f"{sudo_user}:{sudo_user}", os.path.dirname(p)], check=False)
+            give_to_user(p)
         except Exception:
             pass
 
@@ -69,6 +95,12 @@ def run_cmd(cmd, check=False):
     except Exception:
         return ""
 
+def run_user(*cmd):
+    try:
+        subprocess.run(as_user(list(cmd)), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    except OSError:
+        pass
+
 def is_root():
     return os.geteuid() == 0
 
@@ -77,10 +109,9 @@ def _lowspec_t(key, fallback):
         sys.path.insert(0, "/usr/local/bin")
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import mac_i18n
-        user = os.environ.get("SUDO_USER")
         loc = None
-        if user and user != "root":
-            loc_f = os.path.expanduser(f"~{user}/.config/mac-styling/locale")
+        if SESSION_USER:
+            loc_f = os.path.join(USER_HOME, ".config/mac-styling/locale")
             if os.path.exists(loc_f):
                 with open(loc_f, "r", encoding="utf-8") as f:
                     loc = f.read().strip().lower() or None
@@ -104,6 +135,9 @@ def get_total_ram_bytes():
     except Exception:
         pass
     return 4 * 1024 * 1024 * 1024
+
+# Name of the device created here. Fedora and others run their own zram swap, which is not ours to stop.
+ZRAM_STATE = "/run/macw1y-zram"
 
 def start_zram():
     """Initializes ZRAM compressed swap block device."""
@@ -137,6 +171,7 @@ def start_zram():
     subprocess.run(["sudo", "mkswap", dev], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
     res = subprocess.run(["sudo", "swapon", "-p", "100", dev], capture_output=True, text=True)
     if res.returncode == 0:
+        subprocess.run(["sudo", "tee", ZRAM_STATE], input=dev, text=True, stdout=subprocess.DEVNULL, check=False)
         return True, f"ZRAM ({zram_size_mb} MB, zstd) активовано на {dev} з пріоритетом 100."
     else:
         return False, f"Помилка активації свопу ZRAM: {res.stderr.strip()}"
@@ -144,12 +179,15 @@ def start_zram():
 def stop_zram():
     """Deactivates and frees ZRAM swap devices."""
     require_sudo()
-    swaps = run_cmd("swapon --show 2>/dev/null")
-    for line in swaps.splitlines():
-        if "/dev/zram" in line:
-            dev = line.split()[0]
-            subprocess.run(["sudo", "swapoff", dev], check=False)
+    try:
+        with open(ZRAM_STATE, encoding="ascii") as f:
+            dev = f.read().strip()
+    except OSError:
+        return True, "ZRAM не створювався цією програмою."
+    if re.fullmatch(r"/dev/zram[0-9]+", dev):
+        if subprocess.run(["sudo", "swapoff", dev], check=False).returncode == 0:
             subprocess.run(["sudo", "zramctl", "--reset", dev], check=False)
+    subprocess.run(["sudo", "rm", "-f", ZRAM_STATE], check=False)
     return True, "ZRAM вимкнено та ресурси звільнено."
 
 def apply_sysctl_optimizations():
@@ -180,11 +218,19 @@ net.core.default_qdisc = fq_codel
 
 def restore_sysctl_optimizations():
     require_sudo()
-    if os.path.exists(SYSCTL_CONF):
-        subprocess.run(["sudo", "rm", "-f", SYSCTL_CONF], check=False)
-    subprocess.run(["sudo", "sysctl", "vm.swappiness=60", "vm.vfs_cache_pressure=100"],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-    return True, "Параметри пам'яті ядра повернуто до стандартних значень Ubuntu."
+    subprocess.run(["sudo", "rm", "-f", SYSCTL_CONF], check=False)
+    try:
+        with open(SHARED_SYSCTL_CONF, encoding="utf-8") as f:
+            # Earlier versions wrote their values over the installer's file.
+            if f.read().startswith(SYSCTL_MARK):
+                subprocess.run(["sudo", "rm", "-f", SHARED_SYSCTL_CONF], check=False)
+    except OSError:
+        pass
+    # Kernel defaults first, then whatever the distribution and the user configured on top.
+    for cmd in (["sysctl", "vm.swappiness=60", "vm.vfs_cache_pressure=100", "vm.dirty_ratio=20", "vm.dirty_background_ratio=10"],
+                ["sysctl", "--system"]):
+        subprocess.run(["sudo"] + cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    return True, "Параметри пам'яті ядра повернуто до налаштувань системи."
 
 def install_systemd_service():
     """Registers systemd unit for automatic ZRAM setup on boot."""
@@ -216,26 +262,41 @@ def remove_systemd_service():
         subprocess.run(["sudo", "rm", "-f", SERVICE_FILE], check=False)
         subprocess.run(["sudo", "systemctl", "daemon-reload"], check=False)
 
-def optimize_background_services(disable=True):
-    """Disables disk-thrashing indexers and crash reporting daemons."""
+SERVICES = ("apport.service", "whoopsie.service", "popularity-contest.service")
+# "localsearch" is the name of the tracker miners since GNOME 47
+INDEXERS = ("tracker-miner-fs-3.service", "tracker-extract-3.service", "localsearch-3.service")
+
+def unit_state(prefix, unit):
+    try:
+        return subprocess.run(prefix + ["is-enabled", unit], capture_output=True, text=True, check=False).stdout.strip()
+    except OSError:
+        return ""
+
+def optimize_background_services(disable=True, changed=None):
+    """Disables disk-thrashing indexers and crash reporting daemons.
+
+    Returns the units it changed. On restore only those come back: a service the user had
+    turned off before stays off.
+    """
     require_sudo()
-    services = ["apport.service", "whoopsie.service", "popularity-contest.service"]
-    for s in services:
+    system, user = ["sudo", "systemctl"], as_user(["systemctl", "--user"])
+    quiet = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "check": False}
+    done = []
+    for unit in SERVICES:
         if disable:
-            subprocess.run(["sudo", "systemctl", "stop", s], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-            subprocess.run(["sudo", "systemctl", "disable", s], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-        else:
-            subprocess.run(["sudo", "systemctl", "enable", s], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-            subprocess.run(["sudo", "systemctl", "start", s], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-    
-    # User-level tracker miners (throttle disk thrashing)
-    tracker_units = ["tracker-miner-fs-3.service", "tracker-extract-3.service"]
-    for u in tracker_units:
+            if unit_state(["systemctl"], unit) == "enabled":
+                subprocess.run(system + ["disable", "--now", unit], **quiet)
+                done.append(unit)
+        elif changed is None or unit in changed:
+            subprocess.run(system + ["enable", "--now", unit], **quiet)
+    for unit in INDEXERS:
         if disable:
-            subprocess.run(["systemctl", "--user", "mask", u], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-            subprocess.run(["systemctl", "--user", "stop", u], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-        else:
-            subprocess.run(["systemctl", "--user", "unmask", u], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+            if unit_state(user, unit) not in ("", "masked", "masked-runtime", "not-found"):
+                subprocess.run(user + ["mask", "--now", unit], **quiet)
+                done.append(unit)
+        elif changed is None or unit in changed:
+            subprocess.run(user + ["unmask", unit], **quiet)
+    return done
 
 def apply_all():
     """Master routine to activate all low-spec & Intel HD optimizations."""
@@ -253,34 +314,35 @@ def apply_all():
     print(f" • [2/5] Linux kernel VM parameters: {'✔ ' + msg if ok else '✘ ' + msg}")
     
     # 3. Background Services Throttling
-    optimize_background_services(disable=True)
+    previous = load_state()
+    changed = optimize_background_services(disable=True)
+    if previous.get("enabled"):
+        # Applied a second time: what the first run turned off still has to come back later.
+        if "changed_units" in previous:
+            changed = sorted(set(changed) | set(previous["changed_units"]))
+        else:
+            changed = None
     print(" • [3/5] Background services: ✔ Disabled apport, whoopsie and disk indexers.")
     
     # 4. Apply Graphics Profile (Eco)
     if shutil.which("mac-graphics-profile"):
-        run_cmd("mac-graphics-profile set eco")
+        run_user("mac-graphics-profile", "set", "eco")
         print(" • [4/5] Graphics profile: ✔ Switched to 'Eco' (light shaders, fast animations).")
     
     # 5. Pure Blur instead of heavy Liquid Glass shader
     # For Intel HD Graphics & older GPUs, disable glass shader and use native fast blur
-    run_cmd("gnome-extensions disable liquid-glass@thinkingcoding1231.gmail.com 2>/dev/null")
-    run_cmd("gsettings set org.gnome.shell.extensions.blur-my-shell.panel blur true 2>/dev/null")
-    run_cmd("gsettings set org.gnome.shell.extensions.blur-my-shell.dash-to-dock blur true 2>/dev/null")
-    run_cmd("gsettings set org.gnome.shell.extensions.blur-my-shell.popup blur true 2>/dev/null")
-    run_cmd("gsettings set org.gnome.shell.extensions.blur-my-shell.overview blur true 2>/dev/null")
-    run_cmd("gsettings set org.gnome.shell.extensions.blur-my-shell.applications blur false 2>/dev/null")
-    run_cmd("gsettings set org.gnome.shell.extensions.blur-my-shell sigma 16 2>/dev/null")
+    run_user("gnome-extensions", "disable", "liquid-glass@thinkingcoding1231.gmail.com")
+    run_user("gsettings", "set", "org.gnome.shell.extensions.blur-my-shell.panel", "blur", "true")
+    run_user("gsettings", "set", "org.gnome.shell.extensions.blur-my-shell.dash-to-dock", "blur", "true")
+    run_user("gsettings", "set", "org.gnome.shell.extensions.blur-my-shell.popup", "blur", "true")
+    run_user("gsettings", "set", "org.gnome.shell.extensions.blur-my-shell.overview", "blur", "true")
+    run_user("gsettings", "set", "org.gnome.shell.extensions.blur-my-shell.applications", "blur", "false")
+    run_user("gsettings", "set", "org.gnome.shell.extensions.blur-my-shell", "sigma", "16")
     try:
         os.makedirs(CONFIG_DIR, exist_ok=True)
         with open(USER_PURE_BLUR, "w") as f:
             f.write("1\n")
-        sudo_user = os.environ.get("SUDO_USER")
-        if sudo_user:
-            u_dir = os.path.expanduser(f"~{sudo_user}/.config/macW1Y")
-            os.makedirs(u_dir, exist_ok=True)
-            with open(os.path.join(u_dir, "pure-blur"), "w") as f:
-                f.write("1\n")
-            subprocess.run(["chown", "-R", f"{sudo_user}:{sudo_user}", u_dir], check=False)
+        give_to_user(USER_PURE_BLUR)
         if is_root():
             os.makedirs("/etc/macW1Y", exist_ok=True)
             with open(SYS_PURE_BLUR, "w") as f:
@@ -288,14 +350,14 @@ def apply_all():
     except Exception:
         pass
     try:
-        run_cmd("gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/EvalHelper --method org.gnome.Shell.Extensions.EvalHelper.Eval 'globalThis._macPureBlurMode = true; true;'")
+        run_user("gdbus", "call", "--session", "--dest", "org.gnome.Shell", "--object-path", "/org/gnome/Shell/Extensions/EvalHelper", "--method", "org.gnome.Shell.Extensions.EvalHelper.SetPureBlurMode", "true")
     except Exception:
         pass
     print(" • [5/6] Pure Blur mode: ✔ Glass shader disabled, native blur enabled.")
 
     # 6. GNOME Shell settings tuning
-    run_cmd("gsettings set org.gnome.mutter center-new-windows true")
-    run_cmd("gsettings set org.gnome.desktop.interface enable-animations true")
+    run_user("gsettings", "set", "org.gnome.mutter", "center-new-windows", "true")
+    run_user("gsettings", "set", "org.gnome.desktop.interface", "enable-animations", "true")
     print(" • [6/6] GNOME Shell tuning: ✔ Compositor tuned for low overhead.")
     
     # Save state
@@ -305,6 +367,8 @@ def apply_all():
         "activated_at": datetime.now().isoformat(),
         "profile": "eco"
     }
+    if changed is not None:
+        state["changed_units"] = changed
     save_state(state)
         
     print("═══════════════════════════════════════════════════════════════════")
@@ -321,31 +385,23 @@ def restore_all():
     stop_zram()
     remove_systemd_service()
     restore_sysctl_optimizations()
-    optimize_background_services(disable=False)
+    optimize_background_services(disable=False, changed=load_state().get("changed_units"))
     
     if shutil.which("mac-graphics-profile"):
-        run_cmd("mac-graphics-profile set balanced")
+        run_user("mac-graphics-profile", "set", "balanced")
 
     # Restore liquid glass and dock/popup blur settings
-    run_cmd("gnome-extensions enable liquid-glass@thinkingcoding1231.gmail.com 2>/dev/null")
-    run_cmd("gsettings set org.gnome.shell.extensions.blur-my-shell.dash-to-dock blur false 2>/dev/null")
-    run_cmd("gsettings set org.gnome.shell.extensions.blur-my-shell.popup blur false 2>/dev/null")
+    run_user("gnome-extensions", "enable", "liquid-glass@thinkingcoding1231.gmail.com")
+    run_user("gsettings", "set", "org.gnome.shell.extensions.blur-my-shell.dash-to-dock", "blur", "false")
+    run_user("gsettings", "set", "org.gnome.shell.extensions.blur-my-shell.popup", "blur", "false")
     for p in [USER_PURE_BLUR, SYS_PURE_BLUR]:
         if os.path.exists(p):
             try:
                 os.remove(p)
             except Exception:
                 pass
-    sudo_user = os.environ.get("SUDO_USER")
-    if sudo_user:
-        u_p = os.path.expanduser(f"~{sudo_user}/.config/macW1Y/pure-blur")
-        if os.path.exists(u_p):
-            try:
-                os.remove(u_p)
-            except Exception:
-                pass
     try:
-        run_cmd("gdbus call --session --dest org.gnome.Shell --object-path /org/gnome/Shell/Extensions/EvalHelper --method org.gnome.Shell.Extensions.EvalHelper.Eval 'globalThis._macPureBlurMode = false; true;'")
+        run_user("gdbus", "call", "--session", "--dest", "org.gnome.Shell", "--object-path", "/org/gnome/Shell/Extensions/EvalHelper", "--method", "org.gnome.Shell.Extensions.EvalHelper.SetPureBlurMode", "false")
     except Exception:
         pass
 

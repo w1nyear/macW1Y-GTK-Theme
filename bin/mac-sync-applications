@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import os, sys, fcntl, glob, subprocess, time, shutil, zipfile, tarfile, re, threading, tempfile, json, warnings
+import os, sys, fcntl, glob, subprocess, time, shutil, zipfile, tarfile, re, threading, tempfile, json, struct, shlex, warnings
 warnings.filterwarnings("ignore")
 import gi
 gi.require_version("Gio", "2.0")
@@ -71,6 +71,8 @@ SYNC_I18N = {
         "wine_installing_msg": "Встановлення Windows програми \"{name}\"...",
         "wine_installed_msg": "Windows програма \"{name}\" успішно встановлена!",
         "script_running_msg": "Запуск установника \"{name}\"...",
+        "run_confirm_title": "Запустити файл?",
+        "run_confirm_msg": "«{name}» хоче виконати код на цьому комп'ютері:\n{path}\n\nЗапускайте лише файли, яким довіряєте.",
         "script_done_msg": "Установник \"{name}\" завершив роботу!",
         "script_added_msg": "Скрипт \"{name}\" додано до програм!",
         "batch_running_msg": "Запуск пакета Windows \"{name}\"...",
@@ -186,6 +188,8 @@ SYNC_I18N = {
         "wine_installing_msg": "Installing Windows application \"{name}\"...",
         "wine_installed_msg": "Windows application \"{name}\" was successfully installed!",
         "script_running_msg": "Running installer \"{name}\"...",
+        "run_confirm_title": "Run this file?",
+        "run_confirm_msg": "\"{name}\" wants to run code on this computer:\n{path}\n\nOnly run files you trust.",
         "script_done_msg": "Installer \"{name}\" completed successfully!",
         "script_added_msg": "Script \"{name}\" added to Applications!",
         "batch_running_msg": "Running Windows package \"{name}\"...",
@@ -260,6 +264,85 @@ if not os.path.exists(APP_STORE_ICON):
 _trash_lock = threading.Lock()
 _processing_trash = set()
 _recently_trashed = {}
+
+
+def launch_key(cmdline):
+    """The whole command without field codes. Its first word alone is the same for every
+    Flatpak ("flatpak run ..."), every "env ..." and every LibreOffice component."""
+    try:
+        parts = shlex.split(cmdline)
+    except ValueError:
+        parts = cmdline.split()
+    parts = [p for p in parts if not re.fullmatch(r"%[a-zA-Z]|@@u?", p)]
+    if parts and os.path.basename(parts[0]) == "env":
+        parts = parts[1:]
+        while parts and re.match(r"(__NV_PRIME_RENDER_OFFLOAD|__GLX_VENDOR_LIBRARY_NAME|BAMF_DESKTOP_FILE_HINT)=", parts[0]):
+            parts = parts[1:]
+    return tuple(parts)
+
+
+def own_launcher(base):
+    """The user's launcher that overrides a system one, unless it is a copy written here."""
+    path = os.path.join(LOCAL_APPS_DIR, base)
+    try:
+        with open(path, errors="ignore") as f:
+            real = re.search(r"^X-Mac-Real-Path=(.*)$", f.read(), re.M)
+    except OSError:
+        return ""
+    if real and real.group(1).strip().endswith(".desktop") and os.path.realpath(real.group(1).strip()) != os.path.realpath(path):
+        return ""
+    return path
+
+
+def write_gpu_preference(path, lines):
+    """Add the discrete GPU hint to the main section; later sections are actions."""
+    end = next((i for i, l in enumerate(lines) if l.startswith("[") and l.strip() != "[Desktop Entry]"), len(lines))
+    while end and not lines[end - 1].strip():
+        end -= 1
+    head = [l if l.endswith("\n") else l + "\n" for l in lines[:end]]
+    with open(path, "w") as f:
+        f.writelines(head + ["PrefersNonDefaultGPU=true\n", "X-KDE-RunOnDiscreteGpu=true\n"] + lines[end:])
+
+
+def drop_orphan_copies():
+    """Copies made here for the discrete GPU would outlive the package they came from."""
+    for path in glob.glob(os.path.join(glob.escape(LOCAL_APPS_DIR), "*.desktop")):
+        try:
+            with open(path, errors="ignore") as f:
+                real = re.search(r"^X-Mac-Real-Path=(/.*\.desktop)$", f.read(), re.M)
+            if real and not real.group(1).startswith(LOCAL_APPS_DIR + os.sep) and not os.path.exists(real.group(1)):
+                os.remove(path)
+        except OSError:
+            pass
+
+
+def is_wine_shortcut(content):
+    """True for a launcher whose every command starts wine or the macW1Y wine runner."""
+    commands = re.findall(r"^Exec=(.*)$", content, re.M)
+    return bool(commands) and all(
+        re.match(r'(env\s+)?(WINEPREFIX=("[^"]*"|\S+)\s+)?"?(/usr/(local/)?bin/)?(wine(64|-stable|-development)?|mac-wine-runner)"?\s', c)
+        and not re.search(r"[;&|`$<>]", c)
+        for c in commands)
+
+
+def wine_app_folder(text):
+    """Return the ~/.local/share/wine-apps/<app> folder referenced by a path or command."""
+    prefix = WINE_APPS_DIR + os.sep
+    start = text.find(prefix)
+    if start < 0:
+        return ""
+    name, sep, _ = text[start + len(prefix):].partition(os.sep)
+    return prefix + name if name and sep and name not in (".", "..") else ""
+
+
+def move_to_trash(folder):
+    """Recoverable removal: application folders may hold saves and documents."""
+    try:
+        Gio.File.new_for_path(folder).trash(None)
+        return True
+    except Exception as e:
+        print(f"[Uninstaller] Could not move {folder} to trash, leaving it in place: {e}")
+        return False
 
 
 def is_safe_to_delete(folder):
@@ -622,6 +705,7 @@ def _sync_internal():
         os.path.join(home, ".local/share/applications/wine/Programs")
     ]
     
+    drop_orphan_copies()
     seen_ids = set()
     used_names = set()
     active_links = set()
@@ -638,6 +722,8 @@ def _sync_internal():
                 base = file
                 if base in seen_ids:
                     continue
+                if root != LOCAL_APPS_DIR:
+                    f = own_launcher(base) or f
                 if base in ('wine.desktop', 'winetricks.desktop', 'mac-widgets-settings.desktop', 'mac-styling-settings.desktop') or base.startswith(('winecfg', 'wine-wineboot', 'winefile', 'wineconsole', 'winedbg', 'winepath')):
                     continue
                 try:
@@ -661,11 +747,7 @@ def _sync_internal():
                     if m_wine:
                         target_key = ("wine", os.path.normcase(os.path.realpath(m_wine.group(1)) if os.path.exists(m_wine.group(1)) else m_wine.group(1).lower()))
                     else:
-                        c_clean = re.sub(r'%[a-zA-Z]', '', cmdline).strip()
-                        c_clean = re.sub(r'^env\s+__NV_PRIME_RENDER_OFFLOAD=1\s+__GLX_VENDOR_LIBRARY_NAME=nvidia\s+', '', c_clean).strip()
-                        parts = c_clean.split()
-                        target_bin = parts[0] if parts else base
-                        target_key = ("bin", os.path.normcase(target_bin))
+                        target_key = ("bin", launch_key(cmdline) or base)
 
                     if target_key in seen_targets:
                         prev_target_fn, prev_dest_path, prev_src = seen_targets[target_key]
@@ -790,7 +872,14 @@ def _sync_internal():
 
                         # Keep ~/.local/share/applications synchronized with standard hybrid GPU policy
                         local_dest = os.path.join(LOCAL_APPS_DIR, base)
-                        if run_on_discrete and base not in SYSTEM_DESKTOP_EXCLUDES:
+                        if f == local_dest:
+                            # The user's own launcher (or an AppImage entry) keeps its content.
+                            if run_on_discrete and not any(l.startswith("PrefersNonDefaultGPU=") for l in lines):
+                                try:
+                                    write_gpu_preference(local_dest, lines)
+                                except OSError:
+                                    pass
+                        elif run_on_discrete and base not in SYSTEM_DESKTOP_EXCLUDES:
                             try:
                                 with open(local_dest, "w") as ldf:
                                     ldf.writelines(clean_lines)
@@ -843,19 +932,25 @@ def _sync_internal():
         if not os.path.isdir(dtop_dir):
             continue
         # Remove leftover .lnk files
-        for lnk in glob.glob(os.path.join(dtop_dir, "*.lnk")):
+        # (Wine writes them next to a .desktop file of the same name.)
+        for lnk in glob.glob(os.path.join(glob.escape(dtop_dir), "*.lnk")):
             try:
-                os.remove(lnk)
+                if os.path.exists(lnk[:-4] + ".desktop"):
+                    os.remove(lnk)
             except Exception:
                 pass
         # Sanitize .desktop files
         for dt in glob.glob(os.path.join(dtop_dir, "*.desktop")):
             try:
+                with open(dt, "r", errors="ignore") as f:
+                    content = f.read()
+                # Only shortcuts of Windows programs. Marking every file on the desktop as
+                # trusted would let a downloaded launcher start without GNOME's question.
+                if not is_wine_shortcut(content):
+                    continue
                 os.chmod(dt, 0o755)
                 subprocess.run(["gio", "set", dt, "metadata::trusted", "true"],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                with open(dt, "r", errors="ignore") as f:
-                    content = f.read()
                 lines = content.splitlines()
                 new_lines = []
                 for line in lines:
@@ -865,7 +960,9 @@ def _sync_internal():
                             win_target = m.group(1).replace("\\\\", "/").replace("\\", "/")
                             if re.match(r'^[A-Za-z]:', win_target):
                                 win_target = os.path.join(home, ".wine/drive_c", win_target[3:])
-                            line = f'Exec=/usr/local/bin/mac-wine-runner "{win_target}" %U'
+                            # Wine's own command (a .lnk, another prefix) works; a guessed path does not.
+                            if win_target.lower().endswith(".exe") and os.path.isfile(win_target):
+                                line = f'Exec=/usr/local/bin/mac-wine-runner "{win_target}" %U'
                     new_lines.append(line)
                 if ("mac-wine-runner" in content or "X-Mac-Wine-App=true" in content or "Categories=Game" in content) and not any(l.startswith("PrefersNonDefaultGPU=") for l in new_lines):
                     new_lines.append("PrefersNonDefaultGPU=true")
@@ -930,17 +1027,29 @@ def wait_for_file_ready(filepath, timeout=20):
     return os.path.exists(filepath) and os.path.getsize(filepath) > 0
 
 
+def appimage_payload_offset(path):
+    """Offset of the file system appended to an AppImage: the end of its ELF section table."""
+    with open(path, "rb") as f:
+        head = f.read(64)
+    if len(head) < 64 or head[:4] != b"\x7fELF":
+        return 0
+    order = "<" if head[5] == 1 else ">"
+    if head[4] == 2:
+        shoff, = struct.unpack_from(order + "Q", head, 40)
+        shentsize, shnum = struct.unpack_from(order + "HH", head, 58)
+    else:
+        shoff, = struct.unpack_from(order + "I", head, 32)
+        shentsize, shnum = struct.unpack_from(order + "HH", head, 46)
+    return shoff + shentsize * shnum
+
+
 def extract_appimage_metadata(dest_binary, temp_dir):
-    try:
-        subprocess.run([dest_binary, "--appimage-extract"], cwd=temp_dir,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
-    except Exception:
-        pass
-        
+    # Name and icon are read without starting the program: a file that merely
+    # appeared in ~/Applications must not run code on its own.
     squashfs_dir = os.path.join(temp_dir, "squashfs-root")
-    if not os.path.isdir(squashfs_dir) and shutil.which("unsquashfs"):
+    if shutil.which("unsquashfs"):
         try:
-            subprocess.run(["unsquashfs", "-d", squashfs_dir, dest_binary],
+            subprocess.run(["unsquashfs", "-o", str(appimage_payload_offset(dest_binary)), "-d", squashfs_dir, dest_binary],
                            cwd=temp_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
         except Exception:
             pass
@@ -959,6 +1068,13 @@ def extract_appimage_metadata(dest_binary, temp_dir):
         "wmclass": "",
         "icon_file": ""
     }
+
+    if not os.path.isdir(squashfs_dir) and confirm_run(dest_binary):
+        try:
+            subprocess.run([dest_binary, "--appimage-extract"], cwd=temp_dir,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+        except Exception:
+            pass
 
     if not os.path.isdir(squashfs_dir):
         return embedded_meta
@@ -986,6 +1102,9 @@ def extract_appimage_metadata(dest_binary, temp_dir):
                         embedded_meta["wmclass"] = line.split("=", 1)[1].strip()
         except Exception:
             pass
+    # Both become file names below, so a path must not get through.
+    embedded_meta["icon"] = os.path.basename(embedded_meta["icon"])
+    embedded_meta["wmclass"] = os.path.basename(embedded_meta["wmclass"])
 
     icon_candidates = []
     dir_icon = os.path.join(squashfs_dir, ".DirIcon")
@@ -1022,7 +1141,7 @@ def install_appimage(filepath):
         return
     print(f"[Installer] Installing AppImage: {filepath}")
     clean_name = extract_app_name(filepath)
-    safe_id = "".join(c for c in clean_name if c.isalnum() or c in "-_").lower()
+    safe_id = "".join(c for c in clean_name if c.isalnum() or c in "-_").lower() or "app"
     dest_binary = os.path.join(APPIMAGES_DIR, os.path.basename(filepath))
     
     try:
@@ -1036,6 +1155,7 @@ def install_appimage(filepath):
     app_comment = f"{clean_name} Application"
     categories = "Utility;Application;"
     startup_wmclass = ""
+    meta = {}
 
     # Attempt to extract icon and desktop metadata from AppImage
     temp_dir = tempfile.mkdtemp(prefix="appimage_ext_")
@@ -1100,6 +1220,10 @@ X-Mac-Real-Path={dest_binary}
             alias_path = os.path.join(LOCAL_APPS_DIR, alias)
             try:
                 if os.path.lexists(alias_path):
+                    # Only entries written here are replaced, never the user's own launcher.
+                    with open(alias_path, "r", errors="ignore") as existing:
+                        if "X-Mac-AppImage=true" not in existing.read():
+                            continue
                     os.remove(alias_path)
                 with open(alias_path, "w") as af:
                     af.write(desktop_content)
@@ -1118,45 +1242,93 @@ X-Mac-Real-Path={dest_binary}
                     sync_tr("app_installed_title"), sync_tr("app_installed_msg", name=clean_name)])
 
 
+def extract_archive(filepath, dest):
+    """Unpack a zip or tar into dest. Returns False when the file is neither."""
+    if zipfile.is_zipfile(filepath):
+        with zipfile.ZipFile(filepath, "r") as z:
+            for info in z.infolist():
+                out = z.extract(info, dest)
+                # zipfile drops the permissions, and without them no program is executable.
+                mode = (info.external_attr >> 16) & 0o777
+                if info.is_dir():
+                    continue
+                if not mode:
+                    with open(out, "rb") as fh:
+                        mode = 0o755 if fh.read(4) == b"\x7fELF" else 0o644
+                os.chmod(out, mode | 0o600)
+        return True
+    if tarfile.is_tarfile(filepath):
+        with tarfile.open(filepath, "r") as t:
+            if hasattr(tarfile, "data_filter"):
+                t.extractall(dest, filter="data")
+            else:
+                base = os.path.realpath(dest)
+                for m in t.getmembers():
+                    target = os.path.realpath(os.path.join(base, m.name))
+                    link = m.name if not (m.issym() or m.islnk()) else (
+                        os.path.join(os.path.dirname(m.name), m.linkname) if m.issym() else m.linkname)
+                    link = os.path.realpath(os.path.join(base, link))
+                    if m.isdev() or any(p != base and not p.startswith(base + os.sep) for p in (target, link)):
+                        raise ValueError(f"unsafe archive member: {m.name}")
+                t.extractall(dest)
+        return True
+    return False
+
+
+def looks_like_app(folder):
+    """An archive is an application only when it holds something that can be started."""
+    for root, _, files in os.walk(folder):
+        for f in files:
+            path = os.path.join(root, f)
+            if f.endswith((".desktop", ".sh", ".bin", ".py")) or f in ("install", "setup"):
+                return True
+            try:
+                with open(path, "rb") as fh:
+                    if fh.read(4) == b"\x7fELF":
+                        return True
+            except OSError:
+                pass
+    return False
+
+
 def install_archive(filepath):
     if not wait_for_file_ready(filepath):
         return
     print(f"[Installer] Installing Archive: {filepath}")
     clean_name = extract_app_name(filepath)
-    safe_id = "".join(c for c in clean_name if c.isalnum() or c in "-_").lower()
+    # Never empty: the folder below would then be INSTALLED_APPS_DIR itself.
+    safe_id = "".join(c for c in clean_name if c.isalnum() or c in "-_").lower() or "app"
     temp_dir = tempfile.mkdtemp(prefix="archive_ext_")
+    target_app_dir = os.path.join(INSTALLED_APPS_DIR, safe_id)
 
     try:
-        if zipfile.is_zipfile(filepath):
-            with zipfile.ZipFile(filepath, "r") as z:
-                z.extractall(temp_dir)
-        elif tarfile.is_tarfile(filepath):
-            with tarfile.open(filepath, "r") as t:
-                t.extractall(temp_dir)
-        else:
+        if not extract_archive(filepath, temp_dir):
             return
+        if not looks_like_app(temp_dir):
+            print(f"[Installer] {filepath} holds no application, leaving it in place")
+            return
+
+        # Find root content folder if archive had a single enclosing folder
+        root_content = temp_dir
+        sub_items = os.listdir(temp_dir)
+        if len(sub_items) == 1 and os.path.isdir(os.path.join(temp_dir, sub_items[0])):
+            root_content = os.path.join(temp_dir, sub_items[0])
+
+        # The previous version may hold settings or saves, so it goes to the trash.
+        if os.path.lexists(target_app_dir) and not move_to_trash(target_app_dir):
+            return
+        shutil.copytree(root_content, target_app_dir, symlinks=True)
     except Exception as e:
         print(f"[Installer] Archive extraction failed: {e}")
-        shutil.rmtree(temp_dir, ignore_errors=True)
         return
+    finally:
+        shutil.rmtree(temp_dir, ignore_errors=True)
 
     # Delete the dropped archive from ~/Applications
     try:
         os.remove(filepath)
     except Exception:
         pass
-
-    # Find root content folder if archive had a single enclosing folder
-    root_content = temp_dir
-    sub_items = os.listdir(temp_dir)
-    if len(sub_items) == 1 and os.path.isdir(os.path.join(temp_dir, sub_items[0])):
-        root_content = os.path.join(temp_dir, sub_items[0])
-
-    target_app_dir = os.path.join(INSTALLED_APPS_DIR, safe_id)
-    if os.path.exists(target_app_dir):
-        shutil.rmtree(target_app_dir, ignore_errors=True)
-    shutil.copytree(root_content, target_app_dir)
-    shutil.rmtree(temp_dir, ignore_errors=True)
 
     # Check for installer scripts: setup.sh / install.sh
     installer_script = None
@@ -1166,7 +1338,7 @@ def install_archive(filepath):
             installer_script = p
             break
 
-    if installer_script:
+    if installer_script and confirm_run(installer_script):
         os.chmod(installer_script, 0o755)
         try:
             subprocess.run(["bash", installer_script], cwd=target_app_dir, timeout=60)
@@ -1718,8 +1890,39 @@ StartupNotify=true
                     sync_tr("app_installed_title"), sync_tr("wine_installed_msg", name=clean_name)])
 
 
+_pending_confirmations = set()
+_pending_lock = threading.Lock()
+
+
+def confirm_run(filepath, shown_path=None):
+    """Ask before executing anything that merely appeared in ~/Applications.
+
+    Declining, a closed dialog or a missing zenity all mean "do not run". The monitor
+    reports a new file more than once, so a second request for the same file is refused.
+    """
+    with _pending_lock:
+        if filepath in _pending_confirmations:
+            return False
+        _pending_confirmations.add(filepath)
+    try:
+        res = subprocess.run([
+            "zenity", "--question", "--no-markup", "--default-cancel", "--width=420",
+            "--title=" + sync_tr("run_confirm_title"),
+            "--text=" + sync_tr("run_confirm_msg", name=os.path.basename(filepath), path=shown_path or filepath),
+        ])
+        return res.returncode == 0
+    except Exception as e:
+        print(f"[Installer] Cannot ask for confirmation, not running {filepath}: {e}")
+        return False
+    finally:
+        with _pending_lock:
+            _pending_confirmations.discard(filepath)
+
+
 def install_shell_script(filepath):
     if not wait_for_file_ready(filepath):
+        return
+    if any(k in os.path.basename(filepath).lower() for k in ("install", "setup")) and not confirm_run(filepath):
         return
     print(f"[Shell Installer] Processing shell script: {filepath}")
     clean_name = extract_app_name(filepath)
@@ -1818,7 +2021,7 @@ StartupNotify=true
 
 
 def install_batch_script(filepath):
-    if not wait_for_file_ready(filepath):
+    if not wait_for_file_ready(filepath) or not confirm_run(filepath):
         return
     print(f"[Batch Installer] Processing Windows batch file: {filepath}")
     clean_name = extract_app_name(filepath)
@@ -1880,7 +2083,7 @@ def install_batch_script(filepath):
         desktop_content = f"""[Desktop Entry]
 Type=Application
 Name={clean_name}
-Exec=/usr/local/bin/mac-wine-runner cmd /c "{target_script}" %U
+Exec=/usr/local/bin/mac-wine-runner "{target_script}" %U
 Path={target_cwd}
 Icon=application-x-ms-dos-executable
 Terminal=false
@@ -1900,7 +2103,7 @@ StartupNotify=true
 
 
 def install_binary_installer(filepath):
-    if not wait_for_file_ready(filepath):
+    if not wait_for_file_ready(filepath) or not confirm_run(filepath):
         return
     print(f"[Binary Installer] Processing Linux binary installer: {filepath}")
     clean_name = extract_app_name(filepath)
@@ -1954,6 +2157,20 @@ def install_binary_installer(filepath):
     sync()
     subprocess.run(["notify-send", "-a", "macW1Y", "-i", APP_STORE_ICON,
                     sync_tr("installed_title"), sync_tr("bin_done_msg", name=clean_name)])
+
+
+def command_path(exec_cmd):
+    """First word of an Exec line, with quotes and spaces handled."""
+    try:
+        parts = shlex.split(exec_cmd)
+    except ValueError:
+        parts = exec_cmd.split()
+    return parts[0] if parts else ""
+
+
+def mentions_path(content, path):
+    """True when the text names exactly this path or something inside it, not "<path>2"."""
+    return bool(path) and re.search(re.escape(path) + r"""(?=[/"'\s]|$)""", content) is not None
 
 
 def handle_trash(trashinfo_path):
@@ -2021,35 +2238,29 @@ def handle_trash(trashinfo_path):
 
         # Fallbacks based on Exec command path
         if not app_dir and INSTALLED_APPS_DIR in exec_cmd:
-            clean_exec = exec_cmd.strip('"\'').split()[0]
+            clean_exec = command_path(exec_cmd)
             rel = os.path.relpath(clean_exec, INSTALLED_APPS_DIR)
             folder_name = rel.split(os.sep)[0]
             app_dir = os.path.join(INSTALLED_APPS_DIR, folder_name)
             is_installed_app = True
 
         if not real_path and APPIMAGES_DIR in exec_cmd:
-            clean_exec = exec_cmd.strip('"\'').split()[0]
+            clean_exec = command_path(exec_cmd)
             real_path = clean_exec
             is_appimage = True
 
         # Case 1: AppImage
         if is_appimage or "/appimages/" in real_path or "/appimages/" in exec_cmd:
-            bin_target = real_path if real_path.startswith(APPIMAGES_DIR) else ""
-            if not bin_target:
-                for cand in glob.glob(os.path.join(APPIMAGES_DIR, "*")):
-                    if app_name.lower().replace(" ", "") in os.path.basename(cand).lower().replace(" ", ""):
-                        bin_target = cand
-                        break
-            if bin_target and os.path.exists(bin_target):
-                try:
-                    os.remove(bin_target)
-                except Exception:
-                    pass
+            # Only the file the launcher starts: a similar name may belong to another program.
+            bin_target = next((p for p in (real_path, command_path(exec_cmd))
+                               if p.startswith(APPIMAGES_DIR + os.sep)), "")
+            if bin_target and os.path.isfile(bin_target):
+                move_to_trash(bin_target)
             # Remove desktop file in ~/.local/share/applications
             for df in glob.glob(os.path.join(LOCAL_APPS_DIR, "*.desktop")):
                 try:
                     content = open(df, errors="ignore").read()
-                    if bin_target and bin_target in content and "X-Mac-AppImage=true" in content:
+                    if mentions_path(content, bin_target) and "X-Mac-AppImage=true" in content:
                         os.remove(df)
                 except Exception:
                     pass
@@ -2073,11 +2284,12 @@ def handle_trash(trashinfo_path):
                         subprocess.run(["bash", uninst], cwd=target_dir, timeout=30)
                     except Exception:
                         pass
-                shutil.rmtree(target_dir, ignore_errors=True)
+                if os.path.exists(target_dir):
+                    move_to_trash(target_dir)
             for df in glob.glob(os.path.join(LOCAL_APPS_DIR, "*.desktop")):
                 try:
                     content = open(df, errors="ignore").read()
-                    if target_dir and target_dir in content and "X-Mac-Installed-App=true" in content:
+                    if mentions_path(content, target_dir) and "X-Mac-Installed-App=true" in content:
                         os.remove(df)
                 except Exception:
                     pass
@@ -2094,11 +2306,12 @@ def handle_trash(trashinfo_path):
         # Case 3: Wine Application
         if is_wine_app or "/.wine/" in real_path or "/.wine/" in exec_cmd or "/wine-apps/" in real_path:
             print(f"[Uninstaller] Detected Wine application: {app_name}")
+            target_folder = ""
             if "/wine-apps/" in real_path or "/wine-apps/" in exec_cmd:
-                for cand in glob.glob(os.path.join(WINE_APPS_DIR, "*")):
-                    if app_name.lower().replace(" ", "") in os.path.basename(cand).lower().replace(" ", ""):
-                        if is_safe_to_delete(cand):
-                            shutil.rmtree(cand, ignore_errors=True)
+                # Exactly the folder the launcher points to; names of other apps may overlap.
+                target_folder = wine_app_folder(real_path) or wine_app_folder(exec_cmd)
+                if is_safe_to_delete(target_folder):
+                    move_to_trash(target_folder)
             elif app_dir or real_path:
                 target_folder = app_dir or (os.path.dirname(real_path) if real_path else "")
                 if is_safe_to_delete(target_folder):
@@ -2113,8 +2326,8 @@ def handle_trash(trashinfo_path):
                             subprocess.run(["wine", uninst, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"], timeout=30)
                         except Exception:
                             pass
-                    if is_safe_to_delete(target_folder):
-                        shutil.rmtree(target_folder, ignore_errors=True)
+                    if os.path.exists(target_folder) and is_safe_to_delete(target_folder):
+                        move_to_trash(target_folder)
 
             # Safely delete specific matching desktop files in LOCAL_APPS_DIR
             clean_candidates = [
@@ -2133,7 +2346,7 @@ def handle_trash(trashinfo_path):
                 try:
                     content = open(df, errors="ignore").read()
                     if "X-Mac-Wine-App=true" in content:
-                        if (real_path and real_path in content) or (target_folder and target_folder in content):
+                        if mentions_path(content, real_path) or mentions_path(content, target_folder):
                             os.remove(df)
                 except Exception:
                     pass

@@ -24,10 +24,14 @@ def main():
     if "/snap/" in real_path or "/var/lib/snapd/" in real_path:
         pkg_type = "snap"
         parts = real_path.split("/")
-        for i, p in enumerate(parts):
-            if p == "snap" and i + 1 < len(parts):
-                pkg_name = parts[i+1]
-                break
+        if "/var/lib/snapd/" in real_path:
+            # Exported launchers are named <snap>_<app>.desktop
+            pkg_name = os.path.basename(real_path).replace(".desktop", "").split("_")[0]
+        else:
+            for i, p in enumerate(parts):
+                if p == "snap" and i + 1 < len(parts):
+                    pkg_name = parts[i+1]
+                    break
     elif "/flatpak/" in real_path:
         pkg_type = "flatpak"
         pkg_name = os.path.basename(real_path).replace(".desktop", "")
@@ -53,7 +57,8 @@ def main():
                 res = subprocess.run(["dpkg", "-S", real_path], capture_output=True, text=True)
                 if res.returncode == 0:
                     pkg_type = "deb"
-                    pkg_name = res.stdout.split(":")[0].strip()
+                    # "pkg-a, pkg-b: /path" when several packages own the file
+                    pkg_name = res.stdout.split(": ")[0].split(",")[0].split(":")[0].strip()
             except Exception:
                 pass
     elif real_path.startswith(os.path.expanduser("~/.local/")):
@@ -98,7 +103,7 @@ def main():
             prompt_text = f"Are you sure you want to uninstall \"{app_name}\" ({pkg_name}) from the system?" if pkg_name else f"Are you sure you want to remove the shortcut or application \"{app_name}\" from the system?"
         
     zenity_cmd = [
-        "zenity", "--question",
+        "zenity", "--question", "--no-markup",
         f"--title={title_q}",
         f"--text={prompt_text}",
         f"--ok-label={ok_lbl}",
@@ -143,7 +148,7 @@ def main():
                 os.remove(path)
             except Exception:
                 pass
-        subprocess.run(["zenity", "--info", f"--title={info_title}", f"--text={info_text}", "--timeout=3"])
+        subprocess.run(["zenity", "--info", "--no-markup", f"--title={info_title}", f"--text={info_text}", "--timeout=3"])
         subprocess.run(["/usr/local/bin/mac-sync-applications"])
     else:
         try:
@@ -152,7 +157,7 @@ def main():
         except Exception:
             err_title = "Помилка видалення" if loc.startswith("uk") else "Uninstall Failed"
             err_text = f"Не вдалося видалити {app_name} або операцію було скасовано." if loc.startswith("uk") else f"Failed to uninstall {app_name} or operation was cancelled."
-        subprocess.run(["zenity", "--warning", f"--title={err_title}", f"--text={err_text}", "--timeout=4"])
+        subprocess.run(["zenity", "--warning", "--no-markup", f"--title={err_title}", f"--text={err_text}", "--timeout=4"])
 
 if __name__ == "__main__":
     main()

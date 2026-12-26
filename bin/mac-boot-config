@@ -161,8 +161,35 @@ def read_grub_default():
         return f.read()
 
 def write_grub_default(content):
-    with open("/etc/default/grub", "w") as f:
+    # Write aside and rename: an interrupted write must not leave an empty config.
+    temp = "/etc/default/grub.macw1y-tmp"
+    with open(temp, "w") as f:
         f.write(content)
+        f.flush()
+        os.fsync(f.fileno())
+    shutil.copymode("/etc/default/grub", temp)
+    os.replace(temp, "/etc/default/grub")
+
+def update_cmdline(content, remove, add):
+    """Edit GRUB_CMDLINE_LINUX_DEFAULT without touching parameters that are not ours.
+
+    Dropping resume=, cryptdevice=, nvidia-drm.modeset= and the like can leave the
+    system unbootable, so only the listed keys are removed and re-added.
+    """
+    keys = set(remove) | {a.split("=", 1)[0] for a in add}
+
+    def edit(match):
+        value = match.group(1).strip()
+        quote = '"'
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            quote, value = value[0], value[1:-1]
+        kept = [t for t in value.split() if t.split("=", 1)[0] not in keys]
+        return f"GRUB_CMDLINE_LINUX_DEFAULT={quote}{' '.join(kept + add)}{quote}"
+
+    pattern = r"^GRUB_CMDLINE_LINUX_DEFAULT=(.*)$"
+    if re.search(pattern, content, re.M):
+        return re.sub(pattern, edit, content, flags=re.M)
+    return content.rstrip("\n") + f'\nGRUB_CMDLINE_LINUX_DEFAULT="{" ".join(add)}"\n'
 
 def set_grub(enable):
     if is_systemd_boot():
@@ -287,10 +314,7 @@ def set_verbose(enable):
             subprocess.run(["systemctl", "enable", "plymouth-verbose-logger.service"], check=False)
         except Exception:
             pass
-        if re.search(r"^GRUB_CMDLINE_LINUX_DEFAULT=.*", c, re.M):
-            c = re.sub(r"^GRUB_CMDLINE_LINUX_DEFAULT=.*", 'GRUB_CMDLINE_LINUX_DEFAULT="splash systemd.show_status=1 loglevel=4 bgrt.disable=1 vt.global_cursor_default=0"', c, flags=re.M)
-        else:
-            c += '\nGRUB_CMDLINE_LINUX_DEFAULT="splash systemd.show_status=1 loglevel=4 bgrt.disable=1 vt.global_cursor_default=0"\n'
+        c = update_cmdline(c, ["quiet"], ["splash", "systemd.show_status=1", "loglevel=4", "bgrt.disable=1", "vt.global_cursor_default=0"])
     else:
         try:
             for theme in ["apple-mac", "macw1y-boot"]:
@@ -309,10 +333,7 @@ def set_verbose(enable):
             subprocess.run(["systemctl", "disable", "--now", "plymouth-verbose-logger.service"], check=False)
         except Exception:
             pass
-        if re.search(r"^GRUB_CMDLINE_LINUX_DEFAULT=.*", c, re.M):
-            c = re.sub(r"^GRUB_CMDLINE_LINUX_DEFAULT=.*", 'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash bgrt.disable=1 vt.global_cursor_default=0 loglevel=3"', c, flags=re.M)
-        else:
-            c += '\nGRUB_CMDLINE_LINUX_DEFAULT="quiet splash bgrt.disable=1 vt.global_cursor_default=0 loglevel=3"\n'
+        c = update_cmdline(c, ["systemd.show_status"], ["quiet", "splash", "bgrt.disable=1", "vt.global_cursor_default=0", "loglevel=3"])
 
     write_grub_default(c)
     update_grub()
@@ -323,6 +344,9 @@ if __name__ == "__main__":
         print("Usage: mac-boot-config [set-grub|set-verbose|set-pclogo] [enable|disable]")
         sys.exit(1)
     action = sys.argv[1]
+    if action in ("set-verbose", "set-pclogo") and not os.path.isfile("/etc/default/grub"):
+        print("GRUB is not used on this system; nothing to change.")
+        sys.exit(1)
     val = sys.argv[2].lower() in ["enable", "true", "1", "yes"]
     if action == "set-grub":
         set_grub(val)

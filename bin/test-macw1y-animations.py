@@ -6,6 +6,7 @@ Executes all 12 validation scenarios covering Overview stability, Spotlight glas
 startup parallel barrier, and graphics caching efficiency.
 """
 
+import os
 import sys
 import time
 import json
@@ -268,6 +269,10 @@ def test_12_cache_budget_eviction():
     return False, str(res)
 
 def main():
+    if not os.path.isfile("/etc/macw1y-eval-debug"):
+        print("These checks need the development Eval method.")
+        print("Enable: sudo touch /etc/macw1y-eval-debug, then log out and in again.")
+        return 2
     print("=" * 70)
     print("      macW1Y — Automated Animation & Startup Verification Suite      ")
     print("=" * 70)

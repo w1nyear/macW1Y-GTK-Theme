@@ -66,12 +66,12 @@ def get_gsettings(schema, key):
     except Exception:
         return "N/A"
 
-def eval_js(js_code):
+def shell_active_extensions():
     try:
         res = subprocess.check_output(
             ["gdbus", "call", "--session", "--dest", "org.gnome.Shell",
              "--object-path", "/org/gnome/Shell/Extensions/EvalHelper",
-             "--method", "org.gnome.Shell.Extensions.EvalHelper.Eval", js_code],
+             "--method", "org.gnome.Shell.Extensions.EvalHelper.GetActiveExtensions"],
             text=True, stderr=subprocess.DEVNULL
         )
         return res.strip()
@@ -98,9 +98,11 @@ def run_diagnostics(auto_fix=False):
             manifest = json.load(f)
         th = manifest.get("theme", {})
         
+        # The light variant is a supported choice, the manifest names the dark one.
+        light = get_gsettings("org.gnome.desktop.interface", "color-scheme") in ("prefer-light", "default")
         checks = [
-            ("GTK Theme", "org.gnome.desktop.interface", "gtk-theme", th["gtk_theme"]),
-            ("Icon Theme", "org.gnome.desktop.interface", "icon-theme", th["icon_theme"]),
+            ("GTK Theme", "org.gnome.desktop.interface", "gtk-theme", "macW1Y-Light" if light else th["gtk_theme"]),
+            ("Icon Theme", "org.gnome.desktop.interface", "icon-theme", "macW1Y" if light else th["icon_theme"]),
             ("Cursor Theme", "org.gnome.desktop.interface", "cursor-theme", th["cursor_theme"]),
             ("Font Name", "org.gnome.desktop.interface", "font-name", th["font_name"]),
             ("Shell Theme", "org.gnome.shell.extensions.user-theme", "name", th["shell_theme"]),
@@ -109,7 +111,7 @@ def run_diagnostics(auto_fix=False):
         
         for label, schema, key, expected in checks:
             cur = get_gsettings(schema, key)
-            if cur == expected:
+            if cur == expected or (light and key == "name" and cur == "macW1Y-Light"):
                 print(f"  {C_GREEN}✔{C_RESET} {label:<16}: {cur} (OK)")
             else:
                 exp_str = _dtf("diag_expected_fmt", {"expected": expected}, "Expected: {expected}")
@@ -129,7 +131,7 @@ def run_diagnostics(auto_fix=False):
         except Exception:
             enabled_exts = set()
         if not enabled_exts:
-            ev_exts = eval_js("[...Main.extensionManager._extensions.values()].filter(e => e.state === 1).map(e => e.uuid).join('\\n')")
+            ev_exts = shell_active_extensions()
             if ev_exts and ev_exts.startswith("('"):
                 raw = ev_exts[2:].rsplit("',)", 1)[0].replace("\\n", "\n")
                 enabled_exts = {x.strip() for x in raw.splitlines() if x.strip()}

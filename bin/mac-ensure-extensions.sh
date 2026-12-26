@@ -22,8 +22,10 @@ if [ -f "$DEFAULT_WP" ]; then
     CUR_URI=$(gsettings get org.gnome.desktop.background picture-uri 2>/dev/null | tr -d "'")
     CUR_URI_DARK=$(gsettings get org.gnome.desktop.background picture-uri-dark 2>/dev/null | tr -d "'")
     CUR_OPTS=$(gsettings get org.gnome.desktop.background picture-options 2>/dev/null | tr -d "'")
-    CUR_PATH="${CUR_URI#file://}"
-    CUR_DARK_PATH="${CUR_URI_DARK#file://}"
+    # "file:///home/me/%D0%A4%D0%BE%D1%82%D0%BE/my%20cat.jpg" is an existing picture too.
+    uri_path() { local p="${1#file://}"; p="${p//\\/\\\\}"; printf '%b' "${p//%/\\x}"; }
+    CUR_PATH="$(uri_path "$CUR_URI")"
+    CUR_DARK_PATH="$(uri_path "$CUR_URI_DARK")"
     if [ -z "$CUR_URI" ] || [ ! -f "$CUR_PATH" ]; then
         gsettings set org.gnome.desktop.background picture-uri "file://$DEFAULT_WP" 2>/dev/null || true
     fi
