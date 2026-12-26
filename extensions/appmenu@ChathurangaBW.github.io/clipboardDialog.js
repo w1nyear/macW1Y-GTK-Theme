@@ -62,7 +62,9 @@ function _consumeMorphFrom() {
 
 
 try {
-    GLib.mkdir_with_parents(IMAGES_DIR, 0o755);
+    GLib.mkdir_with_parents(IMAGES_DIR, 0o700);
+    // Also tightens the directory created by earlier versions.
+    Gio.File.new_for_path(CACHE_DIR).set_attribute_uint32('unix::mode', 0o700, Gio.FileQueryInfoFlags.NONE, null);
 } catch (_) {}
 
 function formatTimeAgo(timestamp) {
@@ -190,6 +192,8 @@ class ClipboardStore {
             const cb = St.Clipboard.get_default();
             const mimes = Array.from(cb.get_mimetypes(St.ClipboardType.CLIPBOARD) || []);
             if (mimes.length === 0) return;
+            // Password managers (KeePassXC, KDE) mark secrets with this type.
+            if (mimes.includes('x-kde-passwordManagerHint')) return;
 
 
             if (mimes.some(m => m.startsWith('image/'))) {

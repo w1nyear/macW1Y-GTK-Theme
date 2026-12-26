@@ -194,7 +194,7 @@ def load_config():
         except Exception:
             pass
     cfg = {
-        'mode': 'everyone',  # 'off', 'contacts', 'everyone'
+        'mode': 'off',  # 'off' or 'everyone'
         'interface': get_wifi_interface(),
         'save_dir': str(DEFAULT_DROP_DIR),
         'name': default_device_name()
@@ -241,7 +241,8 @@ def start_daemon():
     if running:
         return True, pid
     cfg = load_config()
-    if cfg.get('mode') == 'off':
+    # 'contacts' cannot be enforced yet: never open the receiver to everyone under that name.
+    if cfg.get('mode') != 'everyone':
         return False, None
 
     iface = cfg.get('interface', get_wifi_interface())
@@ -260,7 +261,7 @@ for py_ver in ["python3.14", "python3.13", "python3.12", "python3.11", "python3.
     if os.path.isdir(sp):
         sys.path.insert(0, sp)
 
-save_dir = Path(r'{save_dir}')
+save_dir = Path({str(save_dir)!r})
 icon = os.path.expanduser('~/.themes/macW1Y-Dark/icons/airdrop-symbolic.svg')
 if not os.path.exists(icon):
     icon = '/usr/share/mactheme/icons/airdrop-symbolic.svg'
@@ -274,8 +275,8 @@ def alert(title, msg):
     except:
         pass
 
-cmd = [sys.executable, '-m', 'opendrop', 'receive', '-i', '{iface}', '-n', '{cfg.get("name") or default_device_name()}']
-with open(r'{log_path}', 'a') as log_f:
+cmd = [sys.executable, '-m', 'opendrop', 'receive', '-i', {iface!r}, '-n', {(cfg.get("name") or default_device_name())!r}]
+with open({str(log_path)!r}, 'a') as log_f:
     p = subprocess.Popen(cmd, cwd=str(save_dir), stdout=log_f, stderr=log_f)
     initial_files = set(os.listdir(save_dir)) if save_dir.exists() else set()
     while p.poll() is None:
@@ -285,7 +286,7 @@ with open(r'{log_path}', 'a') as log_f:
             diff = cur - initial_files
             for fn in diff:
                 if not fn.startswith('.'):
-                    alert('AirDrop', f'{recv_prefix}{{fn}}')
+                    alert('AirDrop', {recv_prefix!r} + fn)
             initial_files = cur
 """
     proc = subprocess.Popen(
@@ -322,7 +323,7 @@ def stop_daemon():
 def set_mode(mode):
     cfg = load_config()
     mode = mode.lower().strip()
-    if mode not in ('off', 'contacts', 'everyone'):
+    if mode not in ('off', 'everyone'):
         mode = 'off'
     cfg['mode'] = mode
     save_config(cfg)
@@ -332,7 +333,7 @@ def set_mode(mode):
     else:
         stop_daemon()
         start_daemon()
-        mode_label = airdrop_tr('mode_everyone') if mode == 'everyone' else airdrop_tr('mode_contacts')
+        mode_label = airdrop_tr('mode_everyone')
         notify('AirDrop', airdrop_tr('airdrop_on', mode_label=mode_label))
     return cfg
 
@@ -415,6 +416,7 @@ def send_file(file_path=None):
     col_pt = airdrop_tr('col_port')
     sent_msg = airdrop_tr('sent_success', file_name=file_name)
 
+    # File names and translations are data: they travel in argv, never inside the code.
     params = json.dumps({
         'iface': iface, 'name': cfg.get('name') or default_device_name(), 'file': file_path,
         'no_dev': no_dev_text, 'title': recip_title, 'col_dev': col_dev,

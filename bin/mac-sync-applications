@@ -71,6 +71,8 @@ SYNC_I18N = {
         "wine_installing_msg": "Встановлення Windows програми \"{name}\"...",
         "wine_installed_msg": "Windows програма \"{name}\" успішно встановлена!",
         "script_running_msg": "Запуск установника \"{name}\"...",
+        "run_confirm_title": "Запустити файл?",
+        "run_confirm_msg": "«{name}» хоче виконати код на цьому комп'ютері:\n{path}\n\nЗапускайте лише файли, яким довіряєте.",
         "script_done_msg": "Установник \"{name}\" завершив роботу!",
         "script_added_msg": "Скрипт \"{name}\" додано до програм!",
         "batch_running_msg": "Запуск пакета Windows \"{name}\"...",
@@ -186,6 +188,8 @@ SYNC_I18N = {
         "wine_installing_msg": "Installing Windows application \"{name}\"...",
         "wine_installed_msg": "Windows application \"{name}\" was successfully installed!",
         "script_running_msg": "Running installer \"{name}\"...",
+        "run_confirm_title": "Run this file?",
+        "run_confirm_msg": "\"{name}\" wants to run code on this computer:\n{path}\n\nOnly run files you trust.",
         "script_done_msg": "Installer \"{name}\" completed successfully!",
         "script_added_msg": "Script \"{name}\" added to Applications!",
         "batch_running_msg": "Running Windows package \"{name}\"...",
@@ -1186,7 +1190,7 @@ def install_archive(filepath):
             installer_script = p
             break
 
-    if installer_script:
+    if installer_script and confirm_run(installer_script):
         os.chmod(installer_script, 0o755)
         try:
             subprocess.run(["bash", installer_script], cwd=target_app_dir, timeout=60)
@@ -1738,8 +1742,39 @@ StartupNotify=true
                     sync_tr("app_installed_title"), sync_tr("wine_installed_msg", name=clean_name)])
 
 
+_pending_confirmations = set()
+_pending_lock = threading.Lock()
+
+
+def confirm_run(filepath, shown_path=None):
+    """Ask before executing anything that merely appeared in ~/Applications.
+
+    Declining, a closed dialog or a missing zenity all mean "do not run". The monitor
+    reports a new file more than once, so a second request for the same file is refused.
+    """
+    with _pending_lock:
+        if filepath in _pending_confirmations:
+            return False
+        _pending_confirmations.add(filepath)
+    try:
+        res = subprocess.run([
+            "zenity", "--question", "--no-markup", "--default-cancel", "--width=420",
+            "--title=" + sync_tr("run_confirm_title"),
+            "--text=" + sync_tr("run_confirm_msg", name=os.path.basename(filepath), path=shown_path or filepath),
+        ])
+        return res.returncode == 0
+    except Exception as e:
+        print(f"[Installer] Cannot ask for confirmation, not running {filepath}: {e}")
+        return False
+    finally:
+        with _pending_lock:
+            _pending_confirmations.discard(filepath)
+
+
 def install_shell_script(filepath):
     if not wait_for_file_ready(filepath):
+        return
+    if any(k in os.path.basename(filepath).lower() for k in ("install", "setup")) and not confirm_run(filepath):
         return
     print(f"[Shell Installer] Processing shell script: {filepath}")
     clean_name = extract_app_name(filepath)
@@ -1838,7 +1873,7 @@ StartupNotify=true
 
 
 def install_batch_script(filepath):
-    if not wait_for_file_ready(filepath):
+    if not wait_for_file_ready(filepath) or not confirm_run(filepath):
         return
     print(f"[Batch Installer] Processing Windows batch file: {filepath}")
     clean_name = extract_app_name(filepath)
@@ -1920,7 +1955,7 @@ StartupNotify=true
 
 
 def install_binary_installer(filepath):
-    if not wait_for_file_ready(filepath):
+    if not wait_for_file_ready(filepath) or not confirm_run(filepath):
         return
     print(f"[Binary Installer] Processing Linux binary installer: {filepath}")
     clean_name = extract_app_name(filepath)
