@@ -809,6 +809,12 @@ function _startMediaPlayback(q, uri, isVideo, videoActor, mediaBar, metaLabel) {
                         const [, vh] = st.get_int('height');
                         const [okM, mapInfo] = buf.map(Gst.MapFlags.READ);
                         if (okM && vw > 0 && vh > 0) {
+                            if (videoImage._vw !== vw || videoImage._vh !== vh) {
+                                videoImage._vw = vw;
+                                videoImage._vh = vh;
+                                videoImage.preferred_width = vw;
+                                videoImage.preferred_height = vh;
+                            }
                             const bytes = GLib.Bytes.new(mapInfo.data);
                             if (videoImage.set_bytes.length >= 6) {
                                 const coglCtx = global.stage?.context?.get_backend?.()?.get_cogl_context?.()
@@ -1368,28 +1374,30 @@ function _buildWindow(uri, originRect, skipZoom = false) {
         body.add_child(mediaBar.bar);
         _startMediaPlayback(q, uri, false, null, mediaBar, timeLbl);
     } else if (kind === 'video') {
-        const videoWrap = new Clutter.Actor({
-            layout_manager: new Clutter.BinLayout(),
+        const videoBox = new St.Bin({
             x_expand: true,
             y_expand: true,
+            x_align: Clutter.ActorAlign.FILL,
+            y_align: Clutter.ActorAlign.FILL,
+            clip_to_allocation: true,
+            style: 'border-radius: 10px;',
         });
         const videoActor = new Clutter.Actor({
             x_expand: true,
             y_expand: true,
             content_gravity: Clutter.ContentGravity.RESIZE_ASPECT,
         });
-        videoWrap.add_child(videoActor);
+        videoBox.set_child(videoActor);
+        body.add_child(videoBox);
+
         const mediaBar = _buildMediaBar(q, true);
         const barWrap = new St.Bin({
             x_expand: true,
-            y_expand: true,
             x_align: Clutter.ActorAlign.FILL,
-            y_align: Clutter.ActorAlign.END,
-            style: 'padding: 12px;',
+            style: 'padding: 8px 6px 2px 6px;',
             child: mediaBar.bar,
         });
-        videoWrap.add_child(barWrap);
-        body.add_child(videoWrap);
+        body.add_child(barWrap);
         _startMediaPlayback(q, uri, true, videoActor, mediaBar, null);
     } else if (kind === 'text') {
         const frame = new St.ScrollView({

@@ -11103,3 +11103,8 @@ Task #938:
    - **Причина порожнього відео**: у `St-18` метод `St.ImageContent.set_bytes()` приймає **6 аргументів** (`cogl_context`, `data`, `pixel_format`, `width`, `height`, `row_stride`), через що виклик із 5 аргументами кидав `TypeError` на кожному кадрі.
    - У `_startMediaPlayback()` (`tahoeQuickLook.js`) додано передачу `coglCtx` (`global.stage.context.get_backend().get_cogl_context()`) першим аргументом при `set_bytes.length >= 6` (зі збереженням 5-аргументного fallback).
    - Синхронізовано `kiwi@kemma`, оновлено `config/extensions.lock.json` та `/etc/macw1y/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1386. 2026-12-28 — Виправлено пропорції відео та прибрано перекриття таймлайном у QuickLook (`extensions/kiwi@kemma/apps/tahoeQuickLook.js`, `config/extensions.lock.json`, `macW1Y 0.12`):
+   - **Пропорції відео**: у `_startMediaPlayback()` (`tahoeQuickLook.js`) `videoImage.preferred_width` та `preferred_height` тепер оновлюються за реальними `(vw, vh)` відео замість фіксованих `640×360`, щоб `Clutter.ContentGravity.RESIZE_ASPECT` не розтягував кадр.
+   - **Таймлайн під відео**: замінено `Clutter.BinLayout` (який накладав панель відтворення поверх відео) на послідовне розміщення `videoBox` над `barWrap` у вертикальному `body`, щоб відео займало вільну область без заходу під таймлайн.
+   - Синхронізовано `kiwi@kemma`, оновлено `config/extensions.lock.json` та `/etc/macw1y/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
