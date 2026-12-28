@@ -9347,3 +9347,11 @@ Task #938:
      * `python3 bin/mac-audit-sync check`: `6/6 100% PASS`.
      * Кирилиця в `install.sh`: `0`.
      * `python3 bin/test-macw1y-animations.py`: `12/12 (100.0%) PASS`.
+
+1323. 2026-12-28 — Уніфікація розміру та пропорцій усіх перемикачів `GtkSwitch` у системі під еталон `52×18px` (`macW1Y 0.12`):
+   - Усунено розходження між `headerbar switch` (який через `:focus > slider` у `gtk.css` роздувався до `60×26px`), рядками `mac-settings-window` (`36×18px` через локальний оверрайд `min-width: 32px` / `slider 14×14px`) та рештою GTK4-програм (`68×24px` через `slider min-width: 28px`).
+   - `config/macw1y-tokens.json` (рядки 85-90): встановлено глобальні параметри перемикача `switch_width: 52`, `switch_height: 18`, `switch_thumb_size: 12`, `switch_thumb_margin: 3`.
+   - `bin/mac-build-theme` (рядки 1023-1135): додано `headerbar switch`, `switch:focus > slider` і `headerbar switch > slider` до єдиного глобального правила `switch` (`min-width: 52px; min-height: 18px;`) з `slider { min-width: 20px; min-height: 12px; margin: 3px; }` (`2 × (20 + 6) = 52px` без розтягування).
+   - `config/gtk-4.0/gtk.css`, `config/gtk-4.0/gtk-Light.css`, `macW1Y-Dark/gtk-4.0/gtk-dark.css` та згенеровані теми в `~/.themes/` і `~/.config/gtk-4.0/`: видалено конфліктні локальні правила `window.mac-settings-window list.boxed-list row switch` (`32×18px`).
+   - `src/mac_tahoe_switch.h` (рядки 306-352): зафіксовано рендеринг треку й повзунка у межах `MIN(aw, 52) × MIN(ah, 18)` із центруванням по `(tx0, ty)`, перекомпільовано `libmacpopover.so` та `libmac_settings.so`, оновлено `/usr/local/lib/` та `/usr/lib/x86_64-linux-gnu/`.
+   - Живою перевіркою GTK4/Libadwaita підтверджено ідентичний розмір `52×18px` у `HeaderBar`, `AdwSwitchRow` та `AdwActionRow` як із `.mac-settings-window`, так і без нього; пройдено `mac-audit-sync check`, `unittest` та `mac-extension-guard verify`.

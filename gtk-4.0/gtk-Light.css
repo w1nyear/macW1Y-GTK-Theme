@@ -10918,22 +10918,6 @@ window.mac-settings-window cclistrow label.subtitle {
     padding: 0px;
 }
 
-window.mac-settings-window list.boxed-list row switch,
-window.mac-settings-window adwswitchrow switch {
-    min-height: 18px;
-    min-width: 32px;
-    margin-top: 0px;
-    margin-bottom: 0px;
-    padding: 0px;
-}
-
-window.mac-settings-window list.boxed-list row switch slider,
-window.mac-settings-window adwswitchrow switch slider {
-    min-height: 14px;
-    min-width: 14px;
-    margin: 2px;
-}
-
 window.mac-settings-window list.boxed-list row image.expander,
 window.mac-settings-window list.boxed-list row image:dir(ltr):last-child,
 window.mac-settings-window .mac-settings-content list.boxed-list row image:dir(ltr):last-child,
@@ -11735,6 +11719,9 @@ popover.menu modelbutton check + label,
 popover.menu modelbutton radio + label {
   margin-left: 6px;
 }
+
+
+
 
 /* macW1Y Global Component Master Overrides (SSOT) */
 @import url("macw1y-components.css");

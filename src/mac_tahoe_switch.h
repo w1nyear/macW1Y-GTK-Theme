@@ -303,8 +303,9 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
         return;
     }
 
-    float tw = (float)aw;
-    float th = (float)MIN(ah, 26);
+    float tw = (float)MIN(aw, 52);
+    float th = (float)MIN(ah, 18);
+    float tx0 = ((float)aw - tw) * 0.5f;
     float ty = ((float)ah - th) * 0.5f;
     float tr = th * 0.5f;
 
@@ -331,7 +332,7 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
     float thumb_h = th - pad * 2.0f;
     float thumb_w = MAX(thumb_h + 8.0f, tw * 0.56f);
     float travel = MAX(0.0f, tw - thumb_w - pad * 2.0f);
-    float tx = pad + (float)p * travel;
+    float tx = tx0 + pad + (float)p * travel;
     float thumb_y = ty + pad;
 
     double ga = CLAMP(d->glass_alpha, 0.0, 1.0);
@@ -341,9 +342,9 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
 
     /* Track pill (no outer shadow) */
     GskRoundedRect track_rr;
-    gsk_rounded_rect_init_from_rect(&track_rr, &GRAPHENE_RECT_INIT(0, ty, tw, th), tr);
+    gsk_rounded_rect_init_from_rect(&track_rr, &GRAPHENE_RECT_INIT(tx0, ty, tw, th), tr);
     gtk_snapshot_push_rounded_clip(target, &track_rr);
-    gtk_snapshot_append_color(target, &tr_col, &GRAPHENE_RECT_INIT(0, ty, tw, th));
+    gtk_snapshot_append_color(target, &tr_col, &GRAPHENE_RECT_INIT(tx0, ty, tw, th));
     gtk_snapshot_pop(target);
 
     /* White pill thumb (fades into Liquid Glass) */
