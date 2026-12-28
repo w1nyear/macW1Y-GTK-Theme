@@ -62,7 +62,19 @@ export default class KiwiExtension extends Extension {
             try {
                 reduceWindowAnimationsEnable();
             } catch (_) {}
-            try { macWindowManagementEnable(); } catch (e) { console.warn(`[kiwi] macWindowManagement: ${e}`); }
+            try {
+                const wmUri = `${this.dir.get_child('apps').get_child('macWindowManagement.js').get_uri()}?v=${Date.now()}`;
+                import(wmUri).then(mod => {
+                    if (!this._enabled) return;
+                    if (this._macWindowManagementMod && this._macWindowManagementMod !== mod) {
+                        try { this._macWindowManagementMod.disable(); } catch (_) {}
+                    }
+                    this._macWindowManagementMod = mod;
+                    try { mod.enable(); } catch (e) { console.warn(`[kiwi] macWindowManagement: ${e}`); }
+                }).catch(() => {
+                    try { macWindowManagementEnable(); } catch (e) { console.warn(`[kiwi] macWindowManagement: ${e}`); }
+                });
+            } catch (e) { console.warn(`[kiwi] macWindowManagement: ${e}`); }
             try {
                 if (this._settings?.get_boolean('show-window-controls'))
                     windowControlsEnable(this);
@@ -71,7 +83,19 @@ export default class KiwiExtension extends Extension {
             } catch (e) { console.warn(`[kiwi] windowControls: ${e}`); }
             try { tahoeScreenCastEnable(this._settings, gettextFunc); } catch (e) { console.warn(`[kiwi] tahoeScreenCast: ${e}`); }
             try { dockStacksEnable(); } catch (e) { console.warn(`[kiwi] dockStacks: ${e}`); }
-            try { tahoeQuickLookEnable(); this._tahoeQL = { disable: tahoeQuickLookDisable }; } catch (e) { console.warn(`[kiwi] tahoeQuickLook: ${e}`); }
+            try {
+                const qlUri = `${this.dir.get_child('apps').get_child('tahoeQuickLook.js').get_uri()}?v=${Date.now()}`;
+                import(qlUri).then(mod => {
+                    if (!this._enabled) return;
+                    if (this._tahoeQL && this._tahoeQL !== mod) {
+                        try { this._tahoeQL.disable(); } catch (_) {}
+                    }
+                    this._tahoeQL = mod;
+                    try { mod.enable(); } catch (e) { console.warn(`[kiwi] tahoeQuickLook: ${e}`); }
+                }).catch(() => {
+                    try { tahoeQuickLookEnable(); this._tahoeQL = { disable: tahoeQuickLookDisable }; } catch (e) { console.warn(`[kiwi] tahoeQuickLook: ${e}`); }
+                });
+            } catch (e) { console.warn(`[kiwi] tahoeQuickLook: ${e}`); }
             try { tahoeGetInfoEnable(); this._tahoeGI = { disable: tahoeGetInfoDisable }; } catch (e) { console.warn(`[kiwi] tahoeGetInfo: ${e}`); }
             return;
         }
