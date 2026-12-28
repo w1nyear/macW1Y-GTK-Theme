@@ -122,7 +122,7 @@ export default class KiwiExtension extends Extension {
             console.warn(`[kiwi] topbarButtons: ${e}`);
         }
         try {
-            const kbUri = this.dir.get_child('apps').get_child('keyboardIndicator.js').get_uri();
+            const kbUri = `${this.dir.get_child('apps').get_child('keyboardIndicator.js').get_uri()}?v=${Date.now()}`;
             import(kbUri).then(mod => {
                 if (this._keyboardIndicatorMod && this._keyboardIndicatorMod !== mod) {
                     try { this._keyboardIndicatorMod.disable(); } catch (_) {}

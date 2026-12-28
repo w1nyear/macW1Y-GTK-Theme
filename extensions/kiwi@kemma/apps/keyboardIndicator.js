@@ -117,23 +117,24 @@ function _badgeHost() {
     return _state?.indicator?._container ?? _state?.indicator ?? null;
 }
 
-function _hideAllLabels() {
-
-
-
-    const host = _badgeHost();
+function _hideAllLabels(node = null) {
+    const host = node || _badgeHost();
     if (!host)
         return;
     _state.stripped = _state.stripped ?? [];
     for (const child of [...(host.get_children?.() ?? [])]) {
-        if (child instanceof St.Label && child !== _state?.badge &&
-            !_state.stripped.includes(child)) {
-            try {
-                host.remove_child(child);
-                _rememberStripped(child);
-            } catch (_) {
-
+        if (child === _state?.badge)
+            continue;
+        if (child instanceof St.Label) {
+            if (!_state.stripped.includes(child)) {
+                try {
+                    child._kiwiOriginalVisible = child.visible;
+                    host.remove_child(child);
+                    _rememberStripped(child);
+                } catch (_) {}
             }
+        } else if (typeof child.get_children === 'function') {
+            _hideAllLabels(child);
         }
     }
 }
@@ -184,7 +185,13 @@ function _restoreLabels() {
             continue;
         try {
             host.add_child(label);
-            label.visible = true;
+            const curSn = _currentShortName();
+            const lblTxt = String(label.text || '').trim().toLowerCase();
+            if (curSn && lblTxt) {
+                label.visible = (lblTxt === curSn || (curSn === 'ук' && (lblTxt === 'uk' || lblTxt === 'ua')));
+            } else {
+                label.visible = Boolean(label._kiwiOriginalVisible);
+            }
         } catch (_) {
 
         }
@@ -219,11 +226,16 @@ function _ensureBadge() {
     const host = _badgeHost();
     if (!host)
         return;
-    const badge = new St.DrawingArea({reactive: false});
+    const badge = new St.DrawingArea({reactive: false, visible: true});
     _state.badge = badge;
     _state.badgeText = '';
     host.add_child(badge);
     badge.connect('repaint', () => _onBadgeRepaint(badge));
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        if (_state?.badge === badge)
+            _updateBadge();
+        return GLib.SOURCE_REMOVE;
+    });
 
 
     if (!_state.hostChildAddedId) {
