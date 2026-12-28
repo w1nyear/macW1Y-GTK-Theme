@@ -1280,86 +1280,54 @@ scale > trough > highlight {{
 }}
 
 scale.horizontal > trough > slider,
+scale.horizontal.marks-before > trough > slider,
+scale.horizontal.marks-after > trough > slider,
 scale > trough > slider {{
-  min-width: {d["slider_thumb_size"]}px;
-  min-height: {d["slider_thumb_size"]}px;
-  margin: {d["slider_thumb_margin_y"]}px {d["slider_thumb_margin_x"]}px;
-  border-radius: {g["slider_radius"]}px;
+  min-width: 26px;
+  min-height: 18px;
+  margin: -7px 0px;
+  border-radius: 9999px;
   background-color: #ffffff;
   background-image: none;
-  border: 1px solid rgba(0, 0, 0, 0.10);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.12);
-  transform: scale(1.0);
-  transition: min-width {e["transition_scale"]},
-              min-height {e["transition_scale"]},
-              margin {e["transition_scale"]},
-              background-color {e["transition_scale"]},
-              box-shadow {e["transition_scale"]},
-              border {e["transition_scale"]},
-              transform {e["transition_scale"]};
-}}
-
-scale.horizontal > trough > slider:hover,
-scale > trough > slider:hover {{
-  background-color: #ffffff;
-  border-color: rgba(0, 0, 0, 0.12);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 3px 10px rgba(0, 0, 0, 0.15);
-  transform: scale(1.05);
-}}
-
-scale.horizontal > trough > slider:active,
-scale > trough > slider:active {{
-  min-width: {d["slider_active_width"]}px;
-  min-height: {d["slider_active_height"]}px;
-  margin: {d["slider_thumb_margin_y"]}px -17px;
-  background-color: transparent;
-  background-image: url('{slider_glass_url}');
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
   border-style: none;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.40), 0 1px 3px rgba(0, 0, 0, 0.20);
-  animation: macSliderExpandH 220ms cubic-bezier(0.16, 1, 0.3, 1);
-  transform: scale(1.0);
+  box-shadow: none;
+  transform: none;
 }}
 
-scale.vertical > trough > slider {{
-  min-width: {d["slider_thumb_size"]}px;
-  min-height: {d["slider_thumb_size"]}px;
-  margin: -10px -8px;
-  border-radius: {g["slider_radius"]}px;
+scale.vertical > trough > slider,
+scale.vertical.marks-before > trough > slider,
+scale.vertical.marks-after > trough > slider {{
+  min-width: 18px;
+  min-height: 26px;
+  margin: 0px -7px;
+  border-radius: 9999px;
   background-color: #ffffff;
   background-image: none;
-  border: 1px solid rgba(0, 0, 0, 0.18);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), 0 3px 8px rgba(0, 0, 0, 0.22);
-  transform: scale(1.0);
-  transition: min-width {e["transition_scale"]},
-              min-height {e["transition_scale"]},
-              margin {e["transition_scale"]},
-              background-color {e["transition_scale"]},
-              box-shadow {e["transition_scale"]},
-              border {e["transition_scale"]},
-              transform {e["transition_scale"]};
-}}
-
-scale.vertical > trough > slider:hover {{
-  background-color: #ffffff;
-  border-color: rgba(0, 0, 0, 0.22);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.40), 0 3px 10px rgba(0, 0, 0, 0.25);
-  transform: scale(1.05);
-}}
-
-scale.vertical > trough > slider:active {{
-  min-width: {d["slider_active_height"]}px;
-  min-height: {d["slider_active_width"]}px;
-  margin: -17px {d["slider_thumb_margin_y"]}px;
-  background-color: transparent;
-  background-image: url('{slider_glass_v_url}');
-  background-repeat: no-repeat;
-  background-size: 100% 100%;
   border-style: none;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.40), 0 1px 3px rgba(0, 0, 0, 0.20);
-  animation: macSliderExpandV 220ms cubic-bezier(0.16, 1, 0.3, 1);
-  transform: scale(1.0);
+  box-shadow: none;
+  transform: none;
+}}
+
+/* Native Liquid Glass hooked sliders draw their own pill & real-track refraction in mac_tahoe_slider.h */
+scale.mac-tahoe-slider > trough > slider,
+scale.mac-tahoe-slider > trough > slider:hover,
+scale.mac-tahoe-slider > trough > slider:active,
+scale.mac-tahoe-slider > trough > slider:focus,
+scale.mac-tahoe-slider > trough > slider:backdrop,
+scale.mac-tahoe-slider > trough > slider:disabled,
+scale.mac-tahoe-slider.marks-before > trough > slider,
+scale.mac-tahoe-slider.marks-before > trough > slider:hover,
+scale.mac-tahoe-slider.marks-before > trough > slider:active,
+scale.mac-tahoe-slider.marks-after > trough > slider,
+scale.mac-tahoe-slider.marks-after > trough > slider:hover,
+scale.mac-tahoe-slider.marks-after > trough > slider:active {{
+  background-color: transparent;
+  background-image: none;
+  border-style: none;
+  box-shadow: none;
+  opacity: 0;
+  animation: none;
+  transform: none;
 }}
 
 /* Levelbar (Battery / Storage indicators) */

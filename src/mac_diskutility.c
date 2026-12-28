@@ -10,6 +10,7 @@
 #include <string.h>
 #include <sys/statvfs.h>
 #include "mac_tahoe_switch.h"
+#include "mac_tahoe_slider.h"
 
 typedef struct {
     char name[64];
@@ -2253,6 +2254,7 @@ int main(int argc, char **argv)
 {
     adw_init();
     install_mac_tahoe_switch_hooks();
+    install_mac_tahoe_slider_hooks();
     GtkApplication *app = gtk_application_new("org.gnome.DiskUtility", G_APPLICATION_DEFAULT_FLAGS);
     g_signal_connect(app, "activate", G_CALLBACK(on_activate), NULL);
     int status = g_application_run(G_APPLICATION(app), argc, argv);

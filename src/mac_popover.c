@@ -6,6 +6,7 @@
 #include <math.h>
 #include <unistd.h>
 #include "mac_tahoe_switch.h"
+#include "mac_tahoe_slider.h"
 #include <gtk/gtk.h>
 #include <gsk/gsk.h>
 #include <graphene.h>
@@ -884,6 +885,7 @@ void mac_popover_init(void) {
     install_mac_popover_hooks();
     install_mac_wc_hooks();
     install_mac_tahoe_switch_hooks();
+    install_mac_tahoe_slider_hooks();
     install_mac_window_leftbar_hooks();
 }
 

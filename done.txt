@@ -11069,3 +11069,12 @@ Task #938:
    - **Синхронізація `1:1`**: у `mac_switch_drag_update()` хід `travel` обчислюється точно за формулою візуального ходу пілюлі (`tw - thumb_w - 6.0`, ≈`15.1px`), щоб курсор не випереджав пілюлю.
    - **Плавна пружина без ривків**: у `mac_switch_drag_update()` прибрано різкі стрибки `stretch_x`/`squash` і додано згладжену швидкість (`drag_vel` із затисканням `dt >= 12ms`), а в `mac_switch_tick()` вся деформація та перехід ведуться повільнішою затухаючою пружиною (`k=175..220`, `c=16.5..18`).
    - Перезібрано та встановлено `libmacpopover.so`, `libmac_settings.so` і `bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1380. 2026-12-28 — Оновлено всі GTK4-слайдери (`GtkScale`) у стилі Liquid Glass із білою пілюлею, желейною пружиною та рефракцією реального треку (`src/mac_tahoe_slider.h`, `bin/mac-build-theme`, `src/mac_popover.c`, `src/mac_diskutility.c`, `control-center/libmac_settings.c`, `gnome-control-center-overlay/libmac_settings.c`, `macW1Y 0.12`):
+   - **Новий модуль `src/mac_tahoe_slider.h`**:
+     * Замінено круглі та п'ятикутні (з мітками `100%`) білі повзунки на овальну білу пілюлю (`26×18px` горизонтальна / `18×26px` вертикальна, без тіні), як у перемикачів.
+     * При натисканні/утриманні/перетягуванні ЛКМ біла пілюля збільшується в прозоре скло Liquid Glass, з желейною деформацією та плавною пружинною фізикою реагує на рух і перетягування за межі країв (`0.0`/`1.0`).
+     * Замість кастомного меншого фону лінза захоплює реальні пікселі треку/підсвітки/міток слайдера під собою через `gsk_renderer_render_texture()` і заломлює реальну полоску слайдера за законом Снелла вгору та вниз по краях лінзи.
+   - **CSS (`bin/mac-build-theme`)**: прибрано старі круглі та п'ятикутні повзунки (`.marks-before`, `.marks-after`), перегенеровано всі теми.
+   - Підключено `install_mac_tahoe_slider_hooks()` у `mac_popover.c`, `mac_diskutility.c`, `control-center/libmac_settings.c`, `gnome-control-center-overlay/libmac_settings.c`; перезібрано та встановлено `libmacpopover.so`, `libmac_settings.so`, `bin/mac-diskutility`.
+   - Пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).

@@ -12,6 +12,7 @@
 #include <json-glib/json-glib.h>
 #include <pango/pangocairo.h>
 #include "../src/mac_tahoe_switch.h"
+#include "../src/mac_tahoe_slider.h"
 
 
 #include <math.h>
@@ -14816,6 +14817,7 @@ void gtk_window_present(GtkWindow *window)
     }
     if (is_settings() && window) {
         install_mac_tahoe_switch_hooks();
+        install_mac_tahoe_slider_hooks();
     }
     if (orig_settings_gtk_window_present) {
         orig_settings_gtk_window_present(window);
@@ -14834,6 +14836,7 @@ void gtk_window_present_with_time(GtkWindow *window, guint32 timestamp)
     }
     if (is_settings() && window) {
         install_mac_tahoe_switch_hooks();
+        install_mac_tahoe_slider_hooks();
     }
     if (orig_settings_gtk_window_present_with_time) {
         orig_settings_gtk_window_present_with_time(window, timestamp);
