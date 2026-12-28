@@ -7555,7 +7555,11 @@ void main() {
                     if ((forceRestack || !wasVisible) &&
                         ent.actor.get_parent() === global.window_group &&
                         ent.bgActor.get_parent() === global.window_group) {
-                        global.window_group.set_child_below_sibling(ent.bgActor, ent.actor);
+                        const wgChildren = global.window_group.get_children();
+                        const actIdx = wgChildren.indexOf(ent.actor);
+                        if (actIdx <= 0 || wgChildren[actIdx - 1] !== ent.bgActor) {
+                            global.window_group.set_child_below_sibling(ent.bgActor, ent.actor);
+                        }
                         syncLbClones(ent);
                     }
                 } catch (_) {}
@@ -7584,6 +7588,8 @@ void main() {
                             continue;
                         if (child.name === 'mac-leftbar-blur' || !child.visible || !child.meta_window)
                             continue;
+                        if (child.meta_window.get_window_type?.() !== Meta.WindowType.NORMAL)
+                            continue;
                         const cw = (child.width || 0) * Math.max(0.01, child.scale_x ?? 1);
                         const ch = (child.height || 0) * Math.max(0.01, child.scale_y ?? 1);
                         if (cw <= 0 || ch <= 0) continue;
@@ -7594,36 +7600,58 @@ void main() {
                         targetSources.push(child);
                     }
 
-                    // Якщо список джерел і порядок не змінилися — не знищуємо існуючі клони (0 мигань!)
                     const existing = ent.blurSource.get_children();
                     if (existing.length === targetSources.length &&
                         existing.every((cl, idx) => cl.source === targetSources[idx])) {
                         return;
                     }
 
-                    ent.blurSource.destroy_all_children();
-                    for (const src of targetSources) {
-                        if (src === Main.layoutManager?._backgroundGroup) {
-                            ent.blurSource.add_child(new Clutter.Clone({ source: src }));
-                            continue;
+                    const targetSet = new Set(targetSources);
+                    const cloneBySource = new Map();
+                    for (const cl of existing) {
+                        if (!targetSet.has(cl.source)) {
+                            try { ent.blurSource.remove_child(cl); cl.destroy(); } catch (_) {}
+                        } else {
+                            cloneBySource.set(cl.source, cl);
                         }
-                        const wClone = new Clutter.Clone({
-                            source: src,
-                            x: src.x,
-                            y: src.y,
-                            translation_x: src.translation_x,
-                            translation_y: src.translation_y,
-                            scale_x: src.scale_x,
-                            scale_y: src.scale_y,
-                            opacity: src.opacity,
-                        });
-                        try {
-                            src.bind_property('x', wClone, 'x', GObject.BindingFlags.SYNC_CREATE);
-                            src.bind_property('y', wClone, 'y', GObject.BindingFlags.SYNC_CREATE);
-                            src.bind_property('visible', wClone, 'visible', GObject.BindingFlags.SYNC_CREATE);
-                            src.bind_property('opacity', wClone, 'opacity', GObject.BindingFlags.SYNC_CREATE);
-                        } catch (_) {}
-                        ent.blurSource.add_child(wClone);
+                    }
+
+                    let prevClone = null;
+                    for (const src of targetSources) {
+                        let cl = cloneBySource.get(src);
+                        if (!cl) {
+                            if (src === Main.layoutManager?._backgroundGroup) {
+                                cl = new Clutter.Clone({ source: src });
+                            } else {
+                                cl = new Clutter.Clone({
+                                    source: src,
+                                    x: src.x,
+                                    y: src.y,
+                                    translation_x: src.translation_x,
+                                    translation_y: src.translation_y,
+                                    scale_x: src.scale_x,
+                                    scale_y: src.scale_y,
+                                    opacity: src.opacity,
+                                });
+                                try {
+                                    src.bind_property('x', cl, 'x', GObject.BindingFlags.SYNC_CREATE);
+                                    src.bind_property('y', cl, 'y', GObject.BindingFlags.SYNC_CREATE);
+                                    src.bind_property('visible', cl, 'visible', GObject.BindingFlags.SYNC_CREATE);
+                                    src.bind_property('opacity', cl, 'opacity', GObject.BindingFlags.SYNC_CREATE);
+                                } catch (_) {}
+                            }
+                            ent.blurSource.add_child(cl);
+                        }
+                        if (prevClone) {
+                            const curIdx = ent.blurSource.get_children().indexOf(cl);
+                            const prevIdx = ent.blurSource.get_children().indexOf(prevClone);
+                            if (curIdx !== prevIdx + 1) {
+                                try { ent.blurSource.set_child_above_sibling(cl, prevClone); } catch (_) {}
+                            }
+                        } else if (ent.blurSource.get_first_child() !== cl) {
+                            try { ent.blurSource.set_child_below_sibling(cl, null); } catch (_) {}
+                        }
+                        prevClone = cl;
                     }
                 } catch (_) {}
             };
@@ -7782,12 +7810,29 @@ void main() {
 
             const lbMapId = global.window_manager.connect('map', (_wm, a) => {
                 if (!a?.meta_window) return;
-                globalThis.__macActiveMapUntil = Date.now() + 260;
                 const w = a.meta_window;
+                if (w.get_window_type?.() !== Meta.WindowType.NORMAL)
+                    return;
+                globalThis.__macActiveMapUntil = Date.now() + 260;
                 attachLb(w, a);
                 scheduleLbRestack(260);
             });
+            let lastNormalOrderSig = '';
+            const getNormalOrderSig = () => {
+                try {
+                    return global.window_group.get_children()
+                        .filter(c => c?.meta_window && c.visible && c.meta_window.get_window_type?.() === Meta.WindowType.NORMAL)
+                        .map(c => c.meta_window.get_stable_sequence?.() ?? 0)
+                        .join(',');
+                } catch (_) {
+                    return '';
+                }
+            };
             const lbRestackId = global.display.connect('restacked', () => {
+                const sig = getNormalOrderSig();
+                if (sig === lastNormalOrderSig)
+                    return;
+                lastNormalOrderSig = sig;
                 scheduleLbRestack(48);
             });
             const lbWsId = global.workspace_manager.connect('active-workspace-changed', () => {

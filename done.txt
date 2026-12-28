@@ -10951,3 +10951,10 @@ Task #938:
    - **Синхронізація та верифікація**:
      * Синхронізовано `eval-helper@mactheme`, оновлено `config/extensions.lock.json` та `/usr/share/mactheme/config/extensions.lock.json`.
      * Пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`), `mac-audit-sync check` (`100% PASS`).
+
+1361. 2026-12-28 — Повне усунення мигання лефтбара (`mac-leftbar-blur`) через інкрементальне оновлення клонів та ігнорування popup-вікон (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js`:
+     * `syncLbEntry`: виклик `global.window_group.set_child_below_sibling(ent.bgActor, ent.actor)` тепер виконується лише тоді, коли `ent.bgActor` реально не стоїть безпосередньо перед `ent.actor` у `window_group`, щоб Clutter не скидав кеш `Shell.BlurEffect` при кожному `restacked`.
+     * `syncLbClones`: прибрано `destroy_all_children()` — клони оновлюються інкрементально (шпалери `bgClone` та наявні клони вікон не знищуються на 1 кадр, видаляються лише зниклі вікна й додаються нові), а також клонуються тільки `Meta.WindowType.NORMAL` вікна (без контекстних меню/попапів).
+     * `lbMapId` і `lbRestackId`: ігноруються не-`NORMAL` вікна (контекстні меню, спливаючі вікна), а `restacked` порівнює підпис порядку `NORMAL`-вікон (`getNormalOrderSig()`), не чіпаючи лефтбар при відкритті меню чи Launchpad.
+   - Синхронізовано `eval-helper@mactheme`, оновлено `config/extensions.lock.json` та `/usr/share/mactheme/config/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
