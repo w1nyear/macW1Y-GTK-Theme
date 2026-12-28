@@ -345,6 +345,10 @@ export default class KiwiExtension extends Extension {
 
     disable() {
         globalThis._macKiwiReady = false;
+        try {
+            globalThis.__macStressProfilerMod?.disable?.();
+            delete globalThis.__macStressProfilerMod;
+        } catch (_) {}
         if (this._origMenuOpenState && Main.panel?.menuManager) {
             Main.panel.menuManager._onMenuOpenState = this._origMenuOpenState;
             this._origMenuOpenState = null;

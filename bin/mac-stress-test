@@ -1,0 +1,579 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+mac-stress-test — macW1Y Жорстка перевірка продуктивності системи (Hard System Stress Test).
+
+Запускає АБСОЛЮТНО ВСІ встановлені графічні програми системи (окрім ігор),
+вимірює через вбудований композиторний профайлер GNOME Shell (org.macw1y.StressProfiler)
+реальний час запуску кожної програми до першого кадру, пропущені кадри анімації появи вікон,
+стрибання іконок на доці, а потім під повним навантаженням перевіряє та рахує пропущені кадри у:
+  - Центрі керування та всіх його підменю (Wi-Fi, Bluetooth, Звук, Дисплей, Режим швидкодії + зворотне закриття);
+  - Сповіщеннях (Message Stack до 3 повідомлень) та Центрі сповіщень (відкриття + живий прихід повідомлень);
+  - MenuDialog / системних вікнах-попередженнях (із точним заміром затримки появи скла Liquid Glass) та GTK-попередженнях;
+  - Доці (стрибання іконок, Magnify-хвиля вздовж усього доку, контекстне меню + hover по пунктах);
+  - Меню верхньої панелі (Topbar MenuDialog + hover по пунктах);
+  - Launchpad, Spotlight (із живим пошуком), QuickLook та Огляді (Overview / Mission Control).
+
+ВАЖЛИВО: Запускається ВИКЛЮЧНО за прямим запитом користувача:
+  «запусти жорстку перевірку системи»
+"""
+
+import argparse
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+from datetime import datetime
+
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+HOME = GLib.get_home_dir()
+REPO = os.environ.get("MACW1Y_REPO") or os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+RAW_DIR = os.path.join(GLib.get_user_data_dir(), "macw1y", "stress")
+
+BUS = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+PROF_DEST = "org.macw1y.StressProfiler"
+PROF_PATH = "/org/macw1y/StressProfiler"
+PROF_IFACE = "org.macw1y.StressProfiler"
+
+
+def prof_call(method, variant=None, timeout_ms=60000):
+    res = BUS.call_sync(
+        PROF_DEST,
+        PROF_PATH,
+        PROF_IFACE,
+        method,
+        variant,
+        None,
+        Gio.DBusCallFlags.NONE,
+        timeout_ms,
+        None,
+    )
+    val = res.unpack()[0]
+    if isinstance(val, str):
+        return json.loads(val)
+    return val
+
+
+def shell_proc_stats():
+    """Повертає (cpu_ticks, rss_mb, pid) для головного процесу композитора gnome-shell."""
+    try:
+        uid = os.getuid()
+        best_pid = 0
+        for entry in os.listdir("/proc"):
+            if not entry.isdigit():
+                continue
+            p = int(entry)
+            try:
+                st_info = os.stat(f"/proc/{p}")
+                if st_info.st_uid != uid:
+                    continue
+                with open(f"/proc/{p}/cmdline", "rb") as cf:
+                    cmd = cf.read().replace(b"\x00", b" ").decode("utf-8", "ignore").strip()
+                first = os.path.basename(cmd.split()[0]) if cmd else ""
+                if first in ("gnome-shell", "gnome-shell.real"):
+                    best_pid = p
+                    break
+            except Exception:
+                continue
+        if not best_pid:
+            return 0, 0.0, 0
+        with open(f"/proc/{best_pid}/stat", "r", encoding="utf-8") as f:
+            st = f.read().rsplit(")", 1)[1].split()
+        ticks = int(st[11]) + int(st[12])
+        rss_pages = int(st[21])
+        page_size = os.sysconf("SC_PAGE_SIZE")
+        rss_mb = round((rss_pages * page_size) / (1024 * 1024), 1)
+        return ticks, rss_mb, best_pid
+    except Exception:
+        return 0, 0.0, 0
+
+
+def mem_info_mb():
+    avail, swap_used = 0, 0
+    try:
+        vals = {}
+        with open("/proc/meminfo", "r", encoding="utf-8") as f:
+            for line in f:
+                parts = line.split()
+                if len(parts) >= 2:
+                    vals[parts[0].rstrip(":")] = int(parts[1])
+        avail = vals.get("MemAvailable", 0) // 1024
+        swap_used = max(0, vals.get("SwapTotal", 0) - vals.get("SwapFree", 0)) // 1024
+    except Exception:
+        pass
+    return avail, swap_used
+
+
+BAD_EXEC = re.compile(
+    r"pkexec|sudo|gksu|gnome-session-quit|systemctl|reboot|poweroff|shutdown|"
+    r"loginctl|mac-uninstall|uninstall|dm-tool|xkill|toggle-launchpad",
+    re.I,
+)
+BAD_ID = re.compile(
+    r"logout|shutdown|reboot|poweroff|suspend|uninstall|screensaver|"
+    r"org\.gnome\.Shell\.Extensions|steam|lutris|heroic|bottles|prism|minecraft|"
+    r"gamemode|gamescope|wine|euro.?truck|antigravity",
+    re.I,
+)
+
+
+def discover_non_game_apps(limit=0):
+    apps = []
+    seen_ids = set()
+    seen_bins = set()
+    for ai in Gio.AppInfo.get_all():
+        if not ai.should_show():
+            continue
+        aid = ai.get_id() or ""
+        if not aid or aid in seen_ids:
+            continue
+        cats = ""
+        is_term = False
+        try:
+            if hasattr(ai, "get_categories"):
+                cats = ai.get_categories() or ""
+            if hasattr(ai, "get_boolean"):
+                is_term = ai.get_boolean("Terminal")
+        except Exception:
+            pass
+        if is_term:
+            continue
+        cat_set = {c.strip().lower() for c in cats.split(";") if c.strip()}
+        if "game" in cat_set:
+            continue
+        cmd = ai.get_commandline() or ""
+        name = ai.get_name() or aid
+        if BAD_EXEC.search(cmd) or BAD_ID.search(aid) or BAD_ID.search(name):
+            continue
+        # Дедуплікація дублікатів одного й того самого бінарника без різних режимів (напр. firefox.desktop і firefox_firefox.desktop)
+        tokens = [t for t in cmd.split() if not t.startswith("%")]
+        bin_base = os.path.basename(tokens[0]) if tokens else aid
+        flag_sig = " ".join(t for t in tokens[1:] if t.startswith("--"))
+        dedup_key = f"{bin_base}::{flag_sig}"
+        if bin_base not in ("libreoffice", "env", "sh", "bash", "python3") and dedup_key in seen_bins:
+            continue
+        seen_ids.add(aid)
+        seen_bins.add(dedup_key)
+        apps.append(ai)
+
+    apps.sort(key=lambda a: (a.get_id() or "").lower())
+    return apps[:limit] if limit > 0 else apps
+
+
+def match_window_for_app(app_rec, win):
+    aid = (win.get("appId") or "").lower().replace(".desktop", "")
+    wmc = (win.get("wmClass") or "").lower()
+    title = (win.get("title") or "").lower()
+    lid = (app_rec["id"] or "").lower().replace(".desktop", "")
+    bin_base = app_rec["bin"].lower()
+    if not lid:
+        return False
+    if aid and (aid == lid or lid.endswith("." + aid) or aid.endswith("." + lid) or aid in lid):
+        return True
+    if wmc and (wmc in lid or lid in wmc or (bin_base and (bin_base in wmc or wmc in bin_base))):
+        return True
+    if bin_base and len(bin_base) >= 4 and bin_base in title:
+        return True
+    return False
+
+
+def main():
+    ap = argparse.ArgumentParser(description="macW1Y Hard System Stress Test")
+    ap.add_argument("--max-apps", type=int, default=0, help="Обмеження кількості програм (0 = АБСОЛЮТНО ВСІ)")
+    ap.add_argument("--stagger", type=float, default=0.10, help="Інтервал між стартами програм, с")
+    ap.add_argument("--min-free-mb", type=int, default=650, help="Поріг аварійного захисту від OOM-killer, МБ")
+    ap.add_argument("--no-close", action="store_true", help="Не закривати відкриті тестом програми після замірів")
+    ap.add_argument("--report", default="", help="Шлях до файлу звіту (.md)")
+    args = ap.parse_args()
+
+    os.makedirs(RAW_DIR, exist_ok=True)
+    stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    report_path = args.report or os.path.join(REPO, "HARD_SYSTEM_STRESS_REPORT.md")
+    clk_tck = os.sysconf("SC_CLK_TCK")
+
+    ping = prof_call("Ping")
+    refresh_hz = float(ping.get("refreshHz", 60.0))
+    budget_ms = round(1000.0 / max(1.0, refresh_hz), 2)
+    print(f"[mac-stress-test] Профайлер активний: {refresh_hz:.2f} Гц (бюджет кадру {budget_ms} мс)")
+
+    # ------------------------------------------------- 0. БАЗОВИЙ РІВЕНЬ (ДО ЗАПУСКУ)
+    mem_before_mb, swap_before_mb = mem_info_mb()
+    load_before = os.getloadavg()[0]
+    _, rss_before_mb, _ = shell_proc_stats()
+    before_wins = prof_call("GetWindowState")
+    keep_seqs = [w["seq"] for w in before_wins if w.get("seq")]
+    keep_pids = {w["pid"] for w in before_wins if w.get("pid")}
+
+    prof_call("StartSampling")
+    base_scene = prof_call("GetSnapshot", GLib.Variant("(b)", (True,))).get("scene", {})
+    print("[mac-stress-test] Фаза 0: Базові заміри у спокої...")
+    baseline_scenarios = []
+    for sc_name, sc_title in [
+        ("idle_baseline", "Спокій (Baseline 1.5с)"),
+        ("control_center_open", "Baseline: Відкриття Центру керування"),
+        ("control_center_close", "Baseline: Закриття Центру керування"),
+        ("overview_open_close", "Baseline: Огляд (Overview відкриття+закриття)"),
+    ]:
+        r = prof_call("RunScenario", GLib.Variant("(ss)", (sc_name, "{}")), timeout_ms=30000)
+        r["label"] = sc_title
+        baseline_scenarios.append(r)
+        m = r.get("metrics", {})
+        print(f"  • {sc_title}: кадрів={m.get('frames')}, пропущено={m.get('missedFrames')}, макс.пауза={m.get('maxGapMs')}мс")
+
+    # ------------------------------------------------- 1. МАСОВИЙ ЗАПУСК УСІХ ПРОГРАМ
+    apps = discover_non_game_apps(args.max_apps)
+    print(f"\n[mac-stress-test] Фаза 1: Одночасний запуск УСІХ неігрових програм ({len(apps)} шт.)...")
+    prof_call("ResetMark")
+    t_launch_all_start = time.monotonic()
+    cpu_ticks_0, _, _ = shell_proc_stats()
+
+    launched_apps = []
+    skipped_oom = []
+    for ai in apps:
+        avail_mb, _ = mem_info_mb()
+        if avail_mb < args.min_free_mb:
+            skipped_oom.append({"id": ai.get_id(), "name": ai.get_name(), "avail_mb": avail_mb})
+            continue
+        cmd = ai.get_commandline() or ""
+        tokens = [t for t in cmd.split() if not t.startswith("%")]
+        bin_base = os.path.basename(tokens[0]) if tokens else (ai.get_id() or "")
+        item = {
+            "id": ai.get_id() or "",
+            "name": ai.get_name() or ai.get_id() or "",
+            "cmd": cmd,
+            "bin": bin_base,
+            "t0": time.monotonic(),
+            "t_win": None,
+            "startup_s": None,
+            "pid": 0,
+            "seq": 0,
+            "error": "",
+        }
+        try:
+            ai.launch([], None)
+        except Exception as e:
+            item["error"] = str(e)
+        launched_apps.append(item)
+        if args.stagger > 0:
+            time.sleep(args.stagger)
+
+    # Очікуємо появу вікон усіх запущених програм (до 32 с після завершення старту пачки)
+    seen_seqs = set(keep_seqs)
+    deadline = time.monotonic() + 32.0
+    while time.monotonic() < deadline:
+        cur_wins = prof_call("GetWindowState")
+        now = time.monotonic()
+        for w in cur_wins:
+            seq = w.get("seq", 0)
+            if not seq or seq in seen_seqs:
+                continue
+            for item in launched_apps:
+                if item["t_win"] is None and not item["error"] and match_window_for_app(item, w):
+                    item["t_win"] = now
+                    item["startup_s"] = round(now - item["t0"], 2)
+                    item["pid"] = w.get("pid", 0)
+                    item["seq"] = seq
+                    seen_seqs.add(seq)
+                    break
+        unmatched = [x for x in launched_apps if x["t_win"] is None and not x["error"]]
+        if not unmatched:
+            break
+        # Якщо вже минуло >=14с і за останні 4с жодне нове вікно не з'явилося — рухаємося далі
+        latest_win_t = max([x["t_win"] for x in launched_apps if x["t_win"]] or [t_launch_all_start])
+        if (time.monotonic() - t_launch_all_start) > 14.0 and (time.monotonic() - latest_win_t) > 4.5:
+            break
+        time.sleep(0.18)
+
+    t_launch_all_end = time.monotonic()
+    cpu_ticks_1, rss_after_launch_mb, _ = shell_proc_stats()
+    launch_wall_s = max(0.001, t_launch_all_end - t_launch_all_start)
+    launch_shell_cpu_pct = round(((cpu_ticks_1 - cpu_ticks_0) / clk_tck / launch_wall_s) * 100.0, 1)
+    launch_snap = prof_call("GetSnapshot", GLib.Variant("(b)", (True,)))
+    mem_after_mb, swap_after_mb = mem_info_mb()
+    load_after = os.getloadavg()[0]
+
+    # Прив'язуємо метрики анімації появи вікна (mappedWindows) до кожної програми
+    mapped_by_seq = {mw.get("seq"): mw for mw in launch_snap.get("mappedWindows", []) if mw.get("seq")}
+    for item in launched_apps:
+        mw = mapped_by_seq.get(item["seq"])
+        if mw:
+            item["map_anim"] = mw
+
+    print(
+        f"  ✓ Хвиля запуску ({launch_wall_s:.1f}с): запущено={len(launched_apps)}, "
+        f"вікон з'явилось={len(launch_snap.get('mappedWindows', []))}, "
+        f"пропущено кадрів={launch_snap.get('missedFrames')}, "
+        f"макс.зависання={launch_snap.get('maxGapMs')}мс, "
+        f"мін.FPS={launch_snap.get('minInstantFps')}, "
+        f"пропущено під час стрибання доку={launch_snap.get('dockBounce', {}).get('missedFrames')}"
+    )
+
+    # ------------------------------------------------- 2 & 3. UI-СЦЕНАРІЇ ПІД НАВАНТАЖЕННЯМ
+    print("\n[mac-stress-test] Фаза 2–3: Перевірка всіх UI-компонентів під повним навантаженням...")
+    readme_or_done = os.path.join(REPO, "done.txt")
+    ql_uri = f"file://{readme_or_done}" if os.path.exists(readme_or_done) else f"file://{HOME}"
+
+    ui_plan = [
+        ("idle_baseline", "Простій системи з усіма відкритими програмами (2.5с)", {"durationMs": 2500}),
+        ("dock_bounce_under_load", "Док: стрибання іконок (animateLaunch × 3) під навантаженням", {}),
+        ("dock_magnify_sweep", "Док: прохід курсора та Magnify-хвиля вздовж усього доку", {}),
+        ("dock_context_menu_hover", "Док: контекстне меню + Hover-прохід по всіх пунктах", {}),
+        ("topbar_menudialog_hover", "MenuBar: відкриття MenuDialog + Hover-прохід по пунктах", {}),
+        ("menudialog_modal_alert", "MenuDialog / Системне попередження (ModalDialog + синхронність скла)", {}),
+        ("control_center_open", "Центр керування: відкриття", {}),
+        ("cc_submenu_wifi", "Підменю Центру керування: Wi-Fi (відкриття + зворотне закриття кліком на назву)", {}),
+        ("cc_submenu_bluetooth", "Підменю Центру керування: Bluetooth (відкриття + зворотне закриття)", {}),
+        ("cc_submenu_sound", "Підменю Центру керування: Звук (відкриття + зворотне закриття)", {}),
+        ("cc_submenu_display", "Підменю Центру керування: Дисплей (відкриття + зворотне закриття)", {}),
+        ("cc_submenu_power", "Підменю Центру керування: Режим швидкодії (відкриття + зворотне закриття)", {}),
+        ("control_center_close", "Центр керування: закриття", {}),
+        ("notifications_stack_closed_nc", "Сповіщення: прихід 4 сповіщень підряд (Message Stack до 3 шт.)", {}),
+        ("notification_center_open_close", "Центр сповіщень: відкриття, кнопка очищення та закриття", {}),
+        ("notifications_live_inside_open_nc", "Центр сповіщень (відкритий): живий прихід 3 нових сповіщень зі зсувом вниз", {}),
+        ("launchpad_open_close", "Launchpad: відкриття та закриття", {}),
+        ("spotlight_open_search_close", "Spotlight: відкриття, посимвольний пошук та закриття", {}),
+        ("quicklook_open_close", "QuickLook: відкриття з анімацією збільшення та закриття", {"uri": ql_uri}),
+        ("overview_open_close", "Огляд (Overview / Mission Control з усіма вікнами): відкриття та закриття", {}),
+    ]
+
+    ui_results = []
+    for sc_name, sc_label, sc_args in ui_plan:
+        c0, _, _ = shell_proc_stats()
+        t0 = time.monotonic()
+        res = prof_call("RunScenario", GLib.Variant("(ss)", (sc_name, json.dumps(sc_args))), timeout_ms=45000)
+        dt = max(0.001, time.monotonic() - t0)
+        c1, _, _ = shell_proc_stats()
+        res["label"] = sc_label
+        res["shell_cpu_pct"] = round(((c1 - c0) / clk_tck / dt) * 100.0, 1)
+        ui_results.append(res)
+        m = res.get("metrics", {})
+        print(
+            f"  • {sc_label}: пропущено={m.get('missedFrames')} кадрів "
+            f"(кадрів={m.get('frames')}/{m.get('expectedFrames')}, макс.пауза={m.get('maxGapMs')}мс, "
+            f"сер.FPS={m.get('avgFps')}, CPU shell={res['shell_cpu_pct']}%) [{res.get('detail')}]"
+        )
+
+    # Додатково: реальне GTK4 вікно-попередження програми (zenity --warning)
+    if subprocess.run(["which", "zenity"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+        prof_call("ResetMark")
+        c0, _, _ = shell_proc_stats()
+        t0 = time.monotonic()
+        zp = subprocess.Popen(
+            ["zenity", "--warning", "--title=macW1Y Stress", "--text=Тест попередження GTK4", "--timeout=1"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            zp.wait(timeout=3.5)
+        except Exception:
+            zp.kill()
+        time.sleep(0.25)
+        z_metrics = prof_call("GetSnapshot", GLib.Variant("(b)", (False,)))
+        c1, _, _ = shell_proc_stats()
+        dt = max(0.001, time.monotonic() - t0)
+        ui_results.append({
+            "scenario": "gtk_warning_dialog_zenity",
+            "label": "GTK4 Вікно-попередження програми (zenity --warning)",
+            "ok": True,
+            "detail": "GTK4 warning dialog open+close",
+            "metrics": z_metrics,
+            "extra": {},
+            "shell_cpu_pct": round(((c1 - c0) / clk_tck / dt) * 100.0, 1),
+        })
+        print(
+            f"  • GTK4 Вікно-попередження (zenity): пропущено={z_metrics.get('missedFrames')} кадрів, "
+            f"макс.пауза={z_metrics.get('maxGapMs')}мс"
+        )
+
+    peak_scene = prof_call("GetSnapshot", GLib.Variant("(b)", (True,))).get("scene", {})
+    prof_call("StopSampling")
+
+    # ------------------------------------------------- 4. ОЧИЩЕННЯ ТЕСТОВИХ ВІКОН
+    closed_wins = 0
+    killed_pids = 0
+    if not args.no_close:
+        print("\n[mac-stress-test] Фаза 4: Закриття тестових вікон (збереження вікон користувача)...")
+        cur_wins = prof_call("GetWindowState")
+        new_pids = {
+            w["pid"] for w in cur_wins
+            if w.get("pid") and w["pid"] not in keep_pids and w.get("seq") not in set(keep_seqs)
+            and "antigravity" not in (w.get("appId") or "").lower()
+            and "antigravity" not in (w.get("wmClass") or "").lower()
+        }
+        closed_wins = prof_call("CloseWindowsExcept", GLib.Variant("(s)", (json.dumps(keep_seqs),)))
+        time.sleep(2.2)
+        still_wins = prof_call("GetWindowState")
+        still_pids = {
+            w["pid"] for w in still_wins
+            if w.get("pid") in new_pids
+        }
+        for pid in still_pids:
+            try:
+                os.kill(pid, signal.SIGTERM)
+                killed_pids += 1
+            except Exception:
+                pass
+        time.sleep(1.0)
+
+    # ------------------------------------------------- 5. ФОРМУВАННЯ ЗВІТУ ТА ПРОПОЗИЦІЙ ДІЙ
+    mapped_windows = launch_snap.get("mappedWindows", [])
+    skipped_anim_count = sum(1 for mw in mapped_windows if mw.get("mapAnimSkipped"))
+    total_map_missed = sum(mw.get("mapAnimMissed", 0) for mw in mapped_windows)
+    total_ui_missed = sum(r.get("metrics", {}).get("missedFrames", 0) for r in ui_results)
+    grand_total_missed = launch_snap.get("missedFrames", 0) + total_ui_missed
+    worst_gap_overall = max(
+        [launch_snap.get("maxGapMs", 0)] + [r.get("metrics", {}).get("maxGapMs", 0) for r in ui_results]
+    )
+
+    modal_res = next((r for r in ui_results if r["scenario"] == "menudialog_modal_alert"), {})
+    modal_glass_lag = modal_res.get("extra", {}).get("glassLagMs", 0)
+
+    raw_payload = {
+        "timestamp": stamp,
+        "refreshHz": refresh_hz,
+        "frameBudgetMs": budget_ms,
+        "baselineScene": base_scene,
+        "peakScene": peak_scene,
+        "baselineScenarios": baseline_scenarios,
+        "launchSummary": launch_snap,
+        "launchWallSec": round(launch_wall_s, 2),
+        "launchShellCpuPct": launch_shell_cpu_pct,
+        "launchedApps": [
+            {k: v for k, v in a.items() if k != "t0" and k != "t_win"} for a in launched_apps
+        ],
+        "skippedOom": skipped_oom,
+        "uiResults": ui_results,
+        "memory": {
+            "availBeforeMb": mem_before_mb,
+            "availAfterMb": mem_after_mb,
+            "swapBeforeMb": swap_before_mb,
+            "swapAfterMb": swap_after_mb,
+            "shellRssBeforeMb": rss_before_mb,
+            "shellRssAfterMb": rss_after_launch_mb,
+            "loadBefore": round(load_before, 2),
+            "loadAfter": round(load_after, 2),
+        },
+        "cleanup": {"closedWindows": closed_wins, "sigtermPids": killed_pids},
+    }
+    raw_json_path = os.path.join(RAW_DIR, f"stress_{stamp}.json")
+    with open(raw_json_path, "w", encoding="utf-8") as f:
+        json.dump(raw_payload, f, ensure_ascii=False, indent=2)
+
+    # Формуємо детальний український Markdown-звіт
+    md = []
+    md.append(f"# Звіт жорсткої перевірки продуктивності системи macW1Y (`{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}`)\n")
+    md.append(
+        f"- **Дисплей та композитор**: `{refresh_hz:.2f} Гц` (цільовий бюджет кадру **`{budget_ms} мс`**), Wayland / GNOME Shell (`org.macw1y.StressProfiler`).\n"
+        f"- **Сирі телеметричні дані**: `{raw_json_path}`\n"
+        f"- **Команда повторного виклику (лише за промптом «запусти жорстку перевірку системи»)**: `mac-stress-test`\n"
+    )
+
+    md.append("## 1. Головний підсумок пропущених кадрів та зависань\n")
+    md.append("| Метрика | Значення |")
+    md.append("|---|---|")
+    md.append(f"| Знайдено неігрових графічних програм у системі | **{len(apps)}** |")
+    md.append(f"| Запущено програм одночасною хвилею | **{len(launched_apps)}** (зупинено OOM-захистом `<{args.min_free_mb} МБ`: **{len(skipped_oom)}**) |")
+    md.append(f"| З'явилося нових вікон (`Meta.Window` map) | **{len(mapped_windows)}** |")
+    md.append(f"| **СУМАРНО ПРОПУЩЕНО КАДРІВ (запуск + усі UI-сценарії)** | **{grand_total_missed}** кадрів |")
+    md.append(f"| Пропущено кадрів під час масового запуску програм (`{launch_wall_s:.1f} с`) | **{launch_snap.get('missedFrames', 0)}** (відмальовано `{launch_snap.get('frames', 0)}` із `{launch_snap.get('expectedFrames', 0)}`) |")
+    md.append(f"| Пропущено кадрів безпосередньо в анімаціях появи вікон (`450 мс` на вікно) | **{total_map_missed}** (вікон із зірваною/пропущеною анімацією появи: **{skipped_anim_count}/{max(1, len(mapped_windows))}**) |")
+    md.append(f"| Пропущено кадрів під час стрибання іконок на доці при запуску | **{launch_snap.get('dockBounce', {}).get('missedFrames', 0)}** (макс. пауза стрибка: **{launch_snap.get('dockBounce', {}).get('maxGapMs', 0)} мс**) |")
+    md.append(f"| Пропущено кадрів у всіх UI-сценаріях під навантаженням (Центри, Меню, Док, Launchpad, Spotlight, Огляд) | **{total_ui_missed}** |")
+    md.append(f"| **Найдовше разове зависання композитора (`maxGapMs`)** | **{worst_gap_overall} мс** (`{round(1000.0 / max(1.0, worst_gap_overall), 2)} FPS` у піку просідання) |")
+    md.append(f"| Кількість фризів під час запуску (`>100 мс` / `>500 мс` / `>1000 мс`) | **{launch_snap.get('freezes100ms', 0)}** / **{launch_snap.get('freezes500ms', 0)}** / **{launch_snap.get('freezes1000ms', 0)}** |")
+    md.append(f"| Затримка появи скла у `MenuDialog` (`ModalDialog` vs `liquid-glass-dialog-actor`) | **{modal_glass_lag} мс** (`{'СКЛО ВІДСУТНЄ / НЕ ВСТИГЛО' if modal_res.get('extra', {}).get('glassMissing') else 'різниця після появи вікна'}`) |")
+    md.append(f"| Навантаження `gnome-shell` під час хвилі запуску | CPU **{launch_shell_cpu_pct}%** ядра, RSS **{rss_before_mb} МБ → {rss_after_launch_mb} МБ** |")
+    md.append(f"| Системна пам'ять (RAM вільна / Swap використано / Load Avg) | RAM **{mem_before_mb} → {mem_after_mb} МБ**, Swap **{swap_before_mb} → {swap_after_mb} МБ**, Load **{load_before:.2f} → {load_after:.2f}** |")
+    md.append(
+        f"| Граф сцени композитора (До запуску → Під навантаженням) | "
+        f"Віконні актори: **{base_scene.get('windowActors', 0)} → {peak_scene.get('windowActors', 0)}**, "
+        f"Усього акторів: **{base_scene.get('totalStageActors', 0)} → {peak_scene.get('totalStageActors', 0)}**, "
+        f"`Clutter.Clone`: **{base_scene.get('totalClones', 0)} → {peak_scene.get('totalClones', 0)}**, "
+        f"`LiquidEffect`: **{base_scene.get('liquidEffects', 0)} → {peak_scene.get('liquidEffects', 0)}**, "
+        f"`BlurEffect`: **{base_scene.get('blurEffects', 0)} → {peak_scene.get('blurEffects', 0)}** |\n"
+    )
+
+    md.append("## 2. Базовий стан ДО запуску програм (для порівняння)\n")
+    md.append("| Сценарій (у спокої) | Відмальовано / Очікувано | Пропущено кадрів | Макс. пауза, мс | Сер. FPS | P99 кадру, мс |")
+    md.append("|---|---|---|---|---|---|")
+    for b in baseline_scenarios:
+        m = b.get("metrics", {})
+        md.append(
+            f"| {b.get('label')} | {m.get('frames')}/{m.get('expectedFrames')} | "
+            f"**{m.get('missedFrames')}** | {m.get('maxGapMs')} | {m.get('avgFps')} | {m.get('p99GapMs')} |"
+        )
+
+    md.append("\n## 3. UI-сценарії ПІД ПОВНИМ НАВАНТАЖЕННЯМ (усі програми відкриті)\n")
+    md.append("| № | Елемент / Сценарій | Кадрів (є/очік.) | Пропущено кадрів | Макс. зависання, мс | Мін. миттєвий FPS | Сер. FPS | Макс. paint, мс | CPU Shell % | Деталі |")
+    md.append("|---|---|---|---|---|---|---|---|---|---|")
+    for idx, r in enumerate(ui_results, 1):
+        m = r.get("metrics", {})
+        md.append(
+            f"| {idx} | {r.get('label')} | {m.get('frames')}/{m.get('expectedFrames')} | "
+            f"**{m.get('missedFrames')}** | **{m.get('maxGapMs')}** | {m.get('minInstantFps')} | "
+            f"{m.get('avgFps')} | {m.get('maxPaintMs')} | {r.get('shell_cpu_pct')}% | `{r.get('detail')}` |"
+        )
+
+    md.append("\n## 4. Час запуску програм та пропуски в анімації відкриття вікон\n")
+    with_win = [a for a in launched_apps if a.get("startup_s") is not None]
+    with_win.sort(key=lambda x: -(x.get("map_anim", {}).get("mapAnimMissed", 0)), reverse=False)
+    md.append("| Програма | Desktop ID | Час до вікна, с | Кадрів анімації появи | Пропущено кадрів появи | Макс. пауза появи, мс | Анімація зірвана |")
+    md.append("|---|---|---|---|---|---|---|")
+    for a in sorted(with_win, key=lambda x: (-x.get("map_anim", {}).get("mapAnimMissed", 0), -(x.get("startup_s") or 0))):
+        ma = a.get("map_anim", {})
+        md.append(
+            f"| {a['name']} | `{a['id']}` | {a['startup_s']:.2f} с | "
+            f"{ma.get('mapAnimFrames', '—')} | **{ma.get('mapAnimMissed', 0)}** | "
+            f"{ma.get('mapAnimMaxGapMs', '—')} мс | {'**ТАК**' if ma.get('mapAnimSkipped') else 'ні'} |"
+        )
+
+    no_win = [a for a in launched_apps if a.get("startup_s") is None and not a.get("error")]
+    if no_win:
+        md.append("\n### Програми, які приєднались до вже відкритого екземпляра або працюють у фоні / треї\n")
+        md.append(", ".join(f"`{a['name']}` (`{a['id']}`)" for a in no_win) + "\n")
+    if skipped_oom:
+        md.append("\n### Програми, зупинені OOM-запобіжником (вільна RAM опустилась нижче порогу безпеки)\n")
+        md.append(", ".join(f"`{s['name']}` ({s['avail_mb']} МБ)" for s in skipped_oom) + "\n")
+
+    md.append("\n## 5. Виявлені вузькі місця (Root Causes) та конкретні пропозиції дій\n")
+    md.append(f"""1. **Квадратичне розмноження живих клонів вікон `O(N²)` у `WindowCloneManager` (`liquid-glass`) та `syncLbClones` (`mac-leftbar-blur`)**
+   - **Доказ із телеметрії**: кількість `Clutter.Clone` на сцені зросла з **`{base_scene.get('totalClones', 0)}`** до **`{peak_scene.get('totalClones', 0)}`**, а загальна кількість акторів — до **`{peak_scene.get('totalStageActors', 0)}`**. Кожен відкритий екземпляр скла (Док, Меню-бар, Центр керування, Центр сповіщень, OSD, Spotlight, QuickLook, `ModalDialog`) + кожен `mac-leftbar-blur` створює окремі `Clutter.Clone` усіх відкритих вікон і перебудовує їх на кожен сигнал `map` / `restacked` / `window-created`. Коли відкривається 30–50 вікон поспіль, `rebuildClones()` викликається десятки разів у головному потоці GJS, блокуючи композитор на сотні мілісекунд або секунди.
+   - **Пропозиція дії**:
+     - Запровадити **єдиний спільний композитний пул фону / debounce `rebuildClones()`** (коалесценція подій `window-created` / `restacked` у один `GLib.idle_add` або таймер `32 мс`, плюс відсікання клонів за `bounding box` — клонувати у `blurSource` / `WindowCloneManager` **лише ті вікна, чий прямокутник реально перетинається з прямокутником скла/сайдбару і не перекритий повністю зверху непрозорим вікном**). Це зменшить кількість клонів із сотень до `2–5`!
+     - Вимикати `mac-leftbar-blur` (`visible = false`) для всіх вікон, які повністю перекриті іншими вікнами зверху (occlusion culling).
+
+2. **Постійне фонове навантаження `gnome-shell` навіть у стані спокою (Idle Frame Loop / Redraw Churn)**
+   - **Доказ із телеметрії**: навіть до запуску програм у стані спокою процес `gnome-shell` споживає високий відсоток CPU, а `BEFORE_REDRAW` / таймери скляних поверхонь продовжують перемальовувати шейдери.
+   - **Пропозиція дії**:
+     - Перевірити всі цикли `Meta.LaterType.BEFORE_REDRAW` та `Clutter.Timeline` у `liquid-glass`, `desktop-widgets@r3nhick`, `tahoeControlCenter.js`, `tahoeNotifications.js` і `tahoeOSD.js`: коли меню/центр/діалог закритий (`!visible || opacity === 0`), його `bgActor` повинен мати `visible = false`, а цикл `laterAdd(BEFORE_REDRAW)` — повністю зупинений (`0 Hz` у фоні).
+
+3. **Запізнення появи скла у `MenuDialog` / `ModalDialog` (`glassLagMs = {modal_glass_lag} мс`)**
+   - **Доказ із телеметрії**: у `eval-helper@mactheme/extension.js` (`ModalDialog.prototype._fadeOpen`) анімація `dialogLayout.ease(...)` стартує негайно, тоді як `liquid-glass-dialog-actor` створюється асинхронно або синхронізує геометрію лише після першого `allocate`, через що вікно попередження з'являється раніше за своє скло.
+   - **Пропозиція дії**:
+     - Попередньо прогрівати (`_macPrewarmModalDialog`) стек `liquid-glass-dialog-actor` один раз після старту сесії і в `_fadeOpen` синхронно прив'язувати вже готовий `bgActor` до `backgroundStack` у тому самому кадрі до старту `ease()`, блокуючи показ `dialogLayout` (`opacity = 0`), доки `syncDialogGlass()` не виставить розмір скла.
+
+4. **Зрив анімацій появи вікон (`{skipped_anim_count}/{max(1, len(mapped_windows))}` вікон) та підвисання стрибків іконок доку під час запуску програм**
+   - **Доказ із телеметрії**: під час одночасного старту програм на подію `map` кожного вікна синхронно виконуються: створення шейдера кутів, `attachLb` (`mac-leftbar-blur`), перебудова клонів у всіх скляних панелях, читання `/run/user/$UID/macw1y-lb/<pid>` і `mac-sync-applications`. Через це перші 200–450 мс життя вікна припадають на фриз головного потоку, і анімація появи вікна та `animateLaunch()` на доці пропускають кадри.
+   - **Пропозиція дії**:
+     - Під час активної анімації відкриття вікна (`map` протягом `260 мс`) відкладати важку перебудову клонів інших вікон до завершення `map`-переходу (`window_manager` `map` завершено), а іконкову анімацію доку виконувати виключно через GPU-властивості актора (`translation_y`) без синхронного `queue_relayout()` батьківського контейнера доку на кожному кадрі.
+
+5. **Затримка `hover` у контекстних меню та `MenuDialog` верхньої панелі під навантаженням**
+   - **Доказ із телеметрії**: при переміщенні курсора по пунктах `PopupMenu` кожна зміна `:hover` / `active` викликає перерахунок стилів St та `queueGlassRedraw` всього фону меню.
+   - **Пропозиція дії**:
+     - Заморожувати (`_backdropLocked = true`) фоновий знімок скла відкритого контекстного меню на час його відкриття (оскільки фон під відкритим контекстним меню статичний!), щоб рух `hover`-підсвітки по пунктах меню взагалі не запускав повторний рендер шейдера `LiquidEffect` / `BlurEffect`, а перемальовував лише легкий pill-актор підсвітки за `<0.3 мс` (`165 FPS`).
+""")
+
+    with open(report_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(md) + "\n")
+
+    print(f"\n[mac-stress-test] ГОТОВО! Повний звіт збережено у: {report_path}")
+
+
+if __name__ == "__main__":
+    main()

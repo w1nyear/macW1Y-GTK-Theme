@@ -6250,6 +6250,22 @@ export function enable(settings, gettextFunc) {
                 }
             });
         } catch (_) {}
+        try {
+            import(`./stressProfiler.js?v=${Date.now()}`).then(mod => {
+                try { globalThis.__macStressProfilerMod?.disable?.(); } catch (_) {}
+                globalThis.__macStressProfilerMod = mod;
+                mod.enable({
+                    toggleControlCenter: togglePanel,
+                    closeControlCenter: closePanel,
+                    isControlCenterOpen: isPanelOpen,
+                    testOpenWifiSubmenu,
+                    testOpenBluetoothSubmenu,
+                    testOpenSoundSubmenu,
+                    testOpenDisplaySubmenu,
+                    testOpenPowerModeSubmenu,
+                });
+            }).catch(e => console.warn(`[tahoe-cc] stressProfiler load error: ${e}`));
+        } catch (_) {}
     } catch (_) {
 
     }
