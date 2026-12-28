@@ -809,11 +809,23 @@ function _startMediaPlayback(q, uri, isVideo, videoActor, mediaBar, metaLabel) {
                         const [, vh] = st.get_int('height');
                         const [okM, mapInfo] = buf.map(Gst.MapFlags.READ);
                         if (okM && vw > 0 && vh > 0) {
-                            videoImage.set_bytes(
-                                GLib.Bytes.new(mapInfo.data),
-                                Cogl.PixelFormat.RGBA_8888,
-                                vw, vh, vw * 4
-                            );
+                            const bytes = GLib.Bytes.new(mapInfo.data);
+                            if (videoImage.set_bytes.length >= 6) {
+                                const coglCtx = global.stage?.context?.get_backend?.()?.get_cogl_context?.()
+                                    ?? Clutter.get_default_backend?.()?.get_cogl_context?.();
+                                videoImage.set_bytes(
+                                    coglCtx,
+                                    bytes,
+                                    Cogl.PixelFormat.RGBA_8888,
+                                    vw, vh, vw * 4
+                                );
+                            } else {
+                                videoImage.set_bytes(
+                                    bytes,
+                                    Cogl.PixelFormat.RGBA_8888,
+                                    vw, vh, vw * 4
+                                );
+                            }
                             videoActor.queue_redraw();
                             buf.unmap(mapInfo);
                         }
