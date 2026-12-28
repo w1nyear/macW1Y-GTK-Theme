@@ -392,6 +392,21 @@ static void mac_switch_ensure_bound(GtkWidget *w)
         gtk_widget_set_overflow(w, GTK_OVERFLOW_VISIBLE);
         g_signal_connect(w, "notify::active", G_CALLBACK(mac_switch_on_notify_active), NULL);
 
+        /* Вимикаємо вбудовані GtkGesturePan / GtkGestureClick всередині GtkSwitch,
+           щоб вони не скасовували наш GtkGestureDrag при русі курсора з затиснутою ЛКМ */
+        GListModel *ctrls = gtk_widget_observe_controllers(w);
+        if (ctrls) {
+            guint n = g_list_model_get_n_items(ctrls);
+            for (guint i = 0; i < n; i++) {
+                GtkEventController *c = GTK_EVENT_CONTROLLER(g_list_model_get_item(ctrls, i));
+                if (GTK_IS_GESTURE_PAN(c) || GTK_IS_GESTURE_CLICK(c)) {
+                    gtk_event_controller_set_propagation_phase(c, GTK_PHASE_NONE);
+                }
+                g_object_unref(c);
+            }
+            g_object_unref(ctrls);
+        }
+
         GtkGesture *drag = gtk_gesture_drag_new();
         gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(drag), 1);
         gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(drag), GTK_PHASE_CAPTURE);
