@@ -3,6 +3,7 @@ import Cogl from 'gi://Cogl';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gst from 'gi://Gst?version=1.0';
+import GstApp from 'gi://GstApp?version=1.0';
 import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
@@ -813,6 +814,7 @@ function _startMediaPlayback(q, uri, isVideo, videoActor, mediaBar, metaLabel) {
                                 Cogl.PixelFormat.RGBA_8888,
                                 vw, vh, vw * 4
                             );
+                            videoActor.queue_redraw();
                             buf.unmap(mapInfo);
                         }
                     }
@@ -1166,12 +1168,11 @@ function _buildWindow(uri, originRect, skipZoom = false) {
             style: 'padding: 0 0 4px 0;',
         });
         const volPill = new St.BoxLayout({
-            style_class: 'mac-tahoe-hb-pill',
             orientation: Clutter.Orientation.HORIZONTAL,
             reactive: true,
             height: 30,
             y_align: Clutter.ActorAlign.CENTER,
-            style: 'padding: 0 12px !important; spacing: 10px;',
+            style: 'padding: 0 12px !important; spacing: 10px; background-color: rgba(28, 28, 32, 0.72); border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 9999px;',
         });
         const volW = 104;
         const volTrack = new St.Widget({
@@ -1217,7 +1218,6 @@ function _buildWindow(uri, originRect, skipZoom = false) {
             icon_size: 14,
             y_align: Clutter.ActorAlign.CENTER,
         }));
-        q.hbActors.push(volPill);
         volRow.add_child(volPill);
         body.add_child(volRow);
     }
@@ -1353,7 +1353,6 @@ function _buildWindow(uri, originRect, skipZoom = false) {
         body.add_child(topSplit);
 
         const mediaBar = _buildMediaBar(q, false);
-        q.hbActors.push(mediaBar.bar);
         body.add_child(mediaBar.bar);
         _startMediaPlayback(q, uri, false, null, mediaBar, timeLbl);
     } else if (kind === 'video') {

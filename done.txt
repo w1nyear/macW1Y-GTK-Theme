@@ -11092,3 +11092,9 @@ Task #938:
 1383. 2026-12-28 — Розділено деформацію слайдера й перемикача на рівномірне сплющення у вільному русі та несиметричне желейне витягування на краях (`src/mac_tahoe_slider.h`, `src/mac_tahoe_switch.h`, `lib/libmacpopover.so`, `lib/libmac_settings.so`, `bin/mac-diskutility`, `macW1Y 0.12`):
    - У `mac_slider_tick()` та `mac_switch_tick()`: `target_sx` тепер керується лише натягненням країв (`drag_over * 1.15`), а під час руху по вільному місці (`drag_over == 0`) діє лише симетричне `target_sq` (рівномірне сплющення по висоті й легке розширення по ширині).
    - Перезібрано та встановлено `libmacpopover.so`, `libmac_settings.so` і `bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1384. 2026-12-28 — Виправлено відтворення відео у QuickLook та прибрано мигання кнопки під «Відкрити у» (`extensions/kiwi@kemma/apps/tahoeQuickLook.js`, `config/extensions.lock.json`, `macW1Y 0.12`):
+   - **Відео у QuickLook**: додано `import GstApp from 'gi://GstApp?version=1.0';` (без нього `appsink.try_pull_sample` мав значення `undefined`, через що жоден кадр відео не завантажувався в `St.ImageContent`), а також додано `videoActor.queue_redraw()` після оновлення кадру.
+   - **Мигання під «Відкрити у»**: прибрано вкладений `Shell.BlurEffect` (`q.hbActors.push(volPill)` і `q.hbActors.push(mediaBar.bar)`) з `volPill` та `mediaBar.bar`, які лежали поверх скла вікна під кнопкою «Відкрити у» і мигали при кожному тіку/відмальовці відео.
+   - Синхронізовано `kiwi@kemma` у `~/.local/share/gnome-shell/extensions/kiwi@kemma/`, оновлено `config/extensions.lock.json` та `/etc/macw1y/extensions.lock.json`.
+   - Пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
