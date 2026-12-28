@@ -10999,3 +10999,9 @@ Task #938:
      * Під час збільшення білої пілюлі в скляну лінзу (`glass_alpha > 0`) замість просвічування реального заднього фону під вікном всередині лінзи тепер накладається темна скляна U-подібна обойма (`shellCol`) і внутрішня капсула меншої висоти та ширини (`bIn = vec2(b.x - 3.0, b.y - 4.8)`, зміщена у бік треку на `-dir * 3.0`) у поточному кольорі перемикача (`u_track_color`) зі скляним відблиском по периметру.
    - Перезібрано та синхронізовано `lib/libmacpopover.so`, `lib/libmac_settings.so` (у `control-center/`, `gnome-control-center-overlay/`, `~/.local/lib/`, `/usr/local/lib/`, `/usr/lib/x86_64-linux-gnu/`, `/usr/share/mactheme/gnome-control-center-overlay/`) та `/usr/local/bin/mac-diskutility`.
    - Знято скріншот усіх 4 станів перемикача (`switch_all_states.png`), пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1368. 2026-12-28 — Зменшено внутрішній фон та додано фізичне заломлення кольору перемикача вгору, вниз і на сторони по гранях лінзи (`src/mac_tahoe_switch.h`, `lib/libmacpopover.so`, `lib/libmac_settings.so`, `bin/mac-diskutility`, `macW1Y 0.12`):
+   - У `src/mac_tahoe_switch.h` (`MAC_TAHOE_SWITCH_FRAG`):
+     * Зменшено розмір внутрішньої кольорової капсули (`bIn = vec2(b.x - 4.2, b.y - 6.2)`, зсув `-dir * 3.8`) для виразнішої темної скляної обойми.
+     * Додано фізичне заломлення (`refract(vec3(0,0,-1), normal, 1/1.52)`) та хроматичне зміщення (`chOff`) внутрішньої сцени `sampleInnerScene(...)`, а також додаткове заломлення кольору перемикача (`trackCol`) по верхній, нижній та бокових дугах скосу лінзи (`arcBand * sideBias`).
+   - Перезібрано й синхронізовано `libmacpopover.so`, `libmac_settings.so` та `/usr/local/bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`), `mac-audit-sync check` (`100% PASS`) та оновлено скріншот `switch_all_states.png`.
