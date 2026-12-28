@@ -10940,3 +10940,14 @@ Task #938:
    - У `extensions/dash2dock-motion@unmade.space/dash.js` (`_redisplay`, рядки 1228–1250): додано фільтр `isSystemServiceApp(app)`, який відсіює `gjs`, `com.rastersoft.ding`, `xdg-desktop-portal*`, `gsd-*`, `ibus-*`, `at-spi*`, `gvfs*`, `tracker-*`, `localsearch*`, а також службові `window-backed` вікна (`gjs`, `python3`, `zenity`, `sh`, `bash`), і не додає `window-backed` процеси до `_macTrackedBgApps`.
    - У `extensions/dash2dock-motion@unmade.space/appIcons.js` (`isAppRunningInBackground`, рядки 122–130): додано аналогічне блокування фонового утримання для `gjs`, `window-backed` та системних сервісів.
    - Синхронізовано `dash2dock-motion@unmade.space`, оновлено `config/extensions.lock.json` та `/usr/share/mactheme/config/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1360. 2026-12-28 — Усунено мигання лефтбара та світлих елементів розмиття при відкритті контекстного меню, перемиканні вікон та відкритті Launchpad поверх лефтбара (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - **Причина**:
+     1) Перемикання `blurEffect.enabled` за фокусом при `lbEntries.size > 2` (коли вікно втрачало фокус через інше вікно, контекстне меню або Launchpad) вимикало розмиття й знищувало `blurSource`, через що лефтбар мигав між живим розмиттям і суцільною заливкою.
+     2) Безумовний `ent.blurSource.destroy_all_children()` у `syncLbClones` при кожному `restacked` / зміні фокусу перестворював клони на 1 кадр, викликаючи мигання світлих елементів у розмитті.
+   - **Виправлення**:
+     * У `extensions/eval-helper@mactheme/extension.js` (`syncLbEntry`, `syncLbClones`, рядки 7554–7620): прибрано перемикання `blurEffect.enabled` за фокусом та `notify::appears-focused` ребілд.
+     * У `syncLbClones` додано порівняння поточних клонів `ent.blurSource.get_children()` із `targetSources`: якщо джерела й порядок позаду не змінилися, клони взагалі не знищуються й не перестворюються.
+   - **Синхронізація та верифікація**:
+     * Синхронізовано `eval-helper@mactheme`, оновлено `config/extensions.lock.json` та `/usr/share/mactheme/config/extensions.lock.json`.
+     * Пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`), `mac-audit-sync check` (`100% PASS`).

@@ -7552,26 +7552,11 @@ void main() {
                     }
                     const wasVisible = ent.bgActor.visible;
                     if (!wasVisible) ent.bgActor.visible = true;
-                    const highLoad = lbEntries.size > 2;
-                    const isFocused = win.has_focus?.() || win === global.display?.focus_window;
-                    const wantBlur = !highLoad || isFocused;
-                    if (ent.blurEffect && ent.blurEffect.enabled !== wantBlur) {
-                        ent.blurEffect.enabled = wantBlur;
-                        if (!wantBlur) {
-                            ent.bgActor.set_style(isDarkTheme()
-                                ? 'background-color: rgba(28, 28, 32, 0.88);'
-                                : 'background-color: rgba(242, 242, 246, 0.88);');
-                            if (ent.blurSource) ent.blurSource.destroy_all_children();
-                        } else {
-                            ent.bgActor.set_style('background-color: transparent;');
-                            forceRestack = true;
-                        }
-                    }
                     if ((forceRestack || !wasVisible) &&
                         ent.actor.get_parent() === global.window_group &&
                         ent.bgActor.get_parent() === global.window_group) {
                         global.window_group.set_child_below_sibling(ent.bgActor, ent.actor);
-                        if (wantBlur) syncLbClones(ent);
+                        syncLbClones(ent);
                     }
                 } catch (_) {}
             };
@@ -7582,16 +7567,15 @@ void main() {
             const syncLbClones = (ent) => {
                 if (!ent || !ent.blurSource || !ent.actor || !global.window_group) return;
                 try {
-                    ent.blurSource.destroy_all_children();
                     const rx = ent._lastX ?? 0;
                     const ry = ent._lastY ?? 0;
                     const rw = ent._lastSw ?? 0;
                     const rh = ent._lastH ?? 0;
                     if (rw <= 0 || rh <= 0) return;
-                    if (Main.layoutManager?._backgroundGroup) {
-                        const bgClone = new Clutter.Clone({ source: Main.layoutManager._backgroundGroup });
-                        ent.blurSource.add_child(bgClone);
-                    }
+
+                    const targetSources = [];
+                    if (Main.layoutManager?._backgroundGroup)
+                        targetSources.push(Main.layoutManager._backgroundGroup);
                     const children = global.window_group.get_children();
                     for (const child of children) {
                         if (child === ent.actor || child === ent.bgActor)
@@ -7607,21 +7591,37 @@ void main() {
                         const cy = child.y + (child.translation_y || 0);
                         if (!rectIntersects(cx, cy, cw, ch, rx, ry, rw, rh))
                             continue;
+                        targetSources.push(child);
+                    }
+
+                    // Якщо список джерел і порядок не змінилися — не знищуємо існуючі клони (0 мигань!)
+                    const existing = ent.blurSource.get_children();
+                    if (existing.length === targetSources.length &&
+                        existing.every((cl, idx) => cl.source === targetSources[idx])) {
+                        return;
+                    }
+
+                    ent.blurSource.destroy_all_children();
+                    for (const src of targetSources) {
+                        if (src === Main.layoutManager?._backgroundGroup) {
+                            ent.blurSource.add_child(new Clutter.Clone({ source: src }));
+                            continue;
+                        }
                         const wClone = new Clutter.Clone({
-                            source: child,
-                            x: child.x,
-                            y: child.y,
-                            translation_x: child.translation_x,
-                            translation_y: child.translation_y,
-                            scale_x: child.scale_x,
-                            scale_y: child.scale_y,
-                            opacity: child.opacity,
+                            source: src,
+                            x: src.x,
+                            y: src.y,
+                            translation_x: src.translation_x,
+                            translation_y: src.translation_y,
+                            scale_x: src.scale_x,
+                            scale_y: src.scale_y,
+                            opacity: src.opacity,
                         });
                         try {
-                            child.bind_property('x', wClone, 'x', GObject.BindingFlags.SYNC_CREATE);
-                            child.bind_property('y', wClone, 'y', GObject.BindingFlags.SYNC_CREATE);
-                            child.bind_property('visible', wClone, 'visible', GObject.BindingFlags.SYNC_CREATE);
-                            child.bind_property('opacity', wClone, 'opacity', GObject.BindingFlags.SYNC_CREATE);
+                            src.bind_property('x', wClone, 'x', GObject.BindingFlags.SYNC_CREATE);
+                            src.bind_property('y', wClone, 'y', GObject.BindingFlags.SYNC_CREATE);
+                            src.bind_property('visible', wClone, 'visible', GObject.BindingFlags.SYNC_CREATE);
+                            src.bind_property('opacity', wClone, 'opacity', GObject.BindingFlags.SYNC_CREATE);
                         } catch (_) {}
                         ent.blurSource.add_child(wClone);
                     }
@@ -7734,7 +7734,6 @@ void main() {
                 ent.winSigs.push(win.connect('size-changed', () => syncLbEntry(win, ent)));
                 ent.winSigs.push(win.connect('notify::fullscreen', () => syncLbEntry(win, ent)));
                 ent.winSigs.push(win.connect('notify::minimized', () => syncLbEntry(win, ent)));
-                ent.winSigs.push(win.connect('notify::appears-focused', () => syncLbEntry(win, ent, true)));
                 ent.winSigs.push(win.connect('unmanaged', () => {
                     ent._closing = true;
                     syncLbEntry(win, ent);
