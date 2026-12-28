@@ -4636,6 +4636,7 @@ def _sync_sandboxes(user_gtk4, user_gtk3):
             if not os.path.isdir(tdir):
                 continue
             for fn in (
+                "gtk.css",
                 "macw1y-tokens.css",
                 "macw1y-components.css",
                 "macw1y-leftbar.css",
@@ -4645,9 +4646,23 @@ def _sync_sandboxes(user_gtk4, user_gtk3):
             ):
                 sp = os.path.join(src_dir, fn)
                 dp = os.path.join(tdir, fn)
-                if os.path.isfile(sp) and not os.path.islink(dp):
+                if os.path.isfile(sp):
                     try:
-                        _shutil.copy2(sp, dp)
+                        if os.path.islink(dp):
+                            os.unlink(dp)
+                        if fn == "gtk.css":
+                            with open(sp, "r", encoding="utf-8", errors="ignore") as f:
+                                css_txt = f.read()
+                            # Snap sandbox cannot traverse ~/.themes/ symlinks/paths
+                            css_txt = re.sub(
+                                r'@import\s+url\(["\']?(?:file://)?(?:/home/[^/]+|~)/\.themes/[^"\')]+["\']?\);\s*',
+                                "",
+                                css_txt,
+                            )
+                            with open(dp, "w", encoding="utf-8") as f:
+                                f.write(css_txt)
+                        else:
+                            _shutil.copy2(sp, dp)
                     except Exception:
                         pass
             assets_src = os.path.join(src_dir, "assets")

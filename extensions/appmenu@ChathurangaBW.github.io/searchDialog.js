@@ -654,9 +654,11 @@ export const MacSpotlightDialog = GObject.registerClass({
         this._isClosing = false;
         this._glassSyncQueued = false;
         this._appsDefaultLoaded = false;
+        this._appsButtonsBuilt = false;
         try {
             this._appSystem.connect('installed-changed', () => {
                 this._appsDefaultLoaded = false;
+                this._appsButtonsBuilt = false;
             });
         } catch (_) {}
 
@@ -1290,6 +1292,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         });
         this._appsCategoryScrollView.add_child(this._appsCategoryRow);
         this._buildAppsCategoryButtons();
+        this._appsButtonsBuilt = true;
 
         try {
             for (const child of this._appsCategoryScrollView.get_children()) {
@@ -2697,8 +2700,10 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 this._entry.hint_text = t('applications', 'Програми');
                 this._optionsBtn.visible = true;
                 this._selectedAppsCategory = null;
-                this._buildAppsCategoryButtons();
-                this._appsDefaultLoaded = false;
+                if (!this._appsButtonsBuilt) {
+                    this._buildAppsCategoryButtons();
+                    this._appsButtonsBuilt = true;
+                }
                 this._loadAppsView();
                 try {
                     const vAdj = this._appsScrollView?.get_vadjustment?.() || this._appsScrollView?.vadjustment;

@@ -2506,17 +2506,11 @@ export default class EvalHelper extends Extension {
                     return ext?.path || `${GLib.get_user_data_dir()}/gnome-shell/extensions/liquid-glass@thinkingcoding1231.gmail.com`;
                 };
 
-                const createDialogGlass = async (dialogActor) => {
-                    const lgExt = Main.extensionManager.lookup('liquid-glass@thinkingcoding1231.gmail.com');
-                    if (!lgExt || lgExt.state !== 1) return null;
-                    const path = getLiquidGlassPath();
-                    const glassMod = await import(`file://${path}/dist/rendering/backdropGlass.js`);
-                    const BackdropGlass = glassMod.BackdropGlass;
-
+                const createDialogGlassSync = (dialogActor, BackdropGlass, path, lgExt) => {
                     const stack = dialogActor.backgroundStack;
                     const dialogLayout = dialogActor.dialogLayout;
                     const dialogBox = dialogLayout?._dialog;
-                    if (!stack || !dialogBox) return null;
+                    if (!stack || !dialogBox || !BackdropGlass) return null;
 
 
                     for (const child of stack.get_children()) {
@@ -2626,6 +2620,17 @@ export default class EvalHelper extends Extension {
 
                     syncDialogGlass(state);
                     return state;
+                };
+
+                const createDialogGlass = async (dialogActor) => {
+                    const lgExt = Main.extensionManager.lookup('liquid-glass@thinkingcoding1231.gmail.com');
+                    if (!lgExt || lgExt.state !== 1) return null;
+                    const path = getLiquidGlassPath();
+                    const glassMod = await import(`file://${path}/dist/rendering/backdropGlass.js`);
+                    const BackdropGlass = glassMod.BackdropGlass;
+                    if (BackdropGlass)
+                        globalThis.__macBackdropGlassClass = BackdropGlass;
+                    return createDialogGlassSync(dialogActor, BackdropGlass, path, lgExt);
                 };
 
                 const syncDialogGlass = (state) => {
@@ -2817,6 +2822,22 @@ export default class EvalHelper extends Extension {
                         const dialogLayout = dialogActor.dialogLayout;
                         if (!stack || !dialogLayout?._dialog) return;
                         dialogActor._macDlgGlassState = 'pending';
+                        const lgExt = Main.extensionManager.lookup('liquid-glass@thinkingcoding1231.gmail.com');
+                        if (lgExt && lgExt.state === 1 && globalThis.__macBackdropGlassClass) {
+                            const state = createDialogGlassSync(
+                                dialogActor,
+                                globalThis.__macBackdropGlassClass,
+                                getLiquidGlassPath(),
+                                lgExt,
+                            );
+                            if (state) {
+                                globalThis._macDlgStates.add(state);
+                                dialogActor._macDlgGlassState = state;
+                            } else {
+                                delete dialogActor._macDlgGlassState;
+                            }
+                            return;
+                        }
                         createDialogGlass(dialogActor).then((state) => {
                             if (!state) { delete dialogActor._macDlgGlassState; return; }
                             globalThis._macDlgStates.add(state);
@@ -2860,10 +2881,15 @@ export default class EvalHelper extends Extension {
                 globalThis._macAttachDialogGlass = attachDialogGlass;
                 globalThis._macPrewarmModalDialog = async () => {
                     try {
+                        const path = getLiquidGlassPath();
+                        const glassMod = await import(`file://${path}/dist/rendering/backdropGlass.js`);
+                        if (glassMod?.BackdropGlass)
+                            globalThis.__macBackdropGlassClass = glassMod.BackdropGlass;
                         await getBackdropGlassClass();
                         if (Main.endSessionDialog) attachIfSystemDialog(Main.endSessionDialog);
                     } catch (_) {}
                 };
+                globalThis._macPrewarmModalDialog();
                 if (!ModalDialog.prototype._macRecoveryAlertPatchedV2) {
                     ModalDialog.prototype._macRecoveryAlertPatchedV2 = true;
                     if (!ModalDialog.prototype._macOrigOpen)
@@ -2896,6 +2922,7 @@ export default class EvalHelper extends Extension {
                             preContent.opacity = 0;
                         }
                         const result = ModalDialog.prototype._macOrigFadeOpen.call(this, ...args);
+                        try { globalThis._macAttachDialogGlass?.(this); } catch (_) {}
                         const content = this.dialogLayout;
                         const glass = this.backgroundStack?.get_children?.().find(c => c.name === 'liquid-glass-dialog-actor');
                         const START_SCALE = 1.12;
@@ -7525,6 +7552,13 @@ void main() {
                     }
                     const wasVisible = ent.bgActor.visible;
                     if (!wasVisible) ent.bgActor.visible = true;
+                    const occluded = isLbRectOccluded(ent, rx, ry, rw, rh);
+                    if (occluded) {
+                        if (ent.bgActor.visible) ent.bgActor.visible = false;
+                        if (ent.blurSource && ent.blurSource.get_n_children() > 0)
+                            ent.blurSource.destroy_all_children();
+                        return;
+                    }
                     if ((forceRestack || !wasVisible) &&
                         ent.actor.get_parent() === global.window_group &&
                         ent.bgActor.get_parent() === global.window_group) {
@@ -7534,22 +7568,79 @@ void main() {
                 } catch (_) {}
             };
 
+            const rectCovers = (ax, ay, aw, ah, bx, by, bw, bh) =>
+                ax <= bx + 1 && ay <= by + 1 && (ax + aw) >= (bx + bw - 1) && (ay + ah) >= (by + bh - 1);
+
+            const rectIntersects = (ax, ay, aw, ah, bx, by, bw, bh) =>
+                ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+
+            const isOpaqueStaticActor = (child) => {
+                if (!child || !child.visible || child.mapped === false) return false;
+                if ((child.opacity ?? 255) < 254) return false;
+                if (Math.abs((child.scale_x ?? 1) - 1) > 0.01 || Math.abs((child.scale_y ?? 1) - 1) > 0.01) return false;
+                if (child.get_transition?.('opacity') || child.get_transition?.('scale-x')) return false;
+                return true;
+            };
+
+            const isLbRectOccluded = (ent, rx, ry, rw, rh) => {
+                if (!ent?.actor || !global.window_group || rw <= 0 || rh <= 0) return false;
+                try {
+                    const children = global.window_group.get_children();
+                    for (let i = children.length - 1; i >= 0; i--) {
+                        const child = children[i];
+                        if (child === ent.actor || child === ent.bgActor) break;
+                        if (!child.meta_window || !isOpaqueStaticActor(child)) continue;
+                        const cw = child.width || 0;
+                        const ch = child.height || 0;
+                        if (cw <= 0 || ch <= 0) continue;
+                        const cx = child.x + (child.translation_x || 0);
+                        const cy = child.y + (child.translation_y || 0);
+                        if (rectCovers(cx, cy, cw, ch, rx, ry, rw, rh))
+                            return true;
+                    }
+                } catch (_) {}
+                return false;
+            };
+
             const syncLbClones = (ent) => {
                 if (!ent || !ent.blurSource || !ent.actor || !global.window_group) return;
                 try {
                     ent.blurSource.destroy_all_children();
-                    if (Main.layoutManager?._backgroundGroup) {
-                        const bgClone = new Clutter.Clone({ source: Main.layoutManager._backgroundGroup });
-                        ent.blurSource.add_child(bgClone);
-                    }
+                    const rx = ent._lastX ?? 0;
+                    const ry = ent._lastY ?? 0;
+                    const rw = ent._lastSw ?? 0;
+                    const rh = ent._lastH ?? 0;
+                    if (rw <= 0 || rh <= 0) return;
                     const children = global.window_group.get_children();
-                    for (const child of children) {
-                        if (child === ent.actor || child === ent.bgActor)
-                            break;
-                        if (!child || child === Main.layoutManager?._backgroundGroup)
+                    let myIdx = children.indexOf(ent.actor);
+                    if (myIdx < 0) myIdx = children.length;
+                    const visibleBelow = [];
+                    let fullyCovered = false;
+                    for (let i = myIdx - 1; i >= 0; i--) {
+                        const child = children[i];
+                        if (child === ent.bgActor || !child || child === Main.layoutManager?._backgroundGroup)
                             continue;
                         if (child.name === 'mac-leftbar-blur' || !child.visible || !child.meta_window)
                             continue;
+                        const cw = (child.width || 0) * Math.max(0.01, child.scale_x ?? 1);
+                        const ch = (child.height || 0) * Math.max(0.01, child.scale_y ?? 1);
+                        if (cw <= 0 || ch <= 0) continue;
+                        const cx = child.x + (child.translation_x || 0);
+                        const cy = child.y + (child.translation_y || 0);
+                        if (!rectIntersects(cx, cy, cw, ch, rx, ry, rw, rh))
+                            continue;
+                        visibleBelow.push(child);
+                        if (isOpaqueStaticActor(child) && rectCovers(cx, cy, cw, ch, rx, ry, rw, rh)) {
+                            fullyCovered = true;
+                            break;
+                        }
+                    }
+                    if (!fullyCovered && Main.layoutManager?._backgroundGroup) {
+                        const bgClone = new Clutter.Clone({ source: Main.layoutManager._backgroundGroup });
+                        ent.blurSource.add_child(bgClone);
+                    }
+                    for (let i = visibleBelow.length - 1; i >= 0; i--) {
+                        const child = visibleBelow[i];
                         const wClone = new Clutter.Clone({
                             source: child,
                             x: child.x,
@@ -7705,21 +7796,33 @@ void main() {
                 }
             };
 
-            const lbMapId = global.window_manager.connect('map', (_wm, a) => {
-                if (!a?.meta_window) return;
-                const w = a.meta_window;
-                attachLb(w, a);
-                GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
-                    if (this._cornerCleanups && !w.is_destroyed?.()) {
-                        attachLb(w, a);
-                        const ent = lbEntries.get(w);
-                        if (ent) syncLbEntry(w, ent, true);
-                    }
+            let lbRestackTimerId = 0;
+            const scheduleLbRestack = (delayMs = 48) => {
+                if (lbRestackTimerId) {
+                    try { GLib.source_remove(lbRestackTimerId); } catch (_) {}
+                    lbRestackTimerId = 0;
+                }
+                const now = Date.now();
+                const mapWait = (globalThis.__macActiveMapUntil && globalThis.__macActiveMapUntil > now)
+                    ? (globalThis.__macActiveMapUntil - now + 16) : 0;
+                const waitMs = Math.max(delayMs, mapWait);
+                lbRestackTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, waitMs, () => {
+                    lbRestackTimerId = 0;
+                    if (!this._cornerCleanups) return GLib.SOURCE_REMOVE;
+                    for (const [win, ent] of lbEntries) syncLbEntry(win, ent, true);
                     return GLib.SOURCE_REMOVE;
                 });
+            };
+
+            const lbMapId = global.window_manager.connect('map', (_wm, a) => {
+                if (!a?.meta_window) return;
+                globalThis.__macActiveMapUntil = Date.now() + 260;
+                const w = a.meta_window;
+                attachLb(w, a);
+                scheduleLbRestack(260);
             });
             const lbRestackId = global.display.connect('restacked', () => {
-                for (const [win, ent] of lbEntries) syncLbEntry(win, ent, true);
+                scheduleLbRestack(48);
             });
             const lbWsId = global.workspace_manager.connect('active-workspace-changed', () => {
                 for (const [win, ent] of lbEntries) syncLbEntry(win, ent);
@@ -7880,9 +7983,17 @@ void main() {
                 try { global.window_manager.disconnect(lbMapId); } catch (_) {}
                 try { global.display.disconnect(lbRestackId); } catch (_) {}
                 try { global.workspace_manager.disconnect(lbWsId); } catch (_) {}
+                if (lbRestackTimerId) {
+                    try { GLib.source_remove(lbRestackTimerId); } catch (_) {}
+                    lbRestackTimerId = 0;
+                }
                 if (lbMon && lbMonId) {
                     try { lbMon.disconnect(lbMonId); } catch (_) {}
                     try { lbMon.cancel(); } catch (_) {}
+                }
+                if (lbRtMon && lbRtMonId) {
+                    try { lbRtMon.disconnect(lbRtMonId); } catch (_) {}
+                    try { lbRtMon.cancel(); } catch (_) {}
                 }
                 for (const win of Array.from(lbEntries.keys())) untrackLb(win);
             });

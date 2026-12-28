@@ -687,6 +687,16 @@ export class UIManager {
                 try { this._uiSampler?.refresh?.(); } catch (_) {}
                 try { this.effect?.markBackdropDirty?.(); } catch (_) {}
             }
+            if (damagedActor) {
+                try {
+                    if (damagedActor === this.targetActor || damagedActor === this.bgActor ||
+                        this.targetActor?.contains?.(damagedActor) ||
+                        this.menu?.actor?.contains?.(damagedActor) ||
+                        this.bgActor?.contains?.(damagedActor)) {
+                        return;
+                    }
+                } catch (_) {}
+            }
             if (!damagedActor || isActorNearGlass(damagedActor, this.bgActor)) {
                 this.effect?.markBackdropDirty?.();
                 this.wakeFrameSync?.();

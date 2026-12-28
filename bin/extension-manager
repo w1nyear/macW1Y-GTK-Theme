@@ -3,4 +3,19 @@ LIB_DIR="${HOME}/.local/lib"
 if [ -f "$LIB_DIR/libmac_extension_manager.so" ]; then
     export LD_PRELOAD="$LIB_DIR/libmac_extension_manager.so${LD_PRELOAD:+:$LD_PRELOAD}"
 fi
-exec /usr/bin/extension-manager "$@"
+
+for cand in \
+    "${HOME}/.local/bin/extension-manager" \
+    "/usr/bin/extension-manager" \
+    "/usr/bin/gnome-extensions-app"; do
+    if [ -x "$cand" ]; then
+        exec "$cand" "$@"
+    fi
+done
+
+if command -v flatpak >/dev/null 2>&1 && flatpak info com.mattjakeman.ExtensionManager >/dev/null 2>&1; then
+    exec flatpak run com.mattjakeman.ExtensionManager "$@"
+fi
+
+echo "extension-manager: no compatible binary found" >&2
+exit 127
