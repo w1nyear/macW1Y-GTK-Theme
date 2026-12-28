@@ -1010,21 +1010,66 @@ adwswitchrow switch:checked:active > slider {
 /* Native Liquid Glass hooked switches draw their own track & thumb in mac_tahoe_switch.h */
 switch.mac-tahoe-switch,
 switch.mac-tahoe-switch:hover,
+switch.mac-tahoe-switch:active,
+switch.mac-tahoe-switch:focus,
+switch.mac-tahoe-switch:backdrop,
 switch.mac-tahoe-switch:checked,
 switch.mac-tahoe-switch:checked:hover,
+switch.mac-tahoe-switch:checked:active,
+switch.mac-tahoe-switch:checked:backdrop,
 switch.mac-tahoe-switch:disabled,
-switch.mac-tahoe-switch:checked:disabled {
+switch.mac-tahoe-switch:checked:disabled,
+headerbar switch.mac-tahoe-switch,
+headerbar switch.mac-tahoe-switch:hover,
+headerbar switch.mac-tahoe-switch:checked,
+headerbar switch.mac-tahoe-switch:checked:hover,
+adwswitchrow switch.mac-tahoe-switch,
+adwswitchrow switch.mac-tahoe-switch:hover,
+adwswitchrow switch.mac-tahoe-switch:checked,
+adwswitchrow switch.mac-tahoe-switch:checked:hover,
+adwswitchrow switch.mac-tahoe-switch:disabled,
+adwswitchrow switch.mac-tahoe-switch:checked:disabled,
+list.boxed-list row switch.mac-tahoe-switch,
+list.boxed-list row switch.mac-tahoe-switch:hover,
+list.boxed-list row switch.mac-tahoe-switch:active,
+list.boxed-list row switch.mac-tahoe-switch:focus,
+list.boxed-list row switch.mac-tahoe-switch:backdrop,
+list.boxed-list row switch.mac-tahoe-switch:checked,
+list.boxed-list row switch.mac-tahoe-switch:checked:hover,
+list.boxed-list row switch.mac-tahoe-switch:checked:active,
+list.boxed-list row switch.mac-tahoe-switch:checked:backdrop,
+list.boxed-list row switch.mac-tahoe-switch:disabled,
+list.boxed-list row switch.mac-tahoe-switch:checked:disabled,
+preferencespage switch.mac-tahoe-switch,
+preferencespage switch.mac-tahoe-switch:hover,
+preferencespage switch.mac-tahoe-switch:checked,
+preferencespage switch.mac-tahoe-switch:checked:hover,
+preferencesgroup switch.mac-tahoe-switch,
+preferencesgroup switch.mac-tahoe-switch:hover,
+preferencesgroup switch.mac-tahoe-switch:checked,
+preferencesgroup switch.mac-tahoe-switch:checked:hover {
+  min-width: 48px;
+  min-height: 24px;
+  padding: 0;
+  margin: 0;
   background: transparent;
   background-color: transparent;
   background-image: none;
   border: none;
   box-shadow: none;
+  outline: none;
 }
 
 switch.mac-tahoe-switch > slider,
-switch.mac-tahoe-switch slider {
+switch.mac-tahoe-switch slider,
+list.boxed-list row switch.mac-tahoe-switch > slider,
+list.boxed-list row switch.mac-tahoe-switch slider,
+adwswitchrow switch.mac-tahoe-switch > slider,
+adwswitchrow switch.mac-tahoe-switch slider {
   opacity: 0;
   background: transparent;
+  background-color: transparent;
+  border: none;
   box-shadow: none;
 }
 
