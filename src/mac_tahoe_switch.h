@@ -322,13 +322,13 @@ static void mac_switch_drag_update(GtkGestureDrag *gesture, double offset_x, dou
     GtkWidget *w = GTK_WIDGET(user_data);
     MacTahoeSwitchData *d = mac_switch_get_data(w);
     if (!d->pressed) return;
-    if (!d->dragging && fabs(offset_x) > 2.0) {
+    if (!d->dragging && fabs(offset_x) > 3.0) {
         d->dragging = TRUE;
         gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
     }
     if (d->dragging) {
         double width = MAX(48.0, (double)gtk_widget_get_width(w));
-        double travel = MAX(10.0, width - 28.0 - 6.0);
+        double travel = MAX(24.0, width * 0.55);
         double raw_pos = d->start_pos + offset_x / travel;
         double clamped = CLAMP(raw_pos, 0.0, 1.0);
         double over = CLAMP(raw_pos - clamped, -1.0, 1.0); /* гнучке тягнення на краях */
@@ -371,6 +371,18 @@ static void mac_switch_drag_end(GtkGestureDrag *gesture G_GNUC_UNUSED, double of
     mac_switch_start_tick(w, d, was_dragging ? 2 : 1);
 }
 
+static void mac_switch_drag_cancel(GtkGesture *gesture G_GNUC_UNUSED, GdkEventSequence *seq G_GNUC_UNUSED, gpointer user_data)
+{
+    GtkWidget *w = GTK_WIDGET(user_data);
+    MacTahoeSwitchData *d = mac_switch_get_data(w);
+    if (!d->pressed && !d->dragging) return;
+    d->pressed = FALSE;
+    d->dragging = FALSE;
+    d->drag_over = 0.0;
+    d->target_pos = gtk_switch_get_active(GTK_SWITCH(w)) ? 1.0 : 0.0;
+    mac_switch_start_tick(w, d, 2);
+}
+
 static void mac_switch_ensure_bound(GtkWidget *w)
 {
     if (!g_object_get_data(G_OBJECT(w), "mac_tahoe_switch_bound")) {
@@ -386,6 +398,7 @@ static void mac_switch_ensure_bound(GtkWidget *w)
         g_signal_connect(drag, "drag-begin", G_CALLBACK(mac_switch_drag_begin), w);
         g_signal_connect(drag, "drag-update", G_CALLBACK(mac_switch_drag_update), w);
         g_signal_connect(drag, "drag-end", G_CALLBACK(mac_switch_drag_end), w);
+        g_signal_connect(drag, "cancel", G_CALLBACK(mac_switch_drag_cancel), w);
         gtk_widget_add_controller(w, GTK_EVENT_CONTROLLER(drag));
     }
 }
