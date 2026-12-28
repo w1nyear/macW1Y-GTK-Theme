@@ -7552,7 +7552,7 @@ void main() {
                     }
                     const wasVisible = ent.bgActor.visible;
                     if (!wasVisible) ent.bgActor.visible = true;
-                    const highLoad = lbEntries.size > 4;
+                    const highLoad = lbEntries.size > 2;
                     const isFocused = win.has_focus?.() || win === global.display?.focus_window;
                     const wantBlur = !highLoad || isFocused;
                     if (ent.blurEffect && ent.blurEffect.enabled !== wantBlur) {

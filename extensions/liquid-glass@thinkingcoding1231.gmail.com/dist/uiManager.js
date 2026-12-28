@@ -698,6 +698,8 @@ export class UIManager {
                 } catch (_) {}
             }
             if (!damagedActor || isActorNearGlass(damagedActor, this.bgActor)) {
+                if (this.menu?.isOpen && this._lastBgW > 0 && (global.get_window_actors?.()?.length || 0) > 10)
+                    return;
                 this.effect?.markBackdropDirty?.();
                 this.wakeFrameSync?.();
             }

@@ -10901,3 +10901,19 @@ Task #938:
    - **Причина**: дубльоване оголошення `const wasVisible = ent.bgActor.visible;` у рядках 7553–7554 `extensions/eval-helper@mactheme/extension.js` викликало `SyntaxError: redeclaration of const wasVisible`, через що розширення `eval-helper@mactheme` переходило в стан `ERROR` при завантаженні GNOME Shell і не застосовувало стилі `ModalDialog`, `EndSessionDialog` та обробники `ScreenshotUI`.
    - **Виправлення**: видалено дубльований рядок `const wasVisible = ent.bgActor.visible;`, перевірено парсинг ESM-модуля через `gjs`, синхронізовано `eval-helper@mactheme` у `~/.local/share/gnome-shell/extensions/`, оновлено `config/extensions.lock.json` та `/usr/share/mactheme/config/extensions.lock.json`.
    - **Верифікація**: пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`), `mac-audit-sync check` (`100% PASS`).
+
+1355. 2026-12-28 — Повне впровадження технологій плавності macOS у macW1Y: QoS P/E-ядра, пріоритет WindowServer, Compressed Memory (`zram`) та `CABackdropLayer` кешування (`extensions/kiwi@kemma/apps/macAppNap.js`, `config/sysctl-macw1y-memory.conf`, `extensions/eval-helper@mactheme/extension.js`, `extensions/kiwi@kemma/apps/tahoeNotifications.js`, `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/uiManager.js`, `install.sh`, `macW1Y 0.12`):
+   - **QoS P/E-ядра та App Nap (`extensions/kiwi@kemma/apps/macAppNap.js`)**:
+     * Додано автоматичне визначення гібридної топології CPU (`/sys/devices/cpu_atom/cpus` = E-ядра `8-11`, `/sys/devices/cpu_core/cpus` = P-ядра `0-7`).
+     * Фонові неактивні вікна (> 8 с без фокусу та без аудіо) разом із 2 рівнями дочірніх процесів переносяться на E-ядра (`taskset -apc`), у `renice +15` та `ionice -c 3`, звільняючи P-ядра для `gnome-shell` і активного вікна; при фокусі миттєво повертаються на всі ядра (`0-11`, `renice 0`, `ionice 2:0`).
+   - **Пріоритет `WindowServer` (`org.gnome.Shell@wayland.service` / `x11`)**:
+     * Встановлено `/etc/systemd/user/org.gnome.Shell@wayland.service.d/99-macw1y-priority.conf` та `org.gnome.Shell@x11.service.d/99-macw1y-priority.conf` (`CPUWeight=1000`, `IOWeight=1000`) і застосовано в поточній сесії.
+   - **Compressed Memory (`config/sysctl-macw1y-memory.conf`, `/etc/sysctl.d/99-zz-macw1y-memory.conf`)**:
+     * Налаштовано `vm.swappiness=100`, `vm.page-cluster=0`, `vm.vfs_cache_pressure=50`, `kernel.sched_autogroup_enabled=1` для миттєвого стиснення неактивних сторінок у `zram0` і збереження кешу UI/іконок у RAM.
+   - **Кешування `CABackdropLayer` і заморозка фонового blur**:
+     * У `extensions/eval-helper@mactheme/extension.js` (`mac-leftbar-blur`): поріг переходу неактивних вікон у статичний сайдбар без витрат GPU знижено до `lbEntries.size > 2`.
+     * У `extensions/kiwi@kemma/apps/tahoeNotifications.js` (`_syncGlass`): усунено зайву перебудову `wcm.sync()`/`uiSampler.sync()` на кожному кадрі анімації відкриття/закриття.
+     * У `extensions/liquid-glass@thinkingcoding1231.gmail.com/dist/uiManager.js` (`_wakeUnsub`): при відкритому меню та > 10 вікнах фоновий damage від інших вікон не викликає зайвих перемальовок бекдропу.
+   - **Інтеграція в `install.sh` та верифікація**:
+     * Додано встановлення й деінсталяцію sysctl-конфіга та systemd-пріоритету WindowServer у `install.sh` (0 кирилиці).
+     * Пройдено всі 6 перевірок: `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`), `mac-i18n-verify` (`PASS`), `mac-audit-sync check` (`100% PASS`), `install.sh` без кирилиці (`0 matches PASS`), `test-macw1y-animations.py` (`12/12 PASS`).

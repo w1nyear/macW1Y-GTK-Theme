@@ -1,10 +1,11 @@
 /**
- * macAppNap.js — macW1Y реалізація macOS App Nap для GNOME Shell.
+ * macAppNap.js — macW1Y реалізація macOS App Nap + QoS (P/E-core scheduling) для GNOME Shell.
  *
- * Фоновим та перекритим вікнам (які не у фокусі > 8 с і не відтворюють аудіо)
- * знижує CPU/IO пріоритет (nice +12, ionice idle), щоб композитор (WindowServer)
- * та активне вікно завжди отримували пріоритетний CPU-час при високому навантаженні.
- * При поверненні фокусу миттєво відновлює пріоритет 0.
+ * 1) Визначає гібридні P-ядра (cpu_core) та E-ядра (cpu_atom), якщо вони є на CPU.
+ * 2) Фоновим та перекритим вікнам (не у фокусі > 8 с і без аудіо) знижує CPU/IO пріоритет
+ *    (nice +15, ionice idle) та переносить на E-ядра (taskset), звільняючи P-ядра для WindowServer
+ *    (gnome-shell) та активної програми.
+ * 3) При поверненні фокусу миттєво відновлює всі ядра, nice 0 та нормальний IO.
  */
 
 import Gio from 'gi://Gio';
@@ -25,6 +26,29 @@ let _audioTimerId = 0;
 const _lastActiveByPid = new Map();
 const _nappedPids = new Set();
 let _audioPids = new Set();
+let _eCoresStr = null;
+let _allCoresStr = null;
+
+function _readCpuTopology() {
+    try {
+        const [okE, bytesE] = GLib.file_get_contents('/sys/devices/cpu_atom/cpus');
+        const [okP, bytesP] = GLib.file_get_contents('/sys/devices/cpu_core/cpus');
+        if (okE && bytesE && okP && bytesP) {
+            const eStr = new TextDecoder().decode(bytesE).trim();
+            const pStr = new TextDecoder().decode(bytesP).trim();
+            if (eStr && pStr && eStr !== pStr) {
+                _eCoresStr = eStr;
+                const [okAll, bytesAll] = GLib.file_get_contents('/sys/devices/system/cpu/online');
+                _allCoresStr = (okAll && bytesAll)
+                    ? new TextDecoder().decode(bytesAll).trim()
+                    : `${pStr},${eStr}`;
+                return;
+            }
+        }
+    } catch (_) {}
+    _eCoresStr = null;
+    _allCoresStr = null;
+}
 
 function _spawnQuiet(argv) {
     try {
@@ -38,15 +62,22 @@ function _spawnQuiet(argv) {
 
 function _setPriority(pid, napped) {
     if (!pid || pid <= 1) return;
-    const niceVal = napped ? '12' : '0';
+    const niceVal = napped ? '15' : '0';
     const ioClass = napped ? '3' : '2';
     const ioPrio = napped ? '7' : '0';
-    // Застосовуємо до процесу та його безпосередніх нащадків (наприклад, renderer-потоків Electron/Browser)
+    const cpuMask = napped ? _eCoresStr : _allCoresStr;
+    const tasksetCmd = cpuMask
+        ? `for p in $pids; do taskset -apc ${cpuMask} "$p" >/dev/null 2>&1; done; `
+        : '';
+    // Застосовуємо до процесу та 2 рівнів нащадків (renderer-потоки Electron/Chromium/Snap)
     _spawnQuiet([
         '/bin/sh', '-c',
-        `pids="${pid} $(pgrep -P ${pid} 2>/dev/null | tr '\\n' ' ')"; ` +
+        `c1=$(pgrep -P ${pid} 2>/dev/null); ` +
+        `c2=$(for x in $c1; do pgrep -P "$x" 2>/dev/null; done); ` +
+        `pids="${pid} $c1 $c2"; ` +
         `renice -n ${niceVal} -p $pids >/dev/null 2>&1; ` +
-        `ionice -c ${ioClass} -n ${ioPrio} -p $pids >/dev/null 2>&1`,
+        `ionice -c ${ioClass} -n ${ioPrio} -p $pids >/dev/null 2>&1; ` +
+        tasksetCmd,
     ]);
 }
 
@@ -118,7 +149,6 @@ function _evaluateAppNap() {
             _lastActiveByPid.set(pid, now);
     }
 
-    // Очищаємо вже закриті PID
     for (const pid of Array.from(_nappedPids)) {
         if (!normalPids.has(pid)) _nappedPids.delete(pid);
     }
@@ -126,7 +156,6 @@ function _evaluateAppNap() {
         if (!normalPids.has(pid)) _lastActiveByPid.delete(pid);
     }
 
-    // За низького навантаження (<= 4 вікон) не тротлимо фонові вікна
     if (normalWinCount <= 4) {
         for (const pid of Array.from(_nappedPids)) {
             _nappedPids.delete(pid);
@@ -147,8 +176,13 @@ function _evaluateAppNap() {
 }
 
 export function enable() {
-    // Підвищуємо IO-пріоритет самого gnome-shell (WindowServer) у межах прав користувача
-    _spawnQuiet(['/bin/sh', '-c', 'ionice -c 2 -n 0 -p $(pgrep -u "$USER" -x gnome-shell | head -n1) >/dev/null 2>&1']);
+    _readCpuTopology();
+    // Гарантуємо gnome-shell (WindowServer) пріоритетний I/O та високий CPUWeight у systemd user slice
+    _spawnQuiet([
+        '/bin/sh', '-c',
+        'ionice -c 2 -n 0 -p $(pgrep -u "$USER" -x gnome-shell | head -n1) >/dev/null 2>&1; ' +
+        'systemctl --user set-property org.gnome.Shell@wayland.service CPUWeight=1000 IOWeight=1000 >/dev/null 2>&1',
+    ]);
 
     if (!_focusSigId && global.display) {
         _focusSigId = global.display.connect('notify::focus-window', () => {

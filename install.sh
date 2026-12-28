@@ -2536,6 +2536,12 @@ install_gamemode() {
         sudo chmod 644 /etc/sysctl.d/99-macw1y-performance.conf
         sudo sysctl -p /etc/sysctl.d/99-macw1y-performance.conf 2>/dev/null || true
     fi
+    if [ -f "$SCRIPT_DIR/config/sysctl-macw1y-memory.conf" ]; then
+        sudo install -o root -g root -m 644 "$SCRIPT_DIR/config/sysctl-macw1y-memory.conf" /etc/sysctl.d/99-zz-macw1y-memory.conf
+        sudo sysctl -p /etc/sysctl.d/99-zz-macw1y-memory.conf 2>/dev/null || true
+    fi
+    sudo mkdir -p /etc/systemd/user/org.gnome.Shell@wayland.service.d /etc/systemd/user/org.gnome.Shell@x11.service.d
+    printf "[Service]\nCPUWeight=1000\nIOWeight=1000\n" | sudo tee /etc/systemd/user/org.gnome.Shell@wayland.service.d/99-macw1y-priority.conf /etc/systemd/user/org.gnome.Shell@x11.service.d/99-macw1y-priority.conf >/dev/null
 
     sudo mkdir -p /etc/systemd/system/system.slice.d
     cat << 'EOF_SYS_SLICE' | sudo tee /etc/systemd/system/system.slice.d/50-macw1y-priority.conf >/dev/null
@@ -3984,7 +3990,7 @@ run_clean_update() {
     sudo systemctl stop mac-gamemode.service 2>/dev/null || true
     sudo systemctl disable mac-gamemode.service 2>/dev/null || true
     sudo rm -f /etc/systemd/system/mac-gamemode.service /usr/local/bin/mac-gamemode /usr/local/bin/gamemoderun /usr/local/bin/nvidia-game-run /usr/local/bin/prime-run /usr/local/bin/mac-clipboard /etc/mac-gamemode.state
-    sudo rm -f /etc/sysctl.d/99-macw1y-performance.conf /etc/systemd/system/system.slice.d/50-macw1y-priority.conf /dev/shm/mac_focused_pid
+    sudo rm -f /etc/sysctl.d/99-macw1y-performance.conf /etc/sysctl.d/99-zz-macw1y-memory.conf /etc/systemd/system/system.slice.d/50-macw1y-priority.conf /etc/systemd/user/org.gnome.Shell@wayland.service.d/99-macw1y-priority.conf /etc/systemd/user/org.gnome.Shell@x11.service.d/99-macw1y-priority.conf /dev/shm/mac_focused_pid
     rm -f "$TARGET_HOME/.config/systemd/user/session.slice.d/50-priority.conf"
     rm -f "$TARGET_HOME/.config/systemd/user/gvfs-gphoto2-volume-monitor.service.d/50-macw1y-timeout.conf"
     rm -rf "$TARGET_HOME/.cache/mac-clipboard"

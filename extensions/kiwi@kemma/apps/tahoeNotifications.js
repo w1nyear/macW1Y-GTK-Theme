@@ -1540,8 +1540,8 @@ function _syncToastGlass(monitor, s) {
         }
         if (!doHeavy)
             return;
-        const needStruct = isSliding || !s._syncedOnce || s._structureDirty ||
-            (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true);
+        const needStruct = !s._syncedOnce || s._structureDirty ||
+            (!isSliding && (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true));
         s._structureDirty = false;
         s._syncedOnce = true;
         if (needStruct) {
@@ -3105,8 +3105,8 @@ function _syncCards(p, monitor, s) {
         }
         if (!doHeavy)
             return;
-        const needStruct = isSliding || !s._syncedOnce || s._structureDirty ||
-            (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true);
+        const needStruct = !s._syncedOnce || s._structureDirty ||
+            (!isSliding && (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true));
         s._structureDirty = false;
         s._syncedOnce = true;
         if (needStruct) {
@@ -3329,8 +3329,8 @@ function _syncGlass(p, monitor, s) {
         }
         if (!doHeavy)
             return;
-        const needStruct = isSliding || !s._syncedOnce || s._structureDirty ||
-            (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true);
+        const needStruct = !s._syncedOnce || s._structureDirty ||
+            (!isSliding && (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true));
         s._structureDirty = false;
         s._syncedOnce = true;
         if (needStruct) {
