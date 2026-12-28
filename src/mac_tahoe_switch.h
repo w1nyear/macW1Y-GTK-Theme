@@ -16,6 +16,7 @@ typedef struct {
     double squash;       /* 0.0 .. 0.35 height squash & width expand */
     double squash_vel;
     double drag_last_pos;
+    double drag_over;
     gint64 drag_last_us;
     gint64 last_tick_us;
     gboolean dragging;
@@ -83,11 +84,13 @@ static const char *MAC_TAHOE_SWITCH_FRAG =
     "    vec3 gC  = sampleInnerScene(pRefr,         bIn, rIn, dir, trackCol, shellCol);\n"
     "    float bC = sampleInnerScene(pRefr - chOff, bIn, rIn, dir, trackCol, shellCol).b;\n"
     "    vec3 glass = vec3(rC, gC.g, bC);\n"
-    "    /* Зовнішнє заломлення кольору перемикача вгору, вниз і дугами в сторони по товстому краю лінзи */\n"
-    "    float outerArc = smoothstep(0.4, 1.8, -d) * (1.0 - smoothstep(2.2, 4.8, -d));\n"
-    "    float topBotWeight = pow(abs(n2d.y), 1.35);\n"
-    "    glass = mix(glass, trackCol * 1.12, outerArc * topBotWeight * 0.78);\n"
-    "    float rimBand = smoothstep(0.0, 1.0, -d) * (1.0 - smoothstep(1.0, 2.3, -d));\n"
+    "    /* Виразне зовнішнє заломлення синього/сірого фону вгору, вниз і на сторони по дугах лінзи */\n"
+    "    float topBotRim = smoothstep(0.30, 0.72, abs(n2d.y));\n"
+    "    float refrZone = smoothstep(0.2, 1.4, -d) * (1.0 - smoothstep(2.6, 5.6, -d));\n"
+    "    float sideStretch = smoothstep(-0.35, 0.85, -p.x * dir / max(b.x, 1.0));\n"
+    "    float arcMask = refrZone * topBotRim * mix(0.65, 1.0, sideStretch);\n"
+    "    glass = mix(glass, trackCol * 1.18 + vec3(0.05), arcMask * 0.90);\n"
+    "    float rimBand = smoothstep(0.0, 1.0, -d) * (1.0 - smoothstep(1.0, 2.2, -d));\n"
     "    vec2 lightDir = normalize(vec2(-0.35, -0.94));\n"
     "    float dirRim = pow(max(0.0, dot(n2d, lightDir)), 1.6) * 0.65 + pow(max(0.0, dot(n2d, -lightDir)), 2.2) * 0.35;\n"
     "    float fresnel = pow(u, 3.2) * 0.16;\n"
@@ -167,19 +170,21 @@ static gboolean mac_switch_tick(GtkWidget *w, GdkFrameClock *fc, gpointer user_d
     d->last_tick_us = now;
     double elapsed_ms = (double)(now - d->anim_start_us) / 1000.0;
 
-    /* Якщо курсор зупинився під час перетягування (> 45 мс без руху) — пружина повертає форму */
+    /* Якщо курсор зупинився під час перетягування (> 45 мс без руху) — пружина тримає натяг краю drag_over або повертає форму */
     if (d->dragging && d->drag_last_us > 0 && (now - d->drag_last_us) > 45000) {
-        mac_switch_step_spring(&d->stretch_x, &d->stretch_vel, 0.0, 320.0, 15.0, dt);
-        mac_switch_step_spring(&d->squash, &d->squash_vel, 0.0, 320.0, 16.0, dt);
+        double hold_sx = CLAMP(d->drag_over * 1.15, -1.25, 1.25);
+        double hold_sq = CLAMP(fabs(d->drag_over) * 0.36, 0.0, 0.40);
+        mac_switch_step_spring(&d->stretch_x, &d->stretch_vel, hold_sx, 320.0, 15.0, dt);
+        mac_switch_step_spring(&d->squash, &d->squash_vel, hold_sq, 320.0, 16.0, dt);
     } else if (!d->dragging) {
         double target_stretch = 0.0;
         double target_squash = 0.0;
         if (d->anim_mode == 1 || d->anim_mode == 2) {
-            target_stretch = CLAMP(d->pos_vel * 0.11, -0.95, 0.95);
-            target_squash = CLAMP(fabs(d->pos_vel) * 0.055, 0.0, 0.30);
+            target_stretch = CLAMP(d->pos_vel * 0.16, -1.25, 1.25);
+            target_squash = CLAMP(fabs(d->pos_vel) * 0.085, 0.0, 0.42);
         }
-        mac_switch_step_spring(&d->stretch_x, &d->stretch_vel, target_stretch, 340.0, 15.5, dt);
-        mac_switch_step_spring(&d->squash, &d->squash_vel, target_squash, 340.0, 16.5, dt);
+        mac_switch_step_spring(&d->stretch_x, &d->stretch_vel, target_stretch, 340.0, 14.0, dt);
+        mac_switch_step_spring(&d->squash, &d->squash_vel, target_squash, 340.0, 15.0, dt);
     }
 
     if (d->anim_mode == 1) {
@@ -290,8 +295,10 @@ static void mac_switch_drag_begin(GtkGestureDrag *gesture, double start_x G_GNUC
     MacTahoeSwitchData *d = mac_switch_get_data(w);
     d->pressed = TRUE;
     d->dragging = FALSE;
+    d->drag_over = 0.0;
     d->start_pos = d->pos;
     d->drag_last_pos = d->pos;
+    d->drag_over = 0.0;
     d->drag_last_us = g_get_monotonic_time();
     d->pos_vel = 0.0;
     gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_NONE);
@@ -312,16 +319,17 @@ static void mac_switch_drag_update(GtkGestureDrag *gesture, double offset_x, dou
         double travel = MAX(10.0, width - 28.0 - 6.0);
         double raw_pos = d->start_pos + offset_x / travel;
         double clamped = CLAMP(raw_pos, 0.0, 1.0);
-        double over = raw_pos - clamped; /* гнучке тягнення, якщо тягнеш далі межі (вліво або вправо) */
+        double over = CLAMP(raw_pos - clamped, -1.0, 1.0); /* гнучке тягнення на краях */
+        d->drag_over = over;
         gint64 now = g_get_monotonic_time();
         double dt = d->drag_last_us > 0 ? CLAMP((double)(now - d->drag_last_us) / 1000000.0, 0.002, 0.05) : 0.016;
         double vel = (clamped - d->drag_last_pos) / dt;
         d->drag_last_pos = clamped;
         d->drag_last_us = now;
-        double target_sx = CLAMP(vel * 0.10 + over * 1.4, -1.0, 1.0);
-        double target_sq = CLAMP(fabs(vel) * 0.055 + fabs(over) * 0.45, 0.0, 0.30);
-        d->stretch_x = d->stretch_x * 0.45 + target_sx * 0.55;
-        d->squash = d->squash * 0.45 + target_sq * 0.55;
+        double target_sx = CLAMP(vel * 0.14 + over * 1.5, -1.25, 1.25);
+        double target_sq = CLAMP(fabs(vel) * 0.08 + fabs(over) * 0.45, 0.0, 0.42);
+        d->stretch_x = d->stretch_x * 0.40 + target_sx * 0.60;
+        d->squash = d->squash * 0.40 + target_sq * 0.60;
         d->pos = clamped;
         d->glass_alpha = 1.0;
         if (!d->tick_id)
@@ -341,6 +349,7 @@ static void mac_switch_drag_end(GtkGestureDrag *gesture G_GNUC_UNUSED, double of
     gboolean next_active = d->dragging ? (d->pos >= 0.5) : !cur_active;
     gboolean was_dragging = d->dragging;
     d->dragging = FALSE;
+    d->drag_over = 0.0;
 
     d->start_pos = d->pos;
     d->target_pos = next_active ? 1.0 : 0.0;
@@ -428,8 +437,8 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
     float tx = tx0 + pad + (float)p * travel;
     float thumb_y = ty + pad;
 
-    float sq = (float)CLAMP(d->squash, 0.0, 0.32);
-    float sx = (float)CLAMP(d->stretch_x, -1.0, 1.0);
+    float sq = (float)CLAMP(d->squash, 0.0, 0.42);
+    float sx = (float)CLAMP(d->stretch_x, -1.25, 1.25);
     double ga = CLAMP(d->glass_alpha, 0.0, 1.0);
     GskGLShader *shader = (ga > 0.01) ? mac_switch_get_shader(w) : NULL;
 
@@ -446,9 +455,9 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
     if (ga < 0.99) {
         double wa = (1.0 - ga) * sens;
         float sc = 1.0f + 0.14f * (float)ga;
-        float w_cur = thumb_w * sc * (1.0f + sq * 0.48f + fabsf(sx) * 0.18f);
-        float h_cur = thumb_h * sc * (1.0f - sq * 0.30f - fabsf(sx) * 0.10f);
-        float x_cur = tx + (thumb_w - w_cur) * 0.5f + sx * 4.5f;
+        float w_cur = thumb_w * sc * (1.0f + sq * 0.70f + fabsf(sx) * 0.32f);
+        float h_cur = thumb_h * sc * (1.0f - sq * 0.38f - fabsf(sx) * 0.14f);
+        float x_cur = tx + (thumb_w - w_cur) * 0.5f + sx * 7.5f;
         float y_cur = thumb_y + (thumb_h - h_cur) * 0.5f;
         GskRoundedRect wr;
         gsk_rounded_rect_init_from_rect(&wr, &GRAPHENE_RECT_INIT(x_cur, y_cur, w_cur, h_cur), h_cur * 0.5f);
@@ -460,16 +469,16 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
 
     if (shader) {
         GskRenderNode *bg_node = gtk_snapshot_free_to_node(target);
-        float gw = (thumb_w + 10.0f * (float)ga) * (1.0f + sq * 0.48f + fabsf(sx) * 0.22f);
-        float gh = (th + 4.0f * (float)ga) * (1.0f - sq * 0.30f - fabsf(sx) * 0.12f);
-        float cx = tx + thumb_w * 0.5f + sx * 5.0f;
+        float gw = (thumb_w + 10.0f * (float)ga) * (1.0f + sq * 0.70f + fabsf(sx) * 0.34f);
+        float gh = (th + 4.0f * (float)ga) * (1.0f - sq * 0.38f - fabsf(sx) * 0.14f);
+        float cx = tx + thumb_w * 0.5f + sx * 8.0f;
         float cy = ty + th * 0.5f;
 
         graphene_rect_t shader_bounds = GRAPHENE_RECT_INIT(
-            MIN(-6.0f, cx - gw * 0.5f - 4.0f),
-            MIN(ty - 4.0f, cy - gh * 0.5f - 4.0f),
-            MAX(tw + 12.0f, gw + 12.0f),
-            MAX(th + 8.0f, gh + 8.0f)
+            MIN(-18.0f, cx - gw * 0.5f - 6.0f),
+            MIN(ty - 6.0f, cy - gh * 0.5f - 6.0f),
+            MAX(tw + 36.0f, gw + 20.0f),
+            MAX(th + 12.0f, gh + 12.0f)
         );
         GskShaderArgsBuilder *ab = gsk_shader_args_builder_new(shader, NULL);
         graphene_vec4_t lens_vec;

@@ -11017,3 +11017,10 @@ Task #938:
      * Додано поля `pos_vel`, `stretch_x`, `stretch_vel`, `squash`, `squash_vel`, `drag_last_pos`, `drag_last_us` у `MacTahoeSwitchData`.
      * Під час руху пілюля/лінза приплюскується по висоті (`-30%`) і розтягується в ширину (`+48%`), а при перетягуванні курсором вліво/вправо гнучко тягнеться саме в бік тягнення (`over` / `vel`); при зупинці курсора (`> 45 мс`) або відпусканні ЛКМ затухаюча пружина (`k=320..360`) плавно повертає перемикач у звичайну форму та позицію.
    - Перезібрано та синхронізовано `libmacpopover.so`, `libmac_settings.so` та `/usr/local/bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1371. 2026-12-28 — Посилено утримання натягнення на краях (`drag_over`), виразне сплющення (`squash`) при русі та зовнішнє заломлення вгору/вниз у перемикачі (`src/mac_tahoe_switch.h`, `lib/libmacpopover.so`, `lib/libmac_settings.so`, `bin/mac-diskutility`, `macW1Y 0.12`):
+   - У `src/mac_tahoe_switch.h`:
+     * Додано `drag_over` у `MacTahoeSwitchData`: при перетягуванні курсором далі межі треку (`0.0` або `1.0`) лінза утримує гнучке розтягнення в бік тягнення та зменшення висоти (`squash` до `0.42`, ширина до `+70%`, висота до `-38%`), доки курсор тримає натяг, а після відпускання пружина повертає форму на місце.
+     * Збільшено `shader_bounds` щоб розтягнута лінза не обрізалася, та посилено зовнішнє заломлення синього/сірого кольору по верхній і нижній призмі (`arcMask * 0.90`).
+   - Перезібрано й синхронізовано `libmacpopover.so`, `libmac_settings.so` та `/usr/local/bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`), `mac-audit-sync check` (`100% PASS`).
+   - Знято 15-секундне 60 FPS відео (`switch_spring_demo.mp4`, 900 кадрів) та оновлено `switch_all_states.png`.
