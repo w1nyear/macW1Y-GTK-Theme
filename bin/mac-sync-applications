@@ -379,17 +379,24 @@ def install_icon_file(src_icon_path, icon_name):
             pass
 
     # Normalize icon into macW1Y squircle format (Task 786)
+    run_icon_normalizer(icon_name, primary_path)
+
+    return primary_path
+
+def run_icon_normalizer(*args):
+    """Run mac-icon-normalizer (Rust ELF binary or Python script) safely."""
     try:
         norm_cmd = "/usr/local/bin/mac-icon-normalizer"
         if not os.path.exists(norm_cmd):
             norm_cmd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mac-icon-normalizer")
-        if os.path.exists(norm_cmd):
-            subprocess.run([sys.executable, norm_cmd, icon_name, primary_path],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if not os.path.exists(norm_cmd):
+            return
+        with open(norm_cmd, "rb") as nf:
+            magic = nf.read(4)
+        cmd = [norm_cmd, *args] if magic == b"\x7fELF" else [sys.executable, norm_cmd, *args]
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         pass
-
-    return primary_path
 
 def update_icon_caches():
     """Updates icon caches for hicolor and macW1Y themes."""
@@ -900,14 +907,7 @@ def _sync_internal():
                 pass
 
     # Normalize application icons into macW1Y squircle format (Task 786)
-    try:
-        norm_cmd = "/usr/local/bin/mac-icon-normalizer"
-        if not os.path.exists(norm_cmd):
-            norm_cmd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mac-icon-normalizer")
-        if os.path.exists(norm_cmd):
-            subprocess.run([sys.executable, norm_cmd], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    except Exception:
-        pass
+    run_icon_normalizer()
 
 
 def extract_app_name(filename):
@@ -2225,6 +2225,9 @@ def trim_process_memory():
 class MacAppDaemon:
     def __init__(self):
         self._sync_timeout_id = 0
+        self._is_syncing = False
+        self._last_sync_done = 0.0
+        self._monitors = []
 
     def trigger_sync_debounced(self):
         if self._sync_timeout_id:
@@ -2233,7 +2236,12 @@ class MacAppDaemon:
 
     def _run_sync_cb(self):
         self._sync_timeout_id = 0
-        sync()
+        self._is_syncing = True
+        try:
+            sync()
+        finally:
+            self._is_syncing = False
+            self._last_sync_done = time.monotonic()
         return False
 
     def on_apps_dir_changed(self, monitor, file, other_file, event_type):
@@ -2284,30 +2292,55 @@ class MacAppDaemon:
                 _processing_trash.discard(path)
 
     def on_system_apps_changed(self, monitor, file, other_file, event_type):
+        if self._is_syncing or (time.monotonic() - self._last_sync_done) < 2.0:
+            return
+        if event_type not in (
+            Gio.FileMonitorEvent.CREATED,
+            Gio.FileMonitorEvent.CHANGES_DONE_HINT,
+            Gio.FileMonitorEvent.DELETED,
+        ):
+            return
+        path = file.get_path() if file else ""
+        if path and not path.lower().endswith(".desktop"):
+            return
         self.trigger_sync_debounced()
 
     def run(self):
         acquire_daemon_lock()
         print("[MacAppDaemon] Starting macW1Y Applications Drag-and-Drop Manager...")
-        sync()
+        self._is_syncing = True
+        try:
+            sync()
+        finally:
+            self._is_syncing = False
+            self._last_sync_done = time.monotonic()
         trim_process_memory()
 
         # Monitor ~/Applications
         f_apps = Gio.File.new_for_path(APPS_DIR)
         mon_apps = f_apps.monitor_directory(Gio.FileMonitorFlags.NONE, None)
         mon_apps.connect("changed", self.on_apps_dir_changed)
+        self._monitors.append(mon_apps)
 
         # Monitor Trash Info
         f_trash = Gio.File.new_for_path(TRASH_INFO_DIR)
         mon_trash = f_trash.monitor_directory(Gio.FileMonitorFlags.NONE, None)
         mon_trash.connect("changed", self.on_trash_info_changed)
+        self._monitors.append(mon_trash)
 
-        # Monitor desktop directories for system-wide app changes
-        for d in [LOCAL_APPS_DIR, "/usr/share/applications", "/var/lib/snapd/desktop/applications", "/var/lib/flatpak/exports/share/applications"]:
+        # Monitor desktop directories for system-wide app changes (triggers icon normalizer on new apps)
+        for d in [
+            LOCAL_APPS_DIR,
+            "/usr/share/applications",
+            "/var/lib/snapd/desktop/applications",
+            "/var/lib/flatpak/exports/share/applications",
+            os.path.join(HOME, ".local/share/flatpak/exports/share/applications"),
+        ]:
             if os.path.isdir(d):
                 f_sys = Gio.File.new_for_path(d)
                 m = f_sys.monitor_directory(Gio.FileMonitorFlags.NONE, None)
                 m.connect("changed", self.on_system_apps_changed)
+                self._monitors.append(m)
 
         GLib.timeout_add_seconds(300, lambda: (trim_process_memory(), True)[1])
         loop = GLib.MainLoop()
