@@ -11117,3 +11117,8 @@ Task #938:
    - **Причина зникнення відео**: `videoBox` (`St.Bin`) мав `x_align/y_align: CENTER`, а `videoActor` без початкових розмірів мав `0×0`, через що `videoBox` стискався до `0×0` і умова `parent.width > 10` ніколи не виконувалася.
    - У `tahoeQuickLook.js`: повернено `videoBox` `x_align/y_align: FILL`, а `videoActor` задано початковий розмір `320×180` і `x_align/y_align: CENTER`, щоб контейнер заповнював простір вікна, а відео точно вписувалось за пропорціями `(vw, vh)` по центру.
    - Синхронізовано `kiwi@kemma`, оновлено `config/extensions.lock.json` та `/etc/macw1y/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1389. 2026-12-28 — Усунуто розтягування по висоті та зайві відступи навколо відео у QuickLook (`extensions/kiwi@kemma/apps/tahoeQuickLook.js`, `config/extensions.lock.json`, `macW1Y 0.12`):
+   - **Причина**: `preferred_width`/`preferred_height` у `St.ImageContent` є construct-only властивостями (залишалися `640×360`), а `parent.width` до завершення анімації відкриття давав менший розмір із великими відступами.
+   - У `_startMediaPlayback()` (`tahoeQuickLook.js`): `St.ImageContent` тепер створюється з реальними `{ preferred_width: vw, preferred_height: vh }`, доступний розмір рахується безпосередньо від вікна (`q.win.width - 20`, `q.win.height - 134`), а `videoActor` використовує точний `fw × fh` із `Clutter.ContentGravity.RESIZE`.
+   - Синхронізовано `kiwi@kemma`, оновлено `config/extensions.lock.json` та `/etc/macw1y/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
