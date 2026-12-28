@@ -291,10 +291,13 @@ export class DashManager {
             return;
         try {
             const configured = this._settings.get_double('dock-corner-radius');
-            const [, h] = this.targetActor.get_size();
-            let radius = configured;
+            const [, unscaledH] = this.targetActor.get_size();
+            const [, visH] = this.targetActor.get_transformed_size();
+            const h = (visH > 0) ? visH : unscaledH;
+            const dockScale = (unscaledH > 0 && visH > 0) ? Math.min(1.0, visH / unscaledH) : 1.0;
+            let radius = configured * dockScale;
             if (h > 0)
-                radius = Math.min(configured, Math.max(6, h * 0.33));
+                radius = Math.min(radius, Math.max(4, h * 0.33));
             this.effect.setCornerRadius(radius);
         } catch (e) {
 
@@ -634,6 +637,17 @@ export class DashManager {
 
             }
         }));
+        const dockAncestor = this.targetActor.get_parent();
+        if (dockAncestor) {
+            for (const prop of ['notify::scale-x', 'notify::scale-y', 'notify::translation-x', 'notify::allocation']) {
+                const sid = dockAncestor.connect(prop, () => {
+                    this.wakeFrameSync();
+                    this._syncGeometry();
+                    try { this._applyAdaptiveRadius(); } catch (_) {}
+                });
+                this._signals.push({ disconnect: () => { try { dockAncestor.disconnect(sid); } catch (_) {} } });
+            }
+        }
         this._signals.push(this.targetActor.connect('notify::translation-y', () => {
             this.wakeFrameSync();
             this._syncGeometry();

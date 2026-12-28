@@ -368,17 +368,23 @@ export const DockDash = GObject.registerClass({
             Main.layoutManager.findMonitorForActor(this) ??
             Main.layoutManager.primaryMonitor;
         let scale = 1.0;
+        let targetTx = 0;
+        let targetTy = 0;
         if (m) {
             if (this._isHorizontal) {
                 const natW = box.get_width();
-                if (natW > m.width && natW > 0)
+                if (natW > m.width && natW > 0) {
                     scale = Math.max(0.2, m.width / natW);
+                    targetTx = Math.round((m.width * 0.5) - (box.x1 + natW * 0.5));
+                }
             } else {
                 const natH = box.get_height();
                 const panelH = (Main.panel?.height && Main.panel.y === m.y) ? Main.panel.height : 0;
                 const maxH = Math.max(100, m.height - panelH);
-                if (natH > maxH && natH > 0)
+                if (natH > maxH && natH > 0) {
                     scale = Math.max(0.2, maxH / natH);
+                    targetTy = Math.round((panelH + maxH * 0.5) - (box.y1 + natH * 0.5));
+                }
             }
         }
         const px = this._position === St.Side.LEFT ? 0.0 :
@@ -394,6 +400,10 @@ export const DockDash = GObject.registerClass({
             this._dockScale = scale;
             this.set_scale(scale, scale);
         }
+        if (this._isHorizontal && Math.abs((this.translation_x ?? 0) - targetTx) > 0.5)
+            this.translation_x = targetTx;
+        if (!this._isHorizontal && Math.abs((this.translation_y ?? 0) - targetTy) > 0.5)
+            this.translation_y = targetTy;
     }
 
     vfunc_allocate(box) {
