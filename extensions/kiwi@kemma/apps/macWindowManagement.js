@@ -363,7 +363,7 @@ function _setPanelSolidDarkStyle(enable) {
 
 
 export function animateEnterFullscreen(win, startRect = null) {
-    if (!win || win.window_type !== Meta.WindowType.NORMAL)
+    if (!win || win.window_type !== Meta.WindowType.NORMAL || win.is_destroyed?.())
         return;
 
     const actor = win.get_compositor_private();
@@ -372,16 +372,30 @@ export function animateEnterFullscreen(win, startRect = null) {
         return;
     }
 
+    const monIndex = win.get_monitor();
+    const mon = Main.layoutManager.monitors[monIndex] || Main.layoutManager.primaryMonitor;
+    const wa = Main.layoutManager.getWorkAreaForMonitor(monIndex);
     const currentRect = win.get_frame_rect();
-    const fromRect = startRect || {
+    const candidate = startRect || win._macPreTileRect || win._macPreDragRect || {
         x: currentRect.x,
         y: currentRect.y,
         width: currentRect.width,
         height: currentRect.height,
     };
+    const isWindowed = candidate.width >= 200 && candidate.height >= 150 &&
+        (candidate.width < wa.width - 8 || candidate.height < wa.height - 8);
+    if (isWindowed) {
+        win._macFullscreenFromRect = { ...candidate };
+    } else if (!win._macFullscreenFromRect) {
+        win._macFullscreenFromRect = { ...candidate };
+    }
 
-    const monIndex = win.get_monitor();
-    const mon = Main.layoutManager.monitors[monIndex] || Main.layoutManager.primaryMonitor;
+    const fromRect = {
+        x: currentRect.x,
+        y: currentRect.y,
+        width: currentRect.width,
+        height: currentRect.height,
+    };
     const targetRect = {
         x: mon.x,
         y: mon.y,
@@ -389,83 +403,42 @@ export function animateEnterFullscreen(win, startRect = null) {
         height: mon.height,
     };
 
-
-    win._macFullscreenFromRect = { ...fromRect };
-
-    let clone = null;
-    try {
-        const content = actor.paint_to_content(null);
-        if (content) {
-            clone = new Clutter.Actor({
-                name: 'mac-fullscreen-expand-clone',
-                content,
-                x: fromRect.x,
-                y: fromRect.y,
-                width: fromRect.width,
-                height: fromRect.height,
-                opacity: 255,
-                reactive: false,
-            });
-            Main.uiGroup.add_child(clone);
-        }
-    } catch (e) {
-        console.warn(`[macWindowManagement] enter snapshot error: ${e}`);
-    }
-
-    if (win._fullscreenAnimClone) {
-        try { win._fullscreenAnimClone.destroy(); } catch (_) {}
-    }
-    win._fullscreenAnimClone = clone;
-
-
-    if (clone) {
-        actor.opacity = 0;
-    }
-
+    _destroyFullscreenAnimClone(win);
     win._justMaximizedFromDrag = Date.now();
     try {
         win.make_fullscreen();
     } catch (_) {}
 
-
-    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 350, () => {
-        try {
-            if (actor && !actor.is_finalized?.() && actor.opacity === 0) {
-                actor.opacity = 255;
-            }
-        } catch (_) {}
-        return GLib.SOURCE_REMOVE;
-    });
-
-    if (clone) {
-        clone.ease({
-            x: targetRect.x,
-            y: targetRect.y,
-            width: targetRect.width,
-            height: targetRect.height,
-            duration: 260,
+    try {
+        const sx = Math.max(0.25, fromRect.width / Math.max(1, targetRect.width));
+        const sy = Math.max(0.25, fromRect.height / Math.max(1, targetRect.height));
+        actor.remove_all_transitions();
+        actor.set_pivot_point(0, 0);
+        actor.scale_x = sx;
+        actor.scale_y = sy;
+        actor.translation_x = fromRect.x - targetRect.x;
+        actor.translation_y = fromRect.y - targetRect.y;
+        actor.opacity = 255;
+        actor.ease({
+            scale_x: 1.0,
+            scale_y: 1.0,
+            translation_x: 0,
+            translation_y: 0,
+            duration: 240,
             mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             onComplete: () => {
                 try {
-                    if (actor && !actor.is_finalized?.()) {
-                        actor.opacity = 255;
+                    if (!actor.is_finalized?.()) {
+                        actor.scale_x = 1.0;
+                        actor.scale_y = 1.0;
+                        actor.translation_x = 0;
+                        actor.translation_y = 0;
                     }
                 } catch (_) {}
-                clone.ease({
-                    opacity: 0,
-                    duration: 60,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                    onComplete: () => {
-                        try { clone.destroy(); } catch (_) {}
-                        if (win._fullscreenAnimClone === clone) {
-                            win._fullscreenAnimClone = null;
-                        }
-                    },
-                });
             },
         });
-    } else {
-        actor.opacity = 255;
+    } catch (_) {
+        try { actor.opacity = 255; } catch (_2) {}
     }
 }
 
@@ -545,110 +518,35 @@ function _finishUnfullscreenTransition(win, onComplete = null, targetRect = null
 function _executeUnfullscreenShrinkAnimation(win, actor, fsRect, targetRect, callUnmakeFullscreen, onComplete = null) {
     _startMenubarDockUnfullscreenAnim();
     const animGen = (win._macFsAnimGen = (win._macFsAnimGen || 0) + 1);
-
-    const panelBox = _getPanelBox();
-    let wrapper = null;
-    let clone = null;
-    try {
-        const content = actor.paint_to_content(null);
-        if (content) {
-            const safeW = Math.max(1, targetRect.width);
-            const safeH = Math.max(1, targetRect.height);
-            wrapper = new Clutter.Actor({
-                name: 'mac-unfullscreen-shrink-wrapper',
-                x: targetRect.x,
-                y: targetRect.y,
-                opacity: 255,
-                reactive: false,
-            });
-            clone = new Clutter.Actor({
-                name: 'mac-unfullscreen-shrink-clone',
-                content,
-                x: 0,
-                y: 0,
-                width: safeW,
-                height: safeH,
-                opacity: 255,
-                reactive: false,
-            });
-            clone.set_pivot_point(0, 0);
-            clone.scale_x = fsRect.width / safeW;
-            clone.scale_y = fsRect.height / safeH;
-            clone.translation_x = fsRect.x - targetRect.x;
-            clone.translation_y = fsRect.y - targetRect.y;
-            wrapper.add_child(clone);
-
-            if (panelBox && panelBox.get_parent() === Main.uiGroup) {
-                Main.uiGroup.insert_child_below(wrapper, panelBox);
-            } else {
-                Main.uiGroup.add_child(wrapper);
-            }
-        }
-    } catch (e) {
-        console.warn(`[macWindowManagement] unfullscreen snapshot error: ${e}`);
-        wrapper = null;
-        clone = null;
-    }
-
     _destroyFullscreenAnimClone(win);
-    win._fullscreenAnimWrapper = wrapper;
-    win._fullscreenAnimClone = clone;
-
-    if (clone) {
-        actor.opacity = 0;
-    }
 
     if (callUnmakeFullscreen) {
         try {
             win.unmake_fullscreen();
-            win.unmaximize();
+            if (win.is_maximized())
+                win.unmaximize();
         } catch (_) {}
-        try {
-            win.move_resize_frame(true, targetRect.x, targetRect.y, targetRect.width, targetRect.height);
-        } catch (_) {}
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            try {
+                if (!win.is_destroyed?.()) {
+                    if (win.is_maximized()) win.unmaximize();
+                    win.move_resize_frame(true, targetRect.x, targetRect.y, targetRect.width, targetRect.height);
+                }
+            } catch (_) {}
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
-    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 420, () => {
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, 380, () => {
         if (win._macFsAnimGen !== animGen)
             return GLib.SOURCE_REMOVE;
-        try {
-            if (actor && !actor.is_finalized?.() && actor.opacity === 0) {
-                actor.opacity = 255;
-            }
-        } catch (_) {}
         if (_isUnfullscreenAnimating) {
             _finishUnfullscreenTransition(win, onComplete, targetRect, animGen);
         }
         return GLib.SOURCE_REMOVE;
     });
 
-    if (clone && wrapper) {
-        clone.ease({
-            scale_x: 1.0,
-            scale_y: 1.0,
-            translation_x: 0,
-            translation_y: 0,
-            duration: 280,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            onComplete: () => {
-                if (win._macFsAnimGen !== animGen)
-                    return;
-                try {
-                    if (actor && !actor.is_finalized?.()) {
-                        actor.opacity = 255;
-                    }
-                } catch (_) {}
-                clone.ease({
-                    opacity: 0,
-                    duration: 40,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                    onComplete: () => {
-                        _finishUnfullscreenTransition(win, onComplete, targetRect, animGen);
-                    },
-                });
-            },
-        });
-    } else {
+    try {
         const scaleX = fsRect.width / Math.max(1, targetRect.width);
         const scaleY = fsRect.height / Math.max(1, targetRect.height);
         actor.remove_all_transitions();
@@ -663,19 +561,23 @@ function _executeUnfullscreenShrinkAnimation(win, actor, fsRect, targetRect, cal
             scale_y: 1.0,
             translation_x: 0,
             translation_y: 0,
-            duration: 280,
+            duration: 240,
             mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
             onComplete: () => {
                 try {
-                    actor.set_pivot_point(0, 0);
-                    actor.scale_x = 1.0;
-                    actor.scale_y = 1.0;
-                    actor.translation_x = 0;
-                    actor.translation_y = 0;
+                    if (!actor.is_finalized?.()) {
+                        actor.set_pivot_point(0, 0);
+                        actor.scale_x = 1.0;
+                        actor.scale_y = 1.0;
+                        actor.translation_x = 0;
+                        actor.translation_y = 0;
+                    }
                 } catch (_) {}
                 _finishUnfullscreenTransition(win, onComplete, targetRect, animGen);
             },
         });
+    } catch (_) {
+        _finishUnfullscreenTransition(win, onComplete, targetRect, animGen);
     }
 }
 
@@ -733,11 +635,12 @@ function _animateUnfullscreenFromSizeChange(win, actor, oldFrameRect) {
         ? { x: oldFrameRect.x, y: oldFrameRect.y, width: oldFrameRect.width, height: oldFrameRect.height }
         : { x: mon.x, y: mon.y, width: mon.width, height: mon.height };
 
-    let targetRect = win.get_frame_rect();
-    if (!targetRect || targetRect.width < 200 || targetRect.height < 150) {
-        targetRect = win._macFullscreenFromRect;
-    }
-    if (!targetRect || targetRect.width < 200 || targetRect.height < 150) {
+    const saved = win._macFullscreenFromRect;
+    const savedValid = saved && saved.width >= 200 && saved.height >= 150 &&
+        (saved.width < wa.width - 8 || saved.height < wa.height - 8);
+    let targetRect = savedValid ? { ...saved } : win.get_frame_rect();
+    const curTooLarge = targetRect && targetRect.width >= wa.width - 8 && targetRect.height >= wa.height - 8;
+    if (!targetRect || targetRect.width < 200 || targetRect.height < 150 || curTooLarge) {
         const defaultW = Math.min(1280, Math.round(mon.width * 0.75));
         const defaultH = Math.min(800, Math.round(mon.height * 0.75));
         targetRect = {
@@ -746,10 +649,16 @@ function _animateUnfullscreenFromSizeChange(win, actor, oldFrameRect) {
             width: defaultW,
             height: defaultH,
         };
-        try {
-            win.move_resize_frame(true, targetRect.x, targetRect.y, targetRect.width, targetRect.height);
-        } catch (_) {}
     }
+    GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        try {
+            if (!win.is_destroyed?.()) {
+                if (win.is_maximized()) win.unmaximize();
+                win.move_resize_frame(true, targetRect.x, targetRect.y, targetRect.width, targetRect.height);
+            }
+        } catch (_) {}
+        return GLib.SOURCE_REMOVE;
+    });
 
     _executeUnfullscreenShrinkAnimation(win, actor, fsRect, targetRect, false, null);
 }
@@ -806,6 +715,12 @@ function _onGrabOpBegin(_display, window, op) {
     }
 
     _draggingWindow = window;
+    if (!startedFullscreen && !window._macSequoiaTiled && !window.is_maximized()) {
+        const r = window.get_frame_rect?.();
+        if (r && r.width >= 200 && r.height >= 150) {
+            window._macPreDragRect = { x: r.x, y: r.y, width: r.width, height: r.height };
+        }
+    }
     _snapWindow = null;
     _snapTileZone = null;
     _snapTileRect = null;
@@ -906,13 +821,24 @@ function _onGrabOpEnd(_display, window, _op) {
         } catch (_) {}
 
         const targetWin = _snapWindow || window || _draggingWindow;
-        if (targetWin && targetWin.window_type === Meta.WindowType.NORMAL) {
-            if (_snapTileZone === 'fullscreen') {
-                animateEnterFullscreen(targetWin, targetWin.get_frame_rect());
-            } else if (_snapTileZone) {
-                _applySequoiaTile(targetWin, _snapTileZone);
-            }
+        const zone = _snapTileZone;
+        if (targetWin && targetWin.window_type === Meta.WindowType.NORMAL && !targetWin.is_destroyed?.()) {
+            const startRect = targetWin._macPreDragRect || targetWin.get_frame_rect?.();
+            targetWin._macPreDragRect = null;
+            GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                try {
+                    if (targetWin.is_destroyed?.()) return GLib.SOURCE_REMOVE;
+                    if (zone === 'fullscreen') {
+                        animateEnterFullscreen(targetWin, startRect);
+                    } else if (zone) {
+                        _applySequoiaTile(targetWin, zone);
+                    }
+                } catch (_) {}
+                return GLib.SOURCE_REMOVE;
+            });
         }
+    } else if (window && !window.is_destroyed?.()) {
+        window._macPreDragRect = null;
     }
 
     _draggingWindow = null;
