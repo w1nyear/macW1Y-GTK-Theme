@@ -9376,6 +9376,10 @@ Task #938:
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
    - Синхронізовано `headerbar-urlbar.css` у всі профілі `~/.mozilla/firefox/*/chrome/macW1Y/parts` та `~/snap/firefox/common/.mozilla/firefox/*/chrome/macW1Y/parts`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
@@ -9423,6 +9427,10 @@ Task #938:
 1345. 2026-12-28 — Відновлення стилю OSD і центру сповіщень (`extensions/kiwi@kemma/apps/tahoeOSD.js`, `liquid-glass` + `blur-my-shell` + `kiwi@kemma`, `macW1Y 0.12`):
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
@@ -9445,6 +9453,10 @@ Task #938:
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
    - Синхронізовано `headerbar-urlbar.css` у всі профілі `~/.mozilla/firefox/*/chrome/macW1Y/parts` та `~/snap/firefox/common/.mozilla/firefox/*/chrome/macW1Y/parts`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
@@ -9492,6 +9504,10 @@ Task #938:
 1345. 2026-12-28 — Відновлення стилю OSD і центру сповіщень (`extensions/kiwi@kemma/apps/tahoeOSD.js`, `liquid-glass` + `blur-my-shell` + `kiwi@kemma`, `macW1Y 0.12`):
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
@@ -9518,6 +9534,10 @@ Task #938:
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
    - Синхронізовано `headerbar-urlbar.css` у всі профілі `~/.mozilla/firefox/*/chrome/macW1Y/parts` та `~/snap/firefox/common/.mozilla/firefox/*/chrome/macW1Y/parts`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
@@ -9565,6 +9585,10 @@ Task #938:
 1345. 2026-12-28 — Відновлення стилю OSD і центру сповіщень (`extensions/kiwi@kemma/apps/tahoeOSD.js`, `liquid-glass` + `blur-my-shell` + `kiwi@kemma`, `macW1Y 0.12`):
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
@@ -9591,6 +9615,10 @@ Task #938:
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
    - Синхронізовано `headerbar-urlbar.css` у всі профілі `~/.mozilla/firefox/*/chrome/macW1Y/parts` та `~/snap/firefox/common/.mozilla/firefox/*/chrome/macW1Y/parts`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
@@ -9638,6 +9666,10 @@ Task #938:
 1345. 2026-12-28 — Відновлення стилю OSD і центру сповіщень (`extensions/kiwi@kemma/apps/tahoeOSD.js`, `liquid-glass` + `blur-my-shell` + `kiwi@kemma`, `macW1Y 0.12`):
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
@@ -9660,6 +9692,10 @@ Task #938:
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
    - Синхронізовано `headerbar-urlbar.css` у всі профілі `~/.mozilla/firefox/*/chrome/macW1Y/parts` та `~/snap/firefox/common/.mozilla/firefox/*/chrome/macW1Y/parts`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
@@ -9707,6 +9743,10 @@ Task #938:
 1345. 2026-12-28 — Відновлення стилю OSD і центру сповіщень (`extensions/kiwi@kemma/apps/tahoeOSD.js`, `liquid-glass` + `blur-my-shell` + `kiwi@kemma`, `macW1Y 0.12`):
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
@@ -9733,6 +9773,10 @@ Task #938:
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
    - Синхронізовано `headerbar-urlbar.css` у всі профілі `~/.mozilla/firefox/*/chrome/macW1Y/parts` та `~/snap/firefox/common/.mozilla/firefox/*/chrome/macW1Y/parts`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
@@ -9780,6 +9824,10 @@ Task #938:
 1345. 2026-12-28 — Відновлення стилю OSD і центру сповіщень (`extensions/kiwi@kemma/apps/tahoeOSD.js`, `liquid-glass` + `blur-my-shell` + `kiwi@kemma`, `macW1Y 0.12`):
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
@@ -9814,6 +9862,10 @@ Task #938:
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
    - Синхронізовано `headerbar-urlbar.css` у всі профілі `~/.mozilla/firefox/*/chrome/macW1Y/parts` та `~/snap/firefox/common/.mozilla/firefox/*/chrome/macW1Y/parts`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
@@ -9861,6 +9913,10 @@ Task #938:
 1345. 2026-12-28 — Відновлення стилю OSD і центру сповіщень (`extensions/kiwi@kemma/apps/tahoeOSD.js`, `liquid-glass` + `blur-my-shell` + `kiwi@kemma`, `macW1Y 0.12`):
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
@@ -9883,6 +9939,10 @@ Task #938:
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
    - Синхронізовано `headerbar-urlbar.css` у всі профілі `~/.mozilla/firefox/*/chrome/macW1Y/parts` та `~/snap/firefox/common/.mozilla/firefox/*/chrome/macW1Y/parts`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
@@ -9930,6 +9990,10 @@ Task #938:
 1345. 2026-12-28 — Відновлення стилю OSD і центру сповіщень (`extensions/kiwi@kemma/apps/tahoeOSD.js`, `liquid-glass` + `blur-my-shell` + `kiwi@kemma`, `macW1Y 0.12`):
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
@@ -9956,6 +10020,10 @@ Task #938:
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
    - Синхронізовано `headerbar-urlbar.css` у всі профілі `~/.mozilla/firefox/*/chrome/macW1Y/parts` та `~/snap/firefox/common/.mozilla/firefox/*/chrome/macW1Y/parts`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
@@ -10003,6 +10071,10 @@ Task #938:
 1345. 2026-12-28 — Відновлення стилю OSD і центру сповіщень (`extensions/kiwi@kemma/apps/tahoeOSD.js`, `liquid-glass` + `blur-my-shell` + `kiwi@kemma`, `macW1Y 0.12`):
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
@@ -10029,6 +10101,10 @@ Task #938:
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
    - Синхронізовано `headerbar-urlbar.css` у всі профілі `~/.mozilla/firefox/*/chrome/macW1Y/parts` та `~/snap/firefox/common/.mozilla/firefox/*/chrome/macW1Y/parts`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
@@ -10076,6 +10152,10 @@ Task #938:
 1345. 2026-12-28 — Відновлення стилю OSD і центру сповіщень (`extensions/kiwi@kemma/apps/tahoeOSD.js`, `liquid-glass` + `blur-my-shell` + `kiwi@kemma`, `macW1Y 0.12`):
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
@@ -10098,6 +10178,10 @@ Task #938:
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
    - Синхронізовано `headerbar-urlbar.css` у всі профілі `~/.mozilla/firefox/*/chrome/macW1Y/parts` та `~/snap/firefox/common/.mozilla/firefox/*/chrome/macW1Y/parts`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
@@ -10145,6 +10229,10 @@ Task #938:
 1345. 2026-12-28 — Відновлення стилю OSD і центру сповіщень (`extensions/kiwi@kemma/apps/tahoeOSD.js`, `liquid-glass` + `blur-my-shell` + `kiwi@kemma`, `macW1Y 0.12`):
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
@@ -10171,6 +10259,10 @@ Task #938:
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.
    - Синхронізовано `headerbar-urlbar.css` у всі профілі `~/.mozilla/firefox/*/chrome/macW1Y/parts` та `~/snap/firefox/common/.mozilla/firefox/*/chrome/macW1Y/parts`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
@@ -10218,6 +10310,10 @@ Task #938:
 1345. 2026-12-28 — Відновлення стилю OSD і центру сповіщень (`extensions/kiwi@kemma/apps/tahoeOSD.js`, `liquid-glass` + `blur-my-shell` + `kiwi@kemma`, `macW1Y 0.12`):
    - У `extensions/kiwi@kemma/apps/tahoeOSD.js` (рядок 12): додано відсутній `import Meta from 'gi://Meta';` (використовувався у `Meta.SizeChange.FULLSCREEN` / `UNFULLSCREEN`).
    - Синхронізовано `kiwi@kemma`, оновлено `extensions.lock.json`, послідовно перезавантажено стек `liquid-glass@thinkingcoding1231.gmail.com` → `blur-my-shell@aunetx` → `kiwi@kemma` (скинуто стан `too much recursion` у `liquidEffect.js` без перезапуску сесії), перевірено відсутність помилок у `journalctl`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
+
+1346. 2026-12-28 — Захист `attachLb()` від unhandled promise rejection у `eval-helper@mactheme` (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - У `extensions/eval-helper@mactheme/extension.js` (рядки 7579-7672): обгорнуто тіло `attachLb` у `try { ... } catch (e)`, щоб виключити unhandled promise rejection у GNOME Shell.
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/`, оновлено `extensions.lock.json` і `/usr/share/mactheme/config/extensions.lock.json`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
 
 1342. 2026-12-28 — Виправлення білого фону підказок пошуку в адресному рядку Firefox (`firefox/macW1Y/parts/headerbar-urlbar.css`, `macW1Y 0.12`):
    - У `firefox/macW1Y/parts/headerbar-urlbar.css` (рядки 85-130): піднято специфічність для `#urlbar .urlbarView`, `#urlbar[open] > .urlbarView`, `#urlbar[breakout][breakout-extend][open] > .urlbarView` (із `--panel-background` / `--arrowpanel-background: var(--gnome-popover-background)`), а також скинуто фон `.urlbarView-body-outer`, `.urlbarView-body-inner`, `#urlbar-results` на `transparent` із `color: var(--gnome-toolbar-color)`.

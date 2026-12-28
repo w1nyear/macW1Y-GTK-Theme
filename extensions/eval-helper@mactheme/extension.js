@@ -7578,6 +7578,7 @@ void main() {
             };
 
             const attachLb = async (win, passedActor = null) => {
+                try {
                 if (!win || lbEntries.has(win)) return;
                 if (isExcludedNonGtkWindow(win))
                     return;
@@ -7692,6 +7693,9 @@ void main() {
                     if (lbEntries.has(win)) syncLbEntry(win, ent);
                     return GLib.SOURCE_REMOVE;
                 });
+                } catch (e) {
+                    console.warn(`[mac-leftbar-blur] attachLb error: ${e}`);
+                }
             };
 
             const lbMapId = global.window_manager.connect('map', (_wm, a) => {
