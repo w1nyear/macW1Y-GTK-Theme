@@ -85,13 +85,13 @@ static const char *MAC_TAHOE_SWITCH_FRAG =
     "    vec3 normal = vec3(n2d * sin(slope), cos(slope));\n"
     "    vec3 refr = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.56);\n"
     "    float dir = mix(-1.0, 1.0, clamp(u_pos, 0.0, 1.0));\n"
-    "    vec2 bIn = vec2(max(2.0, b.x * 0.60), max(2.0, b.y * 0.42));\n"
+    "    vec2 bIn = vec2(max(2.0, b.x * 0.62), max(2.0, b.y * 0.48));\n"
     "    float rIn = min(bIn.x, bIn.y);\n"
     "    vec3 trackCol = clamp(u_track_color.rgb, 0.0, 1.0);\n"
     "    vec3 shellCol = vec3(0.11, 0.115, 0.128);\n"
     "    /* Оптична рефракція Снеліуса: refr.xy спрямований всередину (-n2d), тому p + refrPull заломлює внутрішній фон вверх і вниз на краї лінзи */\n"
     "    float edgeDamp = smoothstep(0.0, feather * 1.2, -d);\n"
-    "    vec2 refrPull = vec2(refr.x * 16.0, refr.y * 34.0) * edgeDamp;\n"
+    "    vec2 refrPull = vec2(refr.x * 9.0, refr.y * 22.0) * edgeDamp;\n"
     "    vec2 pRefr = p + refrPull;\n"
     "    vec2 chOff = n2d * 1.35 * edgeDamp;\n"
     "    float rC = sampleInnerScene(pRefr + chOff, bIn, rIn, dir, trackCol, shellCol).r;\n"
@@ -545,8 +545,8 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
         float sDir = (sx >= 0.0f) ? 1.0f : -1.0f;
         float sMag = fminf(fabsf(sx), 1.5f);
         float dir = (float)(-1.0 + 2.0 * p);
-        float bInX = fmaxf(2.0f, bx * 0.60f);
-        float bInY = fmaxf(2.0f, by * 0.43f);
+        float bInX = fmaxf(2.0f, bx * 0.62f);
+        float bInY = fmaxf(2.0f, by * 0.48f);
         float rIn = fminf(bInX, bInY);
         float bevelW = CLAMP(br * 0.85f, 5.0f, 12.0f);
         float eta = 1.0f / 1.56f;
@@ -618,8 +618,8 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
 
                 float ed_t = CLAMP(-d / 0.45f, 0.0f, 1.0f);
                 float edgeDamp = ed_t * ed_t * (3.0f - 2.0f * ed_t);
-                float rpx = px + refrX * 16.0f * edgeDamp;
-                float rpy = py + refrY * 34.0f * edgeDamp;
+                float rpx = px + refrX * 9.0f * edgeDamp;
+                float rpy = py + refrY * 22.0f * edgeDamp;
 
                 /* Crystal-clear single-sample refraction (no chromatic blur) */
                 float sptx = rpx - (-dir * 3.5f);
