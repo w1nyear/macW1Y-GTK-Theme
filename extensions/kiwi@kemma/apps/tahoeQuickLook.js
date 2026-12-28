@@ -812,8 +812,19 @@ function _startMediaPlayback(q, uri, isVideo, videoActor, mediaBar, metaLabel) {
                             if (videoImage._vw !== vw || videoImage._vh !== vh) {
                                 videoImage._vw = vw;
                                 videoImage._vh = vh;
-                                videoImage.preferred_width = vw;
-                                videoImage.preferred_height = vh;
+                                try {
+                                    videoImage.preferred_width = vw;
+                                    videoImage.preferred_height = vh;
+                                } catch (_) {}
+                            }
+                            const parent = videoActor.get_parent();
+                            if (parent && parent.width > 10 && parent.height > 10) {
+                                const scale = Math.min(parent.width / vw, parent.height / vh);
+                                const fw = Math.max(1, Math.round(vw * scale));
+                                const fh = Math.max(1, Math.round(vh * scale));
+                                if (Math.abs(videoActor.width - fw) > 1 || Math.abs(videoActor.height - fh) > 1) {
+                                    videoActor.set_size(fw, fh);
+                                }
                             }
                             const bytes = GLib.Bytes.new(mapInfo.data);
                             if (videoImage.set_bytes.length >= 6) {
@@ -1377,14 +1388,14 @@ function _buildWindow(uri, originRect, skipZoom = false) {
         const videoBox = new St.Bin({
             x_expand: true,
             y_expand: true,
-            x_align: Clutter.ActorAlign.FILL,
-            y_align: Clutter.ActorAlign.FILL,
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
             clip_to_allocation: true,
             style: 'border-radius: 10px;',
         });
         const videoActor = new Clutter.Actor({
-            x_expand: true,
-            y_expand: true,
+            x_expand: false,
+            y_expand: false,
             content_gravity: Clutter.ContentGravity.RESIZE_ASPECT,
         });
         videoBox.set_child(videoActor);

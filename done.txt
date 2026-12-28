@@ -11108,3 +11108,7 @@ Task #938:
    - **Пропорції відео**: у `_startMediaPlayback()` (`tahoeQuickLook.js`) `videoImage.preferred_width` та `preferred_height` тепер оновлюються за реальними `(vw, vh)` відео замість фіксованих `640×360`, щоб `Clutter.ContentGravity.RESIZE_ASPECT` не розтягував кадр.
    - **Таймлайн під відео**: замінено `Clutter.BinLayout` (який накладав панель відтворення поверх відео) на послідовне розміщення `videoBox` над `barWrap` у вертикальному `body`, щоб відео займало вільну область без заходу під таймлайн.
    - Синхронізовано `kiwi@kemma`, оновлено `config/extensions.lock.json` та `/etc/macw1y/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1387. 2026-12-28 — Зафіксовано точний aspect-fit розмір відео у QuickLook без розтягування по висоті (`extensions/kiwi@kemma/apps/tahoeQuickLook.js`, `config/extensions.lock.json`, `macW1Y 0.12`):
+   - У `_startMediaPlayback()` (`tahoeQuickLook.js`): розмір `videoActor` тепер обчислюється математично за `min(parent.width / vw, parent.height / vh)` (`videoActor.set_size(fw, fh)` у центрованому `St.Bin` без `x_expand`/`y_expand`), щоб відео ніколи не розтягувалося по висоті чи ширині.
+   - Синхронізовано `kiwi@kemma`, оновлено `config/extensions.lock.json` та `/etc/macw1y/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
