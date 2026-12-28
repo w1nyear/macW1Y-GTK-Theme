@@ -83,9 +83,16 @@ toolbarspring {
 }
 
 /* URL bar results */
+#urlbar .urlbarView,
+#urlbar[open] > .urlbarView,
+#urlbar[breakout][breakout-extend] > .urlbarView,
+#urlbar[breakout][breakout-extend][open] > .urlbarView,
 .urlbarView {
 	background: var(--gnome-popover-background) !important;
+	background-color: var(--gnome-popover-background) !important;
 	color: var(--gnome-toolbar-color) !important;
+	--panel-background: var(--gnome-popover-background) !important;
+	--arrowpanel-background: var(--gnome-popover-background) !important;
 	margin: 6px 0 0 0 !important;
 	width: 100% !important;
 	position: absolute !important;
@@ -95,21 +102,34 @@ toolbarspring {
 }
 
 @media (prefers-color-scheme: dark) {
+	#urlbar .urlbarView,
+	#urlbar[open] > .urlbarView,
+	#urlbar[breakout][breakout-extend][open] > .urlbarView,
 	.urlbarView {
 		border: 1px solid rgba(255, 255, 255, 0.1) !important;
 	}
 }
 
+#urlbar .urlbarView-body-outer,
 .urlbarView-body-outer {
 	--item-padding-start: 0 !important;
 	--item-padding-end: 0 !important;
 	max-height: 40vh !important;
 	overflow-x: auto;
 	padding: 0 6px !important;
+	background: transparent !important;
+	background-color: transparent !important;
+	color: var(--gnome-toolbar-color) !important;
 }
 
-.urlbarView-body-inner {
+#urlbar .urlbarView-body-inner,
+#urlbar #urlbar-results,
+.urlbarView-body-inner,
+#urlbar-results {
 	border: 0 !important;
+	background: transparent !important;
+	background-color: transparent !important;
+	color: var(--gnome-toolbar-color) !important;
 }
 
 .urlbarView-row-inner,
