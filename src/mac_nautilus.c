@@ -2938,6 +2938,10 @@ static GtkWidget *mac_find_selected_item_widget(GtkWidget *root)
 static gboolean mac_trigger_quicklook_for_ctx(MacNautilusCtx *ctx)
 {
     if (!ctx || !ctx->window) return FALSE;
+    static gint64 last_ql_us = 0;
+    gint64 now_us = g_get_monotonic_time();
+    if (now_us - last_ql_us < 400000) return TRUE;
+    last_ql_us = now_us;
     GFile *target = mac_get_first_selected_location(ctx);
     if (!target) return FALSE;
 

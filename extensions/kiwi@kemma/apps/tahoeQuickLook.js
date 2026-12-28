@@ -5,6 +5,7 @@ import GLib from 'gi://GLib';
 import Gst from 'gi://Gst?version=1.0';
 import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 import GdkPixbuf from 'gi://GdkPixbuf';
 
@@ -500,6 +501,10 @@ function _stopMedia(q) {
 
 function _destroyQl(q, cacheGlass = true) {
     if (!q) return;
+    if (q.modalGrab) {
+        try { Main.popModal(q.modalGrab); } catch (_) {}
+        q.modalGrab = null;
+    }
     _stopMedia(q);
     if (q.tickId) {
         try { global.compositor.get_laters().remove(q.tickId); } catch (_) {}
@@ -563,6 +568,11 @@ export function closeQuickLook(immediate = false) {
     _lastQlToggleMs = Date.now();
     q._closing = true;
     _ql = null;
+    if (q.modalGrab) {
+        try { Main.popModal(q.modalGrab); } catch (_) {}
+        q.modalGrab = null;
+    }
+    try { if (q.overlay) q.overlay.reactive = false; } catch (_) {}
     _stopMedia(q);
 
     if (immediate) {
@@ -1458,6 +1468,11 @@ function _buildWindow(uri, originRect, skipZoom = false) {
         }
         return Clutter.EVENT_PROPAGATE;
     });
+    try {
+        q.modalGrab = Main.pushModal(overlay, { actionMode: Shell.ActionMode.POPUP });
+    } catch (_) {
+        q.modalGrab = null;
+    }
     try { win.grab_key_focus(); } catch (_) {}
 
     // Keyboard close (Space/Escape) & sibling navigation (Left/Right)
@@ -1466,7 +1481,7 @@ function _buildWindow(uri, originRect, skipZoom = false) {
         if (ev.get_flags() & Clutter.EventFlags.REPEAT) return Clutter.EVENT_STOP;
         const sym = ev.get_key_symbol();
         if (sym === Clutter.KEY_Escape || sym === Clutter.KEY_space) {
-            if (sym === Clutter.KEY_space && (Date.now() - _lastQlToggleMs) < 260)
+            if (sym === Clutter.KEY_space && (Date.now() - _lastQlToggleMs) < 400)
                 return Clutter.EVENT_STOP;
             closeQuickLook(false);
             return Clutter.EVENT_STOP;
@@ -1547,7 +1562,7 @@ function _buildWindow(uri, originRect, skipZoom = false) {
 
 export function showQuickLook(uri, originRect = null, closeIfAlreadyVisible = true, skipZoom = false) {
     if (!uri) return;
-    if (!skipZoom && (Date.now() - _lastQlToggleMs) < 260) return;
+    if (!skipZoom && (Date.now() - _lastQlToggleMs) < 400) return;
     if (_ql && !_ql._closing) {
         if (closeIfAlreadyVisible && _ql.uri === uri) {
             closeQuickLook(false);
