@@ -634,7 +634,11 @@ class FullscreenWorkspaceManager {
 
     _captureOriginalWorkspace(window) {
         if (window._kiwi_originalWorkspaceIndex === undefined) {
-            const ws = window.get_workspace();
+            if (window.is_override_redirect?.() || window.is_on_all_workspaces?.()) {
+                window._kiwi_originalWorkspaceIndex = 0;
+                return;
+            }
+            const ws = window.get_workspace?.();
             window._kiwi_originalWorkspaceIndex = ws ? ws.index() : 0;
         }
     }
@@ -712,8 +716,11 @@ class FullscreenWorkspaceManager {
         let currentIndex = 0;
         let otherWindowsOnCurrent = 0;
 
-        currentWs = window.get_workspace();
+        if (!window || window.is_override_redirect?.() || window.is_on_all_workspaces?.())
+            return;
+        currentWs = window.get_workspace?.();
         currentIndex = currentWs?.index?.() ?? 0;
+        window._kiwi_lastWorkspaceIndex = currentIndex;
         const allWindows = this._filterWorkspaceRelevantWindows(
             currentWs?.list_windows?.().filter(w => !w.skip_taskbar) || []
         );
@@ -978,10 +985,15 @@ class FullscreenWorkspaceManager {
         const fullscreenWsIndex = window._kiwi_fullscreenWorkspaceIndex;
         const originalIndex = window._kiwi_originalWorkspaceIndex;
 
-
-        let windowWorkspaceIndex = null;
-        const ws = window.get_workspace();
-        windowWorkspaceIndex = ws?.index?.() ?? null;
+        // Ніколи не викликаємо window.get_workspace() на unmanaged/override_redirect вікні —
+        // у libmutter це викликає g_assert_not_reached (meta_window_get_workspaces)!
+        let windowWorkspaceIndex = window._kiwi_lastWorkspaceIndex ?? originalIndex ?? null;
+        if (windowWorkspaceIndex === null && !window.is_override_redirect?.() && !window.is_on_all_workspaces?.()) {
+            try {
+                const ws = window.get_workspace?.();
+                windowWorkspaceIndex = ws?.index?.() ?? null;
+            } catch (_) {}
+        }
 
 
         this._disconnectWindowSignals(window);
@@ -1024,14 +1036,15 @@ class FullscreenWorkspaceManager {
 
 
     _redirectWindowFromFullscreenWorkspace(window) {
-        if (!window || window.is_fullscreen() || window.skip_taskbar)
+        if (!window || window.is_fullscreen() || window.skip_taskbar ||
+            window.is_override_redirect?.() || window.is_on_all_workspaces?.())
             return;
 
         const wm = this._getWorkspaceManager();
         if (!wm)
             return;
 
-        const currentWs = window.get_workspace();
+        const currentWs = window.get_workspace?.();
         if (!currentWs)
             return;
 

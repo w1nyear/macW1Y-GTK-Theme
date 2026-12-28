@@ -3766,7 +3766,7 @@ export class WindowCloneManager {
             if (typeof w.get_meta_window === 'function') {
                 if (!metaWindow || metaWindow.minimized || !w.visible || w.mapped === false)
                     continue;
-                if (activeWs && !metaWindow.is_on_all_workspaces?.() &&
+                if (activeWs && !metaWindow.is_override_redirect?.() && !metaWindow.is_on_all_workspaces?.() &&
                     metaWindow.located_on_workspace && !metaWindow.located_on_workspace(activeWs))
                     continue;
             } else {
