@@ -188,9 +188,12 @@ static gboolean mac_switch_tick(GtkWidget *w, GdkFrameClock *fc, gpointer user_d
     } else if (!d->dragging) {
         double target_stretch = 0.0;
         double target_squash = 0.0;
-        if (d->anim_mode == 1 || d->anim_mode == 2) {
-            target_stretch = CLAMP(d->pos_vel * 0.16, -1.25, 1.25);
-            target_squash = CLAMP(fabs(d->pos_vel) * 0.085, 0.0, 0.42);
+        if (d->anim_mode == 1) {
+            target_stretch = CLAMP(d->pos_vel * 0.035, -0.25, 0.25);
+            target_squash = CLAMP(fabs(d->pos_vel) * 0.022, 0.0, 0.12);
+        } else if (d->anim_mode == 2) {
+            target_stretch = CLAMP(d->pos_vel * 0.12, -0.90, 0.90);
+            target_squash = CLAMP(fabs(d->pos_vel) * 0.06, 0.0, 0.30);
         }
         mac_switch_step_spring(&d->stretch_x, &d->stretch_vel, target_stretch, 340.0, 14.0, dt);
         mac_switch_step_spring(&d->squash, &d->squash_vel, target_squash, 340.0, 15.0, dt);
@@ -319,7 +322,7 @@ static void mac_switch_drag_update(GtkGestureDrag *gesture, double offset_x, dou
     GtkWidget *w = GTK_WIDGET(user_data);
     MacTahoeSwitchData *d = mac_switch_get_data(w);
     if (!d->pressed) return;
-    if (!d->dragging && fabs(offset_x) > 3.0) {
+    if (!d->dragging && fabs(offset_x) > 2.0) {
         d->dragging = TRUE;
         gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
     }
