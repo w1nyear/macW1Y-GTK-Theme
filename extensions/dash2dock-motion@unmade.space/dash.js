@@ -1225,10 +1225,26 @@ export const DockDash = GObject.registerClass({
     _redisplay() {
         const favorites = AppFavorites.getAppFavorites().getFavoriteMap();
 
-        let running = this._appSystem.get_running();
+        const isSystemServiceApp = (app) => {
+            if (!app) return true;
+            const id = (app.get_id?.() || '').toLowerCase();
+            const name = (app.get_name?.() || '').trim().toLowerCase();
+            if (name === 'gjs' || id === 'gjs' || id === 'gjs.desktop' || id === 'org.gnome.gjs.desktop')
+                return true;
+            if (id.includes('rastersoft.ding') || id.startsWith('xdg-desktop-portal') ||
+                id.startsWith('gsd-') || id.startsWith('ibus-') || id.startsWith('at-spi') ||
+                id.startsWith('gvfs') || id.startsWith('tracker-') || id.startsWith('localsearch'))
+                return true;
+            if ((id.startsWith('window:') || app.is_window_backed?.()) &&
+                (name === 'gjs' || name === 'python3' || name === 'zenity' || name === 'sh' || name === 'bash'))
+                return true;
+            return false;
+        };
+
+        let running = this._appSystem.get_running().filter(app => !isSystemServiceApp(app));
         if (this._startingApps) {
             for (const app of this._startingApps) {
-                if (app && app.get_state() === Shell.AppState.STARTING && !running.includes(app)) {
+                if (app && !isSystemServiceApp(app) && app.get_state() === Shell.AppState.STARTING && !running.includes(app)) {
                     running.push(app);
                 }
             }
@@ -1238,7 +1254,8 @@ export const DockDash = GObject.registerClass({
         const runningIds = new Set();
         for (const app of running) {
             const id = app?.get_id?.();
-            if (!id || id === 'launchpad.desktop' || id.startsWith('location:'))
+            if (!id || id === 'launchpad.desktop' || id.startsWith('location:') ||
+                id.startsWith('window:') || app.is_window_backed?.())
                 continue;
             runningIds.add(id);
             let ent = this._macTrackedBgApps.get(id);

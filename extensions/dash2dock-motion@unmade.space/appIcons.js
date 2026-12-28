@@ -119,8 +119,15 @@ export function isAppRunningInBackground(app, windowsCount, trackedPids = null) 
     if (windowsCount > 0)
         return true;
 
-    const id = app.get_id ? app.get_id() : '';
-    if (id === 'launchpad.desktop' || id.startsWith('location:'))
+    const id = (app.get_id ? app.get_id() : '') || '';
+    const idLow = id.toLowerCase();
+    const nameLow = (app.get_name ? (app.get_name() || '') : '').trim().toLowerCase();
+    if (idLow === 'launchpad.desktop' || idLow.startsWith('location:') || idLow.startsWith('window:') ||
+        (app.is_window_backed && app.is_window_backed()))
+        return false;
+    if (nameLow === 'gjs' || idLow === 'gjs' || idLow.includes('rastersoft.ding') ||
+        idLow.startsWith('xdg-desktop-portal') || idLow.startsWith('gsd-') ||
+        idLow.startsWith('ibus-') || idLow.startsWith('at-spi'))
         return false;
 
     if (trackedPids) {
