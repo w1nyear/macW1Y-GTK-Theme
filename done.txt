@@ -11009,3 +11009,11 @@ Task #938:
 1369. 2026-12-28 — Посилено дугове заломлення внутрішнього кольору перемикача вгору/вниз у сторони вздовж граней лінзи (`src/mac_tahoe_switch.h`, `lib/libmacpopover.so`, `lib/libmac_settings.so`, `bin/mac-diskutility`, `macW1Y 0.12`):
    - У `src/mac_tahoe_switch.h` (`MAC_TAHOE_SWITCH_FRAG`, рядки 69–86): додано нелінійне викривлення координат заломлення по вертикалі (`yWarp = pow(yNorm, 1.7)`, `pRefr.y *= 1.0 - 0.56 * yWarp * edgeDamp`, `pRefr.x -= dir * 5.2 * yWarp * edgeDamp`), що загинає та витягує внутрішній колір треку вгору та вниз уздовж дуг скляної лінзи.
    - Перезібрано та синхронізовано `libmacpopover.so`, `libmac_settings.so` та `/usr/local/bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`), `mac-audit-sync check` (`100% PASS`) та оновлено `switch_all_states.png`.
+
+1370. 2026-12-28 — Пружинна фізика (squash & stretch), гнучке розтягування в бік тягнення та зовнішнє заломлення перемикача (`src/mac_tahoe_switch.h`, `lib/libmacpopover.so`, `lib/libmac_settings.so`, `bin/mac-diskutility`, `macW1Y 0.12`):
+   - **Зовнішнє заломлення вгору/вниз**:
+     * У `src/mac_tahoe_switch.h` (`MAC_TAHOE_SWITCH_FRAG`): на зовнішній верхній та нижній призмі лінзи (`outerArc * topBotWeight`) заломлюється колір перемикача вгору та вниз на сторони (`trackCol * 1.12`), формуючи виразні верхню та нижню заломлені дуги.
+   - **Пружинна фізика (`mac_switch_step_spring`) і гнучке розтягування в бік курсора**:
+     * Додано поля `pos_vel`, `stretch_x`, `stretch_vel`, `squash`, `squash_vel`, `drag_last_pos`, `drag_last_us` у `MacTahoeSwitchData`.
+     * Під час руху пілюля/лінза приплюскується по висоті (`-30%`) і розтягується в ширину (`+48%`), а при перетягуванні курсором вліво/вправо гнучко тягнеться саме в бік тягнення (`over` / `vel`); при зупинці курсора (`> 45 мс`) або відпусканні ЛКМ затухаюча пружина (`k=320..360`) плавно повертає перемикач у звичайну форму та позицію.
+   - Перезібрано та синхронізовано `libmacpopover.so`, `libmac_settings.so` та `/usr/local/bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
