@@ -187,7 +187,7 @@ static gboolean mac_switch_tick(GtkWidget *w, GdkFrameClock *fc, gpointer user_d
         if (d->drag_last_us > 0 && (now - d->drag_last_us) > 55000) {
             d->drag_vel *= 0.82;
         }
-        double target_sx = CLAMP(d->drag_vel * 0.075 + d->drag_over * 1.15, -1.15, 1.15);
+        double target_sx = CLAMP(d->drag_over * 1.15, -1.15, 1.15);
         double target_sq = CLAMP(fabs(d->drag_vel) * 0.042 + fabs(d->drag_over) * 0.36, 0.0, 0.36);
         mac_switch_step_spring(&d->stretch_x, &d->stretch_vel, target_sx, 175.0, 17.5, dt);
         mac_switch_step_spring(&d->squash, &d->squash_vel, target_sq, 175.0, 18.0, dt);
