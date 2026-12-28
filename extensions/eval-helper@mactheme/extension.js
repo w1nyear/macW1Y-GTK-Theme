@@ -7829,11 +7829,31 @@ void main() {
                 }
             };
             const lbRestackId = global.display.connect('restacked', () => {
+                // Синхронно вирівнюємо Z-order bgActor під своїм вікном у тому ж кадрі (0 мс затримки),
+                // щоб bgActor ніколи не зависав поверх іншого вікна при перемиканні фокусу.
+                try {
+                    const wg = global.window_group;
+                    if (wg) {
+                        const wgChildren = wg.get_children();
+                        for (const [_win, ent] of lbEntries) {
+                            if (!ent?.actor || !ent?.bgActor) continue;
+                            if (ent.actor.get_parent() !== wg || ent.bgActor.get_parent() !== wg) continue;
+                            const actIdx = wgChildren.indexOf(ent.actor);
+                            if (actIdx > 0 && wgChildren[actIdx - 1] !== ent.bgActor) {
+                                wg.set_child_below_sibling(ent.bgActor, ent.actor);
+                            }
+                        }
+                    }
+                } catch (_) {}
                 const sig = getNormalOrderSig();
                 if (sig === lastNormalOrderSig)
                     return;
                 lastNormalOrderSig = sig;
-                scheduleLbRestack(48);
+                for (const [win, ent] of lbEntries) {
+                    if (ent?.bgActor?.visible) {
+                        try { syncLbClones(ent); } catch (_) {}
+                    }
+                }
             });
             const lbWsId = global.workspace_manager.connect('active-workspace-changed', () => {
                 for (const [win, ent] of lbEntries) syncLbEntry(win, ent);
