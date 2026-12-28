@@ -1388,14 +1388,18 @@ function _buildWindow(uri, originRect, skipZoom = false) {
         const videoBox = new St.Bin({
             x_expand: true,
             y_expand: true,
-            x_align: Clutter.ActorAlign.CENTER,
-            y_align: Clutter.ActorAlign.CENTER,
+            x_align: Clutter.ActorAlign.FILL,
+            y_align: Clutter.ActorAlign.FILL,
             clip_to_allocation: true,
             style: 'border-radius: 10px;',
         });
         const videoActor = new Clutter.Actor({
+            width: 320,
+            height: 180,
             x_expand: false,
             y_expand: false,
+            x_align: Clutter.ActorAlign.CENTER,
+            y_align: Clutter.ActorAlign.CENTER,
             content_gravity: Clutter.ContentGravity.RESIZE_ASPECT,
         });
         videoBox.set_child(videoActor);

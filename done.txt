@@ -11112,3 +11112,8 @@ Task #938:
 1387. 2026-12-28 — Зафіксовано точний aspect-fit розмір відео у QuickLook без розтягування по висоті (`extensions/kiwi@kemma/apps/tahoeQuickLook.js`, `config/extensions.lock.json`, `macW1Y 0.12`):
    - У `_startMediaPlayback()` (`tahoeQuickLook.js`): розмір `videoActor` тепер обчислюється математично за `min(parent.width / vw, parent.height / vh)` (`videoActor.set_size(fw, fh)` у центрованому `St.Bin` без `x_expand`/`y_expand`), щоб відео ніколи не розтягувалося по висоті чи ширині.
    - Синхронізовано `kiwi@kemma`, оновлено `config/extensions.lock.json` та `/etc/macw1y/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1388. 2026-12-28 — Повернуто видимість відео у QuickLook із точним `aspect-fit` (`extensions/kiwi@kemma/apps/tahoeQuickLook.js`, `config/extensions.lock.json`, `macW1Y 0.12`):
+   - **Причина зникнення відео**: `videoBox` (`St.Bin`) мав `x_align/y_align: CENTER`, а `videoActor` без початкових розмірів мав `0×0`, через що `videoBox` стискався до `0×0` і умова `parent.width > 10` ніколи не виконувалася.
+   - У `tahoeQuickLook.js`: повернено `videoBox` `x_align/y_align: FILL`, а `videoActor` задано початковий розмір `320×180` і `x_align/y_align: CENTER`, щоб контейнер заповнював простір вікна, а відео точно вписувалось за пропорціями `(vw, vh)` по центру.
+   - Синхронізовано `kiwi@kemma`, оновлено `config/extensions.lock.json` та `/etc/macw1y/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
