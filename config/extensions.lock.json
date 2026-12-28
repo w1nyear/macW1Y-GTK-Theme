@@ -434,7 +434,7 @@
         "50",
         "51"
       ],
-      "sha256": "dfe983e4db3f9ebdd9900f88f06aa95c45df8fb6609a6534a458f1a656f7a9cb",
+      "sha256": "8eb86a0076e102212b4b3ef6056e7aacfaf222437f97cc466aaece62e71d3e9b",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -447,7 +447,6 @@
       "has_custom_patches": true,
       "patch_description": "macW1Y Control Center submenus (Wi-Fi, Bluetooth, Sound, Power Mode, Display) backed by hardware-accelerated BackdropGlass liquid glass shader with transparent background and no dark border; macW1Y Screen Recording and Screen Sharing menubar indicator (circular disc with square cutout) with live timer, details card, and stop controls; macW1Y Tahoe/Sequoia OSD segmented slider UI in Control Center for Volume and Brightness; TahoeSlider dragging repaint fix for volume/brightness; macW1Y horizontal Cairo battery indicator; fullscreen drag-to-top menubar reveal with 100% solid dark background and window shrink; authentic unfullscreen window shrink animation and menubar slide-down with solid dark dimming backdrop; fullscreen window controls on revealed panel and LMB headerbar/tabbar unfullscreen drag; authentic 22px OSD and CC slider rounded rectangle corner radius",
       "last_verified": "2026-12-22",
-      "integrity_hash": "e175e4cccb5e6f9c8c9518b71c0f3bcbd9a2f95bb59ea3415d9647b34b09350d",
       "pinned_sha256": "6873f5fda40e6f32ecf6747458c5bdf439be2c24e3be599c051be2c3f80aa4a0",
       "expected_hash": "d7d391f17d291fe98b899ee1af85d1bb9c11017ff2e7be5f6b5ab4a555211bcf",
       "dir_hash": "6873f5fda40e6f32ecf6747458c5bdf439be2c24e3be599c051be2c3f80aa4a0",
@@ -480,7 +479,7 @@
         "apps/launchpadApp.js": "e007c7627000ff80c26e00dcc7f4d428c6491583a92b41012d3199b8e90f9955",
         "apps/lockIcon.js": "e820dc90aed9c7346cd31873518aee45f2b821753b39044c39fbbf3922a5be4c",
         "apps/mac-toast.css": "56a7248bafe27412b1e2e6e708c186160bff6d2d94c6ea09722a06459a1a8d8f",
-        "apps/macWindowManagement.js": "de383f5f52b946c9093af034dcf58fa3f3748fdb7168cbe7157f99fb9bbe3d8d",
+        "apps/macWindowManagement.js": "725b64b8a335f42589faffebdc788b1bd008a0caaf13810139313e50386c9506",
         "apps/mac_i18n.js": "86878acd93d267ae96d0ba966c98af4dcc31de38dd6281e57a8c9434525d72c5",
         "apps/mediaPlayback.js": "e2848008c826a7425be9b7e0e02c26277cdb092df7b2d02ed8e5c613b3cb77f5",
         "apps/minimizedToDock.js": "b1686c983866c1f6d7669f96b7f1ed2de9e74d51db20ada407088983d1964bed",

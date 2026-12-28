@@ -1457,21 +1457,14 @@ if (corner_r > 0.5 && frame_w > 1.0 && frame_h > 1.0) {
     bool in_frame = (px.x >= fMin.x && px.x <= fMax.x && px.y >= fMin.y && px.y <= fMax.y);
     bool in_corner_quad = (abs(p.x) > halfSize.x - r) && (abs(p.y) > halfSize.y - r);
     if (in_frame && in_corner_quad) {
-        bool has_csd_shadow = (fMin.x > 1.5 || fMin.y > 1.5);
-        if (has_csd_shadow) {
-            float sh_a = 0.22 * exp(-max(dist, 0.0) * 0.14);
-            vec4 sh_c = vec4(0.0, 0.0, 0.0, sh_a);
-            cogl_color_out = mix(sh_c, cogl_color_out, alpha);
-        } else {
-            cogl_color_out *= alpha;
-        }
+        cogl_color_out *= alpha;
     }
 }
 `;
 
 function _createWindowCornerEffect() {
     if (Clutter.ShaderEffect.prototype.set_shader_source) {
-        if (!globalThis.__macWindowCornerShaderClassV3) {
+        if (!globalThis.__macWindowCornerShaderClassV4) {
             const shaderSrc = `
                 uniform sampler2D tex;
                 ${_WINDOW_CORNER_DECL}
@@ -1482,8 +1475,8 @@ function _createWindowCornerEffect() {
                 }
             `;
             try {
-                globalThis.__macWindowCornerShaderClassV3 = GObject.registerClass({
-                    GTypeName: `MacGlobalWindowCornerEffectV3_${Date.now()}`,
+                globalThis.__macWindowCornerShaderClassV4 = GObject.registerClass({
+                    GTypeName: `MacGlobalWindowCornerEffectV4_${Date.now()}`,
                 }, class extends Clutter.ShaderEffect {
                     constructor() {
                         super();
@@ -1494,7 +1487,7 @@ function _createWindowCornerEffect() {
                 return null;
             }
         }
-        return new globalThis.__macWindowCornerShaderClassV3();
+        return new globalThis.__macWindowCornerShaderClassV4();
     }
     return Clutter.ShaderEffect.new_with_snippet(
         Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, _WINDOW_CORNER_DECL, _WINDOW_CORNER_BODY)
