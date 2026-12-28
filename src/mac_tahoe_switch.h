@@ -16,6 +16,8 @@ typedef struct {
     double squash;       /* 0.0 .. 0.35 height squash & width expand */
     double squash_vel;
     double drag_last_pos;
+    double drag_target_pos;
+    double drag_vel;
     double drag_over;
     gint64 drag_last_us;
     gint64 last_tick_us;
@@ -179,37 +181,41 @@ static gboolean mac_switch_tick(GtkWidget *w, GdkFrameClock *fc, gpointer user_d
     d->last_tick_us = now;
     double elapsed_ms = (double)(now - d->anim_start_us) / 1000.0;
 
-    /* Якщо курсор зупинився під час перетягування (> 45 мс без руху) — пружина тримає натяг краю drag_over або повертає форму */
-    if (d->dragging && d->drag_last_us > 0 && (now - d->drag_last_us) > 45000) {
-        double hold_sx = CLAMP(d->drag_over * 1.15, -1.25, 1.25);
-        double hold_sq = CLAMP(fabs(d->drag_over) * 0.36, 0.0, 0.40);
-        mac_switch_step_spring(&d->stretch_x, &d->stretch_vel, hold_sx, 320.0, 15.0, dt);
-        mac_switch_step_spring(&d->squash, &d->squash_vel, hold_sq, 320.0, 16.0, dt);
-    } else if (!d->dragging) {
+    /* Під час перетягування: згладжене 1:1 слідування за курсором і повільніша, плавна пружина желе */
+    if (d->dragging) {
+        d->pos += (d->drag_target_pos - d->pos) * MIN(1.0, dt * 28.0);
+        if (d->drag_last_us > 0 && (now - d->drag_last_us) > 55000) {
+            d->drag_vel *= 0.82;
+        }
+        double target_sx = CLAMP(d->drag_vel * 0.075 + d->drag_over * 1.15, -1.15, 1.15);
+        double target_sq = CLAMP(fabs(d->drag_vel) * 0.042 + fabs(d->drag_over) * 0.36, 0.0, 0.36);
+        mac_switch_step_spring(&d->stretch_x, &d->stretch_vel, target_sx, 175.0, 17.5, dt);
+        mac_switch_step_spring(&d->squash, &d->squash_vel, target_sq, 175.0, 18.0, dt);
+    } else {
         double target_stretch = 0.0;
         double target_squash = 0.0;
         if (d->anim_mode == 1) {
             target_stretch = CLAMP(d->pos_vel * 0.035, -0.25, 0.25);
             target_squash = CLAMP(fabs(d->pos_vel) * 0.022, 0.0, 0.12);
         } else if (d->anim_mode == 2) {
-            target_stretch = CLAMP(d->pos_vel * 0.12, -0.90, 0.90);
-            target_squash = CLAMP(fabs(d->pos_vel) * 0.06, 0.0, 0.30);
+            target_stretch = CLAMP(d->pos_vel * 0.10, -0.85, 0.85);
+            target_squash = CLAMP(fabs(d->pos_vel) * 0.05, 0.0, 0.28);
         }
-        mac_switch_step_spring(&d->stretch_x, &d->stretch_vel, target_stretch, 340.0, 14.0, dt);
-        mac_switch_step_spring(&d->squash, &d->squash_vel, target_squash, 340.0, 15.0, dt);
+        mac_switch_step_spring(&d->stretch_x, &d->stretch_vel, target_stretch, 190.0, 16.5, dt);
+        mac_switch_step_spring(&d->squash, &d->squash_vel, target_squash, 190.0, 17.5, dt);
     }
 
     if (d->anim_mode == 1) {
-        if (elapsed_ms < 75.0) {
-            d->glass_alpha = fmax(d->glass_alpha, CLAMP(elapsed_ms / 75.0, 0.0, 1.0));
-        } else if (elapsed_ms < 195.0) {
+        if (elapsed_ms < 90.0) {
+            d->glass_alpha = fmax(d->glass_alpha, CLAMP(elapsed_ms / 90.0, 0.0, 1.0));
+        } else if (elapsed_ms < 240.0) {
             d->glass_alpha = 1.0;
         } else {
-            double mt = CLAMP((elapsed_ms - 195.0) / 145.0, 0.0, 1.0);
+            double mt = CLAMP((elapsed_ms - 240.0) / 180.0, 0.0, 1.0);
             d->glass_alpha = 1.0 - (1.0 - pow(1.0 - mt, 3.0));
         }
-        if (elapsed_ms >= 35.0) {
-            mac_switch_step_spring(&d->pos, &d->pos_vel, d->target_pos, 360.0, 21.0, dt);
+        if (elapsed_ms >= 40.0) {
+            mac_switch_step_spring(&d->pos, &d->pos_vel, d->target_pos, 220.0, 18.0, dt);
             d->pos = CLAMP(d->pos, -0.06, 1.06);
         }
 
@@ -217,7 +223,7 @@ static gboolean mac_switch_tick(GtkWidget *w, GdkFrameClock *fc, gpointer user_d
         gboolean pos_settled = fabs(d->pos - d->target_pos) < 0.004 && fabs(d->pos_vel) < 0.03;
         gboolean jelly_settled = fabs(d->stretch_x) < 0.008 && fabs(d->stretch_vel) < 0.03 &&
                                  fabs(d->squash) < 0.005 && fabs(d->squash_vel) < 0.03;
-        if (elapsed_ms >= 340.0 && pos_settled && jelly_settled) {
+        if (elapsed_ms >= 420.0 && pos_settled && jelly_settled) {
             d->pos = d->target_pos;
             d->pos_vel = 0.0;
             d->stretch_x = 0.0;
@@ -232,9 +238,9 @@ static gboolean mac_switch_tick(GtkWidget *w, GdkFrameClock *fc, gpointer user_d
         }
         return G_SOURCE_CONTINUE;
     } else if (d->anim_mode == 2) {
-        double t = CLAMP(elapsed_ms / 220.0, 0.0, 1.0);
+        double t = CLAMP(elapsed_ms / 280.0, 0.0, 1.0);
         double ease = 1.0 - pow(1.0 - t, 3.0);
-        mac_switch_step_spring(&d->pos, &d->pos_vel, d->target_pos, 360.0, 19.0, dt);
+        mac_switch_step_spring(&d->pos, &d->pos_vel, d->target_pos, 210.0, 17.5, dt);
         d->pos = CLAMP(d->pos, -0.06, 1.06);
         d->glass_alpha = 1.0 - ease;
         gtk_widget_queue_draw(w);
@@ -310,6 +316,8 @@ static void mac_switch_drag_begin(GtkGestureDrag *gesture, double start_x G_GNUC
     d->drag_over = 0.0;
     d->start_pos = d->pos;
     d->drag_last_pos = d->pos;
+    d->drag_target_pos = d->pos;
+    d->drag_vel = 0.0;
     d->drag_over = 0.0;
     d->drag_last_us = g_get_monotonic_time();
     d->pos_vel = 0.0;
@@ -327,22 +335,23 @@ static void mac_switch_drag_update(GtkGestureDrag *gesture, double offset_x, dou
         gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
     }
     if (d->dragging) {
-        double width = MAX(48.0, (double)gtk_widget_get_width(w));
-        double travel = MAX(24.0, width * 0.55);
+        double aw = (double)MAX(48, gtk_widget_get_width(w));
+        double ah = (double)MAX(24, gtk_widget_get_height(w));
+        double tw = MIN(aw, 48.0);
+        double th = MIN(ah, 24.0);
+        double thumb_w = MAX((th - 6.0) + 8.0, tw * 0.56);
+        double travel = MAX(8.0, tw - thumb_w - 6.0);
         double raw_pos = d->start_pos + offset_x / travel;
         double clamped = CLAMP(raw_pos, 0.0, 1.0);
-        double over = CLAMP(raw_pos - clamped, -1.0, 1.0); /* гнучке тягнення на краях */
+        double over = CLAMP((raw_pos - clamped) * 0.45, -1.0, 1.0); /* плавне гнучке тягнення на краях */
+        d->drag_target_pos = clamped;
         d->drag_over = over;
         gint64 now = g_get_monotonic_time();
-        double dt = d->drag_last_us > 0 ? CLAMP((double)(now - d->drag_last_us) / 1000000.0, 0.002, 0.05) : 0.016;
-        double vel = (clamped - d->drag_last_pos) / dt;
+        double dt = d->drag_last_us > 0 ? CLAMP((double)(now - d->drag_last_us) / 1000000.0, 0.012, 0.05) : 0.016;
+        double inst_vel = (clamped - d->drag_last_pos) / dt;
+        d->drag_vel = d->drag_vel * 0.72 + inst_vel * 0.28;
         d->drag_last_pos = clamped;
         d->drag_last_us = now;
-        double target_sx = CLAMP(vel * 0.14 + over * 1.5, -1.25, 1.25);
-        double target_sq = CLAMP(fabs(vel) * 0.08 + fabs(over) * 0.45, 0.0, 0.42);
-        d->stretch_x = d->stretch_x * 0.40 + target_sx * 0.60;
-        d->squash = d->squash * 0.40 + target_sq * 0.60;
-        d->pos = clamped;
         d->glass_alpha = 1.0;
         if (!d->tick_id)
             mac_switch_start_tick(w, d, 0);
