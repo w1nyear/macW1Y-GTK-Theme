@@ -142,15 +142,11 @@ static void mac_slider_on_value_changed(GtkRange *range, gpointer user_data G_GN
     GtkWidget *w = GTK_WIDGET(range);
     MacTahoeSliderData *d = mac_slider_get_data(w);
     double np = mac_slider_get_norm_pos(w);
-    gint64 now = g_get_monotonic_time();
-    double dt = d->drag_last_us > 0 ? CLAMP((double)(now - d->drag_last_us) / 1000000.0, 0.012, 0.05) : 0.016;
     if (d->pressed || d->dragging) {
-        double inst_vel = (np - d->last_pos) / dt;
-        d->drag_vel = d->drag_vel * 0.70 + inst_vel * 0.30;
+        gtk_widget_queue_draw(w);
     }
     d->last_pos = np;
     d->pos = np;
-    d->drag_last_us = now;
     gtk_widget_queue_draw(w);
 }
 
@@ -195,6 +191,12 @@ static gboolean mac_slider_legacy_event(GtkEventControllerLegacy *ctrl G_GNUC_UN
         if (d->dragging) {
             double delta = main_off - d->drag_last_ox;
             d->drag_last_ox = main_off;
+            gint64 now = g_get_monotonic_time();
+            double dt = d->drag_last_us > 0 ? CLAMP((double)(now - d->drag_last_us) / 1000000.0, 0.012, 0.05) : 0.016;
+            /* Швидкість у пікселях (нормалізована до 15px бази), щоб на слайдері будь-якої ширини желе сплюскувалося як у перемикачі */
+            double equiv_vel = (delta / 15.0) / dt;
+            d->drag_vel = d->drag_vel * 0.65 + equiv_vel * 0.35;
+            d->drag_last_us = now;
             double np = mac_slider_get_norm_pos(w);
             if (np <= 0.002 && delta < 0.0) {
                 d->drag_over = CLAMP(d->drag_over + delta / 34.0, -1.0, 0.0);

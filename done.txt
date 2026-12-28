@@ -11083,3 +11083,8 @@ Task #938:
    - **Причина миттєвого відпускання**: внутрішній `GtkGestureDrag` у `GtkRange` перехоплював послідовність події та надсилав `"cancel"` нашому `GtkGestureDrag`, через що скляна лінза одразу згорталася назад у білу пілюлю при натисканні.
    - У `mac_slider_ensure_bound()` замінено `GtkGestureDrag` на `GtkEventControllerLegacy` у фазі `GTK_PHASE_CAPTURE` (`mac_slider_legacy_event`), який читає `GDK_BUTTON_PRESS`/`GDK_MOTION_NOTIFY`/`GDK_BUTTON_RELEASE` і повертає `FALSE` — `GtkRange` безперешкодно рухає повзунок, а лінза утримується стільки, скільки затиснута ЛКМ.
    - Перезібрано та встановлено `libmacpopover.so`, `libmac_settings.so` і `bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1382. 2026-12-28 — Додано попіксельний розрахунок швидкості для желейного сплющення слайдерів під час швидкого руху (`src/mac_tahoe_slider.h`, `lib/libmacpopover.so`, `lib/libmac_settings.so`, `bin/mac-diskutility`, `macW1Y 0.12`):
+   - **Причина**: нормалізована швидкість (`delta_pos / dt`) на довгому слайдері (`300–500px`) у десятки разів менша, ніж на перемикачі (`48px`), через що сплющення в русі майже не проявлялося.
+   - У `mac_slider_legacy_event()` (`GDK_MOTION_NOTIFY`) швидкість тепер рахується з реального зсуву курсора в пікселях (`(delta / 15.0) / dt`), тому при швидкому русі слайдер будь-якої ширини сплюскується та розтягується так само виразно, як перемикач.
+   - Перезібрано та встановлено `libmacpopover.so`, `libmac_settings.so` і `bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
