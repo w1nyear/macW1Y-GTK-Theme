@@ -11122,3 +11122,7 @@ Task #938:
    - **Причина**: `preferred_width`/`preferred_height` у `St.ImageContent` є construct-only властивостями (залишалися `640×360`), а `parent.width` до завершення анімації відкриття давав менший розмір із великими відступами.
    - У `_startMediaPlayback()` (`tahoeQuickLook.js`): `St.ImageContent` тепер створюється з реальними `{ preferred_width: vw, preferred_height: vh }`, доступний розмір рахується безпосередньо від вікна (`q.win.width - 20`, `q.win.height - 134`), а `videoActor` використовує точний `fw × fh` із `Clutter.ContentGravity.RESIZE`.
    - Синхронізовано `kiwi@kemma`, оновлено `config/extensions.lock.json` та `/etc/macw1y/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1390. 2026-12-28 — Повністю видалено пункт «Віджети» з бокової панелі «Параметрів» (`gnome-control-center-overlay/libmac_settings.c`, `control-center/libmac_settings.c`, `lib/libmac_settings.so`, `macW1Y 0.12`):
+   - Прибрано `"widgets"` зі списку панелей у `libmac_settings.c`, видалено створення й додавання рядка `widgets_row` («Віджети») у `main_listbox` та обробник `MAC_SETTINGS_OPEN_WIDGETS`.
+   - Перезібрано та встановлено `libmac_settings.so` (усі системні шляхи), пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).

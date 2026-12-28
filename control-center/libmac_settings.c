@@ -8718,7 +8718,7 @@ static double get_sidebar_panel_rank(GtkListBoxRow *row) {
         "power", "system", "about", "datetime", "region", "universal-access",
 
 
-        "display", "background", "ubuntu", "multitasking", "widgets", "search",
+        "display", "background", "ubuntu", "multitasking", "search",
 
 
         "notifications", "sound", "wellbeing",
@@ -14654,48 +14654,6 @@ static gboolean mac_fix_settings_window(gpointer user_data)
             g_free(open_flag);
         }
 
-        GtkListBoxRow *widgets_row = g_object_get_data(G_OBJECT(split_view), "mac_widgets_row");
-        if (!g_object_get_data(G_OBJECT(main_listbox), "mac_widgets_row_added")) {
-            widgets_row = GTK_LIST_BOX_ROW(gtk_list_box_row_new());
-            g_object_set_data(G_OBJECT(widgets_row), "is_widgets_row", GINT_TO_POINTER(1));
-
-            GtkWidget *grid = gtk_grid_new();
-            gtk_widget_set_hexpand(grid, TRUE);
-            gtk_widget_set_valign(grid, GTK_ALIGN_CENTER);
-            gtk_widget_set_margin_top(grid, 0);
-            gtk_widget_set_margin_bottom(grid, 0);
-            gtk_widget_set_margin_start(grid, 0);
-            gtk_widget_set_margin_end(grid, 0);
-            gtk_grid_set_column_spacing(GTK_GRID(grid), 6);
-
-            GtkWidget *image = gtk_image_new_from_icon_name("view-grid-symbolic");
-            gtk_image_set_pixel_size(GTK_IMAGE(image), 13);
-            gtk_widget_set_halign(image, GTK_ALIGN_CENTER);
-            gtk_widget_set_valign(image, GTK_ALIGN_CENTER);
-            gtk_grid_attach(GTK_GRID(grid), image, 0, 0, 1, 1);
-
-            GtkWidget *label = gtk_label_new(mac_tr("widgets", "Віджети"));
-            gtk_label_set_xalign(GTK_LABEL(label), 0.0);
-            gtk_widget_set_valign(label, GTK_ALIGN_CENTER);
-            gtk_widget_set_margin_start(label, 0);
-            gtk_widget_set_margin_top(label, 1);
-            gtk_widget_set_margin_bottom(label, 0);
-            gtk_widget_set_hexpand(label, TRUE);
-            gtk_grid_attach(GTK_GRID(grid), label, 1, 0, 1, 1);
-
-            gtk_list_box_row_set_child(widgets_row, grid);
-
-            MacPanelRowData *row_data = g_new0(MacPanelRowData, 1);
-            row_data->row = widgets_row;
-            row_data->id = g_strdup("widgets");
-            g_object_set_data_full(G_OBJECT(widgets_row), "data", row_data, (GDestroyNotify)g_free);
-
-            gtk_list_box_append(main_listbox, GTK_WIDGET(widgets_row));
-
-            g_object_set_data(G_OBJECT(main_listbox), "mac_widgets_row_added", GINT_TO_POINTER(1));
-            g_object_set_data(G_OBJECT(split_view), "mac_widgets_row", widgets_row);
-        }
-
         GtkListBoxRow *mac_styling_row = g_object_get_data(G_OBJECT(split_view), "mac_styling_row");
         if (!g_object_get_data(G_OBJECT(main_listbox), "mac_styling_row_added")) {
             mac_styling_row = GTK_LIST_BOX_ROW(gtk_list_box_row_new());
@@ -14760,25 +14718,6 @@ static gboolean mac_fix_settings_window(gpointer user_data)
 
         update_sidebar_group_spacing(main_listbox);
         g_idle_add(update_sidebar_group_spacing_idle, main_listbox);
-
-        if (g_getenv("MAC_SETTINGS_OPEN_WIDGETS")) {
-            g_object_set_data(G_OBJECT(split_view), "mac_main_listbox", main_listbox);
-            if (widgets_row) {
-                g_object_set_data(G_OBJECT(split_view), "mac_widgets_row", widgets_row);
-                gtk_list_box_select_row(main_listbox, widgets_row);
-            }
-            GtkWidget *page = get_widgets_page();
-            if (page) {
-                adw_navigation_split_view_set_content(split_view, ADW_NAVIGATION_PAGE(page));
-                adw_navigation_split_view_set_show_content(split_view, TRUE);
-                update_window_active_panel_id(split_view, "widgets");
-                schedule_update_panel_headerbar(split_view);
-            }
-            g_timeout_add(100, open_widgets_delayed_cb, split_view);
-            g_timeout_add(300, open_widgets_delayed_cb, split_view);
-            g_timeout_add(600, open_widgets_delayed_cb, split_view);
-            dw_attach_settings_close_handler(split_view);
-        }
 
         if (g_getenv("MAC_SETTINGS_OPEN_STYLING")) {
             g_object_set_data(G_OBJECT(split_view), "mac_main_listbox", main_listbox);
