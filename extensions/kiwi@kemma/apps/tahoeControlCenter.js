@@ -5038,18 +5038,21 @@ function _startGlass(slideOffset = 0) {
                             if (s.widgetClone.x !== -monX || s.widgetClone.y !== -monY)
                                 s.widgetClone.set_position(-monX, -monY);
                         }
-                        s.wcm?.setOffset?.(-monX, -monY);
-                        s.uiSampler?.sync?.(monX, monY, animMon?.width ?? 1, animMon?.height ?? 1);
-                        s.wcm?.sync?.();
-                        syncGlassCaptureClip({
-                            cloneContainer: s.cloneContainer,
-                            effect: s.effect,
-                            originX: monX,
-                            originY: monY,
-                            uiSampler: s.uiSampler,
-                            windowCloneManager: s.wcm,
-                        });
-                        s.effect?.markBackdropDirty?.();
+                        if (!s._syncedOnce) {
+                            s.wcm?.setOffset?.(-monX, -monY);
+                            s.uiSampler?.sync?.(monX, monY, animMon?.width ?? 1, animMon?.height ?? 1);
+                            s.wcm?.sync?.();
+                            syncGlassCaptureClip({
+                                cloneContainer: s.cloneContainer,
+                                effect: s.effect,
+                                originX: monX,
+                                originY: monY,
+                                uiSampler: s.uiSampler,
+                                windowCloneManager: s.wcm,
+                            });
+                            s.effect?.markBackdropDirty?.();
+                            s._syncedOnce = true;
+                        }
                         queueGlassRedraw(s.liquidBox, s.bgActor);
                     } catch (_) {}
                 }

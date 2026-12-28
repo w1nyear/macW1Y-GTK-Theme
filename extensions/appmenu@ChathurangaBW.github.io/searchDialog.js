@@ -1293,6 +1293,13 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         this._appsCategoryScrollView.add_child(this._appsCategoryRow);
         this._buildAppsCategoryButtons();
         this._appsButtonsBuilt = true;
+        this._appsPrewarmTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 3, () => {
+            this._appsPrewarmTimerId = 0;
+            if (!this._destroyed && !this._appsDefaultLoaded) {
+                try { this._loadAppsView(); } catch (_) {}
+            }
+            return GLib.SOURCE_REMOVE;
+        });
 
         try {
             for (const child of this._appsCategoryScrollView.get_children()) {
@@ -2122,7 +2129,11 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                     eventType === Gio.FileMonitorEvent.MOVED_OUT) {
                     this._cachedStyling = undefined;
                     this._lastGeometryKey = null;
-                    if (this._glass) {
+                    if (this._appsPrewarmTimerId) {
+            try { GLib.source_remove(this._appsPrewarmTimerId); } catch (_) {}
+            this._appsPrewarmTimerId = 0;
+        }
+        if (this._glass) {
                         this._applyGlassUniforms();
                         this._syncGlass();
                         try { this._glass.forceRefresh?.(1); } catch (_) {}
@@ -4830,6 +4841,10 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         }
         if (globalThis._macSpotlightDialog === this) {
             delete globalThis._macSpotlightDialog;
+        }
+        if (this._appsPrewarmTimerId) {
+            try { GLib.source_remove(this._appsPrewarmTimerId); } catch (_) {}
+            this._appsPrewarmTimerId = 0;
         }
         if (this._glass) {
             try { this._glass.destroy(); } catch (_) {}

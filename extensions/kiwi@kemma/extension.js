@@ -24,6 +24,7 @@ import { enable as tahoeOSDEnable, disable as tahoeOSDDisable } from './apps/tah
 import { enable as dockStacksEnable, disable as dockStacksDisable } from './apps/dockStacks.js';
 import { enable as tahoeQuickLookEnable, disable as tahoeQuickLookDisable } from './apps/tahoeQuickLook.js';
 import { enable as tahoeGetInfoEnable, disable as tahoeGetInfoDisable } from './apps/tahoeGetInfo.js';
+import { enable as macAppNapEnable, disable as macAppNapDisable } from './apps/macAppNap.js';
 
 export default class KiwiExtension extends Extension {
     _resolveDark() {
@@ -341,9 +342,11 @@ export default class KiwiExtension extends Extension {
                 };
             }
         } catch (_) {}
+        try { macAppNapEnable(); } catch (_) {}
     }
 
     disable() {
+        try { macAppNapDisable(); } catch (_) {}
         globalThis._macKiwiReady = false;
         try {
             globalThis.__macStressProfilerMod?.disable?.();

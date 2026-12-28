@@ -33,7 +33,18 @@ gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
 
 HOME = GLib.get_home_dir()
-REPO = os.environ.get("MACW1Y_REPO") or os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+def _find_repo_dir():
+    for cand in (
+        os.environ.get("MACW1Y_REPO"),
+        os.getcwd(),
+        os.path.dirname(os.path.dirname(os.path.realpath(__file__))),
+        os.path.join(HOME, "Десктоп", "macW1Y"),
+        os.path.join(HOME, "Desktop", "macW1Y"),
+    ):
+        if cand and os.path.isfile(os.path.join(cand, "install.sh")):
+            return cand
+    return os.getcwd()
+REPO = _find_repo_dir()
 RAW_DIR = os.path.join(GLib.get_user_data_dir(), "macw1y", "stress")
 
 BUS = Gio.bus_get_sync(Gio.BusType.SESSION, None)

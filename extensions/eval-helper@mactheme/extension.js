@@ -7551,12 +7551,28 @@ void main() {
                         ent._lastOp = ent.actor.opacity;
                     }
                     const wasVisible = ent.bgActor.visible;
+                    const wasVisible = ent.bgActor.visible;
                     if (!wasVisible) ent.bgActor.visible = true;
+                    const highLoad = lbEntries.size > 4;
+                    const isFocused = win.has_focus?.() || win === global.display?.focus_window;
+                    const wantBlur = !highLoad || isFocused;
+                    if (ent.blurEffect && ent.blurEffect.enabled !== wantBlur) {
+                        ent.blurEffect.enabled = wantBlur;
+                        if (!wantBlur) {
+                            ent.bgActor.set_style(isDarkTheme()
+                                ? 'background-color: rgba(28, 28, 32, 0.88);'
+                                : 'background-color: rgba(242, 242, 246, 0.88);');
+                            if (ent.blurSource) ent.blurSource.destroy_all_children();
+                        } else {
+                            ent.bgActor.set_style('background-color: transparent;');
+                            forceRestack = true;
+                        }
+                    }
                     if ((forceRestack || !wasVisible) &&
                         ent.actor.get_parent() === global.window_group &&
                         ent.bgActor.get_parent() === global.window_group) {
                         global.window_group.set_child_below_sibling(ent.bgActor, ent.actor);
-                        syncLbClones(ent);
+                        if (wantBlur) syncLbClones(ent);
                     }
                 } catch (_) {}
             };
@@ -7719,6 +7735,7 @@ void main() {
                 ent.winSigs.push(win.connect('size-changed', () => syncLbEntry(win, ent)));
                 ent.winSigs.push(win.connect('notify::fullscreen', () => syncLbEntry(win, ent)));
                 ent.winSigs.push(win.connect('notify::minimized', () => syncLbEntry(win, ent)));
+                ent.winSigs.push(win.connect('notify::appears-focused', () => syncLbEntry(win, ent, true)));
                 ent.winSigs.push(win.connect('unmanaged', () => {
                     ent._closing = true;
                     syncLbEntry(win, ent);
