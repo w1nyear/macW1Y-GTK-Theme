@@ -585,8 +585,8 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
                 float mq = fmaxf(qx, qy);
                 float d = (mq < 0.0f ? mq : 0.0f) + hypotf(fmaxf(qx, 0.0f), fmaxf(qy, 0.0f)) - br;
 
-                if (d >= 0.85f) continue;
-                float mt = CLAMP((d + 0.85f) / 1.70f, 0.0f, 1.0f);
+                if (d >= 0.45f) continue;
+                float mt = CLAMP((d + 0.45f) / 0.90f, 0.0f, 1.0f);
                 float mask = (1.0f - mt * mt * (3.0f - 2.0f * mt)) * (float)ga;
                 if (mask <= 0.002f) continue;
 
@@ -616,39 +616,34 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
                 float refrX = -fac * n2x * nxy;
                 float refrY = -fac * n2y * nxy;
 
-                float ed_t = CLAMP(-d / 1.1f, 0.0f, 1.0f);
+                float ed_t = CLAMP(-d / 0.45f, 0.0f, 1.0f);
                 float edgeDamp = ed_t * ed_t * (3.0f - 2.0f * ed_t);
                 float rpx = px + refrX * 16.0f * edgeDamp;
                 float rpy = py + refrY * 34.0f * edgeDamp;
 
-                float chx = n2x * 0.55f * edgeDamp;
-                float chy = n2y * 0.55f * edgeDamp;
+                /* Crystal-clear single-sample refraction (no chromatic blur) */
+                float sptx = rpx - (-dir * 3.5f);
+                float spty = rpy;
+                float iqx = fabsf(sptx) - bInX + rIn;
+                float iqy = fabsf(spty) - bInY + rIn;
+                float imq = fmaxf(iqx, iqy);
+                float id = (imq < 0.0f ? imq : 0.0f) + hypotf(fmaxf(iqx, 0.0f), fmaxf(iqy, 0.0f)) - rIn;
+                float it = CLAMP((id + 0.35f) / 0.70f, 0.0f, 1.0f);
+                float imask = 1.0f - it * it * (3.0f - 2.0f * it);
+                float outRGB[3] = {
+                    shR + (inR - shR) * imask,
+                    shG + (inG - shG) * imask,
+                    shB + (inB - shB) * imask
+                };
 
-                /* Sample inner pill at R, G, B offsets */
-                float outRGB[3];
-                for (int c = 0; c < 3; c++) {
-                    float off = (c == 0) ? 1.0f : (c == 2 ? -1.0f : 0.0f);
-                    float sptx = (rpx + chx * off) - (-dir * 3.5f);
-                    float spty = (rpy + chy * off);
-                    float iqx = fabsf(sptx) - bInX + rIn;
-                    float iqy = fabsf(spty) - bInY + rIn;
-                    float imq = fmaxf(iqx, iqy);
-                    float id = (imq < 0.0f ? imq : 0.0f) + hypotf(fmaxf(iqx, 0.0f), fmaxf(iqy, 0.0f)) - rIn;
-                    float it = CLAMP((id + 1.0f) / 2.0f, 0.0f, 1.0f);
-                    float imask = 1.0f - it * it * (3.0f - 2.0f * it);
-                    float sc = (c == 0) ? shR : (c == 1 ? shG : shB);
-                    float ic = (c == 0) ? inR : (c == 1 ? inG : inB);
-                    outRGB[c] = sc + (ic - sc) * imask;
-                }
-
-                /* Rim & Fresnel */
-                float rt1 = CLAMP(-d / 0.85f, 0.0f, 1.0f);
-                float rt2 = CLAMP((-d - 0.85f) / 1.15f, 0.0f, 1.0f);
+                /* Crisp specular rim & clear glass fresnel */
+                float rt1 = CLAMP(-d / 0.45f, 0.0f, 1.0f);
+                float rt2 = CLAMP((-d - 0.55f) / 0.65f, 0.0f, 1.0f);
                 float rimBand = (rt1 * rt1 * (3.0f - 2.0f * rt1)) * (1.0f - (rt2 * rt2 * (3.0f - 2.0f * rt2)));
                 float dotL = n2x * ldx + n2y * ldy;
                 float dirRim = powf(fmaxf(0.0f, dotL), 1.6f) * 0.65f + powf(fmaxf(0.0f, -dotL), 2.2f) * 0.35f;
-                float fresnel = powf(u, 3.0f) * 0.18f;
-                float rimStrength = rimBand * (0.22f + dirRim * 0.45f);
+                float fresnel = powf(u, 4.0f) * 0.10f;
+                float rimStrength = rimBand * (0.24f + dirRim * 0.50f);
 
                 float rCol = CLAMP(outRGB[0] + rimTintR * rimStrength + fresnel, 0.0f, 1.0f);
                 float gCol = CLAMP(outRGB[1] + rimTintG * rimStrength + fresnel, 0.0f, 1.0f);
