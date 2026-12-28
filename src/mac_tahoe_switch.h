@@ -198,7 +198,7 @@ static gboolean mac_switch_tick(GtkWidget *w, GdkFrameClock *fc, gpointer user_d
 
     if (d->anim_mode == 1) {
         if (elapsed_ms < 75.0) {
-            d->glass_alpha = CLAMP(elapsed_ms / 75.0, 0.0, 1.0);
+            d->glass_alpha = fmax(d->glass_alpha, CLAMP(elapsed_ms / 75.0, 0.0, 1.0));
         } else if (elapsed_ms < 195.0) {
             d->glass_alpha = 1.0;
         } else {
@@ -290,7 +290,7 @@ static void mac_switch_on_notify_active(GObject *obj, GParamSpec *pspec G_GNUC_U
     gboolean active = gtk_switch_get_active(GTK_SWITCH(w));
     double target = active ? 1.0 : 0.0;
     if (d->dragging || d->pressed) return;
-    if (fabs(d->target_pos - target) > 0.01 || fabs(d->pos - target) > 0.01) {
+    if (fabs(d->target_pos - target) > 0.01) {
         d->start_pos = d->pos;
         d->target_pos = target;
         mac_switch_start_tick(w, d, 1);
@@ -310,7 +310,7 @@ static void mac_switch_drag_begin(GtkGestureDrag *gesture, double start_x G_GNUC
     d->drag_over = 0.0;
     d->drag_last_us = g_get_monotonic_time();
     d->pos_vel = 0.0;
-    gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_NONE);
+    gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
     mac_switch_start_tick(w, d, 0);
 }
 

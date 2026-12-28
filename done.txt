@@ -11042,3 +11042,9 @@ Task #938:
    - У `src/mac_tahoe_switch.h`: зменшено зміщення заломлення (`refrX * 9.0`, `refrY * 22.0`) та скориговано внутрішню пілюлю (`bInX = bx * 0.62`, `bInY = by * 0.48`), щоб верхні/нижні заломлені дуги були вдвічі тоншими й делікатнішими.
    - Перезібрано та встановлено `libmacpopover.so`, `libmac_settings.so` і `bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
    - Оновлено `switch_all_states.png` та `switch_spring_demo.mp4` (900 кадрів, 60 FPS).
+
+1375. 2026-12-28 — Виправлено перемикання при простому натиску (click) на перемикач без затискання (`src/mac_tahoe_switch.h`, `lib/libmacpopover.so`, `lib/libmac_settings.so`, `bin/mac-diskutility`, `macW1Y 0.12`):
+   - У `mac_switch_drag_begin()` (`src/mac_tahoe_switch.h`): додано `gtk_gesture_set_state(gesture, GTK_EVENT_SEQUENCE_CLAIMED)`, щоб внутрішній жест `GtkSwitch` не спрацьовував повторно після `drag_end()` (що призводило до подвійного перемикання і повернення в початковий стан при короткому кліку).
+   - У `mac_switch_tick()` (`anim_mode == 1`) та `mac_switch_on_notify_active()`: забезпечено безшовне збільшення білої пілюлі в чисте скло, пружинний перехід з желейною деформацією та плавне повернення у білу пілюлю при короткому кліку.
+   - Перезібрано та встановлено `libmacpopover.so`, `libmac_settings.so` і `bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+   - Перерендерено 15-секундне 60 FPS відео `switch_spring_demo.mp4` (простий натиск OFF->ON->OFF + зажимання ЛКМ з перетягуванням).
