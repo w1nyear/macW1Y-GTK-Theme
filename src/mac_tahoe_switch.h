@@ -262,6 +262,7 @@ static void mac_switch_ensure_bound(GtkWidget *w)
 {
     if (!g_object_get_data(G_OBJECT(w), "mac_tahoe_switch_bound")) {
         g_object_set_data(G_OBJECT(w), "mac_tahoe_switch_bound", GINT_TO_POINTER(1));
+        gtk_widget_add_css_class(w, "mac-tahoe-switch");
         mac_switch_get_data(w);
         gtk_widget_set_overflow(w, GTK_OVERFLOW_VISIBLE);
         g_signal_connect(w, "notify::active", G_CALLBACK(mac_switch_on_notify_active), NULL);
@@ -303,8 +304,8 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
         return;
     }
 
-    float tw = (float)MIN(aw, 40);
-    float th = (float)MIN(ah, 20);
+    float tw = (float)MIN(aw, 48);
+    float th = (float)MIN(ah, 24);
     float tx0 = ((float)aw - tw) * 0.5f;
     float ty = ((float)ah - th) * 0.5f;
     float tr = th * 0.5f;

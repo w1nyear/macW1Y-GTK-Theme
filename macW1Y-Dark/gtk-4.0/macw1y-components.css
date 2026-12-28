@@ -894,8 +894,8 @@ adwswitchrow switch,
 list.boxed-list row switch,
 preferencespage switch,
 preferencesgroup switch {
-  min-width: 40px;
-  min-height: 20px;
+  min-width: 48px;
+  min-height: 24px;
   padding: 0;
   margin-top: 0;
   margin-bottom: 0;
@@ -957,8 +957,8 @@ list.boxed-list row switch > slider,
 preferencespage switch > slider,
 preferencesgroup switch > slider,
 switch slider {
-  min-width: 14px;
-  min-height: 14px;
+  min-width: 18px;
+  min-height: 18px;
   margin: 3px;
   padding: 0;
   border-radius: 9999px;
@@ -998,12 +998,33 @@ adwswitchrow switch:not(:checked):active > slider,
 switch:checked:active > slider,
 switch:checked > slider:active,
 adwswitchrow switch:checked:active > slider {
-  min-width: 16px;
-  min-height: 14px;
+  min-width: 20px;
+  min-height: 18px;
   margin: 3px 2px;
   background-color: rgba(255, 255, 255, 0.32);
   background-image: none;
   border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: none;
+}
+
+/* Native Liquid Glass hooked switches draw their own track & thumb in mac_tahoe_switch.h */
+switch.mac-tahoe-switch,
+switch.mac-tahoe-switch:hover,
+switch.mac-tahoe-switch:checked,
+switch.mac-tahoe-switch:checked:hover,
+switch.mac-tahoe-switch:disabled,
+switch.mac-tahoe-switch:checked:disabled {
+  background: transparent;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+}
+
+switch.mac-tahoe-switch > slider,
+switch.mac-tahoe-switch slider {
+  opacity: 0;
+  background: transparent;
   box-shadow: none;
 }
 
