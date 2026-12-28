@@ -7491,6 +7491,10 @@ void main() {
                     if (ent._lastSw !== rw || ent._lastH !== rh) {
                         ent.bgActor.set_size(rw, rh);
                         ent.bgActor.set_clip(0, 0, rw, rh);
+                        if (ent.blurBox) {
+                            ent.blurBox.set_size(rw, rh);
+                            ent.blurBox.set_clip(0, 0, rw, rh);
+                        }
                         const scaledR = Math.max(4.0, 24.0 * Math.min(sx, sy));
                         if (ent.leftCornerEffect) {
                             const setF = (n, v) => {
@@ -7590,14 +7594,22 @@ void main() {
                     name: 'mac-leftbar-blur',
                     reactive: false,
                     visible: false,
+                    clip_to_allocation: true,
+                    style: 'background-color: transparent;',
                 });
-                try {
-                    bgActor.set_offscreen_redirect(Clutter.OffscreenRedirect.ALWAYS);
-                } catch (_) {}
+                const blurBox = new St.Widget({
+                    reactive: false,
+                    clip_to_allocation: true,
+                    style: 'background-color: transparent;',
+                });
+                bgActor.add_child(blurBox);
+
                 const blurSource = new Clutter.Actor({
                     reactive: false,
+                    width: Math.max(1, global.stage.width || 1920),
+                    height: Math.max(1, global.stage.height || 1080),
                 });
-                bgActor.add_child(blurSource);
+                blurBox.add_child(blurSource);
 
                 const blurRadius = Math.max(1, Math.round(lbBlur * 0.7));
                 const blurEffect = new Shell.BlurEffect({
@@ -7605,7 +7617,7 @@ void main() {
                     radius: blurRadius,
                     brightness: isDarkTheme() ? 0.78 : 0.96,
                 });
-                bgActor.add_effect(blurEffect);
+                blurBox.add_effect(blurEffect);
 
                 let leftCornerEffect = null;
                 try {
@@ -7649,7 +7661,7 @@ void main() {
                 global.window_group.insert_child_below(bgActor, actor);
 
                 const ent = {
-                    actor, bgActor, blurSource, blurEffect, leftCornerEffect, hasRoundedBlur: false,
+                    actor, bgActor, blurBox, blurSource, blurEffect, leftCornerEffect, hasRoundedBlur: false,
                     winSigs: [], actSigs: [],
                 };
                 applyLbStyleToEntry(ent);
