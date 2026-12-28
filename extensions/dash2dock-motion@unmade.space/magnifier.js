@@ -456,7 +456,29 @@ export class DockMagnifier {
 
         const baseCenter = (bounds[0] + bounds[n]) / 2;
         const newCenter = (newBounds[0] + newBounds[n]) / 2;
-        const shift = baseCenter - newCenter;
+        let shift = baseCenter - newCenter;
+
+        const m = Main.layoutManager.monitors[this._dash._monitorIndex] ??
+            Main.layoutManager.findMonitorForActor(this._dash) ??
+            Main.layoutManager.primaryMonitor;
+        if (m) {
+            const pad = 4 * scaleFactor;
+            let mMin = this._horizontal ? (m.x + pad) : (m.y + pad);
+            if (!this._horizontal && Main.panel?.height && Main.panel.y === m.y)
+                mMin = m.y + Main.panel.height + pad;
+            const mMax = this._horizontal ? (m.x + m.width - pad) : (m.y + m.height - pad);
+            if (cursor <= baseCenter) {
+                if (newBounds[0] + shift < mMin)
+                    shift = mMin - newBounds[0];
+                if (newBounds[n] + shift > mMax && (newBounds[n] - newBounds[0]) <= (mMax - mMin))
+                    shift = mMax - newBounds[n];
+            } else {
+                if (newBounds[n] + shift > mMax)
+                    shift = mMax - newBounds[n];
+                if (newBounds[0] + shift < mMin && (newBounds[n] - newBounds[0]) <= (mMax - mMin))
+                    shift = mMin - newBounds[0];
+            }
+        }
 
 
 
