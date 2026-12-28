@@ -10979,3 +10979,12 @@ Task #938:
    - **Прибрано нижню прогалину та розмиття внизу списку Spotlight**:
      * Прибрано `applyGradientBlurFade(..., 44.0, 72.0, ...)` на `_scrollWrapper`, зменшено нижній відступ `_resultsBox` з `20px` до `6px`, скориговано `max-height: 472px` та висоту розкриття (`EXP_PILL_HEIGHT + 12 + visibleCount * 48`), щоб список тягнувся до самого низу меню без порожньої смуги.
    - **Синхронізація та верифікація**: синхронізовано `appmenu@ChathurangaBW.github.io`, оновлено `config/extensions.lock.json` та `/usr/share/mactheme/config/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1365. 2026-12-28 — Поліпшення прокрутки клавішами, hover, градієнтного зникання та симетричних відступів у всіх вікнах Spotlight і буфері обміну (`extensions/appmenu@ChathurangaBW.github.io/searchDialog.js`, `extensions/appmenu@ChathurangaBW.github.io/clipboardDialog.js`, `macW1Y 0.12`):
+   - **Прокручування за виділенням лише з клавіатури (не від hover миші) + усунення подвійного мигання hover**:
+     * У `searchDialog.js` (`_setSelectedIndex`, `_setSelectedAppIndex`, `_renderResults`) та `clipboardDialog.js` (`_setSelectedIndex`, `_moveSelection`): додано прапорець `fromKeyboard` — `_ensureScrollVisible(...)` спрацьовує виключно при натисканні клавіш `↑` / `↓`, ігноруючи наведення/рух миші; на початку методу додано ранній вихід при незмінному індексі (`this._selectedIndex === index && !fromKeyboard`), що повністю прибирає подвійне мигання hover.
+   - **Градієнтне зникання непрозорістю зверху і знизу при приховуванні елементів**:
+     * Повернено та уніфіковано `applyGradientBlurFade(..., 28.0, 36.0, ...)` для всіх `St.ScrollView` у `searchDialog.js` (пошук, файли, програми, буфер обміну) і `clipboardDialog.js`.
+   - **Симетричний нижній відступ останньої кнопки (як зліва і справа)**:
+     * Вирівняно нижні відступи контейнерів списку (`12–14px`), щоб у самому низу списку остання кнопка мала такий самий відступ знизу до межі вікна, як і зліва та справа (`14px`).
+   - **Синхронізація та верифікація**: синхронізовано `appmenu@ChathurangaBW.github.io`, оновлено `config/extensions.lock.json` та `/usr/share/mactheme/config/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).

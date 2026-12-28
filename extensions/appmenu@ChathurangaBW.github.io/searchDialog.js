@@ -982,11 +982,12 @@ export const MacSpotlightDialog = GObject.registerClass({
         });
         this._scrollWrapper.add_child(this._scrollView);
         setupScrollbarConstraints(this._scrollView);
+        applyGradientBlurFade(this._scrollWrapper, 28.0, 36.0, this._scrollView);
 
         this._resultsBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
-            style: 'padding: 0 12px 6px 10px;',
+            style: 'padding: 0 10px 12px 10px;',
         });
         this._scrollView.add_child(this._resultsBox);
 
@@ -1037,12 +1038,12 @@ export const MacSpotlightDialog = GObject.registerClass({
         });
         this._filesScrollWrapper.add_child(this._filesScrollView);
         setupScrollbarConstraints(this._filesScrollView);
-        applyGradientBlurFade(this._filesScrollWrapper, 44.0, 72.0, this._filesScrollView);
+        applyGradientBlurFade(this._filesScrollWrapper, 28.0, 36.0, this._filesScrollView);
 
         this._filesContentBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
-            style: 'padding: 0 18px 20px 18px;',
+            style: 'padding: 0 14px 14px 14px;',
         });
         this._filesScrollView.add_child(this._filesContentBox);
 
@@ -1337,7 +1338,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         this._appsContentBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
-            style: 'padding: 3px 21px 6px 21px;',
+            style: 'padding: 3px 21px 14px 21px;',
         });
         this._appsScrollView.add_child(this._appsContentBox);
 
@@ -1370,12 +1371,12 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         });
         this._clipboardScrollWrapper.add_child(this._clipboardScrollView);
         setupScrollbarConstraints(this._clipboardScrollView);
-        applyGradientBlurFade(this._clipboardScrollWrapper, 44.0, 72.0, this._clipboardScrollView);
+        applyGradientBlurFade(this._clipboardScrollWrapper, 28.0, 36.0, this._clipboardScrollView);
 
         this._clipboardContentBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
-            style: 'padding: 10px 18px 20px 18px;',
+            style: 'padding: 10px 14px 14px 14px;',
         });
         this._clipboardScrollView.add_child(this._clipboardContentBox);
 
@@ -3719,8 +3720,8 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 this._activate(item);
             });
             btn.connect('notify::hover', () => {
-                if (btn.hover && this._mouseMoved) {
-                    this._setSelectedIndex(i);
+                if (btn.hover && this._mouseMoved && this._selectedIndex !== i) {
+                    this._setSelectedIndex(i, false);
                 }
             });
             btn.connect('motion-event', (_actor, event) => {
@@ -3730,8 +3731,8 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                         this._mouseMoved = true;
                     }
                 }
-                if (this._mouseMoved) {
-                    this._setSelectedIndex(i);
+                if (this._mouseMoved && this._selectedIndex !== i) {
+                    this._setSelectedIndex(i, false);
                 }
                 return Clutter.EVENT_PROPAGATE;
             });
@@ -3782,7 +3783,9 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         });
     }
 
-    _setSelectedIndex(index) {
+    _setSelectedIndex(index, fromKeyboard = false) {
+        if (this._selectedIndex === index && !fromKeyboard)
+            return;
         if (this._selectedIndex >= 0 && this._resultButtons[this._selectedIndex]) {
             this._resultButtons[this._selectedIndex].remove_style_class_name('selected');
             this._resultButtons[this._selectedIndex].set_style(
@@ -3797,7 +3800,8 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
             btn.set_style(
                 'padding: 8px 12px; margin: 2px 4px; border-radius: 10px; background-color: rgba(255, 255, 255, 0.16);'
             );
-            this._ensureScrollVisible(this._scrollView, btn);
+            if (fromKeyboard)
+                this._ensureScrollVisible(this._scrollView, btn);
 
             if (this._mode === 'search' && btn.itemData) {
                 this._updateSearchResultDisplay(btn.itemData);
@@ -3811,7 +3815,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         let next = this._selectedIndex + delta;
         if (next < 0) next = this._resultButtons.length - 1;
         if (next >= this._resultButtons.length) next = 0;
-        this._setSelectedIndex(next);
+        this._setSelectedIndex(next, true);
     }
 
     _activateCurrent() {
@@ -4422,6 +4426,8 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
     }
 
     _setSelectedAppIndex(index, updateAutocomplete = true, isKeyboard = false) {
+        if (this._selectedAppIndex === index && !isKeyboard)
+            return;
         if (this._selectedAppIndex >= 0 && this._appsGridButtons[this._selectedAppIndex]) {
             const prev = this._appsGridButtons[this._selectedAppIndex];
             prev.remove_style_class_name('selected');
@@ -4475,7 +4481,8 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                     }
                 }
             }
-            this._ensureScrollVisible(this._appsScrollView, curr);
+            if (isKeyboard)
+                this._ensureScrollVisible(this._appsScrollView, curr);
 
             if (updateAutocomplete && curr._app) {
                 this._updateAppSelectionDisplay(curr._app);

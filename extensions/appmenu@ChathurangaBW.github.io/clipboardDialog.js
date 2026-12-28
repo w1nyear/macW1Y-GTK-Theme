@@ -665,12 +665,12 @@ export const MacClipboardDialog = GObject.registerClass({
             vscrollbar_policy: St.PolicyType.AUTOMATIC,
         });
         this._scrollWrapper.add_child(this._scrollView);
-        applyGradientBlurFade(this._scrollWrapper, 44.0, 72.0, this._scrollView);
+        applyGradientBlurFade(this._scrollWrapper, 28.0, 36.0, this._scrollView);
 
         this._listContainer = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
-            style: 'padding: 4px 8px 20px 8px;',
+            style: 'padding: 4px 12px 12px 12px;',
         });
         this._scrollView.set_child(this._listContainer);
 
@@ -1368,8 +1368,8 @@ export const MacClipboardDialog = GObject.registerClass({
                 this._activateItem(item, null, true);
             });
             btn.connect('notify::hover', () => {
-                if (btn.hover) {
-                    this._setSelectedIndex(index);
+                if (btn.hover && this._selectedIndex !== index) {
+                    this._setSelectedIndex(index, false);
                 }
             });
 
@@ -1377,26 +1377,63 @@ export const MacClipboardDialog = GObject.registerClass({
             this._listContainer.add_child(btn);
         });
 
-        this._setSelectedIndex(0);
+        this._setSelectedIndex(0, false);
     }
 
     _moveSelection(delta) {
         if (this._rowButtons.length === 0) return;
         const count = this._rowButtons.length;
         const next = this._selectedIndex < 0 ? 0 : (this._selectedIndex + delta + count) % count;
-        this._setSelectedIndex(next);
+        this._setSelectedIndex(next, true);
     }
 
-    _setSelectedIndex(index) {
-        this._selectedIndex = index;
-        this._rowButtons.forEach((btn, idx) => {
-            if (idx === index) {
-                btn.set_style('padding: 8px 12px; margin: 2px 2px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.13) !important;');
-                try { Util.ensureActorVisibleInScrollView?.(this._scrollView, btn); } catch (_) {}
-            } else {
-                btn.set_style('padding: 8px 12px; margin: 2px 2px; border-radius: 12px; background-color: transparent !important;');
-            }
+    _ensureScrollVisible(itemActor) {
+        if (!this._scrollView || !itemActor) return;
+        const doScroll = () => {
+            try {
+                const vAdj = this._scrollView.get_vadjustment?.() || this._scrollView.vadjustment;
+                const content = this._scrollView.get_child?.();
+                if (!vAdj || !content) return;
+                const page = vAdj.page_size;
+                const upper = vAdj.upper;
+                if (!(page > 0) || !(upper > page)) return;
+                const box = itemActor.get_allocation_box?.();
+                if (!box) return;
+                const y1 = box.y1;
+                const y2 = box.y2;
+                const cur = vAdj.value;
+                const pad = 6;
+                if (y1 < cur + pad) {
+                    vAdj.set_value(Math.max(0, y1 - pad));
+                } else if (y2 > cur + page - pad) {
+                    vAdj.set_value(Math.min(Math.max(0, upper - page), y2 - page + pad));
+                }
+            } catch (_) {}
+        };
+        doScroll();
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            doScroll();
+            return GLib.SOURCE_REMOVE;
         });
+    }
+
+    _setSelectedIndex(index, fromKeyboard = false) {
+        if (this._selectedIndex === index && !fromKeyboard)
+            return;
+        if (this._selectedIndex >= 0 && this._rowButtons[this._selectedIndex]) {
+            this._rowButtons[this._selectedIndex].set_style(
+                'padding: 8px 12px; margin: 2px 2px; border-radius: 12px; background-color: transparent !important;'
+            );
+        }
+        this._selectedIndex = index;
+        if (index >= 0 && this._rowButtons[index]) {
+            const btn = this._rowButtons[index];
+            btn.set_style(
+                'padding: 8px 12px; margin: 2px 2px; border-radius: 12px; background-color: rgba(255, 255, 255, 0.13) !important;'
+            );
+            if (fromKeyboard)
+                this._ensureScrollVisible(btn);
+        }
     }
 
     _activateCurrent() {
