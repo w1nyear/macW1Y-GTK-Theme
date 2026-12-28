@@ -2867,12 +2867,164 @@ static GtkWidget *mac_build_sort_popover(MacNautilusCtx *ctx)
     return pop;
 }
 
+static gboolean mac_open_get_info_for_ctx(MacNautilusCtx *ctx)
+{
+    if (!ctx) return FALSE;
+    GFile *target = mac_get_first_selected_location(ctx);
+    if (!target) target = mac_get_active_slot_location(ctx);
+    if (!target) return FALSE;
+
+    char *uri = g_file_get_uri(target);
+    g_object_unref(target);
+    if (!uri) return FALSE;
+
+    GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
+    if (bus) {
+        g_dbus_connection_call(bus,
+            "org.macw1y.GetInfo",
+            "/org/macw1y/GetInfo",
+            "org.macw1y.GetInfo",
+            "ShowInfo",
+            g_variant_new("(s)", uri),
+            NULL,
+            G_DBUS_CALL_FLAGS_NONE,
+            -1,
+            NULL,
+            NULL,
+            NULL);
+        g_object_unref(bus);
+    }
+    g_free(uri);
+    return TRUE;
+}
+
+static MacNautilusCtx *mac_find_active_nautilus_ctx(void)
+{
+    GListModel *toplevels = gtk_window_get_toplevels();
+    if (!toplevels) return NULL;
+    guint n = g_list_model_get_n_items(toplevels);
+    MacNautilusCtx *fallback = NULL;
+    for (guint i = 0; i < n; i++) {
+        gpointer obj = g_list_model_get_item(toplevels, i);
+        if (obj) {
+            MacNautilusCtx *c = g_object_get_data(G_OBJECT(obj), "mac_nautilus_ctx");
+            if (c) {
+                if (GTK_IS_WINDOW(obj) && gtk_window_is_active(GTK_WINDOW(obj))) {
+                    g_object_unref(obj);
+                    return c;
+                }
+                if (!fallback) fallback = c;
+            }
+            g_object_unref(obj);
+        }
+    }
+    return fallback;
+}
+
+static GtkWidget *mac_find_selected_item_widget(GtkWidget *root)
+{
+    if (!root || !gtk_widget_get_mapped(root)) return NULL;
+    for (GtkWidget *c = gtk_widget_get_first_child(root); c; c = gtk_widget_get_next_sibling(c)) {
+        if (!gtk_widget_get_mapped(c)) continue;
+        if (gtk_widget_get_state_flags(c) & GTK_STATE_FLAG_SELECTED) {
+            return c;
+        }
+        GtkWidget *found = mac_find_selected_item_widget(c);
+        if (found) return found;
+    }
+    return NULL;
+}
+
+static gboolean mac_trigger_quicklook_for_ctx(MacNautilusCtx *ctx)
+{
+    if (!ctx || !ctx->window) return FALSE;
+    GFile *target = mac_get_first_selected_location(ctx);
+    if (!target) return FALSE;
+
+    char *uri = g_file_get_uri(target);
+    g_object_unref(target);
+    if (!uri) return FALSE;
+
+    int rx = 0, ry = 0, rw = 0, rh = 0;
+    GtkWidget *view = mac_get_active_view_widget(ctx);
+    GtkWidget *sel_w = mac_find_selected_item_widget(view ? view : GTK_WIDGET(ctx->window));
+    if (sel_w) {
+        graphene_rect_t bounds;
+        if (gtk_widget_compute_bounds(sel_w, GTK_WIDGET(ctx->window), &bounds)) {
+            rx = (int)bounds.origin.x;
+            ry = (int)bounds.origin.y;
+            rw = (int)bounds.size.width;
+            rh = (int)bounds.size.height;
+        }
+    }
+
+    GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
+    if (bus) {
+        if (rw > 0 && rh > 0) {
+            g_dbus_connection_call(bus,
+                "org.gnome.NautilusPreviewer",
+                "/org/gnome/NautilusPreviewer",
+                "org.gnome.NautilusPreviewer",
+                "ShowFileInWindow",
+                g_variant_new("(siiiib)", uri, rx, ry, rw, rh, TRUE),
+                NULL,
+                G_DBUS_CALL_FLAGS_NONE,
+                -1,
+                NULL,
+                NULL,
+                NULL);
+        } else {
+            g_dbus_connection_call(bus,
+                "org.gnome.NautilusPreviewer",
+                "/org/gnome/NautilusPreviewer",
+                "org.gnome.NautilusPreviewer",
+                "ShowFile",
+                g_variant_new("(sib)", uri, 0, TRUE),
+                NULL,
+                G_DBUS_CALL_FLAGS_NONE,
+                -1,
+                NULL,
+                NULL,
+                NULL);
+        }
+        g_object_unref(bus);
+    }
+    g_free(uri);
+    return TRUE;
+}
+
+static gboolean mac_on_window_key_pressed(GtkEventControllerKey *ctrl G_GNUC_UNUSED,
+                                          guint keyval,
+                                          guint keycode G_GNUC_UNUSED,
+                                          GdkModifierType state,
+                                          gpointer user_data)
+{
+    MacNautilusCtx *ctx = (MacNautilusCtx *)user_data;
+    if ((state & GDK_CONTROL_MASK) && (keyval == GDK_KEY_i || keyval == GDK_KEY_I)) {
+        if (mac_open_get_info_for_ctx(ctx)) {
+            return TRUE;
+        }
+    }
+    if ((state & (GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SUPER_MASK)) == 0 && keyval == GDK_KEY_space) {
+        GtkWidget *focus = ctx && ctx->window ? gtk_window_get_focus(GTK_WINDOW(ctx->window)) : NULL;
+        if (focus && (GTK_IS_EDITABLE(focus) || GTK_IS_TEXT_VIEW(focus) || GTK_IS_TEXT(focus))) {
+            return FALSE;
+        }
+        if (mac_trigger_quicklook_for_ctx(ctx)) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
 static void mac_on_info_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
 {
     MacNautilusCtx *ctx = (MacNautilusCtx *)user_data;
-    GtkWidget *view = mac_get_active_view_widget(ctx);
-    if (view) {
-        gtk_widget_activate_action(view, "view.properties", NULL);
+    if (!mac_open_get_info_for_ctx(ctx)) {
+        GtkWidget *view = mac_get_active_view_widget(ctx);
+        if (view) {
+            gtk_widget_activate_action(view, "view.properties", NULL);
+        }
     }
 }
 
@@ -3443,14 +3595,7 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
         css_loaded = TRUE;
         GtkCssProvider *provider = gtk_css_provider_new();
         const char *custom_css =
-            /* === Window & Panes (1:1 macOS Tahoe Finder Dark Reference) === */
-            "window.nautilus-window,\n"
-            "window.nautilus-window.background,\n"
-            "window.nautilus-window overlay-split-view {\n"
-            "    background-color: transparent;\n"
-            "    background: transparent;\n"
-            "    background-image: none;\n"
-            "}\n"
+            /* === Window & Panes (Window & Leftbar transparency handled globally by macw1y-leftbar.css) === */
             "window.nautilus-window.csd:not(.maximized):not(.fullscreen),\n"
             "window.nautilus-window.background.csd:not(.maximized):not(.fullscreen) {\n"
             "    border-radius: 24px;\n"
@@ -3463,44 +3608,11 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             "window.nautilus-window.mac-theme-light.csd:not(.maximized):not(.fullscreen) {\n"
             "    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.14), 0 10px 28px rgba(0, 0, 0, 0.16), 0 18px 42px rgba(0, 0, 0, 0.10), inset 0 0 0 1px rgba(0, 0, 0, 0.08);\n"
             "}\n"
-            "window.nautilus-window,\n"
-            "window.nautilus-window.background,\n"
-            "window.nautilus-window overlay-split-view {\n"
-            "    background-color: transparent;\n"
-            "    background: transparent;\n"
-            "    background-image: none;\n"
-            "}\n"
-            "window.nautilus-window .content-pane,\n"
             "window.nautilus-window .content-pane > toolbarview,\n"
             "window.nautilus-window .content-pane .view,\n"
             "window.nautilus-window .content-pane > toolbarview > scrolledwindow,\n"
             "window.nautilus-window .content-pane > scrolledwindow {\n"
-            "    background-color: #202020;\n"
-            "    background-image: none;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .content-pane,\n"
-            "window.nautilus-window.mac-theme-light .content-pane > toolbarview,\n"
-            "window.nautilus-window.mac-theme-light .content-pane .view,\n"
-            "window.nautilus-window.mac-theme-light .content-pane > toolbarview > scrolledwindow,\n"
-            "window.nautilus-window.mac-theme-light .content-pane > scrolledwindow {\n"
-            "    background-color: #ffffff;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane,\n"
-            "window.nautilus-window overlay-split-view > .sidebar-pane,\n"
-            "window.nautilus-window overlay-split-view > widget:first-child {\n"
-            "    border: none;\n"
-            "    margin: 0px;\n"
-            "    border-radius: 0px;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane headerbar,\n"
-            "window.nautilus-window .sidebar-pane placessidebar,\n"
-            "window.nautilus-window .sidebar-pane placessidebar > scrolledwindow,\n"
-            "window.nautilus-window .sidebar-pane placessidebar scrolledwindow viewport,\n"
-            "window.nautilus-window .sidebar-pane .navigation-sidebar,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar {\n"
-            "    background-color: transparent;\n"
+            "    background-color: @window_bg_color;\n"
             "    background-image: none;\n"
             "    border: none;\n"
             "    box-shadow: none;\n"
@@ -3950,25 +4062,6 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             "window.nautilus-window .nautilus-pathbar > menubutton > button:hover {\n"
             "    background-color: rgba(255, 255, 255, 0.12);\n"
             "}\n"
-            "window.nautilus-window headerbar entry,\n"
-            "window.nautilus-window headerbar searchentry,\n"
-            "window.nautilus-window headerbar .nautilus-query-editor {\n"
-            "    min-width: 0px;\n"
-            "    min-height: 30px;\n"
-            "    border-radius: 9999px;\n"
-            "    padding: 0 4px 0 10px;\n"
-            "    margin-top: 7px;\n"
-            "    margin-bottom: 7px;\n"
-            "    background-color: rgba(255, 255, 255, 0.10);\n"
-            "    border: 1px solid rgba(255, 255, 255, 0.15);\n"
-            "    color: #ffffff;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light headerbar entry,\n"
-            "window.nautilus-window.mac-theme-light headerbar searchentry {\n"
-            "    background-color: rgba(0, 0, 0, 0.06);\n"
-            "    border: 1px solid rgba(0, 0, 0, 0.10);\n"
-            "    color: rgba(0, 0, 0, 0.88);\n"
-            "}\n"
             "window.nautilus-window headerbar .nautilus-query-editor,\n"
             "window.nautilus-window headerbar #NautilusQueryEditor {\n"
             "    background-color: transparent;\n"
@@ -3981,59 +4074,11 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             "}\n"
             "window.nautilus-window headerbar .nautilus-query-editor > entry,\n"
             "window.nautilus-window headerbar #NautilusQueryEditor > entry,\n"
-            "window.nautilus-window headerbar entry.search,\n"
             "window.nautilus-window headerbar searchentry {\n"
             "    min-height: 30px;\n"
             "    padding: 0 4px 0 10px;\n"
             "    margin-top: 7px;\n"
             "    margin-bottom: 7px;\n"
-            "}\n"
-            "window.nautilus-window headerbar entry > text,\n"
-            "window.nautilus-window headerbar searchentry > text {\n"
-            "    min-height: 0px;\n"
-            "    padding: 0px;\n"
-            "    margin: 0px;\n"
-            "}\n"
-            "window.nautilus-window headerbar .nautilus-query-editor menubutton,\n"
-            "window.nautilus-window headerbar #NautilusQueryEditor menubutton,\n"
-            "window.nautilus-window headerbar entry menubutton,\n"
-            "window.nautilus-window headerbar searchentry menubutton {\n"
-            "    min-width: 0px;\n"
-            "    min-height: 0px;\n"
-            "    padding: 0px;\n"
-            "    margin: 0px;\n"
-            "}\n"
-            "window.nautilus-window headerbar .nautilus-query-editor button,\n"
-            "window.nautilus-window headerbar .nautilus-query-editor menubutton > button,\n"
-            "window.nautilus-window headerbar #NautilusQueryEditor button,\n"
-            "window.nautilus-window headerbar #NautilusQueryEditor menubutton > button,\n"
-            "window.nautilus-window headerbar entry button,\n"
-            "window.nautilus-window headerbar entry menubutton > button,\n"
-            "window.nautilus-window headerbar searchentry button,\n"
-            "window.nautilus-window headerbar searchentry menubutton > button {\n"
-            "    min-width: 24px;\n"
-            "    min-height: 24px;\n"
-            "    padding: 0px;\n"
-            "    margin: 2px 2px;\n"
-            "    border-radius: 9999px;\n"
-            "}\n"
-            "window.nautilus-window headerbar .nautilus-query-editor button image,\n"
-            "window.nautilus-window headerbar #NautilusQueryEditor button image,\n"
-            "window.nautilus-window headerbar entry button image,\n"
-            "window.nautilus-window headerbar searchentry button image {\n"
-            "    min-width: 14px;\n"
-            "    min-height: 14px;\n"
-            "    -gtk-icon-size: 14px;\n"
-            "    padding: 0px;\n"
-            "    margin: 0px;\n"
-            "}\n"
-            "window.nautilus-window headerbar entry > image,\n"
-            "window.nautilus-window headerbar searchentry > image {\n"
-            "    min-width: 14px;\n"
-            "    min-height: 14px;\n"
-            "    -gtk-icon-size: 14px;\n"
-            "    padding: 0px;\n"
-            "    margin: 0px 4px;\n"
             "}\n"
             /* === Inline Zoom Helpers (Context menu geometry/hover inherited from global CSS) === */
             "window.nautilus-window popover.menu box.mac-inline-zoom-row {\n"
@@ -4085,190 +4130,13 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             "    background-color: rgba(0, 0, 0, 0.08);\n"
             "    color: rgba(0, 0, 0, 0.88);\n"
             "}\n"
-            /* === Sidebar Rows, Orange Favorites Icons & Flat Solid Pill Highlight (Zero Borders/Gloss) === */
-            "window.nautilus-window .sidebar-pane placessidebar,\n"
-            "window.nautilus-window .sidebar-pane placessidebar > scrolledwindow,\n"
-            "window.nautilus-window .sidebar-pane placessidebar list.navigation-sidebar,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar {\n"
-            "    padding: 2px 0 10px 0;\n"
-            "    margin: 0;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row,\n"
-            "window.nautilus-window .sidebar-pane row.sidebar-row,\n"
-            "window.nautilus-window placessidebar row {\n"
-            "    min-height: 28px;\n"
-            "    padding: 1px 10px;\n"
-            "    margin: 1px 10px;\n"
-            "    border-radius: 10px;\n"
-            "    border: none;\n"
-            "    font-size: 13px;\n"
-            "    color: rgba(255, 255, 255, 0.92);\n"
-            "    background-color: transparent;\n"
-            "    background-image: none;\n"
-            "    box-shadow: none;\n"
-            "    outline: none;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane placessidebar row,\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane list.navigation-sidebar row,\n"
-            "window.nautilus-window.mac-theme-light placessidebar row {\n"
-            "    color: rgba(0, 0, 0, 0.86);\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:hover,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row:hover,\n"
-            "window.nautilus-window placessidebar row:hover {\n"
-            "    border-radius: 10px;\n"
-            "    background-color: rgba(255, 255, 255, 0.06);\n"
-            "    background-image: none;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane placessidebar row:hover,\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane list.navigation-sidebar row:hover {\n"
-            "    background-color: rgba(0, 0, 0, 0.05);\n"
-            "    background-image: none;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:selected,\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:selected:backdrop,\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:selected:focus,\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:selected:focus-within,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row:selected,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row:selected:backdrop,\n"
-            "window.nautilus-window placessidebar row:selected,\n"
-            "window.nautilus-window placessidebar row:selected:backdrop {\n"
-            "    border-radius: 10px;\n"
-            "    background-color: rgba(255, 255, 255, 0.10);\n"
-            "    background-image: none;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "    outline: none;\n"
-            "    color: #ffffff;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane placessidebar row:selected,\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane placessidebar row:selected:backdrop,\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane list.navigation-sidebar row:selected,\n"
-            "window.nautilus-window.mac-theme-light placessidebar row:selected {\n"
-            "    background-color: rgba(0, 0, 0, 0.08);\n"
-            "    background-image: none;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "    outline: none;\n"
-            "    color: #000000;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:selected:hover,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row:selected:hover {\n"
-            "    background-color: rgba(255, 255, 255, 0.14);\n"
-            "    background-image: none;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane placessidebar row:selected:hover,\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane list.navigation-sidebar row:selected:hover {\n"
-            "    background-color: rgba(0, 0, 0, 0.12);\n"
-            "    background-image: none;\n"
-            "    border: none;\n"
-            "    box-shadow: none;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane row *,\n"
-            "window.nautilus-window .sidebar-pane row:selected *,\n"
-            "window.nautilus-window placessidebar row:selected * {\n"
-            "    background: transparent;\n"
-            "    background-color: transparent;\n"
-            "    background-image: none;\n"
-            "    box-shadow: none;\n"
-            "    border: none;\n"
-            "    outline: none;\n"
-            "}\n"
+            /* === Sidebar section header (row & icon styling inherited globally from macw1y-components.css) === */
             "window.nautilus-window .sidebar-pane label.mac-sidebar-header {\n"
             "    font-size: 11.5px;\n"
             "    font-weight: 600;\n"
-            "    color: rgba(255, 255, 255, 0.44);\n"
+            "    color: alpha(@window_fg_color, 0.44);\n"
             "    padding: 10px 10px 3px 16px;\n"
             "    margin: 0;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane label.mac-sidebar-header {\n"
-            "    color: rgba(0, 0, 0, 0.45);\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane row image {\n"
-            "    min-width: 17px;\n"
-            "    min-height: 17px;\n"
-            "    -gtk-icon-size: 17px;\n"
-            "    margin: 0 8px 0 2px;\n"
-            "    padding: 0;\n"
-            "    color: rgba(255, 255, 255, 0.72);\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane row image.sidebar-orange-icon,\n"
-            "window.nautilus-window .sidebar-pane row:selected image.sidebar-orange-icon,\n"
-            "window.nautilus-window placessidebar row image.sidebar-orange-icon,\n"
-            "window.nautilus-window placessidebar row:selected image.sidebar-orange-icon {\n"
-            "    color: #f28617;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane row image.sidebar-neutral-icon {\n"
-            "    color: rgba(255, 255, 255, 0.65);\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane row image.sidebar-neutral-icon {\n"
-            "    color: rgba(0, 0, 0, 0.58);\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane row:selected image.sidebar-neutral-icon {\n"
-            "    color: #ffffff;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane row:selected image.sidebar-neutral-icon {\n"
-            "    color: #000000;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row label,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row label,\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:selected label,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row:selected label,\n"
-            "window.nautilus-window placessidebar row:selected label {\n"
-            "    font-size: 13px;\n"
-            "    color: rgba(255, 255, 255, 0.92);\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row:selected label,\n"
-            "window.nautilus-window .sidebar-pane list.navigation-sidebar row:selected label,\n"
-            "window.nautilus-window placessidebar row:selected label {\n"
-            "    color: #ffffff;\n"
-            "    font-weight: 500;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane placessidebar row label,\n"
-            "window.nautilus-window.mac-theme-light .sidebar-pane list.navigation-sidebar row label,\n"
-            "window.nautilus-window.mac-theme-light placessidebar row:selected label {\n"
-            "    color: rgba(0, 0, 0, 0.88);\n"
-            "}\n"
-            /* === Clean Eject Glyph in Sidebar (NO circular badge unless hovered) === */
-            "window.nautilus-window .sidebar-pane placessidebar row button.sidebar-button,\n"
-            "window.nautilus-window .sidebar-pane placessidebar row button#eject_button,\n"
-            "window.nautilus-window .sidebar-pane row button.sidebar-button,\n"
-            "window.nautilus-window placessidebar row button.sidebar-button,\n"
-            "window.nautilus-window placessidebar row button {\n"
-            "    min-width: 20px;\n"
-            "    min-height: 20px;\n"
-            "    padding: 0;\n"
-            "    margin: 0 2px 0 0;\n"
-            "    border-radius: 9999px;\n"
-            "    border: none;\n"
-            "    background: transparent;\n"
-            "    background-color: transparent;\n"
-            "    box-shadow: none;\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row button.sidebar-button:hover,\n"
-            "window.nautilus-window placessidebar row button.sidebar-button:hover {\n"
-            "    background-color: rgba(255, 255, 255, 0.14);\n"
-            "}\n"
-            "window.nautilus-window .sidebar-pane placessidebar row button.sidebar-button image,\n"
-            "window.nautilus-window placessidebar row button.sidebar-button image,\n"
-            "window.nautilus-window image.mac-eject-icon {\n"
-            "    min-width: 12px;\n"
-            "    min-height: 12px;\n"
-            "    -gtk-icon-size: 12px;\n"
-            "    margin: 0;\n"
-            "    padding: 0;\n"
-            "    color: rgba(255, 255, 255, 0.55);\n"
-            "    background: transparent;\n"
-            "}\n"
-            "window.nautilus-window.mac-theme-light image.mac-eject-icon {\n"
-            "    color: rgba(0, 0, 0, 0.45);\n"
             "}\n"
             /* === Grid View & Finder List View Overhaul (Photo 4 1:1 Zebra Pills + Vertical Dividers) === */
             "window.nautilus-window .nautilus-grid-view gridview {\n"
@@ -4722,32 +4590,8 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
         gtk_style_context_add_provider_for_display(
             gdk_display_get_default(),
             GTK_STYLE_PROVIDER(provider),
-            GTK_STYLE_PROVIDER_PRIORITY_USER + 500);
+            GTK_STYLE_PROVIDER_PRIORITY_USER);
         g_object_unref(provider);
-
-        static GtkCssProvider *s_lb_prov = NULL;
-        static GFileMonitor *s_lb_mon = NULL;
-        gchar *lb_css = g_build_filename(g_get_user_config_dir(), "gtk-4.0", "macw1y-leftbar.css", NULL);
-        if (lb_css && g_file_test(lb_css, G_FILE_TEST_EXISTS)) {
-            if (!s_lb_prov) {
-                s_lb_prov = gtk_css_provider_new();
-                gtk_css_provider_load_from_path(s_lb_prov, lb_css);
-                gtk_style_context_add_provider_for_display(
-                    gdk_display_get_default(),
-                    GTK_STYLE_PROVIDER(s_lb_prov),
-                    GTK_STYLE_PROVIDER_PRIORITY_USER + 510);
-                GFile *lb_file = g_file_new_for_path(lb_css);
-                s_lb_mon = g_file_monitor_file(lb_file, G_FILE_MONITOR_NONE, NULL, NULL);
-                if (s_lb_mon) {
-                    g_signal_connect_swapped(s_lb_mon, "changed",
-                        G_CALLBACK(gtk_css_provider_load_from_path), s_lb_prov);
-                }
-                g_object_unref(lb_file);
-            } else {
-                gtk_css_provider_load_from_path(s_lb_prov, lb_css);
-            }
-        }
-        g_free(lb_css);
     }
 
     if (g_object_get_data(G_OBJECT(window), "mac_headerbars_reorganized")) {
@@ -5061,6 +4905,10 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
         if (g_object_class_find_property(G_OBJECT_GET_CLASS(window), "active-slot")) {
             g_signal_connect(window, "notify::active-slot", G_CALLBACK(mac_on_active_slot_changed), ctx);
         }
+        GtkEventController *win_key = gtk_event_controller_key_new();
+        gtk_event_controller_set_propagation_phase(win_key, GTK_PHASE_CAPTURE);
+        g_signal_connect(win_key, "key-pressed", G_CALLBACK(mac_on_window_key_pressed), ctx);
+        gtk_widget_add_controller(GTK_WIDGET(window), win_key);
         mac_ctx_schedule_rebind(ctx);
 
         g_object_set_data(G_OBJECT(window), "mac_headerbars_reorganized", GINT_TO_POINTER(1));
@@ -5082,6 +4930,13 @@ void gtk_window_present(GtkWindow *window)
     if (!orig_gtk_window_present) {
         orig_gtk_window_present = dlsym(RTLD_NEXT, "gtk_window_present");
     }
+    if (is_nautilus() && window && g_strcmp0(G_OBJECT_TYPE_NAME(window), "NautilusPropertiesWindow") == 0) {
+        MacNautilusCtx *ctx = mac_find_active_nautilus_ctx();
+        if (mac_open_get_info_for_ctx(ctx)) {
+            gtk_window_destroy(window);
+            return;
+        }
+    }
     if (orig_gtk_window_present) {
         orig_gtk_window_present(window);
     }
@@ -5098,6 +4953,13 @@ void gtk_window_present_with_time(GtkWindow *window, guint32 timestamp)
 {
     if (!orig_gtk_window_present_with_time) {
         orig_gtk_window_present_with_time = dlsym(RTLD_NEXT, "gtk_window_present_with_time");
+    }
+    if (is_nautilus() && window && g_strcmp0(G_OBJECT_TYPE_NAME(window), "NautilusPropertiesWindow") == 0) {
+        MacNautilusCtx *ctx = mac_find_active_nautilus_ctx();
+        if (mac_open_get_info_for_ctx(ctx)) {
+            gtk_window_destroy(window);
+            return;
+        }
     }
     if (orig_gtk_window_present_with_time) {
         orig_gtk_window_present_with_time(window, timestamp);

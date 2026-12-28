@@ -1,5 +1,6 @@
 import Meta from 'gi://Meta';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 
@@ -49,6 +50,23 @@ function matchesAnyPattern(value, patterns) {
     return patterns.some(pattern => pattern.test(value));
 }
 
+function resolveWindowSidebarWidth(meta_window, wm_class) {
+    try {
+        const pid = typeof meta_window?.get_pid === 'function' ? meta_window.get_pid() : 0;
+        if (pid > 0) {
+            const p = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'macw1y-lb', String(pid)]);
+            if (GLib.file_test(p, GLib.FileTest.EXISTS)) {
+                const [ok, bytes] = GLib.file_get_contents(p);
+                if (ok && bytes) {
+                    const val = parseInt(new TextDecoder().decode(bytes).trim(), 10);
+                    if (!Number.isNaN(val))
+                        return Math.max(0, val);
+                }
+            }
+        }
+    } catch (_) {}
+    return SYSTEM_SIDEBAR_WIDTHS[wm_class] || (wm_class && SYSTEM_SIDEBAR_WIDTHS[wm_class.toLowerCase()]) || 0;
+}
 const SYSTEM_SIDEBAR_WIDTHS = {
     'org.gnome.Settings': 280,
     'gnome-control-center': 280,
@@ -306,7 +324,7 @@ export const ApplicationsBlur = class ApplicationsBlur {
 
                     const wm_class = meta_window.get_wm_class();
                     const isDialog = isDialogOrModalWindow(meta_window);
-                    const sidebarWidth = (!isDialog && (SYSTEM_SIDEBAR_WIDTHS[wm_class] || (wm_class && SYSTEM_SIDEBAR_WIDTHS[wm_class.toLowerCase()]))) || 0;
+                    const sidebarWidth = (!isDialog && resolveWindowSidebarWidth(meta_window, wm_class)) || 0;
                     const clipW = sidebarWidth ? Math.min(sidebarWidth, frame.width) : frame.width;
 
 
@@ -319,7 +337,7 @@ export const ApplicationsBlur = class ApplicationsBlur {
 
                     const wm_class = meta_window.get_wm_class();
                     const isDialog = isDialogOrModalWindow(meta_window);
-                    const sidebarWidth = (!isDialog && (SYSTEM_SIDEBAR_WIDTHS[wm_class] || (wm_class && SYSTEM_SIDEBAR_WIDTHS[wm_class.toLowerCase()]))) || 0;
+                    const sidebarWidth = (!isDialog && resolveWindowSidebarWidth(meta_window, wm_class)) || 0;
                     if (sidebarWidth) {
                         const maxSidebar = Math.min(sidebarWidth, allocation.width);
                         blur_actor.width = maxSidebar + 24;

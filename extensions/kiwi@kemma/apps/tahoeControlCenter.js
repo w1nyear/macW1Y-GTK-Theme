@@ -303,10 +303,6 @@ function _gicons() {
             theme: _fileGicon(`tahoe-theme${suf}.png`),
             themeDark: _fileGicon('tahoe-theme-light.png'),
             lock: _fileGicon(`tahoe-lock2${suf}.png`),
-
-
-            airdrop: _fileGicon(`tahoe-airdrop${suf}.png`),
-            airdropBlue: _fileGicon('tahoe-airdrop-blue.png'),
         };
     }
     return _G;
@@ -594,7 +590,96 @@ function _destroySubmenuStack(subStack) {
     try { subStack.bgActor?.destroy?.(); } catch (_) {}
 }
 
-function _closeActiveSubmenu() {
+function _restorePanelFromSubmenu() {
+    const p = _panel || _cachedPanel;
+    if (!p || p.box?.is_finalized?.() || p.overlay?.is_finalized?.()) {
+        _openPanel();
+        return;
+    }
+    _panel = p;
+    globalThis._tahoeQSPanel = _panel;
+    _cachedPanel = null;
+    _closing = false;
+    _panelOpening = false;
+    globalThis._tahoeQSOpen = true;
+
+    const monitor = Main.layoutManager.primaryMonitor;
+    const panelH = Main.layoutManager.panelBox?.height ?? 32;
+    const W = PANEL_W;
+    const X = monitor.x + monitor.width - W - 12;
+    const Y = monitor.y + panelH + 10;
+
+    try {
+        p.overlay.set_clip(monitor.x, monitor.y, monitor.width, monitor.height);
+        p.overlay.set_size(global.stage.width, global.stage.height);
+        p.panelBg.set_position(X, Y);
+        p.box.set_position(X, Y);
+        if (p.overlay.get_parent() !== Main.layoutManager.uiGroup) {
+            Main.layoutManager.uiGroup.add_child(p.overlay);
+        }
+        try {
+            Main.layoutManager.uiGroup.set_child_below_sibling(p.overlay, Main.layoutManager.panelBox);
+        } catch (_) {}
+
+        p.overlay.show();
+        p.panelBg.show();
+        p.box.show();
+        p.box.translation_x = 0;
+        p.box.translation_y = 0;
+        p.box.scale_x = 1.0;
+        p.box.scale_y = 1.0;
+        p.panelBg.translation_x = 0;
+        p.panelBg.translation_y = 0;
+        p.panelBg.scale_x = 1.0;
+        p.panelBg.scale_y = 1.0;
+
+        p.panelBg.remove_all_transitions();
+        p.box.remove_all_transitions();
+        p.panelBg.opacity = 0;
+        p.box.opacity = 0;
+
+        if (p.glass?.stacks) {
+            for (const s of p.glass.stacks) {
+                try {
+                    s.bgActor.show();
+                    s.bgActor.remove_all_transitions();
+                    s.bgActor.opacity = 0;
+                } catch (_) {}
+            }
+            try { _invalidateCCGlass(p, true); } catch (_) {}
+            try { p.glass.ensureTick?.(); } catch (_) {}
+            for (const s of p.glass.stacks) {
+                try {
+                    s.bgActor.ease({
+                        opacity: 255,
+                        duration: 200,
+                        delay: 40,
+                        mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                    });
+                } catch (_) {}
+            }
+        }
+        p.panelBg.ease({
+            opacity: 255,
+            duration: 200,
+            delay: 40,
+            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+        });
+        p.box.ease({
+            opacity: 255,
+            duration: 200,
+            delay: 40,
+            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            onComplete: () => {
+                if (_panel === p) _finishCCPanelOpen(p);
+            },
+        });
+    } catch (_) {
+        _openPanel();
+    }
+}
+
+function _closeActiveSubmenu(opts = {}) {
     if (_activeSubmenu) {
         const sub = _activeSubmenu;
         _activeSubmenu = null;
@@ -620,6 +705,74 @@ function _closeActiveSubmenu() {
             _destroySubmenuStack(subBd);
             try { sub.close(); sub.destroy(); } catch (_) {}
         };
+        if (mgr?.bgActor) {
+            try {
+                mgr.bgActor.hide();
+                mgr.bgActor.opacity = 0;
+            } catch (_) {}
+        }
+
+        const mo = opts?.returnToControlCenter ? sub._morphOrigin : null;
+        if (mo) {
+            _restorePanelFromSubmenu();
+            for (const ch of sub.box?.get_children?.() || []) {
+                try {
+                    ch.remove_all_transitions();
+                    ch.ease({
+                        opacity: 0,
+                        duration: 120,
+                        mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                    });
+                } catch (_) {}
+            }
+            const startUs = GLib.get_monotonic_time();
+            const MORPH_US = 260000;
+            let revLaterId = 0;
+            const revStep = () => {
+                revLaterId = 0;
+                const t = Math.min(1.0, Math.max(0.0, (GLib.get_monotonic_time() - startUs) / MORPH_US));
+                const e = 1.0 - Math.pow(1.0 - t, 3);
+                const curX = Math.round(mo.dstX + (mo.srcX - mo.dstX) * e);
+                const curY = Math.round(mo.dstY + (mo.srcY - mo.dstY) * e);
+                const curW = Math.round(mo.dstW + (mo.srcW - mo.dstW) * e);
+                const curH = Math.round(mo.dstH + (mo.srcH - mo.dstH) * e);
+                const curR = mo.targetCornerR + (mo.srcR - mo.targetCornerR) * e;
+                const fadeT = t > 0.55 ? Math.min(1.0, (t - 0.55) / 0.45) : 0.0;
+                const curOp = Math.round(255 * (1.0 - fadeT));
+
+                try {
+                    sub.actor.set_position(curX - mo.padX, curY - mo.padY);
+                    sub.actor.set_clip(mo.padX, mo.padY, curW, curH);
+                    sub.actor.opacity = curOp;
+                    if (subBd) {
+                        _syncSubmenuBackdrop(subBd, mo.monitor, curX, curY, curW, curH, curR);
+                        if (subBd.bgActor) subBd.bgActor.opacity = curOp;
+                    }
+                    if (subStack) {
+                        _syncSubmenuStack(subStack, mo.monitor, curX, curY, curW, curH, curR);
+                        if (subStack.bgActor) subStack.bgActor.opacity = curOp;
+                    }
+                } catch (_) {}
+
+                if (t >= 1.0) {
+                    cleanup();
+                    return GLib.SOURCE_REMOVE;
+                }
+                try {
+                    revLaterId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, revStep);
+                } catch (_) {
+                    cleanup();
+                }
+                return GLib.SOURCE_REMOVE;
+            };
+            try {
+                revLaterId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, revStep);
+            } catch (_) {
+                cleanup();
+            }
+            return;
+        }
+
         if (subBd?.bgActor) {
             try {
                 subBd.bgActor.remove_all_transitions();
@@ -642,12 +795,6 @@ function _closeActiveSubmenu() {
             } catch (_) {
                 cleanup();
             }
-        }
-        if (mgr?.bgActor) {
-            try {
-                mgr.bgActor.hide();
-                mgr.bgActor.opacity = 0;
-            } catch (_) {}
         }
         try {
             sub.actor.remove_all_transitions();
@@ -1020,7 +1167,44 @@ async function _attachSubmenuGlass(menu, owner = 'submenu') {
             });
         } catch (_) {}
 
+        // Bind clicking on submenu title label to return to Control Center with reverse morph
+        try {
+            const bindTitle = (actor) => {
+                if (!actor) return false;
+                if (actor.has_style_class_name?.('mac-menu-header-title')) {
+                    actor.reactive = true;
+                    actor.connect('button-press-event', () => Clutter.EVENT_STOP);
+                    actor.connect('button-release-event', () => {
+                        if (_activeSubmenu === menu)
+                            _closeActiveSubmenu({ returnToControlCenter: true });
+                        return Clutter.EVENT_STOP;
+                    });
+                    return true;
+                }
+                for (const ch of actor.get_children?.() || []) {
+                    if (bindTitle(ch)) return true;
+                }
+                return false;
+            };
+            if (!bindTitle(menu.box)) {
+                const firstRow = menu.box.get_children?.()?.[0];
+                if (firstRow && !firstRow.reactive) {
+                    const lbl = firstRow.get_children?.()?.find(c => c instanceof St.Label);
+                    if (lbl) {
+                        lbl.reactive = true;
+                        lbl.connect('button-press-event', () => Clutter.EVENT_STOP);
+                        lbl.connect('button-release-event', () => {
+                            if (_activeSubmenu === menu)
+                                _closeActiveSubmenu({ returnToControlCenter: true });
+                            return Clutter.EVENT_STOP;
+                        });
+                    }
+                }
+            }
+        } catch (_) {}
+
         // Morph the submenu glass card from module rect to top-right under menubar
+        menu._morphOrigin = { srcX, srcY, srcW, srcH, srcR, dstX, dstY, dstW, dstH, targetCornerR, padX, padY, monitor };
         menu._morphRect = { x: srcX, y: srcY, w: srcW, h: srcH, r: srcR, opacity: 255 };
         menu.actor.set_position(srcX - padX, srcY - padY);
         menu.actor.set_clip(padX, padY, srcW, srcH);
@@ -3837,10 +4021,20 @@ export async function _openPowerModeSubmenu(sourceActor, state) {
         const curProfile = _getPowerProfile();
 
 
-        const secHeader = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
+        const secHeader = new PopupMenu.PopupBaseMenuItem({
+            reactive: false,
+            can_focus: false,
+            style_class: 'mac-menu-header-row',
+        });
+        try { secHeader.setOrnament?.(PopupMenu.Ornament.NONE); } catch (_) {}
+        try { secHeader._ornamentIcon?.hide?.(); } catch (_) {}
+        secHeader.style = 'padding: 2px 6px 4px 6px !important; margin: 0 !important; min-height: 26px !important; background: transparent !important;';
         const headerLbl = new St.Label({
             text: t('power_mode', 'Режим живлення'),
-            style: 'font-family: "Default Display", "Default", default, system-ui, sans-serif, sans-serif !important; font-size: 11px !important; font-weight: 700 !important; color: rgba(255, 255, 255, 0.6) !important; letter-spacing: -0.1px !important; margin: 4px 8px !important;',
+            style_class: 'mac-menu-header-title',
+            style: 'font-family: "Default Display", "Default", default, system-ui, sans-serif !important; font-size: 13px !important; font-weight: 700 !important; color: #ffffff !important;',
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
         });
         try { headerLbl.clutter_text.ellipsize = Pango.EllipsizeMode.NONE; } catch (_) {}
         secHeader.add_child(headerLbl);

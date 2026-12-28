@@ -1820,17 +1820,19 @@ class MacScreenshotController {
     }
 
     _startAudioCaptureIfNeeded() {
-        if (!this._state.mic_device && !this._state.record_system_audio) {
+        const micDev = (this._state.mic_device || '').trim();
+        const sysAudio = Boolean(this._state.record_system_audio);
+        if (!micDev && !sysAudio) {
             this._audioFilePath = null;
             return;
         }
         try {
             const outPath = `/tmp/macw1y_audio_${Date.now()}.wav`;
             const argv = ['/usr/local/bin/mac-screenshot-process', '--record-audio', '--out', outPath];
-            if (this._state.mic_device) {
-                argv.push('--mic', this._state.mic_device);
+            if (micDev) {
+                argv.push('--mic', micDev);
             }
-            if (this._state.record_system_audio) {
+            if (sysAudio) {
                 argv.push('--system-audio');
             }
             this._audioFilePath = outPath;
@@ -1849,13 +1851,21 @@ class MacScreenshotController {
             try {
                 proc.send_signal(2); // SIGINT so WAV/audio file flushes header
                 await new Promise(resolve => {
-                    const tid = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 800, () => {
-                        resolve();
+                    let done = false;
+                    const tid = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1200, () => {
+                        if (!done) {
+                            done = true;
+                            try { proc.force_exit(); } catch (_) {}
+                            resolve();
+                        }
                         return GLib.SOURCE_REMOVE;
                     });
                     proc.wait_async(null, () => {
-                        try { GLib.source_remove(tid); } catch (_) {}
-                        resolve();
+                        if (!done) {
+                            done = true;
+                            try { GLib.source_remove(tid); } catch (_) {}
+                            resolve();
+                        }
                     });
                 });
             } catch (_) {}
@@ -2099,7 +2109,13 @@ class MacScreenshotController {
         try {
             this._cleanupFloatingThumb();
             const mon = Main.layoutManager.primaryMonitor;
-            if (!mon || !GLib.file_test(filePath, GLib.FileTest.EXISTS)) return;
+            if (!mon || !filePath) return;
+            if (!GLib.file_test(filePath, GLib.FileTest.EXISTS)) {
+                const stem = filePath.replace(/\.[^.]+$/, '');
+                const alt = ['.mp4', '.mkv', '.webm'].map(e => stem + e).find(c => GLib.file_test(c, GLib.FileTest.EXISTS));
+                if (!alt) return;
+                filePath = alt;
+            }
 
             const scale = St.ThemeContext.get_for_stage(global.stage).scaleFactor || 1;
             const dark = isDarkTheme();

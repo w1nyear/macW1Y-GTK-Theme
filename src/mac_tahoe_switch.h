@@ -1,0 +1,438 @@
+#ifndef MAC_TAHOE_SWITCH_H
+#define MAC_TAHOE_SWITCH_H
+
+#include <gtk/gtk.h>
+#include <adwaita.h>
+#include <math.h>
+
+typedef struct {
+    double pos;          /* 0.0 (OFF) .. 1.0 (ON) */
+    double start_pos;
+    double target_pos;
+    double glass_alpha;  /* 0.0 (white pill) .. 1.0 (enlarged Liquid Glass lens) */
+    gboolean dragging;
+    gboolean pressed;
+    gint64 anim_start_us;
+    guint anim_mode;     /* 0=idle, 1=click-morph, 2=release-fade */
+    guint tick_id;
+    GtkWidget *widget;
+} MacTahoeSwitchData;
+
+static void (*orig_switch_map)(GtkWidget *w) = NULL;
+static void (*orig_switch_unmap)(GtkWidget *w) = NULL;
+static void (*orig_switch_snapshot)(GtkWidget *w, GtkSnapshot *snapshot) = NULL;
+
+static const char *MAC_TAHOE_SWITCH_FRAG =
+    "uniform sampler2D u_source;\n"
+    "uniform vec4 u_lens;\n"   /* cx, cy, half_w, half_h in widget coords */
+    "uniform float u_alpha;\n"
+    "float sdCapsule(vec2 p, vec2 b, float r) {\n"
+    "    vec2 q = abs(p) - b + vec2(r);\n"
+    "    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;\n"
+    "}\n"
+    "vec2 sdCapsuleDir(vec2 p, vec2 b, float r) {\n"
+    "    vec2 q = abs(p) - b + vec2(r);\n"
+    "    vec2 s = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);\n"
+    "    if (q.x > 0.0 && q.y > 0.0) return normalize(q) * s;\n"
+    "    return (q.x > q.y) ? vec2(s.x, 0.0) : vec2(0.0, s.y);\n"
+    "}\n"
+    "void mainImage(out vec4 fragColor, in vec2 fragCoord, in vec2 resolution, in vec2 uv) {\n"
+    "    vec4 base = GskTexture(u_source, uv);\n"
+    "    vec2 p = fragCoord - u_lens.xy;\n"
+    "    vec2 b = u_lens.zw;\n"
+    "    float r = min(b.x, b.y);\n"
+    "    float d = sdCapsule(p, b, r);\n"
+    "    float feather = 1.0;\n"
+    "    float mask = (1.0 - smoothstep(-feather, feather, d)) * clamp(u_alpha, 0.0, 1.0);\n"
+    "    if (mask <= 0.001) { fragColor = base; return; }\n"
+    "    vec2 n2d = sdCapsuleDir(p, b, r);\n"
+    "    float bevelW = clamp(min(b.x, b.y) * 0.85, 4.0, 12.0);\n"
+    "    float depth = clamp(-d / bevelW, 0.0, 1.0);\n"
+    "    float u = 1.0 - depth;\n"
+    "    float slope = pow(u, 2.4) * 0.88;\n"
+    "    vec3 normal = vec3(n2d * sin(slope), cos(slope));\n"
+    "    vec3 refr = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.48);\n"
+    "    float edgeDamp = smoothstep(0.0, feather * 2.2, -d);\n"
+    "    vec2 disp = (refr.xy / max(-refr.z, 0.18)) * (7.5 / max(min(resolution.x, resolution.y), 1.0)) * edgeDamp;\n"
+    "    vec2 ruv = clamp(uv + disp, vec2(0.001), vec2(0.999));\n"
+    "    vec2 chOff = n2d * (1.2 / max(min(resolution.x, resolution.y), 1.0)) * edgeDamp;\n"
+    "    float rC = GskTexture(u_source, clamp(ruv + chOff, vec2(0.001), vec2(0.999))).r;\n"
+    "    vec4 gC  = GskTexture(u_source, ruv);\n"
+    "    float bC = GskTexture(u_source, clamp(ruv - chOff, vec2(0.001), vec2(0.999))).b;\n"
+    "    vec3 glass = vec3(rC, gC.g, bC);\n"
+    "    float alpha = max(gC.a, 0.18);\n"
+    "    glass = mix(glass, vec3(1.0), 0.10);\n"
+    "    float rimBand = smoothstep(0.0, 1.2, -d) * (1.0 - smoothstep(1.2, 2.8, -d));\n"
+    "    vec2 lightDir = normalize(vec2(-0.35, -0.94));\n"
+    "    float dirRim = pow(max(0.0, dot(n2d, lightDir)), 1.6) * 0.65 + pow(max(0.0, dot(n2d, -lightDir)), 2.2) * 0.35;\n"
+    "    float fresnel = pow(u, 3.0) * 0.22;\n"
+    "    glass += vec3(1.0) * (rimBand * (0.28 + dirRim * 0.55) + fresnel);\n"
+    "    vec4 outGlass = vec4(glass * alpha, alpha);\n"
+    "    fragColor = mix(base, outGlass, mask);\n"
+    "}\n";
+
+static GskGLShader *mac_switch_get_shader(GtkWidget *w)
+{
+    static GskGLShader *s_shader = NULL;
+    static gboolean s_tried = FALSE;
+    static gboolean s_compiled = FALSE;
+    if (!s_tried) {
+        s_tried = TRUE;
+        GBytes *bytes = g_bytes_new_static(MAC_TAHOE_SWITCH_FRAG, strlen(MAC_TAHOE_SWITCH_FRAG));
+        s_shader = gsk_gl_shader_new_from_bytes(bytes);
+        g_bytes_unref(bytes);
+    }
+    if (s_shader && !s_compiled) {
+        GtkNative *nat = gtk_widget_get_native(w);
+        GskRenderer *rend = nat ? gtk_native_get_renderer(nat) : NULL;
+        if (rend) {
+            GError *err = NULL;
+            if (gsk_gl_shader_compile(s_shader, rend, &err)) {
+                s_compiled = TRUE;
+            } else {
+                if (err) g_error_free(err);
+                g_clear_object(&s_shader);
+            }
+        }
+    }
+    return (s_shader && s_compiled) ? s_shader : NULL;
+}
+
+static void mac_switch_free_data(gpointer p)
+{
+    MacTahoeSwitchData *d = (MacTahoeSwitchData *)p;
+    if (!d) return;
+    if (d->tick_id && d->widget) {
+        gtk_widget_remove_tick_callback(d->widget, d->tick_id);
+        d->tick_id = 0;
+    }
+    g_free(d);
+}
+
+static MacTahoeSwitchData *mac_switch_get_data(GtkWidget *w)
+{
+    MacTahoeSwitchData *d = g_object_get_data(G_OBJECT(w), "mac_tahoe_switch_data");
+    if (!d) {
+        d = g_new0(MacTahoeSwitchData, 1);
+        d->widget = w;
+        gboolean active = gtk_switch_get_active(GTK_SWITCH(w));
+        d->pos = active ? 1.0 : 0.0;
+        d->target_pos = d->pos;
+        d->start_pos = d->pos;
+        g_object_set_data_full(G_OBJECT(w), "mac_tahoe_switch_data", d, mac_switch_free_data);
+    }
+    return d;
+}
+
+static gboolean mac_switch_tick(GtkWidget *w, GdkFrameClock *fc, gpointer user_data)
+{
+    MacTahoeSwitchData *d = (MacTahoeSwitchData *)user_data;
+    gint64 now = fc ? gdk_frame_clock_get_frame_time(fc) : g_get_monotonic_time();
+    if (d->anim_start_us == 0) d->anim_start_us = now;
+    double elapsed_ms = (double)(now - d->anim_start_us) / 1000.0;
+
+    if (d->anim_mode == 1) {
+        double total = 320.0;
+        if (elapsed_ms < 75.0) {
+            d->glass_alpha = CLAMP(elapsed_ms / 75.0, 0.0, 1.0);
+        } else if (elapsed_ms < 195.0) {
+            d->glass_alpha = 1.0;
+        } else {
+            double mt = CLAMP((elapsed_ms - 195.0) / 125.0, 0.0, 1.0);
+            d->glass_alpha = 1.0 - (1.0 - pow(1.0 - mt, 3.0));
+        }
+        double st = CLAMP((elapsed_ms - 45.0) / 185.0, 0.0, 1.0);
+        double ease = 1.0 - pow(1.0 - st, 3.0);
+        d->pos = d->start_pos + (d->target_pos - d->start_pos) * ease;
+
+        gtk_widget_queue_draw(w);
+        if (elapsed_ms >= total) {
+            d->pos = d->target_pos;
+            d->glass_alpha = 0.0;
+            d->anim_mode = 0;
+            d->tick_id = 0;
+            return G_SOURCE_REMOVE;
+        }
+        return G_SOURCE_CONTINUE;
+    } else if (d->anim_mode == 2) {
+        double t = CLAMP(elapsed_ms / 180.0, 0.0, 1.0);
+        double ease = 1.0 - pow(1.0 - t, 3.0);
+        d->pos = d->start_pos + (d->target_pos - d->start_pos) * ease;
+        d->glass_alpha = 1.0 - ease;
+        gtk_widget_queue_draw(w);
+        if (t >= 1.0) {
+            d->pos = d->target_pos;
+            d->glass_alpha = 0.0;
+            d->anim_mode = 0;
+            d->tick_id = 0;
+            return G_SOURCE_REMOVE;
+        }
+        return G_SOURCE_CONTINUE;
+    } else if (d->pressed) {
+        double t = CLAMP(elapsed_ms / 95.0, 0.0, 1.0);
+        d->glass_alpha = 1.0 - pow(1.0 - t, 3.0);
+        gtk_widget_queue_draw(w);
+        if (t >= 1.0) {
+            d->glass_alpha = 1.0;
+            d->tick_id = 0;
+            return G_SOURCE_REMOVE;
+        }
+        return G_SOURCE_CONTINUE;
+    }
+
+    d->tick_id = 0;
+    return G_SOURCE_REMOVE;
+}
+
+static void mac_switch_start_tick(GtkWidget *w, MacTahoeSwitchData *d, guint mode)
+{
+    d->anim_mode = mode;
+    d->anim_start_us = 0;
+    if (!d->tick_id) {
+        d->tick_id = gtk_widget_add_tick_callback(w, mac_switch_tick, d, NULL);
+    }
+    gtk_widget_queue_draw(w);
+}
+
+static void mac_switch_on_notify_active(GObject *obj, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data G_GNUC_UNUSED)
+{
+    GtkWidget *w = GTK_WIDGET(obj);
+    MacTahoeSwitchData *d = mac_switch_get_data(w);
+    gboolean active = gtk_switch_get_active(GTK_SWITCH(w));
+    double target = active ? 1.0 : 0.0;
+    if (d->dragging || d->pressed) return;
+    if (fabs(d->target_pos - target) > 0.01 || fabs(d->pos - target) > 0.01) {
+        d->start_pos = d->pos;
+        d->target_pos = target;
+        mac_switch_start_tick(w, d, 1);
+    }
+}
+
+static void mac_switch_drag_begin(GtkGestureDrag *gesture, double start_x G_GNUC_UNUSED, double start_y G_GNUC_UNUSED, gpointer user_data)
+{
+    GtkWidget *w = GTK_WIDGET(user_data);
+    if (!gtk_widget_get_sensitive(w)) return;
+    MacTahoeSwitchData *d = mac_switch_get_data(w);
+    d->pressed = TRUE;
+    d->dragging = FALSE;
+    d->start_pos = d->pos;
+    gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_NONE);
+    mac_switch_start_tick(w, d, 0);
+}
+
+static void mac_switch_drag_update(GtkGestureDrag *gesture, double offset_x, double offset_y G_GNUC_UNUSED, gpointer user_data)
+{
+    GtkWidget *w = GTK_WIDGET(user_data);
+    MacTahoeSwitchData *d = mac_switch_get_data(w);
+    if (!d->pressed) return;
+    if (!d->dragging && fabs(offset_x) > 3.0) {
+        d->dragging = TRUE;
+        gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
+    }
+    if (d->dragging) {
+        double width = MAX(48.0, (double)gtk_widget_get_width(w));
+        double travel = MAX(10.0, width - 28.0 - 6.0);
+        d->pos = CLAMP(d->start_pos + offset_x / travel, 0.0, 1.0);
+        d->glass_alpha = 1.0;
+        gtk_widget_queue_draw(w);
+    }
+}
+
+static void mac_switch_drag_end(GtkGestureDrag *gesture G_GNUC_UNUSED, double offset_x G_GNUC_UNUSED, double offset_y G_GNUC_UNUSED, gpointer user_data)
+{
+    GtkWidget *w = GTK_WIDGET(user_data);
+    MacTahoeSwitchData *d = mac_switch_get_data(w);
+    if (!d->pressed) return;
+    d->pressed = FALSE;
+
+    gboolean cur_active = gtk_switch_get_active(GTK_SWITCH(w));
+    gboolean next_active = d->dragging ? (d->pos >= 0.5) : !cur_active;
+    gboolean was_dragging = d->dragging;
+    d->dragging = FALSE;
+
+    d->start_pos = d->pos;
+    d->target_pos = next_active ? 1.0 : 0.0;
+    if (next_active != cur_active) {
+        gtk_switch_set_active(GTK_SWITCH(w), next_active);
+    }
+    mac_switch_start_tick(w, d, was_dragging ? 2 : 1);
+}
+
+static void mac_switch_ensure_bound(GtkWidget *w)
+{
+    if (!g_object_get_data(G_OBJECT(w), "mac_tahoe_switch_bound")) {
+        g_object_set_data(G_OBJECT(w), "mac_tahoe_switch_bound", GINT_TO_POINTER(1));
+        mac_switch_get_data(w);
+        gtk_widget_set_overflow(w, GTK_OVERFLOW_VISIBLE);
+        g_signal_connect(w, "notify::active", G_CALLBACK(mac_switch_on_notify_active), NULL);
+
+        GtkGesture *drag = gtk_gesture_drag_new();
+        gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(drag), 1);
+        gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(drag), GTK_PHASE_CAPTURE);
+        g_signal_connect(drag, "drag-begin", G_CALLBACK(mac_switch_drag_begin), w);
+        g_signal_connect(drag, "drag-update", G_CALLBACK(mac_switch_drag_update), w);
+        g_signal_connect(drag, "drag-end", G_CALLBACK(mac_switch_drag_end), w);
+        gtk_widget_add_controller(w, GTK_EVENT_CONTROLLER(drag));
+    }
+}
+
+static void mac_switch_map(GtkWidget *w)
+{
+    if (orig_switch_map) orig_switch_map(w);
+    mac_switch_ensure_bound(w);
+}
+
+static void mac_switch_unmap(GtkWidget *w)
+{
+    MacTahoeSwitchData *d = g_object_get_data(G_OBJECT(w), "mac_tahoe_switch_data");
+    if (d && d->tick_id) {
+        gtk_widget_remove_tick_callback(w, d->tick_id);
+        d->tick_id = 0;
+    }
+    if (orig_switch_unmap) orig_switch_unmap(w);
+}
+
+static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
+{
+    mac_switch_ensure_bound(w);
+    MacTahoeSwitchData *d = mac_switch_get_data(w);
+    int aw = gtk_widget_get_width(w);
+    int ah = gtk_widget_get_height(w);
+    if (aw <= 0 || ah <= 0) {
+        if (orig_switch_snapshot) orig_switch_snapshot(w, snapshot);
+        return;
+    }
+
+    float tw = (float)aw;
+    float th = (float)MIN(ah, 26);
+    float ty = ((float)ah - th) * 0.5f;
+    float tr = th * 0.5f;
+
+    GdkRGBA accent = { 0.204f, 0.780f, 0.349f, 1.0f };
+    AdwStyleManager *sm = adw_style_manager_get_default();
+    if (sm) {
+        GdkRGBA *sys_acc = adw_style_manager_get_accent_color_rgba(sm);
+        if (sys_acc) {
+            accent = *sys_acc;
+            gdk_rgba_free(sys_acc);
+        }
+    }
+    double p = CLAMP(d->pos, 0.0, 1.0);
+    double sens = gtk_widget_get_sensitive(w) ? 1.0 : 0.45;
+    GdkRGBA off_col = { 0.47f, 0.47f, 0.50f, (float)(0.42 * sens) };
+    GdkRGBA tr_col = {
+        (float)(off_col.red + (accent.red - off_col.red) * p),
+        (float)(off_col.green + (accent.green - off_col.green) * p),
+        (float)(off_col.blue + (accent.blue - off_col.blue) * p),
+        (float)(off_col.alpha + (sens - off_col.alpha) * p),
+    };
+
+    float pad = 3.0f;
+    float thumb_h = th - pad * 2.0f;
+    float thumb_w = MAX(thumb_h + 8.0f, tw * 0.56f);
+    float travel = MAX(0.0f, tw - thumb_w - pad * 2.0f);
+    float tx = pad + (float)p * travel;
+    float thumb_y = ty + pad;
+
+    double ga = CLAMP(d->glass_alpha, 0.0, 1.0);
+    GskGLShader *shader = (ga > 0.01) ? mac_switch_get_shader(w) : NULL;
+
+    GtkSnapshot *target = shader ? gtk_snapshot_new() : snapshot;
+
+    /* Track pill (no outer shadow) */
+    GskRoundedRect track_rr;
+    gsk_rounded_rect_init_from_rect(&track_rr, &GRAPHENE_RECT_INIT(0, ty, tw, th), tr);
+    gtk_snapshot_push_rounded_clip(target, &track_rr);
+    gtk_snapshot_append_color(target, &tr_col, &GRAPHENE_RECT_INIT(0, ty, tw, th));
+    gtk_snapshot_pop(target);
+
+    /* White pill thumb (fades into Liquid Glass) */
+    if (ga < 0.99) {
+        double wa = (1.0 - ga) * sens;
+        float sc = 1.0f + 0.14f * (float)ga;
+        float w_cur = thumb_w * sc;
+        float h_cur = thumb_h * sc;
+        float x_cur = tx + (thumb_w - w_cur) * 0.5f;
+        float y_cur = thumb_y + (thumb_h - h_cur) * 0.5f;
+        GskRoundedRect wr;
+        gsk_rounded_rect_init_from_rect(&wr, &GRAPHENE_RECT_INIT(x_cur, y_cur, w_cur, h_cur), h_cur * 0.5f);
+        gtk_snapshot_push_rounded_clip(target, &wr);
+        GdkRGBA wc = { 1.0f, 1.0f, 1.0f, (float)wa };
+        gtk_snapshot_append_color(target, &wc, &GRAPHENE_RECT_INIT(x_cur, y_cur, w_cur, h_cur));
+        gtk_snapshot_pop(target);
+    }
+
+    if (shader) {
+        GskRenderNode *bg_node = gtk_snapshot_free_to_node(target);
+        float gw = thumb_w + 10.0f * (float)ga;
+        float gh = th + 4.0f * (float)ga;
+        float cx = tx + thumb_w * 0.5f;
+        float cy = ty + th * 0.5f;
+
+        graphene_rect_t shader_bounds = GRAPHENE_RECT_INIT(
+            MIN(-6.0f, cx - gw * 0.5f - 4.0f),
+            MIN(ty - 4.0f, cy - gh * 0.5f - 4.0f),
+            MAX(tw + 12.0f, gw + 12.0f),
+            MAX(th + 8.0f, gh + 8.0f)
+        );
+        GskShaderArgsBuilder *ab = gsk_shader_args_builder_new(shader, NULL);
+        graphene_vec4_t lens_vec;
+        graphene_vec4_init(&lens_vec,
+                           cx - shader_bounds.origin.x,
+                           cy - shader_bounds.origin.y,
+                           gw * 0.5f,
+                           gh * 0.5f);
+        gsk_shader_args_builder_set_vec4(ab, 0, &lens_vec);
+        gsk_shader_args_builder_set_float(ab, 1, (float)ga);
+        GBytes *args = gsk_shader_args_builder_free_to_args(ab);
+
+        gtk_snapshot_push_gl_shader(snapshot, shader, &shader_bounds, args);
+        if (bg_node) {
+            gtk_snapshot_append_node(snapshot, bg_node);
+            gsk_render_node_unref(bg_node);
+        }
+        gtk_snapshot_gl_shader_pop_texture(snapshot);
+        gtk_snapshot_pop(snapshot);
+        g_bytes_unref(args);
+    } else if (ga > 0.01) {
+        /* Fallback if GSK GL shader unavailable (still no shadow) */
+        float gw = thumb_w + 10.0f * (float)ga;
+        float gh = th + 4.0f * (float)ga;
+        float gx = tx + (thumb_w - gw) * 0.5f;
+        float gy = ty + (th - gh) * 0.5f;
+        GskRoundedRect gr;
+        gsk_rounded_rect_init_from_rect(&gr, &GRAPHENE_RECT_INIT(gx, gy, gw, gh), gh * 0.5f);
+        gtk_snapshot_push_rounded_clip(snapshot, &gr);
+        GdkRGBA glass_fill = { 1.0f, 1.0f, 1.0f, (float)(0.12 * ga) };
+        gtk_snapshot_append_color(snapshot, &glass_fill, &GRAPHENE_RECT_INIT(gx, gy, gw, gh));
+        gtk_snapshot_pop(snapshot);
+        float bw[4] = { 1.3f, 1.0f, 1.2f, 1.0f };
+        GdkRGBA bc[4] = {
+            { 1.0f, 1.0f, 1.0f, (float)(0.75 * ga) },
+            { 1.0f, 1.0f, 1.0f, (float)(0.30 * ga) },
+            { 1.0f, 1.0f, 1.0f, (float)(0.50 * ga) },
+            { 1.0f, 1.0f, 1.0f, (float)(0.30 * ga) },
+        };
+        gtk_snapshot_append_border(snapshot, &gr, bw, bc);
+    }
+}
+
+static void install_mac_tahoe_switch_hooks(void)
+{
+    static gboolean installed = FALSE;
+    if (installed) return;
+    installed = TRUE;
+
+    g_type_ensure(GTK_TYPE_SWITCH);
+    GtkWidgetClass *klass = GTK_WIDGET_CLASS(g_type_class_ref(GTK_TYPE_SWITCH));
+    if (klass) {
+        orig_switch_map = klass->map;
+        klass->map = mac_switch_map;
+        orig_switch_unmap = klass->unmap;
+        klass->unmap = mac_switch_unmap;
+        orig_switch_snapshot = klass->snapshot;
+        klass->snapshot = mac_switch_snapshot;
+    }
+}
+
+#endif

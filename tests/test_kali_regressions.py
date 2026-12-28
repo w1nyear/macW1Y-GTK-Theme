@@ -201,7 +201,6 @@ class LocalizationAndPathSafetyTests(unittest.TestCase):
             "services/org.gnome.Settings.service",
             "bin/mac-apply-locale",
             "bin/mac-boot-config",
-            "bin/mac-airdrop",
             "bin/mac-GDM-BYPASS",
             "bin/mac-diagnostics",
             "bin/mac-theme-sync",

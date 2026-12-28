@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/statvfs.h>
+#include "mac_tahoe_switch.h"
 
 typedef struct {
     char name[64];
@@ -850,6 +851,172 @@ static void on_toggle_sidebar(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
     }
 }
 
+static gboolean read_udisks_key(const char *text, const char *key, char *out, size_t out_len)
+{
+    if (!text || !key || !out || out_len == 0) return FALSE;
+    out[0] = '\0';
+    size_t klen = strlen(key);
+    const char *p = text;
+    while ((p = strstr(p, key)) != NULL) {
+        if ((p == text || p[-1] == ' ' || p[-1] == '\t' || p[-1] == '\n') && p[klen] == ':') {
+            const char *val = p + klen + 1;
+            while (*val == ' ' || *val == '\t') val++;
+            const char *eol = strchr(val, '\n');
+            size_t len = eol ? (size_t)(eol - val) : strlen(val);
+            while (len > 0 && (val[len - 1] == '\r' || val[len - 1] == ' ')) len--;
+            if (len >= 2 && val[0] == '\'' && val[len - 1] == '\'') {
+                val++;
+                len -= 2;
+            }
+            if (len >= out_len) len = out_len - 1;
+            memcpy(out, val, len);
+            out[len] = '\0';
+            return TRUE;
+        }
+        p += klen;
+    }
+    return FALSE;
+}
+
+static gboolean query_drive_smart_summary(const char *block_path, char *out, size_t out_len)
+{
+    if (!block_path || !block_path[0] || !out || out_len == 0) return FALSE;
+    out[0] = '\0';
+
+    char *qpath = g_shell_quote(block_path);
+    char cmd_blk[512];
+    snprintf(cmd_blk, sizeof(cmd_blk), "udisksctl info -b %s 2>/dev/null", qpath);
+    g_free(qpath);
+
+    char blk_buf[4096] = {0};
+    FILE *fp = popen(cmd_blk, "r");
+    if (fp) {
+        size_t n = fread(blk_buf, 1, sizeof(blk_buf) - 1, fp);
+        blk_buf[n] = '\0';
+        pclose(fp);
+    }
+
+    char drive_obj[256] = {0};
+    if (!read_udisks_key(blk_buf, "Drive", drive_obj, sizeof(drive_obj)) || !drive_obj[0]) {
+        snprintf(out, out_len, "Стан S.M.A.R.T.: недоступний (немає об'єкта UDisks2 Drive).");
+        return FALSE;
+    }
+    const char *drive_id = strrchr(drive_obj, '/');
+    drive_id = drive_id ? drive_id + 1 : drive_obj;
+    if (!drive_id[0] || g_strcmp0(drive_id, "/") == 0) {
+        snprintf(out, out_len, "Стан S.M.A.R.T.: недоступний для віртуального пристрою.");
+        return FALSE;
+    }
+
+    char *qdrv = g_shell_quote(drive_id);
+    char cmd_drv[512];
+    snprintf(cmd_drv, sizeof(cmd_drv), "udisksctl info -d %s 2>/dev/null", qdrv);
+    g_free(qdrv);
+
+    char drv_buf[8192] = {0};
+    fp = popen(cmd_drv, "r");
+    if (fp) {
+        size_t n = fread(drv_buf, 1, sizeof(drv_buf) - 1, fp);
+        drv_buf[n] = '\0';
+        pclose(fp);
+    }
+
+    gboolean is_nvme = strstr(drv_buf, "org.freedesktop.UDisks2.NVMe.Controller:") != NULL;
+    gboolean is_ata = strstr(drv_buf, "org.freedesktop.UDisks2.Drive.Ata:") != NULL;
+    char serial[96] = {0}, rev[64] = {0}, temp_s[32] = {0}, hours_s[32] = {0}, sec_s[32] = {0};
+    read_udisks_key(drv_buf, "Serial", serial, sizeof(serial));
+    read_udisks_key(drv_buf, "Revision", rev, sizeof(rev));
+    read_udisks_key(drv_buf, "SmartTemperature", temp_s, sizeof(temp_s));
+
+    int temp_c = -1;
+    if (temp_s[0]) {
+        double tv = g_ascii_strtod(temp_s, NULL);
+        if (tv > 150.0) tv -= 273.15;
+        if (tv > 0.0 && tv < 150.0) temp_c = (int)(tv + 0.5);
+    }
+
+    if (is_nvme) {
+        char warn[128] = {0}, selftest[64] = {0};
+        read_udisks_key(drv_buf, "SmartCriticalWarning", warn, sizeof(warn));
+        read_udisks_key(drv_buf, "SmartSelftestStatus", selftest, sizeof(selftest));
+        read_udisks_key(drv_buf, "SmartPowerOnHours", hours_s, sizeof(hours_s));
+
+        const char *health = warn[0] ? "Увага (критичне попередження NVMe)"
+            : (g_strcmp0(selftest, "success") == 0 ? "Норма (NVMe SMART OK)" : "Підключено (NVMe SMART)");
+        char temp_line[48] = "—";
+        if (temp_c >= 0) snprintf(temp_line, sizeof(temp_line), "%d °C", temp_c);
+        snprintf(out, out_len,
+                 "Стан S.M.A.R.T.: %s\nТемпература: %s\nНапрацювання: %s год\nСерійний номер: %s | Прошивка: %s",
+                 health, temp_line, hours_s[0] ? hours_s : "—",
+                 serial[0] ? serial : "—", rev[0] ? rev : "—");
+        return TRUE;
+    }
+
+    if (is_ata) {
+        char enabled[16] = {0}, failing[16] = {0}, bad_attrs[16] = {0};
+        read_udisks_key(drv_buf, "SmartEnabled", enabled, sizeof(enabled));
+        read_udisks_key(drv_buf, "SmartFailing", failing, sizeof(failing));
+        read_udisks_key(drv_buf, "SmartNumAttributesFailing", bad_attrs, sizeof(bad_attrs));
+        read_udisks_key(drv_buf, "SmartPowerOnSeconds", sec_s, sizeof(sec_s));
+
+        if (g_strcmp0(enabled, "true") != 0) {
+            snprintf(out, out_len, "Стан S.M.A.R.T.: вимкнено на контролері диска.\nСерійний номер: %s",
+                     serial[0] ? serial : "—");
+            return FALSE;
+        }
+        long hours = sec_s[0] ? atol(sec_s) / 3600 : -1;
+        char hours_line[32] = "—";
+        if (hours >= 0) snprintf(hours_line, sizeof(hours_line), "%ld год", hours);
+        char temp_line[48] = "—";
+        if (temp_c >= 0) snprintf(temp_line, sizeof(temp_line), "%d °C", temp_c);
+        const char *health = (g_strcmp0(failing, "true") == 0)
+            ? "Попередження: виявлено збій S.M.A.R.T."
+            : "Норма (ATA SMART OK)";
+        snprintf(out, out_len,
+                 "Стан S.M.A.R.T.: %s\nТемпература: %s\nНапрацювання: %s | Пошкоджених атрибутів: %s\nСерійний номер: %s | Прошивка: %s",
+                 health, temp_line, hours_line, bad_attrs[0] ? bad_attrs : "0",
+                 serial[0] ? serial : "—", rev[0] ? rev : "—");
+        return TRUE;
+    }
+
+    snprintf(out, out_len, "Стан S.M.A.R.T.: не підтримується цим накопичувачем (напр. USB / SD).\nСерійний номер: %s",
+             serial[0] ? serial : "—");
+    return FALSE;
+}
+
+static void on_first_aid_fsck_done(GObject *source, GAsyncResult *res, gpointer user_data)
+{
+    GtkWidget *dlg = GTK_WIDGET(user_data);
+    if (!GTK_IS_WIDGET(dlg)) return;
+    GtkWidget *status_lbl = GTK_WIDGET(g_object_get_data(G_OBJECT(dlg), "status_lbl"));
+    GSubprocess *proc = G_SUBPROCESS(source);
+    GError *err = NULL;
+    char *stdout_buf = NULL;
+    char *stderr_buf = NULL;
+    gboolean ok = g_subprocess_communicate_utf8_finish(proc, res, &stdout_buf, &stderr_buf, &err);
+
+    char msg[1024];
+    if (err) {
+        snprintf(msg, sizeof(msg), "Помилка запуску перевірки: %s", err->message);
+        g_error_free(err);
+    } else if (!ok || !g_subprocess_get_successful(proc)) {
+        int code = g_subprocess_get_if_exited(proc) ? g_subprocess_get_exit_status(proc) : -1;
+        if (code == 126 || code == 127) {
+            snprintf(msg, sizeof(msg), "Перевірку скасовано користувачем або pkexec недоступний.");
+        } else {
+            const char *detail = (stdout_buf && stdout_buf[0]) ? stdout_buf : (stderr_buf && stderr_buf[0] ? stderr_buf : "Без деталей.");
+            snprintf(msg, sizeof(msg), "fsck -n (код %d):\n%.700s", code, detail);
+        }
+    } else {
+        const char *detail = (stdout_buf && stdout_buf[0]) ? stdout_buf : "fsck -n повернув код 0.";
+        snprintf(msg, sizeof(msg), "Перевірку fsck -n (лише читання) виконано (код 0):\n%.700s", detail);
+    }
+    if (GTK_IS_LABEL(status_lbl))
+        gtk_label_set_text(GTK_LABEL(status_lbl), msg);
+    g_free(stdout_buf);
+    g_free(stderr_buf);
+}
+
 static void on_first_aid_run(GtkButton *btn, gpointer user_data)
 {
     GtkWidget *dlg = GTK_WIDGET(user_data);
@@ -859,12 +1026,49 @@ static void on_first_aid_run(GtkButton *btn, gpointer user_data)
     if (!e) return;
 
     gtk_widget_set_sensitive(GTK_WIDGET(btn), FALSE);
-    char cmd[256];
     if (e->is_disk) {
-        snprintf(cmd, sizeof(cmd), "lsblk -n -o NAME,SIZE,STATE,RO '%s' 2>&1", e->path);
-    } else {
-        snprintf(cmd, sizeof(cmd), "lsblk -n -o NAME,FSTYPE,SIZE,MOUNTPOINT,FSUSE%% '%s' 2>&1", e->path);
+        char smart[768] = {0};
+        query_drive_smart_summary(e->path, smart, sizeof(smart));
+        char msg[1024];
+        snprintf(msg, sizeof(msg), "Діагностика диска «%s» (%s):\n%s", e->name, e->path, smart);
+        gtk_label_set_text(GTK_LABEL(status_lbl), msg);
+        return;
     }
+
+    if (!e->mountpoint[0]) {
+        gtk_label_set_text(GTK_LABEL(status_lbl), "Виконується перевірка fsck -n (лише читання)...");
+        GError *err = NULL;
+        GSubprocess *proc = g_subprocess_new(
+            G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE,
+            &err, "pkexec", "fsck", "-n", e->path, NULL);
+        if (!proc) {
+            char msg[512];
+            snprintf(msg, sizeof(msg), "Не вдалося запустити fsck -n: %s", err ? err->message : "невідома помилка");
+            if (err) g_error_free(err);
+            gtk_label_set_text(GTK_LABEL(status_lbl), msg);
+            return;
+        }
+        g_subprocess_communicate_utf8_async(proc, NULL, NULL, on_first_aid_fsck_done, dlg);
+        g_object_unref(proc);
+        return;
+    }
+
+    // Mounted partition: read real kernel error counter (ext4) or btrfs device stats without unmounting
+    char err_path[256];
+    snprintf(err_path, sizeof(err_path), "/sys/fs/ext4/%s/errors_count", e->name);
+    char ext4_errs[64] = {0};
+    if (g_file_test(err_path, G_FILE_TEST_EXISTS)) {
+        FILE *efp = fopen(err_path, "r");
+        if (efp) {
+            if (fgets(ext4_errs, sizeof(ext4_errs), efp)) g_strstrip(ext4_errs);
+            fclose(efp);
+        }
+    }
+
+    char *qpath = g_shell_quote(e->path);
+    char cmd[256];
+    snprintf(cmd, sizeof(cmd), "lsblk -n -o NAME,FSTYPE,SIZE,MOUNTPOINT,FSUSE%% %s 2>&1", qpath);
+    g_free(qpath);
     char out[512] = {0};
     FILE *fp = popen(cmd, "r");
     if (fp) {
@@ -873,9 +1077,17 @@ static void on_first_aid_run(GtkButton *btn, gpointer user_data)
         pclose(fp);
     }
     g_strstrip(out);
-    char msg[640];
-    snprintf(msg, sizeof(msg), "Відомості про «%s». Файлову систему не перевірено: для цього потрібен fsck на відключеному томі.\n%s",
-             e->name, out[0] ? out : "Немає даних.");
+
+    char msg[896];
+    if (ext4_errs[0]) {
+        snprintf(msg, sizeof(msg),
+                 "Змонтований том «%s» (%s):\nЗафіксованих помилок ext4 у ядрі: %s\n(Для повного fsck том потрібно спершу відключити)\n%s",
+                 e->name, e->mountpoint, ext4_errs, out[0] ? out : "");
+    } else {
+        snprintf(msg, sizeof(msg),
+                 "Змонтований том «%s» (%s):\nДля запуску fsck том потрібно відключити (розмонтувати).\n%s",
+                 e->name, e->mountpoint, out[0] ? out : "Немає даних.");
+    }
     gtk_label_set_text(GTK_LABEL(status_lbl), msg);
 }
 
@@ -1131,12 +1343,214 @@ static void on_more_smart_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_da
     MacDiskCtx *ctx = (MacDiskCtx *)g_object_get_data(G_OBJECT(pop), "ctx");
     gtk_popover_popdown(GTK_POPOVER(pop));
     DiskEntry *e = get_selected_entry(ctx);
-    char info[512];
-    snprintf(info, sizeof(info), "Пристрій: %s\nМодель: %s\nІнтерфейс: %s\nСтан S.M.A.R.T.: не перевіряється цією програмою",
-             e ? e->path : "—",
-             e && e->model[0] ? e->model : "NVMe / SSD",
-             e && e->tran[0] ? e->tran : "PCIe / NVMe");
+    DiskEntry *disk = e;
+    if (e && !e->is_disk && e->disk_idx >= 0 && e->disk_idx < ctx->entry_count) {
+        disk = &ctx->entries[e->disk_idx];
+    }
+    char smart[768] = {0};
+    if (disk && disk->path[0]) {
+        query_drive_smart_summary(disk->path, smart, sizeof(smart));
+    } else {
+        snprintf(smart, sizeof(smart), "Пристрій не вибрано.");
+    }
+    char info[1024];
+    snprintf(info, sizeof(info), "Пристрій: %s\nМодель: %s\nІнтерфейс: %s\n%s",
+             disk ? disk->path : "—",
+             disk && disk->model[0] ? disk->model : "—",
+             disk && disk->tran[0] ? disk->tran : "—",
+             smart);
     show_info_sheet(ctx, "Інформація про диск і S.M.A.R.T.", info);
+}
+
+static gboolean read_fstab_for_uuid(const char *uuid, char *mp_out, size_t mp_sz,
+                                    gboolean *auto_out, gboolean *gvfs_show_out,
+                                    gboolean *ro_out, gboolean *noexec_out, gboolean *nofail_out)
+{
+    if (!uuid || !uuid[0]) return FALSE;
+    FILE *f = fopen("/etc/fstab", "r");
+    if (!f) return FALSE;
+    char line[1024];
+    gboolean found = FALSE;
+    while (fgets(line, sizeof(line), f)) {
+        char *s = g_strstrip(line);
+        if (!s[0] || s[0] == '#') continue;
+        if (!strstr(s, uuid)) continue;
+        char **parts = g_strsplit_set(s, " \t", -1);
+        int n = 0;
+        char *toks[6] = {0};
+        for (int i = 0; parts && parts[i] && n < 6; i++) {
+            if (parts[i][0]) toks[n++] = parts[i];
+        }
+        if (n >= 4) {
+            found = TRUE;
+            if (mp_out && mp_sz > 0) g_strlcpy(mp_out, toks[1], mp_sz);
+            const char *opts = toks[3];
+            if (auto_out) *auto_out = (strstr(opts, "noauto") == NULL);
+            if (gvfs_show_out) *gvfs_show_out = (strstr(opts, "x-gvfs-show") != NULL);
+            if (ro_out) *ro_out = (g_strcmp0(opts, "ro") == 0 || strstr(opts, ",ro") != NULL || g_str_has_prefix(opts, "ro,"));
+            if (noexec_out) *noexec_out = (strstr(opts, "noexec") != NULL);
+            if (nofail_out) *nofail_out = (strstr(opts, "nofail") != NULL);
+        }
+        g_strfreev(parts);
+        if (found) break;
+    }
+    fclose(f);
+    return found;
+}
+
+static GtkWidget *make_mount_switch_row(const char *title, gboolean initial, GtkWidget **out_sw)
+{
+    GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    gtk_widget_set_margin_top(row, 2);
+    gtk_widget_set_margin_bottom(row, 2);
+    GtkWidget *lbl = gtk_label_new(title);
+    gtk_widget_set_hexpand(lbl, TRUE);
+    gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
+    gtk_widget_add_css_class(lbl, "mac-du-kv-val");
+    GtkWidget *sw = gtk_switch_new();
+    gtk_switch_set_active(GTK_SWITCH(sw), initial);
+    gtk_widget_set_valign(sw, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(row), lbl);
+    gtk_box_append(GTK_BOX(row), sw);
+    if (out_sw) *out_sw = sw;
+    return row;
+}
+
+static void on_mount_options_apply(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
+{
+    GtkWidget *dlg = GTK_WIDGET(user_data);
+    MacDiskCtx *ctx = (MacDiskCtx *)g_object_get_data(G_OBJECT(dlg), "ctx");
+    GtkWidget *sw_auto = GTK_WIDGET(g_object_get_data(G_OBJECT(dlg), "sw_auto"));
+    GtkWidget *sw_show = GTK_WIDGET(g_object_get_data(G_OBJECT(dlg), "sw_show"));
+    GtkWidget *sw_ro = GTK_WIDGET(g_object_get_data(G_OBJECT(dlg), "sw_ro"));
+    GtkWidget *sw_noexec = GTK_WIDGET(g_object_get_data(G_OBJECT(dlg), "sw_noexec"));
+    GtkWidget *sw_nofail = GTK_WIDGET(g_object_get_data(G_OBJECT(dlg), "sw_nofail"));
+    GtkWidget *ent_mp = GTK_WIDGET(g_object_get_data(G_OBJECT(dlg), "ent_mp"));
+    const char *uuid = (const char *)g_object_get_data(G_OBJECT(dlg), "uuid");
+    const char *fstype = (const char *)g_object_get_data(G_OBJECT(dlg), "fstype");
+
+    if (uuid && uuid[0]) {
+        gboolean auto_mnt = gtk_switch_get_active(GTK_SWITCH(sw_auto));
+        gboolean show_sb = gtk_switch_get_active(GTK_SWITCH(sw_show));
+        gboolean ro = gtk_switch_get_active(GTK_SWITCH(sw_ro));
+        gboolean noexec = gtk_switch_get_active(GTK_SWITCH(sw_noexec));
+        gboolean nofail = gtk_switch_get_active(GTK_SWITCH(sw_nofail));
+        const char *mp_raw = gtk_editable_get_text(GTK_EDITABLE(ent_mp));
+        char *mp_clean = g_strstrip(g_strdup(mp_raw ? mp_raw : ""));
+
+        char *uuid_q = g_shell_quote(uuid);
+        char script[2048];
+        if (!auto_mnt || !mp_clean[0]) {
+            snprintf(script, sizeof(script),
+                     "grep -vF %s /etc/fstab > /etc/fstab.macdu.tmp && mv /etc/fstab.macdu.tmp /etc/fstab && systemctl daemon-reload",
+                     uuid_q);
+        } else {
+            GString *opts = g_string_new("defaults");
+            if (ro) g_string_append(opts, ",ro");
+            if (noexec) g_string_append(opts, ",noexec");
+            if (nofail) g_string_append(opts, ",nofail");
+            if (show_sb) g_string_append(opts, ",x-gvfs-show");
+            g_string_append(opts, ",nosuid,nodev");
+
+            char *mp_q = g_shell_quote(mp_clean);
+            const char *fs = (fstype && fstype[0]) ? fstype : "auto";
+            snprintf(script, sizeof(script),
+                     "mkdir -p %s && "
+                     "(grep -vF %s /etc/fstab > /etc/fstab.macdu.tmp && mv /etc/fstab.macdu.tmp /etc/fstab) && "
+                     "printf '/dev/disk/by-uuid/%%s %%s %%s %%s 0 2\\n' %s %s '%s' '%s' >> /etc/fstab && "
+                     "systemctl daemon-reload && (mountpoint -q %s || mount %s || true)",
+                     mp_q, uuid_q, uuid_q, mp_q, fs, opts->str, mp_q, mp_q);
+            g_free(mp_q);
+            g_string_free(opts, TRUE);
+        }
+        g_free(mp_clean);
+        g_free(uuid_q);
+        run_priv_shell(ctx, script);
+    }
+    gtk_window_destroy(GTK_WINDOW(dlg));
+}
+
+static void on_more_mount_options_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
+{
+    GtkWidget *pop = GTK_WIDGET(user_data);
+    MacDiskCtx *ctx = (MacDiskCtx *)g_object_get_data(G_OBJECT(pop), "ctx");
+    gtk_popover_popdown(GTK_POPOVER(pop));
+
+    DiskEntry *e = get_selected_entry(ctx);
+    if (!e || e->is_disk || !e->uuid[0]) {
+        show_info_sheet(ctx, "Параметри монтування", "Виберіть том (розділ) із файловою системою та UUID у бічній панелі.");
+        return;
+    }
+    if (is_system_protected(e)) {
+        show_info_sheet(ctx, "Системний том", "Системні томи (/, /boot, /home) керуються системою автоматично.");
+        return;
+    }
+
+    char mp_buf[256] = {0};
+    gboolean auto_mnt = FALSE, show_sb = TRUE, ro = FALSE, noexec = FALSE, nofail = TRUE;
+    gboolean in_fstab = read_fstab_for_uuid(e->uuid, mp_buf, sizeof(mp_buf), &auto_mnt, &show_sb, &ro, &noexec, &nofail);
+    if (!in_fstab) {
+        if (e->mountpoint[0]) {
+            g_strlcpy(mp_buf, e->mountpoint, sizeof(mp_buf));
+        } else {
+            const char *uname = g_get_user_name();
+            const char *lbl = (e->label[0]) ? e->label : e->uuid;
+            snprintf(mp_buf, sizeof(mp_buf), "/run/media/%s/%s", uname ? uname : "user", lbl);
+        }
+    }
+
+    char sub[320];
+    snprintf(sub, sizeof(sub), "%s (%s • UUID: %s)",
+             e->label[0] ? e->label : e->name,
+             e->fstype[0] ? e->fstype : "auto",
+             e->uuid);
+
+    GtkWidget *vbox = NULL;
+    GtkWidget *dlg = make_sheet_dialog(ctx, 480, -1, "Параметри монтування", sub, &vbox);
+
+    GtkWidget *sw_auto = NULL, *sw_show = NULL, *sw_ro = NULL, *sw_noexec = NULL, *sw_nofail = NULL;
+    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row("Монтувати при запуску системи", auto_mnt, &sw_auto));
+    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row("Показувати в інтерфейсі (x-gvfs-show)", show_sb, &sw_show));
+    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row("Лише для читання (ro)", ro, &sw_ro));
+    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row("Заборонити запуск програм (noexec)", noexec, &sw_noexec));
+    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row("Не блокувати запуск без диска (nofail)", nofail, &sw_nofail));
+
+    GtkWidget *mp_lbl = gtk_label_new("Точка монтування:");
+    gtk_label_set_xalign(GTK_LABEL(mp_lbl), 0.0f);
+    gtk_widget_add_css_class(mp_lbl, "mac-du-kv-key");
+    gtk_widget_set_margin_top(mp_lbl, 4);
+    gtk_box_append(GTK_BOX(vbox), mp_lbl);
+
+    GtkWidget *ent_mp = gtk_entry_new();
+    gtk_editable_set_text(GTK_EDITABLE(ent_mp), mp_buf);
+    gtk_box_append(GTK_BOX(vbox), ent_mp);
+
+    GtkWidget *bot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_margin_top(bot, 6);
+    GtkWidget *sp = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_hexpand(sp, TRUE);
+    GtkWidget *cancel = gtk_button_new_with_label("Скасувати");
+    gtk_widget_add_css_class(cancel, "mac-du-btn-flat");
+    GtkWidget *apply = gtk_button_new_with_label("Застосувати");
+    gtk_widget_add_css_class(apply, "mac-du-btn-orange");
+    g_signal_connect_swapped(cancel, "clicked", G_CALLBACK(gtk_window_destroy), dlg);
+    g_signal_connect(apply, "clicked", G_CALLBACK(on_mount_options_apply), dlg);
+
+    g_object_set_data(G_OBJECT(dlg), "ctx", ctx);
+    g_object_set_data(G_OBJECT(dlg), "sw_auto", sw_auto);
+    g_object_set_data(G_OBJECT(dlg), "sw_show", sw_show);
+    g_object_set_data(G_OBJECT(dlg), "sw_ro", sw_ro);
+    g_object_set_data(G_OBJECT(dlg), "sw_noexec", sw_noexec);
+    g_object_set_data(G_OBJECT(dlg), "sw_nofail", sw_nofail);
+    g_object_set_data(G_OBJECT(dlg), "ent_mp", ent_mp);
+    g_object_set_data_full(G_OBJECT(dlg), "uuid", g_strdup(e->uuid), g_free);
+    g_object_set_data_full(G_OBJECT(dlg), "fstype", g_strdup(e->fstype), g_free);
+
+    gtk_box_append(GTK_BOX(bot), sp);
+    gtk_box_append(GTK_BOX(bot), cancel);
+    gtk_box_append(GTK_BOX(bot), apply);
+    gtk_box_append(GTK_BOX(vbox), bot);
+    gtk_window_present(GTK_WINDOW(dlg));
 }
 
 static void on_more_clicked(GtkButton *btn, gpointer user_data)
@@ -1150,12 +1564,16 @@ static void on_more_clicked(GtkButton *btn, gpointer user_data)
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     GtkWidget *b_ref = gtk_button_new_with_label("Оновити список дисків");
     GtkWidget *b_smt = gtk_button_new_with_label("Інформація про S.M.A.R.T.");
+    GtkWidget *b_mnt = gtk_button_new_with_label("Параметри монтування…");
     gtk_widget_add_css_class(b_ref, "flat");
     gtk_widget_add_css_class(b_smt, "flat");
+    gtk_widget_add_css_class(b_mnt, "flat");
     g_signal_connect(b_ref, "clicked", G_CALLBACK(on_more_refresh_clicked), pop);
     g_signal_connect(b_smt, "clicked", G_CALLBACK(on_more_smart_clicked), pop);
+    g_signal_connect(b_mnt, "clicked", G_CALLBACK(on_more_mount_options_clicked), pop);
     gtk_box_append(GTK_BOX(box), b_ref);
     gtk_box_append(GTK_BOX(box), b_smt);
+    gtk_box_append(GTK_BOX(box), b_mnt);
     gtk_popover_set_child(GTK_POPOVER(pop), box);
     gtk_popover_popup(GTK_POPOVER(pop));
 }
@@ -1552,61 +1970,47 @@ static void on_activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
 
     GtkCssProvider *prov = gtk_css_provider_new();
     const char *css =
-        "window.mac-du-window, window.mac-du-window.background, window.mac-du-window.background.csd { background-color: transparent; background: transparent; background-image: none; color: #f5f5f7; border-radius: 24px; }\n"
-        ".mac-du-sidebar { background-color: rgba(24, 24, 28, 0.56); border-right: 1px solid rgba(0,0,0,0.55); border-radius: 0px; margin: 0px; }\n"
-        ".mac-du-sidebar scrolledwindow, .mac-du-sidebar viewport, .mac-du-sb-list, .mac-du-sb-list row:not(:selected) { background-color: transparent; background: transparent; background-image: none; }\n"
-        ".mac-du-right { background-color: #1e1e20; border-top-right-radius: 24px; border-bottom-right-radius: 24px; }\n"
+        ".mac-du-right { background-color: @window_bg_color; color: @window_fg_color; border-top-right-radius: 24px; border-bottom-right-radius: 24px; }\n"
         ".mac-du-sb-top { min-height: 0; padding: 10px 10px 6px 10px; background: transparent; }\n"
         ".mac-du-sb-top windowcontrols { padding: 0; margin: 0; border-spacing: 6px; }\n"
         ".mac-du-sb-top windowcontrols button { min-width: 16px; min-height: 16px; margin: 0; }\n"
-        ".mac-du-sb-header { font-size: 11px; font-weight: 600; color: rgba(255,255,255,0.48); padding: 6px 12px 2px 12px; }\n"
+        ".mac-du-sb-header { font-size: 11px; font-weight: 600; color: alpha(@window_fg_color, 0.48); padding: 6px 12px 2px 12px; }\n"
         ".mac-du-sb-list { background: transparent; padding-top: 2px; }\n"
-        ".mac-du-sb-list row { margin: 1px 8px; padding: 2px 7px; min-height: 22px; border-radius: 6px; color: #e5e5ea; font-size: 12px; }\n"
-        ".mac-du-sb-list row:selected { background-color: #ff7a1a; color: #ffffff; font-weight: 600; }\n"
-        ".mac-du-sb-chev { color: rgba(255,255,255,0.45); }\n"
-        ".mac-du-headerbar { background-color: #262628; border-bottom: 1px solid rgba(255,255,255,0.07); border-top-right-radius: 12px; padding: 6px 10px 4px 10px; }\n"
-        ".mac-du-win-title { font-size: 13.5px; font-weight: 700; color: #f5f5f7; margin-left: 4px; margin-top: 7px; }\n"
-        "window.mac-du-window .mac-du-headerbar button.mac-du-circle-btn { min-width: 28px; min-height: 28px; padding: 0; margin: 0; border-radius: 999px; background: linear-gradient(180deg, rgba(0,0,0,0.13) 0%, rgba(0,0,0,0.15) 100%); border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 6px 20px rgba(0,0,0,0.15), inset 1px 2px 1px -1px rgba(255,255,255,0.08), inset -1px -1px 1px 0 rgba(255,255,255,0.08); color: #e5e5ea; transition: all 150ms ease-out; }\n"
-        "window.mac-du-window .mac-du-headerbar button.mac-du-circle-btn:hover { background: rgba(255,255,255,0.10); border-color: rgba(255,255,255,0.14); box-shadow: 0 8px 26px rgba(0,0,0,0.20), inset 1px 2px 1px -1px rgba(255,255,255,0.08), inset -1px -1px 1px 0 rgba(255,255,255,0.08); }\n"
-        "window.mac-du-window .mac-du-headerbar button.mac-du-pill-btn { min-width: 40px; min-height: 28px; padding: 0 7px; margin: 0; border-radius: 999px; background: linear-gradient(180deg, rgba(0,0,0,0.13) 0%, rgba(0,0,0,0.15) 100%); border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 6px 20px rgba(0,0,0,0.15), inset 1px 2px 1px -1px rgba(255,255,255,0.08), inset -1px -1px 1px 0 rgba(255,255,255,0.08); color: #e5e5ea; transition: all 150ms ease-out; }\n"
-        "window.mac-du-window .mac-du-headerbar button.mac-du-pill-btn:hover { background: rgba(255,255,255,0.10); border-color: rgba(255,255,255,0.14); box-shadow: 0 8px 26px rgba(0,0,0,0.20), inset 1px 2px 1px -1px rgba(255,255,255,0.08), inset -1px -1px 1px 0 rgba(255,255,255,0.08); }\n"
-        ".mac-du-tb-lbl { font-size: 9.5px; color: #9a9aa0; margin: 0; padding: 0; }\n"
-        ".mac-du-pm-capsule { min-height: 28px; border-radius: 999px; background: linear-gradient(180deg, rgba(0,0,0,0.13) 0%, rgba(0,0,0,0.15) 100%); border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 6px 20px rgba(0,0,0,0.15), inset 1px 2px 1px -1px rgba(255,255,255,0.08), inset -1px -1px 1px 0 rgba(255,255,255,0.08); }\n"
-        "window.mac-du-window .mac-du-headerbar button.mac-du-pm-btn { min-height: 26px; min-width: 26px; padding: 0; margin: 0; border: none; box-shadow: none; background: transparent; background-image: none; color: #e5e5ea; font-size: 14px; font-weight: 400; }\n"
-        "window.mac-du-window .mac-du-headerbar button.mac-du-pm-btn:hover { background-color: rgba(255,255,255,0.15); }\n"
+        ".mac-du-sb-list row { margin: 1.5px 10px; padding: 2px 8px; min-height: 26px; border-radius: 8px; color: @window_fg_color; font-size: 12.5px; }\n"
+        ".mac-du-sb-list row:hover:not(:selected) { background-color: alpha(@window_fg_color, 0.06); }\n"
+        ".mac-du-sb-list row:selected { background-color: @accent_bg_color; color: @accent_fg_color; font-weight: 600; }\n"
+        ".mac-du-sb-chev { color: alpha(@window_fg_color, 0.45); }\n"
+        ".mac-du-headerbar { background-color: transparent; border-bottom: 1px solid alpha(@window_fg_color, 0.08); border-top-right-radius: 24px; padding: 6px 10px 4px 10px; }\n"
+        ".mac-du-win-title { font-size: 13.5px; font-weight: 700; color: @window_fg_color; margin-left: 4px; margin-top: 7px; }\n"
+        "window.mac-du-window .mac-du-headerbar button.mac-du-circle-btn { min-width: 30px; min-height: 30px; padding: 0; margin: 0; border-radius: 999px; color: @window_fg_color; }\n"
+        "window.mac-du-window .mac-du-headerbar button.mac-du-pill-btn { min-width: 40px; min-height: 30px; padding: 0 8px; margin: 0; border-radius: 999px; color: @window_fg_color; }\n"
+        ".mac-du-tb-lbl { font-size: 9.5px; color: alpha(@window_fg_color, 0.62); margin: 0; padding: 0; }\n"
+        ".mac-du-pm-capsule { min-height: 30px; border-radius: 999px; background-color: alpha(@window_fg_color, 0.06); border: 1px solid alpha(@window_fg_color, 0.10); }\n"
+        "window.mac-du-window .mac-du-headerbar button.mac-du-pm-btn { min-height: 28px; min-width: 28px; padding: 0; margin: 0; border: none; box-shadow: none; background: transparent; background-image: none; color: @window_fg_color; font-size: 14px; font-weight: 400; }\n"
+        "window.mac-du-window .mac-du-headerbar button.mac-du-pm-btn:hover { background-color: alpha(@window_fg_color, 0.12); }\n"
         ".mac-du-pm-left { border-radius: 999px 0 0 999px; }\n"
         ".mac-du-pm-right { border-radius: 0 999px 999px 0; }\n"
-        ".mac-du-pm-sep { background-color: rgba(255,255,255,0.14); min-width: 1px; margin: 5px 0; }\n"
-        ".mac-du-hero-title { font-size: 18px; font-weight: 700; color: #f5f5f7; }\n"
-        ".mac-du-hero-sub { font-size: 11.5px; color: #98989d; }\n"
-        ".mac-du-cap-box { border: 1px solid rgba(255,255,255,0.16); border-radius: 5px; padding: 5px 24px; font-size: 14px; font-weight: 600; color: #f5f5f7; }\n"
-        ".mac-du-cap-sub { font-size: 9px; color: #8e8e93; }\n"
-        ".mac-du-leg-lbl { font-size: 11.5px; color: #d1d1d6; }\n"
-        ".mac-du-leg-val { font-size: 11px; color: #8e8e93; }\n"
-        ".mac-du-kv-frame { background-color: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 10px 14px; }\n"
-        ".mac-du-kv-key { font-size: 11.5px; color: #98989d; }\n"
-        ".mac-du-kv-val { font-size: 11.5px; color: #f5f5f7; }\n"
-        ".mac-du-kv-sep-h { background-color: rgba(255,255,255,0.08); min-height: 1px; margin: 1px 0; }\n"
-        ".mac-du-kv-sep-v { background-color: rgba(255,255,255,0.08); min-width: 1px; margin: 0 10px; }\n"
+        ".mac-du-pm-sep { background-color: alpha(@window_fg_color, 0.14); min-width: 1px; margin: 5px 0; }\n"
+        ".mac-du-hero-title { font-size: 18px; font-weight: 700; color: @window_fg_color; }\n"
+        ".mac-du-hero-sub { font-size: 11.5px; color: alpha(@window_fg_color, 0.62); }\n"
+        ".mac-du-cap-box { border: 1px solid alpha(@window_fg_color, 0.16); border-radius: 6px; padding: 5px 24px; font-size: 14px; font-weight: 600; color: @window_fg_color; }\n"
+        ".mac-du-cap-sub { font-size: 9px; color: alpha(@window_fg_color, 0.56); }\n"
+        ".mac-du-leg-lbl { font-size: 11.5px; color: alpha(@window_fg_color, 0.85); }\n"
+        ".mac-du-leg-val { font-size: 11px; color: alpha(@window_fg_color, 0.56); }\n"
+        ".mac-du-kv-frame { background-color: alpha(@window_fg_color, 0.03); border: 1px solid alpha(@window_fg_color, 0.08); border-radius: 8px; padding: 10px 14px; }\n"
+        ".mac-du-kv-key { font-size: 11.5px; color: alpha(@window_fg_color, 0.62); }\n"
+        ".mac-du-kv-val { font-size: 11.5px; color: @window_fg_color; }\n"
+        ".mac-du-kv-sep-h { background-color: alpha(@window_fg_color, 0.08); min-height: 1px; margin: 1px 0; }\n"
+        ".mac-du-kv-sep-v { background-color: alpha(@window_fg_color, 0.08); min-width: 1px; margin: 0 10px; }\n"
         ".mac-du-sheet { background-color: transparent; background-image: none; border: none; box-shadow: none; }\n"
-        ".mac-du-sheet-card { background-color: #28282a; color: #f5f5f7; border-radius: 12px; border: 1px solid rgba(255,255,255,0.18); box-shadow: 0 10px 28px rgba(0,0,0,0.55); margin: 4px; }\n"
-        "popover.mac-du-popover > contents { background-color: #28282a; color: #f5f5f7; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.55); }\n"
-        ".mac-du-sheet-title { font-size: 13.5px; font-weight: 700; color: #f5f5f7; }\n"
-        ".mac-du-sheet-sub { font-size: 11.5px; color: #aeaeb2; }\n"
-        ".mac-du-entry-focus { border: 1.5px solid #ff9500; border-radius: 6px; }\n"
-        ".mac-du-btn-orange { background-color: #ff7a1a; background-image: none; color: #ffffff; font-weight: 600; border-radius: 6px; border: none; }\n";
+        ".mac-du-sheet-card { background-color: @card_bg_color; color: @window_fg_color; border-radius: 14px; border: 1px solid alpha(@window_fg_color, 0.14); box-shadow: 0 10px 28px rgba(0,0,0,0.38); margin: 4px; }\n"
+        ".mac-du-sheet-title { font-size: 13.5px; font-weight: 700; color: @window_fg_color; }\n"
+        ".mac-du-sheet-sub { font-size: 11.5px; color: alpha(@window_fg_color, 0.68); }\n"
+        ".mac-du-entry-focus { border: 1.5px solid @accent_bg_color; border-radius: 8px; }\n"
+        ".mac-du-btn-orange { background-color: @accent_bg_color; background-image: none; color: @accent_fg_color; font-weight: 600; border-radius: 8px; border: none; }\n";
     gtk_css_provider_load_from_string(prov, css);
-    gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(prov), GTK_STYLE_PROVIDER_PRIORITY_USER + 500);
+    gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(prov), GTK_STYLE_PROVIDER_PRIORITY_USER);
     g_object_unref(prov);
-
-    gchar *lb_css = g_build_filename(g_get_user_config_dir(), "gtk-4.0", "macw1y-leftbar.css", NULL);
-    if (lb_css && g_file_test(lb_css, G_FILE_TEST_EXISTS)) {
-        GtkCssProvider *lb_prov = gtk_css_provider_new();
-        gtk_css_provider_load_from_path(lb_prov, lb_css);
-        gtk_style_context_add_provider_for_display(gdk_display_get_default(), GTK_STYLE_PROVIDER(lb_prov), GTK_STYLE_PROVIDER_PRIORITY_USER + 510);
-        g_object_unref(lb_prov);
-    }
-    g_free(lb_css);
 
     MacDiskCtx *ctx = g_new0(MacDiskCtx, 1);
     ctx->window = window;
@@ -1848,6 +2252,7 @@ static void on_activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
 int main(int argc, char **argv)
 {
     adw_init();
+    install_mac_tahoe_switch_hooks();
     GtkApplication *app = gtk_application_new("org.gnome.DiskUtility", G_APPLICATION_DEFAULT_FLAGS);
     g_signal_connect(app, "activate", G_CALLBACK(on_activate), NULL);
     int status = g_application_run(G_APPLICATION(app), argc, argv);

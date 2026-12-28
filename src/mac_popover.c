@@ -4,6 +4,8 @@
 #include <string.h>
 #include <dlfcn.h>
 #include <math.h>
+#include <unistd.h>
+#include "mac_tahoe_switch.h"
 #include <gtk/gtk.h>
 #include <gsk/gsk.h>
 #include <graphene.h>
@@ -643,13 +645,249 @@ static void install_mac_wc_hooks(void) {
     }
 }
 
-__attribute__((constructor))
-static void ctor_mac_popover(void) {
+/* =========================================================================
+ * Global Dynamic Leftbar Detection & Live Width Publisher for ALL GTK4 Apps
+ * ========================================================================= */
+static void (*orig_win_map)(GtkWidget *widget) = NULL;
+static void (*orig_win_unmap)(GtkWidget *widget) = NULL;
+static void (*orig_win_size_allocate)(GtkWidget *widget, int width, int height, int baseline) = NULL;
 
+static void mac_sync_window_leftbar(GtkWidget *win);
+
+static void on_split_view_state_notify(GObject *obj G_GNUC_UNUSED, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data) {
+    GtkWidget *win = GTK_WIDGET(user_data);
+    if (win && GTK_IS_WINDOW(win) && gtk_widget_get_mapped(win)) {
+        mac_sync_window_leftbar(win);
+    }
+}
+
+static void mac_bind_split_view_signals(GtkWidget *split, GtkWidget *win) {
+    if (!split || !win) return;
+    if (g_object_get_data(G_OBJECT(split), "mac_lb_split_bound")) return;
+    g_object_set_data(G_OBJECT(split), "mac_lb_split_bound", GINT_TO_POINTER(1));
+    if (g_object_class_find_property(G_OBJECT_GET_CLASS(split), "collapsed")) {
+        g_signal_connect_object(split, "notify::collapsed", G_CALLBACK(on_split_view_state_notify), win, 0);
+    }
+    if (g_object_class_find_property(G_OBJECT_GET_CLASS(split), "show-sidebar")) {
+        g_signal_connect_object(split, "notify::show-sidebar", G_CALLBACK(on_split_view_state_notify), win, 0);
+    }
+}
+
+static GtkWidget *mac_find_active_sidebar_widget(GtkWidget *node, GtkWidget *win, int depth) {
+    if (!node || depth > 12 || !gtk_widget_get_visible(node) || !gtk_widget_get_mapped(node)) {
+        return NULL;
+    }
+
+    const char *tname = G_OBJECT_TYPE_NAME(node);
+    if (tname && (strcmp(tname, "AdwOverlaySplitView") == 0 || strcmp(tname, "AdwNavigationSplitView") == 0)) {
+        mac_bind_split_view_signals(node, win);
+        gboolean collapsed = FALSE;
+        gboolean show_sb = TRUE;
+        if (g_object_class_find_property(G_OBJECT_GET_CLASS(node), "collapsed")) {
+            g_object_get(node, "collapsed", &collapsed, NULL);
+        }
+        if (g_object_class_find_property(G_OBJECT_GET_CLASS(node), "show-sidebar")) {
+            g_object_get(node, "show-sidebar", &show_sb, NULL);
+        }
+        if (collapsed || !show_sb) {
+            return NULL;
+        }
+    }
+
+    if (gtk_widget_has_css_class(node, "sidebar-pane") ||
+        gtk_widget_has_css_class(node, "navigation-sidebar-pane") ||
+        gtk_widget_has_css_class(node, "mac-settings-sidebar") ||
+        gtk_widget_has_css_class(node, "mac-du-sidebar")) {
+        return node;
+    }
+
+    for (GtkWidget *c = gtk_widget_get_first_child(node); c != NULL; c = gtk_widget_get_next_sibling(c)) {
+        if (GTK_IS_POPOVER(c)) continue;
+        GtkWidget *found = mac_find_active_sidebar_widget(c, win, depth + 1);
+        if (found) return found;
+    }
+    return NULL;
+}
+
+static void mac_publish_pid_leftbar_width(int sb_width) {
+    static int s_last_published = -999;
+    if (s_last_published == sb_width) return;
+    s_last_published = sb_width;
+
+    const char *rt = g_get_user_runtime_dir();
+    if (!rt || !*rt) return;
+
+    char *dir = g_build_filename(rt, "macw1y-lb", NULL);
+    g_mkdir_with_parents(dir, 0700);
+    char pid_buf[32];
+    snprintf(pid_buf, sizeof(pid_buf), "%d", (int)getpid());
+    char *fpath = g_build_filename(dir, pid_buf, NULL);
+
+    char val_buf[32];
+    int len = snprintf(val_buf, sizeof(val_buf), "%d\n", sb_width);
+    g_file_set_contents(fpath, val_buf, len, NULL);
+
+    g_free(fpath);
+    g_free(dir);
+}
+
+static void mac_remove_pid_leftbar_file(void) {
+    const char *rt = g_get_user_runtime_dir();
+    if (!rt || !*rt) return;
+    char pid_buf[32];
+    snprintf(pid_buf, sizeof(pid_buf), "%d", (int)getpid());
+    char *fpath = g_build_filename(rt, "macw1y-lb", pid_buf, NULL);
+    unlink(fpath);
+    g_free(fpath);
+}
+
+static void mac_sync_window_leftbar(GtkWidget *win) {
+    if (!win || !GTK_IS_WINDOW(win)) return;
+    if (gtk_widget_has_css_class(win, "desktopwindow")) return;
+
+    gboolean is_dialog = (gtk_window_get_transient_for(GTK_WINDOW(win)) != NULL) ||
+                         gtk_window_get_modal(GTK_WINDOW(win));
+    if (is_dialog) {
+        if (gtk_widget_has_css_class(win, "mac-has-leftbar")) {
+            gtk_widget_remove_css_class(win, "mac-has-leftbar");
+        }
+        return;
+    }
+
+    int win_w = gtk_widget_get_width(win);
+    int sb_w = 0;
+
+    if (gtk_widget_get_mapped(win) && win_w >= 320) {
+        GtkWidget *sb = mac_find_active_sidebar_widget(win, win, 0);
+        if (sb) {
+            graphene_rect_t b;
+            if (gtk_widget_compute_bounds(sb, win, &b)) {
+                int w = (int)lroundf(b.size.width);
+                if (w >= 110 && w <= win_w - 100 && b.origin.x <= 24.0f) {
+                    sb_w = w;
+                }
+            }
+        }
+    }
+
+    gboolean has_cls = gtk_widget_has_css_class(win, "mac-has-leftbar");
+    if (sb_w > 0 && !has_cls) {
+        gtk_widget_add_css_class(win, "mac-has-leftbar");
+    } else if (sb_w <= 0 && has_cls) {
+        gtk_widget_remove_css_class(win, "mac-has-leftbar");
+    }
+
+    mac_publish_pid_leftbar_width(sb_w);
+}
+
+static gboolean mac_deferred_leftbar_sync(gpointer data) {
+    GtkWidget *win = GTK_WIDGET(data);
+    if (GTK_IS_WINDOW(win) && gtk_widget_get_mapped(win)) {
+        mac_sync_window_leftbar(win);
+    }
+    g_object_unref(win);
+    return G_SOURCE_REMOVE;
+}
+
+static GtkCssProvider *s_global_lb_prov = NULL;
+static GFileMonitor *s_global_lb_mon = NULL;
+
+static void on_global_leftbar_css_changed(GFileMonitor *mon G_GNUC_UNUSED,
+                                          GFile *file,
+                                          GFile *other G_GNUC_UNUSED,
+                                          GFileMonitorEvent ev,
+                                          gpointer user_data G_GNUC_UNUSED) {
+    if (!s_global_lb_prov || !file) return;
+    if (ev == G_FILE_MONITOR_EVENT_CHANGES_DONE_HINT ||
+        ev == G_FILE_MONITOR_EVENT_CREATED ||
+        ev == G_FILE_MONITOR_EVENT_CHANGED) {
+        char *path = g_file_get_path(file);
+        if (path && g_file_test(path, G_FILE_TEST_EXISTS)) {
+            gtk_css_provider_load_from_path(s_global_lb_prov, path);
+        }
+        g_free(path);
+    }
+}
+
+static gboolean ensure_global_leftbar_css_monitor_idle(gpointer data G_GNUC_UNUSED) {
+    if (s_global_lb_prov) return G_SOURCE_REMOVE;
+    GdkDisplay *dpy = gdk_display_get_default();
+    if (!dpy) return G_SOURCE_REMOVE;
+    char *lb_css = g_build_filename(g_get_user_config_dir(), "gtk-4.0", "macw1y-leftbar.css", NULL);
+    if (lb_css) {
+        s_global_lb_prov = gtk_css_provider_new();
+        if (g_file_test(lb_css, G_FILE_TEST_EXISTS)) {
+            gtk_css_provider_load_from_path(s_global_lb_prov, lb_css);
+        }
+        gtk_style_context_add_provider_for_display(
+            dpy,
+            GTK_STYLE_PROVIDER(s_global_lb_prov),
+            GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
+        GFile *f = g_file_new_for_path(lb_css);
+        s_global_lb_mon = g_file_monitor_file(f, G_FILE_MONITOR_NONE, NULL, NULL);
+        if (s_global_lb_mon) {
+            g_signal_connect(s_global_lb_mon, "changed", G_CALLBACK(on_global_leftbar_css_changed), NULL);
+        }
+        g_object_unref(f);
+        g_free(lb_css);
+    }
+    return G_SOURCE_REMOVE;
+}
+
+static void mac_win_map(GtkWidget *w) {
+    if (orig_win_map) orig_win_map(w);
+    if (!s_global_lb_prov) {
+        ensure_global_leftbar_css_monitor_idle(NULL);
+    }
+    mac_sync_window_leftbar(w);
+    g_idle_add(mac_deferred_leftbar_sync, g_object_ref(w));
+}
+
+static void mac_win_unmap(GtkWidget *w) {
+    if (GTK_IS_WINDOW(w) && gtk_window_get_transient_for(GTK_WINDOW(w)) == NULL) {
+        mac_remove_pid_leftbar_file();
+    }
+    if (orig_win_unmap) orig_win_unmap(w);
+}
+
+static void mac_win_size_allocate(GtkWidget *w, int width, int height, int baseline) {
+    if (orig_win_size_allocate) orig_win_size_allocate(w, width, height, baseline);
+    mac_sync_window_leftbar(w);
+}
+
+static void install_mac_window_leftbar_hooks(void) {
+    static gboolean installed = FALSE;
+    if (installed) return;
+    installed = TRUE;
+
+    g_type_ensure(GTK_TYPE_WINDOW);
+    GtkWidgetClass *klass = GTK_WIDGET_CLASS(g_type_class_ref(GTK_TYPE_WINDOW));
+    if (klass) {
+        orig_win_map = klass->map;
+        klass->map = mac_win_map;
+        orig_win_unmap = klass->unmap;
+        klass->unmap = mac_win_unmap;
+        orig_win_size_allocate = klass->size_allocate;
+        klass->size_allocate = mac_win_size_allocate;
+    }
+}
+
+__attribute__((visibility("default")))
+void mac_popover_init(void) {
+    static gboolean s_all_inited = FALSE;
+    if (s_all_inited) return;
     if (!dlsym(RTLD_DEFAULT, "gtk_init")) {
         return;
     }
+    s_all_inited = TRUE;
     g_type_ensure(GTK_TYPE_POPOVER);
     install_mac_popover_hooks();
     install_mac_wc_hooks();
+    install_mac_tahoe_switch_hooks();
+    install_mac_window_leftbar_hooks();
+}
+
+__attribute__((constructor))
+static void ctor_mac_popover(void) {
+    mac_popover_init();
 }

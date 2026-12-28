@@ -417,9 +417,11 @@ export class DockMagnifier {
         if (elements.length === 0)
             return;
 
+        const dockScale = (this._dash._dockScale > 0) ? this._dash._dockScale : 1.0;
         const {scaleFactor} = St.ThemeContext.get_for_stage(global.stage);
         const effectWidth = this._effectWidth * scaleFactor;
-        const eff = this._envelope * (this._maxScale - 1);
+        const effectiveMaxScale = this._maxScale / dockScale;
+        const eff = this._envelope * (effectiveMaxScale - 1);
 
 
         const minP = cursor - effectWidth / 2;
@@ -460,17 +462,17 @@ export class DockMagnifier {
 
 
 
-        const riseNorm = this._maxScale > 1
-            ? this._rise / (this._maxScale - 1) : 0;
+        const riseNorm = effectiveMaxScale > 1
+            ? this._rise / (effectiveMaxScale - 1) : 0;
 
         for (let i = 0; i < n; i++) {
             const el = elements[i];
             const newCenter = newBounds[i] +
                 (el.center - bounds[i]) * el.scale + shift;
-            this._apply(el.actor, el.scale, newCenter - el.center);
+            this._apply(el.actor, el.scale, (newCenter - el.center) / dockScale);
             if (riseNorm > 0) {
                 this._applyRise(el.container,
-                    riseNorm * el.thickness * (el.scale - 1));
+                    (riseNorm * el.thickness * (el.scale - 1)) / dockScale);
             }
             el.container.updateLabelPosition?.();
         }
@@ -487,13 +489,13 @@ export class DockMagnifier {
         const dashPos = this._dash.get_transformed_position();
         const horizontal = this._horizontal;
         const dashP = horizontal ? dashPos[0] : dashPos[1];
-        const bgP1 = dashP + (horizontal ? bgActor.allocation.x1 : bgActor.allocation.y1);
-        const bgP2 = dashP + (horizontal ? bgActor.allocation.x2 : bgActor.allocation.y2);
+        const bgP1 = dashP + (horizontal ? bgActor.allocation.x1 : bgActor.allocation.y1) * dockScale;
+        const bgP2 = dashP + (horizontal ? bgActor.allocation.x2 : bgActor.allocation.y2) * dockScale;
         const basePadL = Math.max(2, bounds[0] - bgP1);
         const basePadR = Math.max(2, bgP2 - bounds[n]);
 
-        const padL = basePadL + Math.max(0, elements[0].scale - 1) * 12;
-        const padR = basePadR + Math.max(0, elements[n - 1].scale - 1) * 12;
+        const padL = basePadL + Math.max(0, elements[0].scale * dockScale - 1) * 12;
+        const padR = basePadR + Math.max(0, elements[n - 1].scale * dockScale - 1) * 12;
 
         this._stretchBackground(bounds[0], bounds[n],
             newBounds[0] + shift, newBounds[n] + shift, padL, padR);
@@ -511,6 +513,7 @@ export class DockMagnifier {
 
     _collectElements() {
         const horizontal = this._horizontal;
+        const dockScale = (this._dash._dockScale > 0) ? this._dash._dockScale : 1.0;
         const dashPos = this._dash.get_transformed_position();
         const dashP = horizontal ? dashPos[0] : dashPos[1];
         let boxP = 0;
@@ -518,15 +521,15 @@ export class DockMagnifier {
             for (let a = this._dash._box; a && a !== this._dash; a = a.get_parent())
                 boxP += horizontal ? a.allocation.x1 : a.allocation.y1;
         }
-        const boxBaseP = dashP + boxP;
+        const boxBaseP = dashP + boxP * dockScale;
 
         const baseP = child => {
             if (child.get_parent() === this._dash._box)
-                return boxBaseP + (horizontal ? child.allocation.x1 : child.allocation.y1);
-            let p = dashP;
+                return boxBaseP + (horizontal ? child.allocation.x1 : child.allocation.y1) * dockScale;
+            let p = 0;
             for (let a = child; a && a !== this._dash; a = a.get_parent())
                 p += horizontal ? a.allocation.x1 : a.allocation.y1;
-            return p;
+            return dashP + p * dockScale;
         };
 
         const elements = [];
@@ -542,8 +545,8 @@ export class DockMagnifier {
 
             const target = child.child ?? child;
             const p = baseP(child);
-            const size = horizontal
-                ? child.allocation.get_width() : child.allocation.get_height();
+            const size = (horizontal
+                ? child.allocation.get_width() : child.allocation.get_height()) * dockScale;
             elements.push({
                 actor: target,
                 container: child,
@@ -552,9 +555,9 @@ export class DockMagnifier {
                 center: p + size / 2,
 
 
-                thickness: horizontal
+                thickness: (horizontal
                     ? child.allocation.get_height()
-                    : child.allocation.get_width(),
+                    : child.allocation.get_width()) * dockScale,
                 scale: 1,
 
 
@@ -653,12 +656,13 @@ export class DockMagnifier {
             return;
 
         const horizontal = this._horizontal;
+        const dockScale = (this._dash._dockScale > 0) ? this._dash._dockScale : 1.0;
         const dashPos = this._dash.get_transformed_position();
         const dashP = horizontal ? dashPos[0] : dashPos[1];
         const bgP1 = dashP +
-            (horizontal ? bg.allocation.x1 : bg.allocation.y1);
+            (horizontal ? bg.allocation.x1 : bg.allocation.y1) * dockScale;
         const bgP2 = dashP +
-            (horizontal ? bg.allocation.x2 : bg.allocation.y2);
+            (horizontal ? bg.allocation.x2 : bg.allocation.y2) * dockScale;
 
         if (padL === undefined)
             padL = Math.max(0, baseL - bgP1);
@@ -672,7 +676,8 @@ export class DockMagnifier {
         const targetL = newL - padL;
         const targetR = newR + padR;
         const scale = (targetR - targetL) / baseSize;
-        const translation = targetL - bgP1;
+        const stageDelta = targetL - bgP1;
+        const translation = stageDelta / dockScale;
 
 
 
@@ -699,7 +704,7 @@ export class DockMagnifier {
             bg.translation_y = translation;
         }
 
-        this._stretchBlurGroup(bgP1, scale, translation);
+        this._stretchBlurGroup(bgP1, scale, stageDelta);
         this._notifyDockUpdate();
     }
 
@@ -728,14 +733,9 @@ export class DockMagnifier {
             return;
 
         const horizontal = this._horizontal;
-        const dashPos = this._dash.get_transformed_position();
-
-
-
-
-        const groupP = (horizontal ? dashPos[0] : dashPos[1]) -
-            (horizontal ? this._dash.allocation.x1 : this._dash.allocation.y1) +
-            (horizontal ? group.allocation.x1 : group.allocation.y1);
+        const groupPos = group.get_transformed_position();
+        const groupP = (horizontal ? groupPos[0] : groupPos[1]) -
+            (horizontal ? group.translation_x : group.translation_y);
 
         if (!this._transformed.has(group)) {
             group.pivot_point = new Graphene.Point({x: 0, y: 0});

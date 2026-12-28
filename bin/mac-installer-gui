@@ -31,8 +31,10 @@ VERSION_FILE = os.path.join(SCRIPT_DIR, "version")
 SESSION_LOG_FILE = os.environ.get("MACW1Y_LOG_FILE")
 if not SESSION_LOG_FILE:
     _ts = time.strftime("%Y-%m-%d_%H-%M-%S")
-    _cand = os.path.join(SCRIPT_DIR, f"log_{_ts}.txt")
+    _log_dir = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "macw1y")
     try:
+        os.makedirs(_log_dir, exist_ok=True)
+        _cand = os.path.join(_log_dir, f"log_{_ts}.txt")
         with open(_cand, "a", encoding="utf-8"):
             pass
         SESSION_LOG_FILE = _cand

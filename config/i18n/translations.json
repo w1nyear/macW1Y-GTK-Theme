@@ -842,7 +842,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "af": {
     "about": "Oor hierdie stelsel",
@@ -1687,7 +1689,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "ak": {
     "about": "Fa Efa Eyi Ho",
@@ -2532,7 +2536,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "am": {
     "about": "ስለዚህ ሲስተም",
@@ -3377,7 +3383,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "ar": {
     "about": "حول هذا النظام",
@@ -4222,7 +4230,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "إغلاق الكل",
+    "edit_widgets": "تحرير الأدوات"
   },
   "as": {
     "about": "এই ব্যৱস্থাৰ বিষয়ে",
@@ -5067,7 +5077,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "ast": {
     "about": "Tocante a esti sistema",
@@ -5912,7 +5924,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "awa": {
     "about": "इ सिस्टम के बारे मा",
@@ -6757,7 +6771,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "ay": {
     "about": "Aka sistema tuqita",
@@ -7602,7 +7618,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "az": {
     "about": "Bu sistem haqqında",
@@ -8447,7 +8465,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "ba": {
     "about": "Был система тураһында",
@@ -9292,7 +9312,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "be": {
     "about": "Пра гэтую сістэму",
@@ -10137,7 +10159,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "bg": {
     "about": "Относно тази система",
@@ -10982,7 +11006,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "bho": {
     "about": "एह सिस्टम के बारे में",
@@ -11827,7 +11853,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "bn": {
     "about": "এই সিস্টেম সম্পর্কে",
@@ -12672,7 +12700,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "cjy": {
     "about": "关于这台电脑",
@@ -13517,7 +13547,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "cs": {
     "about": "O tomto systému",
@@ -14362,7 +14394,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Zavřít vše",
+    "edit_widgets": "Upravit widgety"
   },
   "de": {
     "about": "Über dieses System",
@@ -15207,7 +15241,9 @@
     "airpods_output": "Ausgabe",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Alle schließen",
+    "edit_widgets": "Widgets bearbeiten"
   },
   "en": {
     "about": "About",
@@ -16052,7 +16088,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "es": {
     "about": "Acerca de este sistema",
@@ -16897,7 +16935,9 @@
     "airpods_output": "Salida",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Cerrar todo",
+    "edit_widgets": "Editar widgets"
   },
   "et": {
     "about": "Teave süsteemi kohta",
@@ -17742,7 +17782,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "fa": {
     "about": "درباره این سیستم",
@@ -18587,7 +18629,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "fr": {
     "about": "À propos de ce système",
@@ -19432,7 +19476,9 @@
     "airpods_output": "Sortie",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Tout fermer",
+    "edit_widgets": "Modifier les widgets"
   },
   "gan": {
     "about": "关于箇台电脑",
@@ -20277,7 +20323,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "hak": {
     "about": "關於這台 Mac",
@@ -21122,7 +21170,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "he": {
     "about": "אודות מערכת זו",
@@ -21967,7 +22017,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "סגור הכול",
+    "edit_widgets": "ערוך ווידג׳טים"
   },
   "hi": {
     "about": "इस सिस्टम के बारे में",
@@ -22812,7 +22864,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "hne": {
     "about": "ये सिस्टम के बारे में",
@@ -23657,7 +23711,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "hr": {
     "about": "O ovom sustavu",
@@ -24502,7 +24558,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "hsn": {
     "about": "关于这台电脑",
@@ -25347,7 +25405,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "hu": {
     "about": "Névjegy",
@@ -26192,7 +26252,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Összes bezárása",
+    "edit_widgets": "Widgetek szerkesztése"
   },
   "it": {
     "about": "Informazioni su questo sistema",
@@ -27037,7 +27099,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Chiudi tutto",
+    "edit_widgets": "Modifica widget"
   },
   "ja": {
     "about": "このMacについて",
@@ -27882,7 +27946,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "すべて閉じる",
+    "edit_widgets": "ウィジェットを編集"
   },
   "ko": {
     "about": "이 Mac에 관하여",
@@ -28727,7 +28793,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "모두 닫기",
+    "edit_widgets": "위젯 편집"
   },
   "lt": {
     "about": "Apie sistemą",
@@ -29572,7 +29640,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "lv": {
     "about": "Par sistēmu",
@@ -30417,7 +30487,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "mag": {
     "about": "एह सिस्टम के बारे में",
@@ -31262,7 +31334,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "mwr": {
     "about": "इण सिस्टम रै बारै में",
@@ -32107,7 +32181,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "nan": {
     "about": "關於這台 Mac",
@@ -32952,7 +33028,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "nl": {
     "about": "Over dit systeem",
@@ -33797,7 +33875,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Alles sluiten",
+    "edit_widgets": "Widgets bewerken"
   },
   "om": {
     "about": "Waa'ee Sirna Kanaa",
@@ -34642,7 +34722,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "pcm": {
     "about": "About Dis System",
@@ -35487,7 +35569,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "pl": {
     "about": "O tym systemie",
@@ -36332,7 +36416,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Zamknij wszystko",
+    "edit_widgets": "Edytuj widżety"
   },
   "pt": {
     "about": "Acerca deste sistema",
@@ -37177,7 +37263,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Fechar tudo",
+    "edit_widgets": "Editar widgets"
   },
   "ro": {
     "about": "Despre acest sistem",
@@ -38022,7 +38110,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Închide tot",
+    "edit_widgets": "Editează widgeturile"
   },
   "ru": {
     "about": "Об этой системе",
@@ -38867,7 +38957,9 @@
     "airpods_output": "Вывод",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Закрыть все",
+    "edit_widgets": "Редактировать виджеты"
   },
   "sk": {
     "about": "O tomto systéme",
@@ -39712,7 +39804,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Zavrieť všetko",
+    "edit_widgets": "Upraviť widgety"
   },
   "skr": {
     "about": "سسٹم بارے",
@@ -40557,7 +40651,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "sl": {
     "about": "O tem sistemu",
@@ -41402,7 +41498,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "sr": {
     "about": "О овом систему",
@@ -42247,7 +42345,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "th": {
     "about": "เกี่ยวกับระบบนี้",
@@ -43092,7 +43192,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "tr": {
     "about": "Bu Sistem Hakkında",
@@ -43937,7 +44039,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Tümünü Kapat",
+    "edit_widgets": "Araç Takımlarını Düzenle"
   },
   "uk": {
     "about": "Про систему",
@@ -44782,7 +44886,9 @@
     "airpods_output": "Вивід",
     "open_in_finder": "Відкрити у Finder",
     "remove_from_dock": "Видалити з Dock",
-    "pin_to_dock": "Закріпити в Dock"
+    "pin_to_dock": "Закріпити в Dock",
+    "close_all": "Закрити всі",
+    "edit_widgets": "Редагувати віджети"
   },
   "vi": {
     "about": "Giới thiệu về hệ thống",
@@ -45627,7 +45733,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "wuu": {
     "about": "关于本台电脑",
@@ -46472,7 +46580,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "yue": {
     "about": "關於呢部 Mac",
@@ -47317,7 +47427,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "zh": {
     "about": "关于本机",
@@ -48162,7 +48274,9 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "Close All",
+    "edit_widgets": "Edit Widgets"
   },
   "zh_tw": {
     "about": "關於這台 Mac",
@@ -49007,6 +49121,8 @@
     "airpods_output": "Output",
     "open_in_finder": "Open in Finder",
     "remove_from_dock": "Remove from Dock",
-    "pin_to_dock": "Pin to Dock"
+    "pin_to_dock": "Pin to Dock",
+    "close_all": "全部關閉",
+    "edit_widgets": "編輯小工具"
   }
 }

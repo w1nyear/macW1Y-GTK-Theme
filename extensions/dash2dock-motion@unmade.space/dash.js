@@ -183,6 +183,7 @@ export const DockDash = GObject.registerClass({
 
         this._maxWidth = -1;
         this._maxHeight = -1;
+        this._dockScale = 1.0;
         this.iconSize = Docking.DockManager.settings.dashMaxIconSize;
         this._availableIconSizes = baseIconSizes;
         this._shownInitially = false;
@@ -362,8 +363,42 @@ export const DockDash = GObject.registerClass({
 
 
 
+    _updateDockScale(box) {
+        const m = Main.layoutManager.monitors[this._monitorIndex] ??
+            Main.layoutManager.findMonitorForActor(this) ??
+            Main.layoutManager.primaryMonitor;
+        let scale = 1.0;
+        if (m) {
+            if (this._isHorizontal) {
+                const natW = box.get_width();
+                if (natW > m.width && natW > 0)
+                    scale = Math.max(0.2, m.width / natW);
+            } else {
+                const natH = box.get_height();
+                const panelH = (Main.panel?.height && Main.panel.y === m.y) ? Main.panel.height : 0;
+                const maxH = Math.max(100, m.height - panelH);
+                if (natH > maxH && natH > 0)
+                    scale = Math.max(0.2, maxH / natH);
+            }
+        }
+        const px = this._position === St.Side.LEFT ? 0.0 :
+            (this._position === St.Side.RIGHT ? 1.0 : 0.5);
+        const py = this._position === St.Side.TOP ? 0.0 :
+            (this._position === St.Side.BOTTOM ? 1.0 : 0.5);
+        if (!this._dockPivotSet || this._dockPivotPos !== this._position) {
+            this.set_pivot_point(px, py);
+            this._dockPivotSet = true;
+            this._dockPivotPos = this._position;
+        }
+        if (Math.abs((this._dockScale ?? 1.0) - scale) > 0.0005) {
+            this._dockScale = scale;
+            this.set_scale(scale, scale);
+        }
+    }
+
     vfunc_allocate(box) {
         super.vfunc_allocate(box);
+        this._updateDockScale(box);
         this.emit('items-allocated');
     }
 
@@ -372,19 +407,11 @@ export const DockDash = GObject.registerClass({
     }
 
     vfunc_get_preferred_height(forWidth) {
-        const [minHeight, natHeight] = super.vfunc_get_preferred_height.call(this, forWidth);
-        if (!this._isHorizontal && this._maxHeight !== -1 && natHeight > this._maxHeight)
-            return [minHeight, this._maxHeight];
-        else
-            return [minHeight, natHeight];
+        return super.vfunc_get_preferred_height.call(this, forWidth);
     }
 
     vfunc_get_preferred_width(forHeight) {
-        const [minWidth, natWidth] = super.vfunc_get_preferred_width.call(this, forHeight);
-        if (this._isHorizontal && this._maxWidth !== -1 && natWidth > this._maxWidth)
-            return [minWidth, this._maxWidth];
-        else
-            return [minWidth, natWidth];
+        return super.vfunc_get_preferred_width.call(this, forHeight);
     }
 
     get _container() {

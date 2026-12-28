@@ -6,6 +6,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -22,6 +23,14 @@ def bash_function(name, text=INSTALL):
 
 def run_bash(script, **env):
     return subprocess.run(["bash", "-c", script], capture_output=True, text=True, env={**os.environ, **env})
+
+
+def run_js(js):
+    if shutil.which("node"):
+        return subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    if shutil.which("gjs"):
+        return subprocess.run(["gjs", "-c", js.replace("console.log(", "print(")], capture_output=True, text=True)
+    raise unittest.SkipTest("neither node nor gjs is installed")
 
 
 def load_script(rel, home):
@@ -102,36 +111,6 @@ class SafetyRegressions(unittest.TestCase):
                 if not executed:
                     self.assertTrue(f.exists(), "a declined file stays where it was")
 
-    def test_airdrop_script_is_valid_for_any_file_name(self):
-        m = load_script("bin/mac-airdrop", self.tmp)
-        calls = []
-        m.notify = lambda *a: None
-        m.subprocess = types.SimpleNamespace(Popen=lambda c, **k: calls.append(c), run=subprocess.run,
-                                             check_output=subprocess.check_output, DEVNULL=subprocess.DEVNULL)
-        odd_name = self.tmp / "a'+__import__('os').getcwd()+'.jpg"
-        odd_name.touch()
-        m.send_file(str(odd_name))
-        code, params = calls[0][2], json.loads(calls[0][3])
-        ast.parse(code)
-        self.assertEqual(params["file"], str(odd_name))
-        self.assertNotIn("getcwd", code)
-
-    def test_airdrop_contacts_mode_never_opens_the_receiver(self):
-        m = load_script("bin/mac-airdrop", self.tmp)
-        calls = []
-        m.notify = lambda *a: None
-        m.stop_daemon = lambda: None
-        m.subprocess = types.SimpleNamespace(Popen=lambda c, **k: calls.append(c) or types.SimpleNamespace(pid=999999),
-                                             run=subprocess.run, check_output=subprocess.check_output, DEVNULL=None)
-        self.assertEqual(m.load_config()["mode"], "off")
-        m.save_config({"mode": "contacts"})
-        self.assertEqual(m.start_daemon(), (False, None))
-        m.set_mode("contacts")
-        self.assertEqual(calls, [])
-        m.set_mode("everyone")
-        self.assertEqual(len(calls), 1)
-        ast.parse(calls[0][2])
-
     def test_clipboard_history_skips_passwords(self):
         src = (ROOT / "extensions/appmenu@ChathurangaBW.github.io/clipboardDialog.js").read_text(encoding="utf-8")
         cls = src[src.index("class ClipboardStore {"):]
@@ -150,7 +129,7 @@ copy('hello'); copy('S3cret',['x-kde-passwordManagerHint']);
 const p='x'.repeat(40); copy(p+'A'); copy(p+'B');
 console.log(JSON.stringify(s.getItems().map(i=>i.text)));
 """
-        res = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+        res = run_js(js)
         self.assertEqual(res.returncode, 0, res.stderr)
         self.assertEqual(json.loads(res.stdout), ["x" * 40 + "B", "x" * 40 + "A", "hello"])
 
@@ -189,7 +168,7 @@ const r=[m.ToggleClipboard(),m.ToggleLaunchpad(),m.ToggleLaunchpad(),m.SetGraphi
  m.SetPureBlurMode(true),m.SetKioskMode(true),m.SetKioskMode(false),m.ClearAnimationCache(),m.StopSetupWizard()];
 console.log(JSON.stringify({r,log,env,ext:m.GetActiveExtensions(),p:globalThis._macGraphicsProfile,l:globalThis._macModpackLocale}));
 """
-        res = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+        res = run_js(js)
         self.assertEqual(res.returncode, 0, res.stderr)
         out = json.loads(res.stdout)
         self.assertEqual(out["r"], [False, True, True, True, False, True, False, False, True, True, True, True, True])

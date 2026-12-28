@@ -213,18 +213,6 @@ class AuditRegressions(unittest.TestCase):
                 self.assertEqual(res.returncode, 0, res.stderr)
                 self.assertNotIn("__GLX_VENDOR_LIBRARY_NAME", res.stdout)
 
-    def test_23_airdrop_sender_is_valid_in_every_language(self):
-        m = load_script("bin/mac-airdrop", self.tmp)
-        calls = []
-        m.notify = lambda *a: None
-        m.subprocess = types.SimpleNamespace(Popen=lambda c, **k: calls.append(c), run=subprocess.run,
-                                             check_output=subprocess.check_output, DEVNULL=subprocess.DEVNULL)
-        photo = self.tmp / "photo.jpg"
-        photo.touch()
-        m.send_file(str(photo))
-        ast.parse(calls[0][2])
-        self.assertEqual(json.loads(calls[0][3])["file"], str(photo))
-
     def test_25_game_mode_asks_for_rights(self):
         out = subprocess.run(["grep", "-rlE", "sudo /usr/local/bin/mac-gamemode", "control-center", "extensions",
                               "gnome-control-center-overlay", "--include=*.c", "--include=*.js"],

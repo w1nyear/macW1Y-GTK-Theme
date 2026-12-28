@@ -193,10 +193,22 @@ def apply_theme_mode(is_light):
 
     # Sync GTK 3 tokens (Light vs Dark)
     gtk3_tokens_path = os.path.join(HOME, ".config/gtk-3.0/macw1y-tokens.css")
-    accent_col = gsettings_get("org.gnome.desktop.interface", "accent-color") or "#ff6a00"
-    if accent_col == "orange": accent_col = "#ff6a00"
-    elif accent_col == "blue": accent_col = "#007aff"
-    elif not accent_col.startswith("#"): accent_col = "#ff6a00"
+    accent_map = {
+        "blue": "#007aff",
+        "teal": "#30b0c7",
+        "green": "#34c759",
+        "yellow": "#ffcc00",
+        "orange": "#ff6a00",
+        "red": "#ff3b30",
+        "pink": "#ff2d55",
+        "purple": "#af52de",
+        "slate": "#8e8e93",
+    }
+    raw_accent = (gsettings_get("org.gnome.desktop.interface", "accent-color") or "blue").strip().lower()
+    if raw_accent.startswith("#"):
+        accent_col = raw_accent
+    else:
+        accent_col = accent_map.get(raw_accent, "#007aff")
 
     if is_light:
         gtk3_tok_str = (

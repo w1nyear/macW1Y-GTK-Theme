@@ -15,7 +15,7 @@ const MARKER_BEGIN = '/* Kiwi Component Suite - managed imports: begin */';
 const MARKER_END = '/* Kiwi Component Suite - managed imports: end */';
 
 
-const MANAGED_BLOCK_REGEX = /\/\* Kiwi \(is not macW1Y\) - managed imports: begin \*\/[\s\S]*?\/\* Kiwi \(is not macW1Y\) - managed imports: end \*\/\n?/g;
+const MANAGED_BLOCK_REGEX = /\/\* Kiwi (?:Component Suite|\(is not macW1Y\)) - managed imports: begin \*\/[\s\S]*?\/\* Kiwi (?:Component Suite|\(is not macW1Y\)) - managed imports: end \*\/\n?/g;
 
 
 
@@ -31,7 +31,10 @@ class GtkThemeManager {
     }
 
 
-    _cssUri(name) {
+    _cssUri(name, version = '4') {
+        const localCfg = GLib.build_filenamev([GLib.get_user_config_dir(), `gtk-${version}.0`, name]);
+        if (GLib.file_test(localCfg, GLib.FileTest.EXISTS))
+            return name;
         const path = GLib.build_filenamev([this._extension.path, 'css', name]);
         return Gio.File.new_for_path(path).get_uri();
     }
@@ -78,7 +81,7 @@ class GtkThemeManager {
         if (!sheets.length)
             return '';
 
-        const imports = sheets.map(name => `@import url("${this._cssUri(name)}");`);
+        const imports = sheets.map(name => `@import url("${this._cssUri(name, version)}");`);
         return `${MARKER_BEGIN}\n${imports.join('\n')}\n${MARKER_END}\n`;
     }
 

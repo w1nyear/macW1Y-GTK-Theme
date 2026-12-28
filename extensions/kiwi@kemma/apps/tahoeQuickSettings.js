@@ -176,10 +176,6 @@ function _gicons() {
             theme: _fileGicon(`tahoe-theme${suf}.png`),
             themeDark: _fileGicon('tahoe-theme-light.png'),
             lock: _fileGicon(`tahoe-lock2${suf}.png`),
-
-
-            airdrop: _fileGicon(`tahoe-airdrop${suf}.png`),
-            airdropBlue: _fileGicon('tahoe-airdrop-blue.png'),
         };
     }
     return _G;

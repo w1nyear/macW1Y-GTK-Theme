@@ -185,7 +185,9 @@ NEW_VERSION="$(get_project_version "$SCRIPT_DIR")"
 # Keep the exact terminal stream for diagnostics, including GUI worker stages.
 # The parent GUI and --gui-worker inherit this path through the environment.
 if [ -z "${MACW1Y_LOG_FILE:-}" ]; then
-    MACW1Y_LOG_FILE="$SCRIPT_DIR/log_$(date +%Y-%m-%d_%H-%M-%S).txt"
+    _macw1y_log_dir="${XDG_CACHE_HOME:-$TARGET_HOME/.cache}/macw1y"
+    mkdir -p "$_macw1y_log_dir" 2>/dev/null || _macw1y_log_dir="/tmp"
+    MACW1Y_LOG_FILE="$_macw1y_log_dir/log_$(date +%Y-%m-%d_%H-%M-%S).txt"
 fi
 export MACW1Y_LOG_FILE
 if command -v tee >/dev/null 2>&1; then
@@ -940,6 +942,22 @@ install_mac_shared_lib() {
     fi
 }
 
+install_mac_gio_module() {
+    local src="$1"
+    [ -f "$src" ] || return 0
+    local gio_dir
+    for gio_dir in "$SYS_LIB_DIR/gio/modules" /usr/lib/*-linux-gnu/gio/modules /usr/lib64/gio/modules /usr/lib/gio/modules; do
+        [ -d "$gio_dir" ] || continue
+        sync_or_update_file "$src" "$gio_dir/libgiomacw1y.so" true
+        sudo chmod 644 "$gio_dir/libgiomacw1y.so" 2>/dev/null || true
+        if command -v gio-querymodules >/dev/null 2>&1; then
+            sudo gio-querymodules "$gio_dir" 2>/dev/null || true
+        elif [ -x "$SYS_LIB_DIR/glib-2.0/gio-querymodules" ]; then
+            sudo "$SYS_LIB_DIR/glib-2.0/gio-querymodules" "$gio_dir" 2>/dev/null || true
+        fi
+    done
+}
+
 install_mac_typelib() {
     local src="$1"
     local filename
@@ -1243,11 +1261,6 @@ install_dependencies() {
 
     bash "$SCRIPT_DIR/dependencies/install-deps.sh"
 
-    if ! command -v opendrop &>/dev/null; then
-        log_info "Installing macW1Y AirDrop utility (opendrop)..."
-        pip3 install --break-system-packages opendrop 2>/dev/null || true
-    fi
-
     if [ ! -f "$SYS_LIB_DIR/girepository-1.0/Blur-1.0.typelib" ] && [ ! -f "/usr/lib/girepository-1.0/Blur-1.0.typelib" ]; then
         log_info "Building and installing gnome-rounded-blur library for hardware-accelerated rounded blur..."
         local GRB_COMMIT="d0e6aa6ce945f548c4f54e9e49ffdd53ed46dfbe"
@@ -1426,6 +1439,9 @@ install_themes() {
             install_mac_shared_lib "$SCRIPT_DIR/lib/libmacpopover.so"
             rm -f "$TARGET_HOME/.config/environment.d/10-mac-theme.conf" 2>/dev/null || true
             sudo sed -i "/libmacpopover.so/d" /etc/environment 2>/dev/null || true
+        fi
+        if [ -f "$SCRIPT_DIR/lib/libgiomacw1y.so" ]; then
+            install_mac_gio_module "$SCRIPT_DIR/lib/libgiomacw1y.so"
         fi
 
         if [ -f "$SCRIPT_DIR/lib/libmac_terminal.so" ]; then
@@ -2108,7 +2124,7 @@ install_mac_cli_and_overlays() {
         mac-apply-theme mac-theme-sync mac-extension-guard mac-integrity-check
         mac-diagnostics toggle-launchpad.sh extension-manager mac-setup-wizard
         mac-apply-locale mac-gdm-bypass mac-about mac-hwinfo
-        mac-screenshot-process mac-airdrop mac-uninstall-app
+        mac-screenshot-process mac-uninstall-app
         mac-graphics-profile mac-lowspec-optimizer mac-gpu-manager
         mac-gamemode mac-boot-config mac-audit-sync mac-build-theme
         mac-icon-normalizer mac-sync-applications mac-wine-runner
@@ -3304,6 +3320,9 @@ run_incremental_update() {
     if [ -f "$SCRIPT_DIR/lib/libmacpopover.so" ]; then
         install_mac_shared_lib "$SCRIPT_DIR/lib/libmacpopover.so"
     fi
+    if [ -f "$SCRIPT_DIR/lib/libgiomacw1y.so" ]; then
+        install_mac_gio_module "$SCRIPT_DIR/lib/libgiomacw1y.so"
+    fi
     if [ -f "$SCRIPT_DIR/lib/libmac_terminal.so" ]; then
         install_mac_shared_lib "$SCRIPT_DIR/lib/libmac_terminal.so"
     fi
@@ -3932,6 +3951,12 @@ run_clean_update() {
     rm -f "$TARGET_HOME/.local/bin/gnome-control-center" "$TARGET_HOME/.local/bin/mac-styling-settings" "$TARGET_HOME/.local/bin/gnome-theme-switcher"
     rm -f "$TARGET_HOME/.local/lib/libmac_settings.so"
     sudo rm -f /usr/local/lib/libmacpopover.so /usr/lib/libmacpopover.so
+    for gio_dir in /usr/lib/*-linux-gnu/gio/modules /usr/lib64/gio/modules /usr/lib/gio/modules; do
+        if [ -f "$gio_dir/libgiomacw1y.so" ]; then
+            sudo rm -f "$gio_dir/libgiomacw1y.so"
+            command -v gio-querymodules >/dev/null 2>&1 && sudo gio-querymodules "$gio_dir" 2>/dev/null || true
+        fi
+    done
     rm -f "$TARGET_HOME/.local/share/applications/mac-styling-settings.desktop" "$TARGET_HOME/.local/share/applications/org.gnome.Settings.desktop"
     rm -f "$TARGET_HOME/.local/share/dbus-1/services/org.gnome.Settings.service" "$TARGET_HOME/.local/share/dbus-1/services/org.gnome.Nautilus.service" "$TARGET_HOME/.local/share/dbus-1/services/org.freedesktop.FileManager1.service" "$TARGET_HOME/.local/share/dbus-1/services/org.gnome.TextEditor.service" "$TARGET_HOME/.local/share/dbus-1/services/org.gnome.DiskUtility.service"
     sudo rm -f /usr/local/bin/gnome-text-editor /usr/local/lib/libmac_textedit.so /usr/local/bin/gnome-disks /usr/local/bin/mac-diskutility /usr/local/lib/libmac_diskutility.so 2>/dev/null || true

@@ -35,6 +35,7 @@ export class WallpaperManager {
                         y: monitor.y,
                         width: monitor.width,
                         height: monitor.height,
+                        clip_to_allocation: true,
                         effect: new Shell.BlurEffect({ name: 'blur' }),
                     });
                     const effect = widget.get_effect('blur');
@@ -45,7 +46,7 @@ export class WallpaperManager {
                 }
 
                 dialog.add_child(this.customWallpaperOverlay);
-                if (dialog._backgroundGroup)
+                if (dialog._backgroundGroup && dialog._backgroundGroup.get_parent() === dialog)
                     dialog.set_child_above_sibling(this.customWallpaperOverlay, dialog._backgroundGroup);
 
                 const progress = dialog._adjustment?.value ?? 0;

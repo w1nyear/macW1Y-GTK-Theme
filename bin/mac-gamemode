@@ -37,14 +37,15 @@ E_CORES = read_cpu_list('/sys/devices/cpu_atom/cpus')
 GAME_HARD_LIMIT = 100.0
 GAME_RECOVERY_TEMP = 92.0
 
-LOADING_HARD_LIMIT = 88.0
-LOADING_RECOVERY_TEMP = 80.0
+LOADING_HARD_LIMIT = 78.0
+LOADING_RECOVERY_TEMP = 70.0
 
 FULL_RANGE = 1.0             # Share of the hardware maximum frequency
+BALANCED_COOL_RANGE = 0.82   # Balanced peak cap: avoids high-voltage 4.6GHz heat spikes while keeping 165Hz (<5ms) bursts
 REDUCED_RANGE = 0.74         # Quiet and thermal guard modes
 TARGET_MIN_FREQ = 800000     # 800 MHz cool idle downclock
-DESKTOP_EPP = 'balance_power'
-BURST_EPP = 'balance_performance'
+DESKTOP_EPP = 'performance'
+BURST_EPP = 'performance'
 
 GAME_EXCLUDES = {
     'systemd', 'oom_reaper', 'khungtaskd', 'switcheroo-control',
@@ -266,11 +267,20 @@ def pick_governor(driver, available, wanted, epp):
     return next((g for g in choices if g in available), None)
 
 
-def set_cpu_freq(governor='powersave', epp='balance_performance', min_freq=TARGET_MIN_FREQ, max_share=FULL_RANGE, turbo=True):
+def set_cpu_freq(governor='powersave', epp='balance_performance', min_freq=TARGET_MIN_FREQ, max_share=FULL_RANGE, turbo=True, min_perf_pct=None, hwp_boost=True):
     """Apply governor, EPP and frequency limits relative to each core's own hardware range."""
     no_turbo_path = os.path.join(CPU_ROOT, 'intel_pstate', 'no_turbo')
     if os.path.exists(no_turbo_path):
         _write_sys(no_turbo_path, 0 if turbo else 1)
+
+    hwp_boost_path = os.path.join(CPU_ROOT, 'intel_pstate', 'hwp_dynamic_boost')
+    if os.path.exists(hwp_boost_path):
+        _write_sys(hwp_boost_path, 1 if hwp_boost else 0)
+
+    if min_perf_pct is not None:
+        min_pct_path = os.path.join(CPU_ROOT, 'intel_pstate', 'min_perf_pct')
+        if os.path.exists(min_pct_path):
+            _write_sys(min_pct_path, int(min_perf_pct))
 
     for cpu in glob.glob(os.path.join(CPU_ROOT, 'cpu[0-9]*')):
         freq = os.path.join(cpu, 'cpufreq')
@@ -301,7 +311,7 @@ def set_wifi_powersave(enable):
     except Exception:
         pass
 
-def set_gpu_performance(enable, throttled=False):
+def set_gpu_performance(enable, throttled=False, desktop_igpu_min=600):
     """
     Configures GPU performance parameters harmoniously with nvidia-powerd:
     - Resets any locked clocks to allow full dynamic scaling.
@@ -316,10 +326,10 @@ def set_gpu_performance(enable, throttled=False):
             set_intel_igpu_min_freq(800)
             set_platform_profile('balanced-performance')
         elif enable and throttled:
-            set_intel_igpu_min_freq(400)
+            set_intel_igpu_min_freq(600)
             set_platform_profile('balanced')
         else:
-            set_intel_igpu_min_freq(300)
+            set_intel_igpu_min_freq(desktop_igpu_min)
             set_platform_profile('balanced')
     except Exception:
         pass
@@ -579,10 +589,10 @@ def apply_game_boost_mode(throttled=False):
     Maintains full Turbo and performance EPP up to silicon hardware TjMax (100°C).
     """
     if throttled:
-        set_cpu_freq('powersave', 'balance_performance', TARGET_MIN_FREQ, FULL_RANGE, turbo=True)
+        set_cpu_freq('powersave', 'balance_performance', TARGET_MIN_FREQ, FULL_RANGE, turbo=True, min_perf_pct=35, hwp_boost=True)
         set_gpu_performance(True, throttled=True)
     else:
-        set_cpu_freq('powersave', 'performance', TARGET_MIN_FREQ, FULL_RANGE, turbo=True)
+        set_cpu_freq('powersave', 'performance', TARGET_MIN_FREQ, FULL_RANGE, turbo=True, min_perf_pct=50, hwp_boost=True)
         set_gpu_performance(True, throttled=False)
 
     apply_sysctl({
@@ -601,24 +611,23 @@ def apply_game_boost_mode(throttled=False):
 def apply_app_loading_burst(throttled=False):
     """
     Mode: Application Loading / Responsiveness Boost.
-    Allows CPU to boost freely for short tasks and app responsiveness.
+    Allows CPU to boost freely for short tasks and app responsiveness without extreme heat.
     """
-    set_cpu_freq('powersave', BURST_EPP, TARGET_MIN_FREQ, FULL_RANGE, turbo=True)
+    set_cpu_freq('powersave', BURST_EPP, TARGET_MIN_FREQ, BALANCED_COOL_RANGE, turbo=True, min_perf_pct=50, hwp_boost=True)
     apply_sysctl({
         'vm.swappiness': '25',
         'vm.vfs_cache_pressure': '60',
     })
-    set_gpu_performance(False)
+    set_gpu_performance(False, desktop_igpu_min=800)
     set_wifi_powersave(True)
     optimize_processes()
 
 def apply_desktop_cool_mode():
     """
     Mode: Balanced (Default Desktop).
-    Allows full dynamic scaling with turbo enabled.
-    Provides equal snappy responsiveness on AC and Battery.
+    Matches Performance-mode 165Hz UI/app responsiveness while capping peak voltage/heat spikes.
     """
-    set_cpu_freq('powersave', DESKTOP_EPP, TARGET_MIN_FREQ, FULL_RANGE, turbo=True)
+    set_cpu_freq('powersave', DESKTOP_EPP, TARGET_MIN_FREQ, BALANCED_COOL_RANGE, turbo=True, min_perf_pct=50, hwp_boost=True)
     apply_sysctl({
         'vm.swappiness': '25',
         'vm.vfs_cache_pressure': '60',
@@ -627,14 +636,14 @@ def apply_desktop_cool_mode():
         'vm.page_lock_unfairness': '1',
         'net.ipv4.tcp_slow_start_after_idle': '1'
     })
-    set_gpu_performance(False)
+    set_gpu_performance(False, desktop_igpu_min=800)
     set_wifi_powersave(True)
     optimize_processes()
 
 def apply_thermal_guard_mode():
     """Reduce sustained desktop heat without disabling short foreground bursts."""
-    set_cpu_freq('powersave', 'power', TARGET_MIN_FREQ, REDUCED_RANGE, turbo=True)
-    set_gpu_performance(False)
+    set_cpu_freq('powersave', 'balance_performance', TARGET_MIN_FREQ, REDUCED_RANGE, turbo=True, min_perf_pct=35, hwp_boost=True)
+    set_gpu_performance(False, desktop_igpu_min=600)
     set_wifi_powersave(True)
     optimize_processes()
 
@@ -642,11 +651,9 @@ def apply_quiet_mode():
     """
     Mode: Quiet / Power Saver.
     Limits noise and thermal dissipation.
-    On AC: uses 'balance_power' so that single-threaded UI frames at 165Hz render smoothly without fan noise.
-    On battery: uses 'power' for maximum battery life.
     """
     epp = 'power' if is_on_battery() else 'balance_power'
-    set_cpu_freq('powersave', epp, TARGET_MIN_FREQ, REDUCED_RANGE, turbo=True)
+    set_cpu_freq('powersave', epp, TARGET_MIN_FREQ, REDUCED_RANGE, turbo=True, min_perf_pct=15, hwp_boost=False)
     apply_sysctl({
         'vm.swappiness': '60',
         'vm.vfs_cache_pressure': '100',
@@ -655,7 +662,7 @@ def apply_quiet_mode():
         'vm.page_lock_unfairness': '1',
         'net.ipv4.tcp_slow_start_after_idle': '1'
     })
-    set_gpu_performance(False)
+    set_gpu_performance(False, desktop_igpu_min=300)
     set_platform_profile('quiet')
     set_wifi_powersave(True)
     optimize_processes()

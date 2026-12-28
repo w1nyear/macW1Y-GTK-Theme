@@ -67,7 +67,6 @@ show_help() {
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-widgets-settings" "[widgets]" "Desktop widgets settings panel"
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-widget-picker" "[picker]" "Open interactive macW1Y desktop widget picker gallery"
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-clipboard" "[clipboard]" "Open smart macW1Y clipboard history dialog"
-    printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-airdrop" "[airdrop]" "macW1Y AirDrop file receiver and network daemon"
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-touchpad-daemon" "[touchpad]" "macW1Y 3-finger / 4-finger gestures daemon"
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-sync-applications" "[sync-apps]" "Synchronize application launcher entries & desktop icons"
     printf "   ${C_CYAN}%-26s${C_RESET} %-18s %s\n" "mac-uninstall-app" "[uninstall-app]" "macW1Y drag-to-trash application uninstaller"
@@ -152,10 +151,6 @@ resolve_target() {
             ;;
         "mac-widget-picker"|"widget-picker"|"picker")
             echo "mac-widget-picker"
-            return 0
-            ;;
-        "mac-airdrop"|"airdrop")
-            echo "mac-airdrop"
             return 0
             ;;
         "mac-clipboard"|"clipboard")

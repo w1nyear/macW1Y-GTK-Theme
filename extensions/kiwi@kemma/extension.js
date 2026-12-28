@@ -22,6 +22,8 @@ import { enable as windowControlsEnable, disable as windowControlsDisable } from
 import { enable as tahoeScreenCastEnable, disable as tahoeScreenCastDisable } from './apps/tahoeScreenCast.js';
 import { enable as tahoeOSDEnable, disable as tahoeOSDDisable } from './apps/tahoeOSD.js';
 import { enable as dockStacksEnable, disable as dockStacksDisable } from './apps/dockStacks.js';
+import { enable as tahoeQuickLookEnable, disable as tahoeQuickLookDisable } from './apps/tahoeQuickLook.js';
+import { enable as tahoeGetInfoEnable, disable as tahoeGetInfoDisable } from './apps/tahoeGetInfo.js';
 
 export default class KiwiExtension extends Extension {
     _resolveDark() {
@@ -69,6 +71,8 @@ export default class KiwiExtension extends Extension {
             } catch (e) { console.warn(`[kiwi] windowControls: ${e}`); }
             try { tahoeScreenCastEnable(this._settings, gettextFunc); } catch (e) { console.warn(`[kiwi] tahoeScreenCast: ${e}`); }
             try { dockStacksEnable(); } catch (e) { console.warn(`[kiwi] dockStacks: ${e}`); }
+            try { tahoeQuickLookEnable(); this._tahoeQL = { disable: tahoeQuickLookDisable }; } catch (e) { console.warn(`[kiwi] tahoeQuickLook: ${e}`); }
+            try { tahoeGetInfoEnable(); this._tahoeGI = { disable: tahoeGetInfoDisable }; } catch (e) { console.warn(`[kiwi] tahoeGetInfo: ${e}`); }
             return;
         }
 
@@ -369,6 +373,20 @@ export default class KiwiExtension extends Extension {
                 this._tahoeOSD.disable();
                 this._tahoeOSD = null;
             }
+        } catch (_) {}
+        try {
+            if (this._tahoeQL) {
+                this._tahoeQL.disable();
+                this._tahoeQL = null;
+            }
+            tahoeQuickLookDisable();
+        } catch (_) {}
+        try {
+            if (this._tahoeGI) {
+                this._tahoeGI.disable();
+                this._tahoeGI = null;
+            }
+            tahoeGetInfoDisable();
         } catch (_) {}
         try { reduceWindowAnimationsDisable(); } catch (_) {}
         try { gtkThemeSyncDisable(); } catch (_) {}

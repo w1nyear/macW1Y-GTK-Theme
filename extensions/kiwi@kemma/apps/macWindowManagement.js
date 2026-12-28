@@ -39,7 +39,169 @@ let _draggingWindow = null;
 let _dragPollTimer = null;
 let _showingTilePreview = false;
 let _snapWindow = null;
+let _snapTileZone = null;
+let _snapTileRect = null;
+let _tilePreviewActor = null;
+let _origShowTilePreview = null;
 let _lastDragEndTime = 0;
+
+const _SEQUOIA_TILE_GAP = 8;
+const _SEQUOIA_EDGE_PX = 24;
+const _SEQUOIA_CORNER_PX = 64;
+
+function _computeSequoiaTileRect(zone, wa) {
+    const g = _SEQUOIA_TILE_GAP;
+    const x0 = wa.x + g;
+    const y0 = wa.y + g;
+    const availW = Math.max(200, wa.width - g * 2);
+    const availH = Math.max(200, wa.height - g * 2);
+    const halfW = Math.floor((availW - g) / 2);
+    const halfH = Math.floor((availH - g) / 2);
+    switch (zone) {
+        case 'left':   return { x: x0, y: y0, w: halfW, h: availH };
+        case 'right':  return { x: x0 + halfW + g, y: y0, w: availW - halfW - g, h: availH };
+        case 'top':    return { x: x0, y: y0, w: availW, h: halfH };
+        case 'bottom': return { x: x0, y: y0 + halfH + g, w: availW, h: availH - halfH - g };
+        case 'tl':     return { x: x0, y: y0, w: halfW, h: halfH };
+        case 'tr':     return { x: x0 + halfW + g, y: y0, w: availW - halfW - g, h: halfH };
+        case 'bl':     return { x: x0, y: y0 + halfH + g, w: halfW, h: availH - halfH - g };
+        case 'br':     return { x: x0 + halfW + g, y: y0 + halfH + g, w: availW - halfW - g, h: availH - halfH - g };
+        case 'fill':   return { x: x0, y: y0, w: availW, h: availH };
+        case 'center': {
+            const cw = Math.round(availW * 0.72);
+            const ch = Math.round(availH * 0.80);
+            return { x: wa.x + Math.round((wa.width - cw) / 2), y: wa.y + Math.round((wa.height - ch) / 2), w: cw, h: ch };
+        }
+        default:       return null;
+    }
+}
+
+function _detectSequoiaTileZone(px, py, wa, isNearMenubar) {
+    if (px <= wa.x + _SEQUOIA_CORNER_PX && py <= wa.y + 38)
+        return 'tl';
+    if (px >= wa.x + wa.width - _SEQUOIA_CORNER_PX && py <= wa.y + 38)
+        return 'tr';
+    if (px <= wa.x + _SEQUOIA_CORNER_PX && py >= wa.y + wa.height - _SEQUOIA_CORNER_PX)
+        return 'bl';
+    if (px >= wa.x + wa.width - _SEQUOIA_CORNER_PX && py >= wa.y + wa.height - _SEQUOIA_CORNER_PX)
+        return 'br';
+    if (px <= wa.x + _SEQUOIA_EDGE_PX)
+        return 'left';
+    if (px >= wa.x + wa.width - _SEQUOIA_EDGE_PX)
+        return 'right';
+    if (py >= wa.y + wa.height - _SEQUOIA_EDGE_PX)
+        return 'bottom';
+    if (isNearMenubar)
+        return 'fullscreen';
+    return null;
+}
+
+function _showSequoiaPreview(rect) {
+    if (!rect) return;
+    if (!_tilePreviewActor) {
+        _tilePreviewActor = new St.Widget({
+            reactive: false,
+            visible: false,
+            opacity: 0,
+            style: 'background-color: rgba(255, 255, 255, 0.14); border: 1.5px solid rgba(255, 255, 255, 0.42); border-radius: 16px; box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);',
+        });
+        Main.layoutManager.uiGroup.add_child(_tilePreviewActor);
+        try {
+            Main.layoutManager.uiGroup.set_child_below_sibling(_tilePreviewActor, Main.layoutManager.panelBox);
+        } catch (_) {}
+    }
+    if (!_tilePreviewActor.visible) {
+        _tilePreviewActor.set_position(rect.x, rect.y);
+        _tilePreviewActor.set_size(rect.w, rect.h);
+        _tilePreviewActor.opacity = 0;
+        _tilePreviewActor.show();
+        _tilePreviewActor.ease({
+            opacity: 255,
+            duration: 140,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+        });
+    } else {
+        _tilePreviewActor.remove_all_transitions();
+        _tilePreviewActor.ease({
+            x: rect.x, y: rect.y, width: rect.w, height: rect.h,
+            opacity: 255,
+            duration: 160,
+            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+        });
+    }
+}
+
+function _hideSequoiaPreview() {
+    if (!_tilePreviewActor) return;
+    try {
+        _tilePreviewActor.remove_all_transitions();
+        _tilePreviewActor.hide();
+        _tilePreviewActor.opacity = 0;
+    } catch (_) {}
+}
+
+function _animateWindowFrameMorph(win, fromRect, toRect, duration = 220) {
+    if (!win || !fromRect || !toRect) return;
+    try {
+        const actor = win.get_compositor_private?.();
+        if (!actor) return;
+        const fw = Math.max(1, fromRect.width ?? fromRect.w ?? 1);
+        const fh = Math.max(1, fromRect.height ?? fromRect.h ?? 1);
+        const tw = Math.max(1, toRect.width ?? toRect.w ?? 1);
+        const th = Math.max(1, toRect.height ?? toRect.h ?? 1);
+        const fx = fromRect.x ?? 0;
+        const fy = fromRect.y ?? 0;
+        const tx = toRect.x ?? 0;
+        const ty = toRect.y ?? 0;
+
+        actor.remove_all_transitions();
+        actor.set_pivot_point(0, 0);
+        actor.translation_x = fx - tx;
+        actor.translation_y = fy - ty;
+        actor.scale_x = fw / tw;
+        actor.scale_y = fh / th;
+        actor.ease({
+            translation_x: 0,
+            translation_y: 0,
+            scale_x: 1.0,
+            scale_y: 1.0,
+            duration,
+            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            onComplete: () => {
+                try {
+                    actor.translation_x = 0;
+                    actor.translation_y = 0;
+                    actor.scale_x = 1.0;
+                    actor.scale_y = 1.0;
+                } catch (_) {}
+            },
+        });
+    } catch (_) {}
+}
+
+function _applySequoiaTile(win, zone) {
+    if (!win || !zone) return false;
+    try {
+        const monitor = win.get_monitor?.() ?? Main.layoutManager.primaryIndex;
+        const wa = Main.layoutManager.getWorkAreaForMonitor(monitor);
+        const rect = _computeSequoiaTileRect(zone, wa);
+        if (!rect) return false;
+        const fromRect = win.get_frame_rect?.();
+        if (!win._macSequoiaTiled) {
+            if (fromRect && fromRect.width >= 200 && fromRect.height >= 150) {
+                win._macPreTileRect = { x: fromRect.x, y: fromRect.y, width: fromRect.width, height: fromRect.height };
+            }
+        }
+        win._macSequoiaTiled = true;
+        if (win.maximized_horizontally || win.maximized_vertically)
+            win.unmaximize();
+        win.move_resize_frame(true, rect.x, rect.y, rect.w, rect.h);
+        _animateWindowFrameMorph(win, fromRect, rect, 220);
+        return true;
+    } catch (_) {
+        return false;
+    }
+}
 
 
 let _hasFullscreen = false;
@@ -598,8 +760,11 @@ function _onGrabOpBegin(_display, window, op) {
     if (!_enabled || !window || window.window_type !== Meta.WindowType.NORMAL)
         return;
 
-    if (!MOVING_GRAB_OPS.includes(op))
+    if (!MOVING_GRAB_OPS.includes(op)) {
+        window._macSequoiaTiled = false;
+        window._macPreTileRect = null;
         return;
+    }
 
     _restoreShrunkActors(false);
     _setPanelSolidDarkStyle(false);
@@ -642,13 +807,16 @@ function _onGrabOpBegin(_display, window, op) {
 
     _draggingWindow = window;
     _snapWindow = null;
+    _snapTileZone = null;
+    _snapTileRect = null;
+    const [dragStartPx, dragStartPy] = global.get_pointer();
 
     if (_dragPollTimer) {
         GLib.Source.remove(_dragPollTimer);
         _dragPollTimer = null;
     }
 
-    _dragPollTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 30, () => {
+    _dragPollTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 24, () => {
         if (!_enabled || !_draggingWindow) {
             _dragPollTimer = null;
             return GLib.SOURCE_REMOVE;
@@ -656,14 +824,27 @@ function _onGrabOpBegin(_display, window, op) {
 
         try {
             const [px, py] = global.get_pointer();
+            const monitor = _draggingWindow.get_monitor();
+            const wa = Main.layoutManager.getWorkAreaForMonitor(monitor);
+            if (_draggingWindow._macSequoiaTiled && _draggingWindow._macPreTileRect &&
+                Math.hypot(px - dragStartPx, py - dragStartPy) > 10) {
+                const pre = _draggingWindow._macPreTileRect;
+                const fromRect = _draggingWindow.get_frame_rect?.();
+                _draggingWindow._macSequoiaTiled = false;
+                _draggingWindow._macPreTileRect = null;
+                const tx = Math.max(wa.x, Math.min(wa.x + wa.width - pre.width, Math.round(px - pre.width / 2)));
+                const ty = Math.max(wa.y, Math.min(wa.y + wa.height - pre.height, Math.round(py - 18)));
+                try {
+                    _draggingWindow.move_resize_frame(true, tx, ty, pre.width, pre.height);
+                    _animateWindowFrameMorph(_draggingWindow, fromRect, { x: tx, y: ty, width: pre.width, height: pre.height }, 200);
+                } catch (_) {}
+            }
             const frame = _draggingWindow.get_frame_rect();
             if (_draggingWindow._fullscreenAnimWrapper) {
                 try {
                     _draggingWindow._fullscreenAnimWrapper.set_position(frame.x, frame.y);
                 } catch (_) {}
             }
-            const monitor = _draggingWindow.get_monitor();
-            const wa = Main.layoutManager.getWorkAreaForMonitor(monitor);
             const menubarBottom = wa.y;
 
             if (!_dragLeftMenubar && py > menubarBottom + 24) {
@@ -671,20 +852,34 @@ function _onGrabOpBegin(_display, window, op) {
             }
 
             const isNearMenubar = _dragLeftMenubar && !_draggingWindow._macExitingFullscreen && (frame.y <= menubarBottom + 14 || py <= menubarBottom + 16) && py >= 0;
+            const zone = _detectSequoiaTileZone(px, py, wa, isNearMenubar);
 
-            if (isNearMenubar) {
-                if (!_showingTilePreview) {
+            if (zone === 'fullscreen') {
+                if (_snapTileZone !== 'fullscreen' || !_showingTilePreview) {
+                    _snapTileZone = 'fullscreen';
+                    _snapTileRect = null;
                     _showingTilePreview = true;
                     _snapWindow = _draggingWindow;
                     try {
                         const mon = Main.layoutManager.monitors[monitor] || Main.layoutManager.primaryMonitor;
-                        const fullRect = { x: mon.x, y: mon.y, width: mon.width, height: mon.height };
-                        Main.wm._showTilePreview(global.window_manager, _draggingWindow, fullRect, monitor);
+                        _showSequoiaPreview({ x: mon.x + 8, y: mon.y + 8, w: mon.width - 16, h: mon.height - 16 });
                     } catch (_) {}
+                }
+            } else if (zone) {
+                const rect = _computeSequoiaTileRect(zone, wa);
+                if (rect && (_snapTileZone !== zone || !_showingTilePreview)) {
+                    _snapTileZone = zone;
+                    _snapTileRect = rect;
+                    _showingTilePreview = true;
+                    _snapWindow = _draggingWindow;
+                    _showSequoiaPreview(rect);
                 }
             } else if (_showingTilePreview) {
                 _showingTilePreview = false;
                 _snapWindow = null;
+                _snapTileZone = null;
+                _snapTileRect = null;
+                _hideSequoiaPreview();
                 try {
                     Main.wm._hideTilePreview();
                 } catch (_) {}
@@ -705,18 +900,25 @@ function _onGrabOpEnd(_display, window, _op) {
 
     if (_showingTilePreview) {
         _showingTilePreview = false;
+        _hideSequoiaPreview();
         try {
             Main.wm._hideTilePreview();
         } catch (_) {}
 
         const targetWin = _snapWindow || window || _draggingWindow;
         if (targetWin && targetWin.window_type === Meta.WindowType.NORMAL) {
-            animateEnterFullscreen(targetWin, targetWin.get_frame_rect());
+            if (_snapTileZone === 'fullscreen') {
+                animateEnterFullscreen(targetWin, targetWin.get_frame_rect());
+            } else if (_snapTileZone) {
+                _applySequoiaTile(targetWin, _snapTileZone);
+            }
         }
     }
 
     _draggingWindow = null;
     _snapWindow = null;
+    _snapTileZone = null;
+    _snapTileRect = null;
 }
 
 
@@ -1237,6 +1439,17 @@ function _recomputeFullscreen() {
 export function enable() {
     if (_enabled) return;
     _enabled = true;
+    if (Main.wm && typeof Main.wm._showTilePreview === 'function' && !_origShowTilePreview) {
+        _origShowTilePreview = Main.wm._showTilePreview;
+        Main.wm._showTilePreview = () => {
+            try { Main.wm._hideTilePreview?.(); } catch (_) {}
+        };
+        try { Main.wm._hideTilePreview?.(); } catch (_) {}
+    }
+    globalThis._macWindowTile = (zone, win = null) => {
+        const target = win || global.display?.get_focus_window?.();
+        return _applySequoiaTile(target, zone);
+    };
 
     globalThis._macWindowManagement = {
         animateEnterFullscreen,
@@ -1502,8 +1715,13 @@ export function disable() {
     _cancelDockHide();
 
     if (_showingTilePreview) {
+        _hideSequoiaPreview();
         try { Main.wm._hideTilePreview(); } catch (_) {}
         _showingTilePreview = false;
+    }
+    if (_origShowTilePreview && Main.wm) {
+        Main.wm._showTilePreview = _origShowTilePreview;
+        _origShowTilePreview = null;
     }
 
     _destroyEdgeTriggers();
@@ -1534,6 +1752,13 @@ export function disable() {
 
     _draggingWindow = null;
     _snapWindow = null;
+    _snapTileZone = null;
+    _snapTileRect = null;
+    if (_tilePreviewActor) {
+        try { _tilePreviewActor.destroy(); } catch (_) {}
+        _tilePreviewActor = null;
+    }
+    delete globalThis._macWindowTile;
     _hasFullscreen = false;
     _isUnfullscreenAnimating = false;
     _panelRevealed = false;

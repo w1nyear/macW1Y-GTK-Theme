@@ -21,6 +21,53 @@ import { LockscreenMenuBarManager } from '../main/lockscreenMenuBar.js';
 
 const MESSAGE_PROMPT_GAP = 48;
 
+function _getMacBootId() {
+    try {
+        const [ok, bytes] = GLib.file_get_contents('/proc/sys/kernel/random/boot_id');
+        if (ok && bytes)
+            return new TextDecoder().decode(bytes).trim() || 'boot';
+    } catch (_) {}
+    return 'boot';
+}
+
+function _hasCompletedColdBootSplash() {
+    const bootId = _getMacBootId();
+    try {
+        const dir = Gio.File.new_for_path('/dev/shm');
+        const iter = dir.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
+        let info;
+        while ((info = iter.next_file(null)) !== null) {
+            const name = info.get_name();
+            if (!name.startsWith('.macw1y_gdm_boot_') && !name.startsWith('.macw1y_session_'))
+                continue;
+            try {
+                const [ok, bytes] = GLib.file_get_contents(`/dev/shm/${name}`);
+                if (ok && bytes && new TextDecoder().decode(bytes).trim() === bootId)
+                    return true;
+            } catch (_) {}
+        }
+    } catch (_) {}
+    return false;
+}
+
+function _markBootSplashState(prefix) {
+    const bootId = _getMacBootId();
+    try {
+        let uid = null;
+        try {
+            uid = new Gio.Credentials().get_unix_user();
+        } catch (_) {}
+        if (uid === null || uid === undefined)
+            uid = (GLib.get_user_name() || 'user').replace(/[^a-zA-Z0-9_-]/g, '_');
+        const path = `/dev/shm/${prefix}${uid}`;
+        GLib.file_set_contents(path, `${bootId}\n`);
+        try {
+            Gio.File.new_for_path(path).set_attribute_uint32(
+                'unix::mode', 0o644, Gio.FileQueryInfoFlags.NONE, null);
+        } catch (_) {}
+    } catch (_) {}
+}
+
 export class GdmManager {
     constructor(extension) {
         this._extension = extension;
@@ -76,6 +123,10 @@ export class GdmManager {
         this._origSetUserListExpanded = null;
         this._origAuthPromptCancel = null;
         this._origBindOpacity = null;
+        this._gdmBootCover = null;
+        this._bootRevealTimeoutId = 0;
+        this._bootRevealIdleId = 0;
+        this._bootRevealed = false;
     }
 
     enable() {
@@ -83,6 +134,24 @@ export class GdmManager {
         if (Main.sessionMode.currentMode !== 'gdm') return;
 
         this._active = true;
+        const isColdBootSplash = !_hasCompletedColdBootSplash();
+        this._bootRevealed = !isColdBootSplash;
+        globalThis._wackHandlesBootCover = true;
+        if (isColdBootSplash) {
+            this._ensureBootCover();
+        } else {
+            this._destroyBootCover();
+            try {
+                const leftover = Main.layoutManager?._gdmBootCover || globalThis._wackGdmBootCover;
+                if (leftover) {
+                    leftover.remove_all_transitions?.();
+                    leftover.destroy();
+                }
+                if (Main.layoutManager?._gdmBootCover)
+                    Main.layoutManager._gdmBootCover = null;
+                globalThis._wackGdmBootCover = null;
+            } catch (_) {}
+        }
 
         const themeContext = St.ThemeContext.get_for_stage(global.stage);
         themeContext.connectObject('notify::theme', () => this._ensureStylesheetLoaded(), this);
@@ -129,6 +198,7 @@ export class GdmManager {
                     return GLib.SOURCE_CONTINUE;
                 }
                 this._findDialogTimeoutId = null;
+                this._scheduleBootReveal(true);
                 return GLib.SOURCE_REMOVE;
             };
             this._findDialogTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, pollForDialog);
@@ -154,8 +224,226 @@ export class GdmManager {
         }
 
         this._teardown();
+        this._destroyBootCover();
+        globalThis._wackHandlesBootCover = false;
         this._settings = null;
         this._interfaceSettings = null;
+    }
+
+    _ensureBootCover() {
+        if (this._bootRevealed || _hasCompletedColdBootSplash())
+            return null;
+        const uiGroup = Main.layoutManager?.uiGroup;
+        if (!uiGroup)
+            return null;
+
+        if (!this._gdmBootCover) {
+            const existing = Main.layoutManager?._gdmBootCover || globalThis._wackGdmBootCover ||
+                uiGroup.get_children().find(c => c.name === 'gdmBootCover');
+            if (existing) {
+                this._gdmBootCover = existing;
+                if (Main.layoutManager?._gdmBootCover === existing)
+                    Main.layoutManager._gdmBootCover = null;
+                globalThis._wackGdmBootCover = null;
+            } else {
+                const screenW = global.stage.width || global.screen_width || 1920;
+                const screenH = global.stage.height || global.screen_height || 1080;
+                this._gdmBootCover = new St.Widget({
+                    name: 'gdmBootCover',
+                    style: 'background-color: #000000;',
+                    layout_manager: new Clutter.FixedLayout(),
+                    x: 0,
+                    y: 0,
+                    width: screenW,
+                    height: screenH,
+                    opacity: 255,
+                    reactive: true,
+                });
+
+                // Carry Plymouth's centered Apple logo & completed progress bar visually across the DRM handoff
+                // so the black boot screen dissolves gently into GDM without an abrupt snap.
+                try {
+                    const logoPaths = [
+                        '/usr/share/plymouth/themes/macw1y-boot/logo.png',
+                        '/usr/share/plymouth/themes/apple-mac/logo.png',
+                    ];
+                    const foundLogo = logoPaths.find(p => GLib.file_test(p, GLib.FileTest.EXISTS));
+                    if (foundLogo) {
+                        const logoOverlay = new St.Widget({
+                            name: 'macBootLogoOverlay',
+                            layout_manager: new Clutter.FixedLayout(),
+                            x: 0,
+                            y: 0,
+                            width: screenW,
+                            height: screenH,
+                            opacity: 255,
+                        });
+                        const logoH = Math.max(50, Math.round(screenH * 0.092));
+                        const logoW = Math.round(logoH * 0.8125);
+                        const logoActor = new St.Widget({
+                            style: `background-image: url("file://${foundLogo}"); background-size: contain; background-repeat: no-repeat; background-position: center;`,
+                            x: Math.round((screenW - logoW) / 2),
+                            y: Math.round((screenH - logoH) / 2),
+                            width: logoW,
+                            height: logoH,
+                        });
+                        logoOverlay.add_child(logoActor);
+
+                        const barW = Math.min(400, Math.max(180, Math.round(screenW * 0.14)));
+                        const barH = Math.min(10, Math.max(4, Math.round(screenH * 0.0056)));
+                        const barActor = new St.Widget({
+                            style: `background-color: rgba(255, 255, 255, 0.92); border-radius: ${Math.max(2, Math.round(barH / 2))}px;`,
+                            x: Math.round((screenW - barW) / 2),
+                            y: Math.round(screenH * 0.93),
+                            width: barW,
+                            height: barH,
+                        });
+                        logoOverlay.add_child(barActor);
+                        this._gdmBootCover.add_child(logoOverlay);
+                    }
+                } catch (_) {}
+
+                uiGroup.add_child(this._gdmBootCover);
+            }
+        }
+
+        try {
+            this._gdmBootCover.remove_all_transitions?.();
+            this._gdmBootCover.opacity = 255;
+            this._gdmBootCover.visible = true;
+            uiGroup.set_child_above_sibling(this._gdmBootCover, null);
+        } catch (_) {}
+        if (!this._bootCoverFailsafeId) {
+            this._bootCoverFailsafeId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 6000, () => {
+                this._bootCoverFailsafeId = 0;
+                if (this._active && !this._bootRevealed)
+                    this._scheduleBootReveal(true);
+                else
+                    this._destroyBootCover();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+        return this._gdmBootCover;
+    }
+
+    _destroyBootCover() {
+        if (this._bootCoverFailsafeId) {
+            GLib.source_remove(this._bootCoverFailsafeId);
+            this._bootCoverFailsafeId = 0;
+        }
+        if (this._bootRevealTimeoutId) {
+            GLib.source_remove(this._bootRevealTimeoutId);
+            this._bootRevealTimeoutId = 0;
+        }
+        if (this._bootRevealIdleId) {
+            GLib.source_remove(this._bootRevealIdleId);
+            this._bootRevealIdleId = 0;
+        }
+        if (this._gdmBootCover) {
+            try {
+                this._gdmBootCover.remove_all_transitions?.();
+                this._gdmBootCover.destroy();
+            } catch (_) {}
+            this._gdmBootCover = null;
+        }
+    }
+
+    _scheduleBootReveal(immediate = false) {
+        if (this._bootRevealed || !this._active)
+            return;
+
+        if (this._bootRevealIdleId) {
+            GLib.source_remove(this._bootRevealIdleId);
+            this._bootRevealIdleId = 0;
+        }
+
+        const runReveal = () => {
+            if (this._bootRevealed || !this._active)
+                return GLib.SOURCE_REMOVE;
+            this._bootRevealed = true;
+            _markBootSplashState('.macw1y_gdm_boot_');
+            if (this._bootRevealTimeoutId) {
+                GLib.source_remove(this._bootRevealTimeoutId);
+                this._bootRevealTimeoutId = 0;
+            }
+            this._bootRevealIdleId = 0;
+
+            const dialog = this._dialog;
+            if (dialog) {
+                dialog.remove_all_transitions();
+                dialog.opacity = 255;
+                if (!dialog._user && !this._isNotListed && dialog._userSelectionBox) {
+                    const count = dialog._userList?._items?.size ?? 0;
+                    if (count !== 1) {
+                        this._positionUserList();
+                        dialog._userSelectionBox.opacity = 255;
+                        dialog._userSelectionBox.visible = true;
+                    }
+                }
+            }
+            if (this._clockManager?.clockWrapper) {
+                this._clockManager.clockWrapper.remove_all_transitions();
+                this._clockManager.clockWrapper.translation_y = 0;
+                this._clockManager.clockWrapper.opacity = 255;
+                this._clockManager.clockWrapper.visible = true;
+                this._clockManager.positionClock();
+            }
+            if (Main.panel) {
+                Main.panel.remove_all_transitions();
+                Main.panel.translation_y = 0;
+                Main.panel.opacity = 255;
+            }
+
+            const cover = this._gdmBootCover;
+            if (cover) {
+                try {
+                    Main.layoutManager?.uiGroup?.set_child_above_sibling(cover, null);
+                } catch (_) {}
+                cover.remove_all_transitions();
+                const fadeBlackBackdrop = () => {
+                    if (!cover.get_stage?.()) {
+                        if (this._gdmBootCover === cover)
+                            this._gdmBootCover = null;
+                        return;
+                    }
+                    cover.ease({
+                        opacity: 0,
+                        duration: 680,
+                        mode: Clutter.AnimationMode.EASE_IN_OUT_CUBIC,
+                        onComplete: () => {
+                            if (this._gdmBootCover === cover)
+                                this._gdmBootCover = null;
+                            try { cover.destroy(); } catch (_) {}
+                        },
+                    });
+                };
+                const logoOverlay = cover.get_children?.().find(c => c.name === 'macBootLogoOverlay');
+                if (logoOverlay) {
+                    logoOverlay.remove_all_transitions();
+                    logoOverlay.ease({
+                        opacity: 0,
+                        duration: 280,
+                        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                        onComplete: () => {
+                            try { logoOverlay.destroy(); } catch (_) {}
+                            fadeBlackBackdrop();
+                        },
+                    });
+                } else {
+                    fadeBlackBackdrop();
+                }
+            }
+            return GLib.SOURCE_REMOVE;
+        };
+
+        if (immediate) {
+            this._bootRevealIdleId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, runReveal);
+        } else if (!this._bootRevealTimeoutId) {
+            this._bootRevealTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1400, () => {
+                this._bootRevealTimeoutId = 0;
+                return runReveal();
+            });
+        }
     }
 
     _findLoginDialog() {
@@ -368,9 +656,17 @@ export class GdmManager {
             }
             if (dialog._userSelectionBox) {
                 dialog._userSelectionBox.remove_all_transitions();
-                dialog._userSelectionBox.opacity = 255;
-                dialog._userSelectionBox.visible = true;
-                this._positionUserList();
+                const itemsCount = dialog._userList?._items?.size ?? 0;
+                const waitingForSingleAutoSelect = !dialog._userListLoaded || itemsCount <= 1;
+                if (waitingForSingleAutoSelect) {
+                    // Keep picker hidden so single-user prompt never flashes at bottom before sliding up
+                    dialog._userSelectionBox.opacity = 0;
+                    dialog._userSelectionBox.visible = false;
+                } else {
+                    dialog._userSelectionBox.opacity = 255;
+                    dialog._userSelectionBox.visible = true;
+                    this._positionUserList();
+                }
             }
         }
 
@@ -778,15 +1074,44 @@ export class GdmManager {
         const dialog = this._dialog;
         if (!dialog) return;
 
-        const FADE_DURATION = 400;
-        const FADE_MODE = Clutter.AnimationMode.EASE_OUT_QUAD;
+        if (!this._bootRevealed) {
+            this._ensureBootCover();
+            const wpGroup = this._wallpaperManager?.view?._group;
+            if (wpGroup) {
+                wpGroup.remove_all_transitions();
+                wpGroup.visible = true;
+                wpGroup.opacity = 255;
+            }
+            const bgGroup = Main.layoutManager?._backgroundGroup;
+            if (bgGroup) {
+                bgGroup.remove_all_transitions();
+                bgGroup.opacity = 255;
+            }
+            const hasPromptReady = Boolean(dialog._user && dialog._authPrompt?.visible);
+            const itemsCount = dialog._userList?._items?.size ?? 0;
+            const hasMultiPickerReady = Boolean(dialog._userListLoaded && itemsCount > 1);
+            if (hasPromptReady || hasMultiPickerReady) {
+                this._scheduleBootReveal(true);
+            } else {
+                this._scheduleBootReveal(false);
+            }
+            return;
+        }
+
+        const FADE_DURATION = 950;
+        const FADE_MODE = Clutter.AnimationMode.EASE_IN_OUT_CUBIC;
 
 
         const wpGroup = this._wallpaperManager?.view?._group;
         if (wpGroup) {
             wpGroup.remove_all_transitions();
             wpGroup.visible = true;
-            wpGroup.opacity = 255;
+            wpGroup.opacity = 0;
+            wpGroup.ease({
+                opacity: 255,
+                duration: FADE_DURATION,
+                mode: FADE_MODE,
+            });
         }
 
 
@@ -804,9 +1129,16 @@ export class GdmManager {
 
         if (this._clockManager?.clockWrapper) {
             this._clockManager.clockWrapper.remove_all_transitions();
-            this._clockManager.clockWrapper.opacity = 255;
             this._clockManager.clockWrapper.visible = true;
             this._clockManager.positionClock();
+            this._clockManager.clockWrapper.opacity = 0;
+            this._clockManager.clockWrapper.translation_y = -20;
+            this._clockManager.clockWrapper.ease({
+                opacity: 255,
+                translation_y: 0,
+                duration: FADE_DURATION,
+                mode: FADE_MODE,
+            });
         }
 
 
@@ -817,6 +1149,20 @@ export class GdmManager {
             duration: FADE_DURATION,
             mode: FADE_MODE,
         });
+
+
+        if (Main.panel) {
+            Main.panel.remove_all_transitions();
+            const panelHeight = Main.panel.height || 34;
+            Main.panel.translation_y = -panelHeight;
+            Main.panel.opacity = 0;
+            Main.panel.ease({
+                translation_y: 0,
+                opacity: 255,
+                duration: FADE_DURATION,
+                mode: FADE_MODE,
+            });
+        }
     }
 
     _teardown() {
@@ -1149,17 +1495,37 @@ export class GdmManager {
                 const singleItem = items[0];
                 if (singleItem) {
                     this._hasAutoSelectedUser = true;
+                    if (targetDialog._userSelectionBox) {
+                        targetDialog._userSelectionBox.opacity = 0;
+                        targetDialog._userSelectionBox.visible = false;
+                    }
                     _log('[WACK/GDM] Single user detected on boot, immediately activating password prompt');
                     if (typeof targetDialog._onUserListActivated === 'function') {
                         targetDialog._onUserListActivated(singleItem);
                     } else if (typeof singleItem.emit === 'function') {
                         singleItem.emit('activate');
                     }
+                    if (!this._bootRevealed)
+                        this._scheduleBootReveal(true);
                 }
+            } else if (items.length > 1) {
+                if (targetDialog._userSelectionBox) {
+                    this._positionUserList();
+                    targetDialog._userSelectionBox.opacity = 255;
+                    targetDialog._userSelectionBox.visible = true;
+                }
+                if (!this._bootRevealed)
+                    this._scheduleBootReveal(true);
+            } else if (targetDialog._userListLoaded && !this._bootRevealed) {
+                this._scheduleBootReveal(true);
             }
             return GLib.SOURCE_REMOVE;
         };
 
-        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, checkAndActivate);
+        if (targetDialog._userListLoaded) {
+            checkAndActivate();
+        } else {
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, checkAndActivate);
+        }
     }
 }

@@ -226,7 +226,7 @@ export class Animator {
     let dock_position = 'bottom';
     let scaleFactor = St.ThemeContext.get_for_stage(global.stage).scale_factor;
     const pivot = this._pivot; pivot.x = 0.5; pivot.y = 1.0;
-    let iconSize = (this.dash && this.dash.iconSize) ? this.dash.iconSize * (this.extension.scale || 1.0) : 48;
+    let iconSize = (this.dash && this.dash.iconSize) ? this.dash.iconSize * (this.dash._dockScale || 1.0) * (this.extension.scale || 1.0) : 48;
 
     switch (this.dashContainer._position) {
       case 0: dock_position = 'top'; pivot.x = 0.5; pivot.y = 0.0; break;
@@ -689,7 +689,7 @@ export class Animator {
       }
       this._setD2dBadgeOpacity(c._appwell, 255);
       if (this.dashContainer && this.dash) {
-        let sz = this.dash.iconSize * (this.extension.scale || 1.0);
+        let sz = this.dash.iconSize * (this.dash._dockScale || 1.0) * (this.extension.scale || 1.0);
         if (this.dashContainer._position % 2 === 0) {
           c._bin.set_width(sz); if (c._appwell?.get_parent()) c._appwell.get_parent().set_width(-1);
         } else {

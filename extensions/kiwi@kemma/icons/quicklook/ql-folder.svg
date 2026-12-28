@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 216">
+  <defs>
+    <linearGradient id="fback" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f29538"/>
+      <stop offset="100%" stop-color="#c96514"/>
+    </linearGradient>
+    <linearGradient id="ffront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffa142"/>
+      <stop offset="55%" stop-color="#ea761e"/>
+      <stop offset="100%" stop-color="#c85a11"/>
+    </linearGradient>
+    <linearGradient id="fpaper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#e9e9ec"/>
+    </linearGradient>
+    <filter id="fshadow" x="-10%" y="-10%" width="120%" height="128%">
+      <feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#000000" flood-opacity="0.38"/>
+    </filter>
+  </defs>
+  <path d="M16 32C16 19.8 25.8 10 38 10H92C100.5 10 107.6 14.3 112.5 21.5L118.2 30H218C230.2 30 240 39.8 240 52V182C240 194.2 230.2 204 218 204H38C25.8 204 16 194.2 16 182V32Z" fill="url(#fback)" filter="url(#fshadow)"/>
+  <rect x="24" y="42" width="208" height="22" rx="7" fill="url(#fpaper)"/>
+  <rect x="16" y="54" width="224" height="150" rx="18" fill="url(#ffront)"/>
+  <path d="M16 72C16 62 24 54 34 54H222C232 54 240 62 240 72V74C240 64.5 232 57 222 57H34C24 57 16 64.5 16 74V72Z" fill="#ffffff" opacity="0.28"/>
+</svg>

@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use std::env;
 use std::fs;
 use std::io::BufWriter;
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{mpsc, Mutex};
@@ -413,20 +414,28 @@ fn run_pick_folder() -> i32 {
 }
 
 fn run_record_audio(out_path: &str, mic: Option<&str>, sys_audio: bool) -> i32 {
+    let mic_clean = mic.map(str::trim).filter(|s| !s.is_empty());
+    if mic_clean.is_none() && !sys_audio {
+        return 1;
+    }
     let mut cmd = Command::new("ffmpeg");
     cmd.args(["-y", "-hide_banner", "-loglevel", "error"]);
-    let mic_src = mic.unwrap_or("default");
-    if sys_audio {
-        cmd.args(["-f", "pulse", "-i", mic_src, "-f", "pulse", "-i", "@DEFAULT_MONITOR@"]);
-        cmd.args(["-filter_complex", "amix=inputs=2:duration=longest"]);
-    } else {
-        cmd.args(["-f", "pulse", "-i", mic_src]);
+    match (mic_clean, sys_audio) {
+        (Some(m), true) => {
+            cmd.args(["-f", "pulse", "-i", m, "-f", "pulse", "-i", "@DEFAULT_MONITOR@"]);
+            cmd.args(["-filter_complex", "amix=inputs=2:duration=longest"]);
+        }
+        (Some(m), false) => {
+            cmd.args(["-f", "pulse", "-i", m]);
+        }
+        (None, true) => {
+            cmd.args(["-f", "pulse", "-i", "@DEFAULT_MONITOR@"]);
+        }
+        (None, false) => return 1,
     }
     cmd.arg(out_path);
-    match cmd.status() {
-        Ok(s) if s.success() => 0,
-        _ => 1,
-    }
+    let _err = cmd.exec();
+    1
 }
 
 fn run_daemon() {
@@ -459,7 +468,7 @@ fn run_daemon() {
     for ev in rx.iter() {
         if matches!(ev.kind, EventKind::Create(_) | EventKind::Modify(_)) {
             for p in ev.paths {
-                if (!is_image_file(&p) && !is_video_file(&p)) || p.extension().is_none() {
+                if !is_image_file(&p) || p.extension().is_none() {
                     continue;
                 }
                 {

@@ -1117,13 +1117,22 @@ export default class EvalHelper extends Extension {
                         if (p && p !== this._lastHandledScreencastPath && !Main.screenshotUI._macScreencastFailed) {
                             this._lastHandledScreencastPath = p;
                             const ctrl = MacScreenshotUI.getMacScreenshotController();
-                            if (ctrl && ctrl._state?.floating_thumbnail)
-                                ctrl._showFloatingThumbnail(p);
                             const audioPath = ctrl ? ctrl.takeAudioSidecarPath() : null;
-                            const cmd = audioPath
-                                ? `/usr/local/bin/mac-screenshot-process --file ${GLib.shell_quote(p)} --audio-file ${GLib.shell_quote(audioPath)}`
-                                : `/usr/local/bin/mac-screenshot-process --file ${GLib.shell_quote(p)}`;
-                            GLib.spawn_command_line_async(cmd);
+                            const argv = ['/usr/local/bin/mac-screenshot-process', '--file', p];
+                            if (audioPath) argv.push('--audio-file', audioPath);
+                            const proc = Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
+                            proc.wait_async(null, () => {
+                                try {
+                                    if (ctrl && ctrl._state?.floating_thumbnail) {
+                                        let finalPath = p;
+                                        if (!GLib.file_test(finalPath, GLib.FileTest.EXISTS)) {
+                                            const stem = p.replace(/\.[^.]+$/, '');
+                                            finalPath = ['.mp4', '.mkv', '.webm'].map(e => stem + e).find(c => GLib.file_test(c, GLib.FileTest.EXISTS)) || p;
+                                        }
+                                        ctrl._showFloatingThumbnail(finalPath);
+                                    }
+                                } catch (_) {}
+                            });
                         }
                     } catch (_) {}
                 });
@@ -7331,14 +7340,59 @@ void main() {
                 } catch (_) {}
             };
 
-            const getSidebarWidth = (win, w) => {
+            const lbRuntimeDir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'macw1y-lb']);
+            try { GLib.mkdir_with_parents(lbRuntimeDir, 0o700); } catch (_) {}
+
+            const isExcludedNonGtkWindow = (win) => {
                 const appId = (win.get_gtk_application_id?.() || '').toLowerCase();
                 const wmCls = (win.get_wm_class?.() || '').toLowerCase();
-                if (appId.includes('antigravity') || wmCls.includes('antigravity') ||
+                return (
+                    appId.includes('antigravity') || wmCls.includes('antigravity') ||
                     appId.includes('firefox') || wmCls.includes('firefox') ||
                     appId.includes('chrome') || wmCls.includes('chrome') ||
-                    appId.includes('code') || wmCls.includes('code'))
+                    appId.includes('chromium') || wmCls.includes('chromium') ||
+                    appId.includes('brave') || wmCls.includes('brave') ||
+                    appId.includes('code') || wmCls.includes('code') ||
+                    appId.includes('steam') || wmCls.includes('steam') ||
+                    appId.includes('telegram') || wmCls.includes('telegram') ||
+                    appId.includes('discord') || wmCls.includes('discord') ||
+                    appId.includes('spotify') || wmCls.includes('spotify') ||
+                    appId.includes('vlc') || wmCls.includes('vlc') ||
+                    appId.includes('mpv') || wmCls.includes('mpv') ||
+                    appId.includes('obs') || wmCls.includes('obs') ||
+                    appId.includes('blender') || wmCls.includes('blender') ||
+                    appId.includes('gimp') || wmCls.includes('gimp')
+                );
+            };
+
+            const readLiveSidebarWidth = (win) => {
+                try {
+                    const pid = win.get_pid?.();
+                    if (pid && pid > 0) {
+                        const p = GLib.build_filenamev([lbRuntimeDir, String(pid)]);
+                        if (GLib.file_test(p, GLib.FileTest.EXISTS)) {
+                            const [ok, bytes] = GLib.file_get_contents(p);
+                            if (ok && bytes) {
+                                const val = parseInt(new TextDecoder().decode(bytes).trim(), 10);
+                                if (!Number.isNaN(val))
+                                    return Math.max(0, val);
+                            }
+                        }
+                    }
+                } catch (_) {}
+                return null;
+            };
+
+            const getSidebarWidth = (win, w) => {
+                if (!win || isExcludedNonGtkWindow(win))
                     return 0;
+                if (win.get_transient_for?.() || win.is_attached_dialog?.())
+                    return 0;
+                const liveW = readLiveSidebarWidth(win);
+                if (liveW !== null)
+                    return liveW > 0 ? Math.min(liveW, Math.max(0, w - 80)) : 0;
+                const appId = (win.get_gtk_application_id?.() || '').toLowerCase();
+                const wmCls = (win.get_wm_class?.() || '').toLowerCase();
                 if (appId.includes('settings') || wmCls.includes('gnome-control-center'))
                     return 280;
                 if (appId.includes('nautilus') || wmCls.includes('nautilus'))
@@ -7475,19 +7529,10 @@ void main() {
 
             const attachLb = async (win, passedActor = null) => {
                 if (!win || lbEntries.has(win)) return;
-                const appId = (win.get_gtk_application_id?.() || '').toLowerCase();
-                const wmCls = (win.get_wm_class?.() || '').toLowerCase();
-                if (appId.includes('antigravity') || wmCls.includes('antigravity') ||
-                    appId.includes('firefox') || wmCls.includes('firefox') ||
-                    appId.includes('chrome') || wmCls.includes('chrome') ||
-                    appId.includes('code') || wmCls.includes('code'))
+                if (isExcludedNonGtkWindow(win))
                     return;
-                const isTarget = appId.includes('nautilus') || wmCls.includes('nautilus') ||
-                    appId.includes('settings') || wmCls.includes('gnome-control-center') ||
-                    appId.includes('resources') || wmCls.includes('resources') ||
-                    appId.includes('diskutility') || wmCls.includes('diskutility') || appId.includes('disks');
-                if (!isTarget) return;
                 if (win.get_window_type?.() !== Meta.WindowType.NORMAL) return;
+                if (win.get_transient_for?.() || win.is_attached_dialog?.()) return;
 
                 const actor = passedActor || win.get_compositor_private?.();
                 if (!actor || !global.window_group) return;
@@ -7593,6 +7638,8 @@ void main() {
 
             let lbMon = null;
             let lbMonId = 0;
+            let lbRtMon = null;
+            let lbRtMonId = 0;
             try {
                 lbMon = Gio.File.new_for_path(stylingPath).monitor_file(Gio.FileMonitorFlags.NONE, null);
                 lbMonId = lbMon.connect('changed', (_m, _f, _o, ev) => {
@@ -7600,6 +7647,21 @@ void main() {
                         readLbConfig();
                         for (const [_w, ent] of lbEntries)
                             applyLbStyleToEntry(ent);
+                    }
+                });
+            } catch (_) {}
+            try {
+                lbRtMon = Gio.File.new_for_path(lbRuntimeDir).monitor_directory(Gio.FileMonitorFlags.NONE, null);
+                lbRtMonId = lbRtMon.connect('changed', (_m, f, _o, ev) => {
+                    if (ev === Gio.FileMonitorEvent.CHANGES_DONE_HINT ||
+                        ev === Gio.FileMonitorEvent.CREATED ||
+                        ev === Gio.FileMonitorEvent.DELETED ||
+                        ev === Gio.FileMonitorEvent.CHANGED) {
+                        const changedPid = parseInt(f?.get_basename?.() || '', 10);
+                        for (const [win, ent] of lbEntries) {
+                            if (!changedPid || win.get_pid?.() === changedPid)
+                                syncLbEntry(win, ent, true);
+                        }
                     }
                 });
             } catch (_) {}

@@ -1203,7 +1203,7 @@ static gboolean mac_fix_textedit_window(gpointer user_data)
         gtk_style_context_add_provider_for_display(
             gdk_display_get_default(),
             GTK_STYLE_PROVIDER(provider),
-            GTK_STYLE_PROVIDER_PRIORITY_USER + 500);
+            GTK_STYLE_PROVIDER_PRIORITY_USER);
         g_object_unref(provider);
     }
 
@@ -1218,7 +1218,7 @@ static gboolean mac_fix_textedit_window(gpointer user_data)
     gtk_style_context_add_provider_for_display(
         gdk_display_get_default(),
         GTK_STYLE_PROVIDER(ctx->font_provider),
-        GTK_STYLE_PROVIDER_PRIORITY_USER + 510);
+        GTK_STYLE_PROVIDER_PRIORITY_USER + 1);
     mac_te_apply_font_css(ctx);
     g_object_set_data_full(G_OBJECT(window), "mac_te_ctx", ctx, mac_te_free_ctx);
 

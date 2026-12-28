@@ -470,7 +470,7 @@ static void init_terminal_css(void) {
         gtk_style_context_add_provider_for_display(
             disp,
             GTK_STYLE_PROVIDER(provider),
-            GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 800
+            GTK_STYLE_PROVIDER_PRIORITY_USER
         );
     }
     g_object_unref(provider);

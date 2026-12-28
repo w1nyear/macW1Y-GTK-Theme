@@ -6,6 +6,14 @@ import json
 import subprocess
 import time
 
+REPO_DIR = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+if not os.path.exists(os.path.join(REPO_DIR, "gnome-shell-theme/gnome-shell.css")):
+    for cand in [os.path.expanduser("~/macW1Y"), os.path.expanduser("~/MACTHEMEFILES"), "/usr/share/mactheme"]:
+        if os.path.exists(os.path.join(cand, "gnome-shell-theme/gnome-shell.css")):
+            REPO_DIR = cand
+            break
+
+
 def main():
     if len(sys.argv) < 3:
         print("Usage: update-mac-styling-css <menubar_tint_0_100> <blur_tint_0_100>")
@@ -25,7 +33,7 @@ def main():
     dock_spacing = 4
     if os.path.exists(styling_file):
         try:
-            with open(styling_file, "r") as sf:
+            with open(styling_file, "r", encoding="utf-8") as sf:
                 sdata = json.load(sf)
                 dock_size = sdata.get("dock_size", 12)
                 dock_spacing = sdata.get("dock_spacing", 4)
@@ -38,19 +46,23 @@ def main():
 
     paths = [
         (os.path.expanduser("~/.themes/macW1Y-Dark/gnome-shell/gnome-shell.css"), False),
-        (os.path.expanduser("~/.themes/macW1Y-Dark/gnome-shell/gnome-shell.css"), False),
+        (os.path.expanduser("~/.themes/macW1Y-Dark-solid/gnome-shell/gnome-shell.css"), False),
         (os.path.expanduser("~/.themes/macW1Y-Light/gnome-shell/gnome-shell.css"), True),
-        (os.path.expanduser("~/.themes/macW1Y-Light/gnome-shell/gnome-shell.css"), True)
+        (os.path.expanduser("~/.themes/macW1Y-Light-solid/gnome-shell/gnome-shell.css"), True),
+        (os.path.join(REPO_DIR, "gnome-shell-theme/gnome-shell.css"), False),
+        (os.path.join(REPO_DIR, "macW1Y-Dark/gnome-shell/gnome-shell.css"), False),
+        (os.path.join(REPO_DIR, "macW1Y-Dark-solid/gnome-shell/gnome-shell.css"), False),
+        (os.path.join(REPO_DIR, "macW1Y-Light/gnome-shell/gnome-shell.css"), True),
+        (os.path.join(REPO_DIR, "macW1Y-Light-solid/gnome-shell/gnome-shell.css"), True),
     ]
 
     for css_path, is_light in paths:
-        if not os.path.exists(css_path):
+        if not os.path.exists(css_path) or not os.access(css_path, os.W_OK):
             continue
         try:
             with open(css_path, "r", encoding="utf-8") as f:
                 c = f.read()
 
-            # Menubar gradient darkness (always dark gradient for #panel across light and dark themes)
             c = re.sub(
                 r'(#panel\s*\{[^}]*?background-gradient-start:\s*rgba\()([0-9.,\s]+)(\)\s*!important;)',
                 rf'\g<1>0, 0, 0, {p_tint:.2f}\g<3>',
@@ -62,7 +74,6 @@ def main():
                 c
             )
 
-            # Dash background
             if is_light:
                 c = re.sub(
                     r'(#dash\s+\.dash-background\s*\{[^}]*?background-color:\s*rgba\()([0-9.,\s]+)(\)\s*!important;)',
@@ -76,14 +87,12 @@ def main():
                     c
                 )
 
-            # Dock container padding
             c = re.sub(
                 r'(#dashtodockContainer\.bottom\s+#dash\s+#dashtodockDashContainer,\s*#dashtodockDashContainer\s*\{[^}]*?padding:\s*0\s+)[0-9]+px(\s*!important;)',
                 rf'\g<1>{dock_size}px\g<2>',
                 c
             )
 
-            # App items vertical padding & margin
             c = re.sub(
                 r'(\.dash-item-container\s+\.overview-tile\s*\{[^}]*?padding-top:\s*)[0-9]+px(\s*!important;[^}]*?padding-bottom:\s*)[0-9]+px(\s*!important;[^}]*?margin:\s*0\s*)[0-9]*px?(\s*!important;)',
                 rf'\g<1>{top_pad}px\g<2>{bot_pad}px\g<3>{half_spacing}px\g<4>',
@@ -95,7 +104,6 @@ def main():
         except Exception as e:
             print(f"Error updating {css_path}: {e}")
 
-    # Reload theme in GNOME Shell
     try:
         cur_theme = subprocess.check_output(
             ["gsettings", "get", "org.gnome.shell.extensions.user-theme", "name"],
@@ -109,6 +117,7 @@ def main():
         subprocess.run(["gsettings", "set", "org.gnome.shell.extensions.user-theme", "name", cur_theme], check=False)
     except Exception as e:
         print(f"Error reloading user-theme: {e}")
+
 
 if __name__ == "__main__":
     main()

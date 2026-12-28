@@ -11,7 +11,8 @@ build() {
     # pkg-config повертає окремі аргументи компілятора.
     gcc -shared -fPIC -O3 -Werror=implicit-function-declaration -Wl,-z,defs -o "$work/$name.so" "$root/$source" $flags -ldl -lm
 }
-build libmacpopover src/mac_popover.c 'gtk4 glib-2.0 gobject-2.0'
+build libmacpopover src/mac_popover.c 'gtk4 libadwaita-1 glib-2.0 gobject-2.0 gio-2.0'
+build libgiomacw1y src/mac_gio_module.c 'gio-2.0 gobject-2.0 glib-2.0'
 build libmac_terminal src/mac_terminal.c 'gtk4 libadwaita-1'
 build libmac_memtrim src/mac_memtrim.c 'glib-2.0'
 build libmac_nautilus src/mac_nautilus.c 'gtk4 libadwaita-1 gio-2.0'

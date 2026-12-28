@@ -4,15 +4,29 @@
 /* =========================================================================
  * 1. Global Window Surfaces & Sidebars
  * ========================================================================= */
-window:not(.desktopwindow),
-window.background:not(.desktopwindow),
-window.csd:not(.desktopwindow),
-window > dialog-host,
+window:not(.desktopwindow):not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window),
+window.background:not(.desktopwindow):not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window),
+window.csd:not(.desktopwindow):not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window),
 preferenceswindow,
 preferenceswindow.background,
 preferencespage,
 .preferences-page {
   background-color: var(--mac-window-bg, #202022);
+  color: var(--mac-window-fg, #ffffff);
+  background-image: none;
+}
+
+window.mac-has-leftbar,
+window.mac-has-leftbar.background,
+window.mac-has-leftbar.csd,
+window.mac-has-leftbar > box,
+window.mac-has-leftbar > grid,
+window.mac-has-leftbar > toolbarview,
+window.mac-has-leftbar > navigation-view,
+window.mac-has-leftbar > toastoverlay,
+window.mac-has-leftbar > dialog-host {
+  background-color: transparent;
+  background: transparent;
   color: var(--mac-window-fg, #ffffff);
   background-image: none;
 }
@@ -47,7 +61,15 @@ window.desktopwindow decoration {
 
 navigation-split-view,
 overlay-split-view {
+  background-color: transparent;
+  background-image: none;
+}
+
+navigation-split-view > widget:last-child,
+overlay-split-view > widget:last-child,
+.content-pane {
   background-color: var(--mac-window-bg, #202022);
+  color: var(--mac-window-fg, #ffffff);
   background-image: none;
 }
 
@@ -214,8 +236,16 @@ headerbar windowtitle {
   padding: 0;
 }
 
-/* 1.1.2 Restore titles inside system dialogs (Open/Save/Print, Gtk.Dialog,
- *   Adw.Dialog, file chooser and other dialog windows). */
+/* 1.1.2 Restore titles inside system dialogs AND active section headers in split-view content panes */
+window:not(.nautilus-window):not(.mac-settings-window) navigation-split-view > widget:last-child headerbar windowtitle,
+window:not(.nautilus-window):not(.mac-settings-window) navigation-split-view > widget:last-child headerbar label.title,
+window:not(.nautilus-window):not(.mac-settings-window) navigation-split-view > widget:last-child headerbar .title,
+window:not(.nautilus-window):not(.mac-settings-window) overlay-split-view > widget:last-child headerbar windowtitle,
+window:not(.nautilus-window):not(.mac-settings-window) overlay-split-view > widget:last-child headerbar label.title,
+window:not(.nautilus-window):not(.mac-settings-window) overlay-split-view > widget:last-child headerbar .title,
+window:not(.nautilus-window):not(.mac-settings-window) .content-pane headerbar windowtitle,
+window:not(.nautilus-window):not(.mac-settings-window) .content-pane headerbar label.title,
+window:not(.nautilus-window):not(.mac-settings-window) .content-pane headerbar .title,
 dialog headerbar windowtitle,
 dialog headerbar label.title,
 dialog headerbar .title,
@@ -420,7 +450,7 @@ placessidebar .navigation-sidebar row:selected:hover {
   border: none;
   box-shadow: none;
   background-image: none;
-  background-color: #3e3e41;
+  background-color: rgba(255, 255, 255, 0.14);
   color: #ffffff;
   outline: none;
 }
@@ -446,20 +476,23 @@ window.nautilus-window placessidebar row:selected label {
   color: #ffffff;
 }
 
-/* All children inside selected sidebar rows must have transparent background */
-navigation-split-view list row:selected *,
-overlay-split-view list row:selected *,
-.navigation-sidebar row:selected *,
-list.navigation-sidebar row:selected *,
-placessidebar row:selected *,
+/* Layout containers, labels and icons inside selected sidebar rows keep transparent background
+ * without wiping out rich child widgets like GtkProgressBar / LevelBar / ResGraph (e.g. Resources). */
+navigation-split-view list row:selected > box,
+overlay-split-view list row:selected > box,
+.navigation-sidebar row:selected > box,
+list.navigation-sidebar row:selected > box,
+.navigation-sidebar row:selected .sidebar-item,
+.navigation-sidebar row:selected .sidebar-item > box,
+.navigation-sidebar row:selected label,
+.navigation-sidebar row:selected image,
+list.navigation-sidebar row:selected label,
+list.navigation-sidebar row:selected image,
+placessidebar row:selected > box,
+placessidebar row:selected label,
+placessidebar row:selected image,
 .nautilus-window .sidebar-pane row:selected *,
-.nautilus-window .navigation-sidebar row:selected *,
-.nautilus-window placessidebar row:selected *,
-.nautilus-window row.sidebar-row:selected *,
-window.nautilus-window .sidebar-pane row:selected *,
-window.nautilus-window .navigation-sidebar row:selected *,
-window.nautilus-window placessidebar row:selected *,
-window.nautilus-window row.sidebar-row:selected * {
+window.nautilus-window .sidebar-pane row:selected * {
   background: transparent;
   background-color: transparent;
   background-image: none;
@@ -839,15 +872,15 @@ preferencesgroup > box > box.header button.flat label {
 }
 
 /* =========================================================================
- * 4. Toggle Switches (macW1Y Capsule Switches)
+ * 4. Toggle Switches (macW1Y Tahoe Oval Capsule Switches — Zero Outer Shadow)
  * ========================================================================= */
 switch,
 adwswitchrow switch,
 list.boxed-list row switch,
 preferencespage switch,
 preferencesgroup switch {
-  min-width: 40px;
-  min-height: 23px;
+  min-width: 48px;
+  min-height: 24px;
   padding: 0;
   margin-top: 0;
   margin-bottom: 0;
@@ -885,7 +918,7 @@ switch:disabled,
 adwswitchrow switch:disabled,
 list.boxed-list row switch:disabled {
   filter: none;
-  opacity: 1.0;
+  opacity: 0.55;
   background-color: rgba(255, 255, 255, 0.12);
   box-shadow: none;
 }
@@ -893,7 +926,7 @@ list.boxed-list row switch:disabled {
 switch:checked:disabled,
 adwswitchrow switch:checked:disabled,
 list.boxed-list row switch:checked:disabled {
-  opacity: 1.0;
+  opacity: 0.55;
   background-color: @accent_bg_color;
   box-shadow: none;
 }
@@ -904,21 +937,19 @@ list.boxed-list row switch > slider,
 preferencespage switch > slider,
 preferencesgroup switch > slider,
 switch slider {
-  min-width: 19px;
-  min-height: 19px;
-  margin: 2px;
+  min-width: 28px;
+  min-height: 18px;
+  margin: 3px;
   padding: 0;
   border-radius: 9999px;
   background-color: #ffffff;
   background-image: none;
   border-style: none;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 2px 5px rgba(0, 0, 0, 0.14);
+  box-shadow: none;
   transition: margin 300ms cubic-bezier(0.16, 1, 0.3, 1),
               min-width 300ms cubic-bezier(0.16, 1, 0.3, 1),
               min-height 300ms cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 300ms ease,
-              background-image 300ms ease,
-              box-shadow 300ms cubic-bezier(0.16, 1, 0.3, 1);
+              background-color 200ms ease;
 }
 
 switch:checked > slider,
@@ -927,6 +958,7 @@ list.boxed-list row switch:checked > slider,
 switch:checked slider {
   background-color: #ffffff;
   background-image: none;
+  box-shadow: none;
 }
 
 switch:disabled > slider,
@@ -937,43 +969,22 @@ adwswitchrow switch:checked:disabled > slider {
   opacity: 1.0;
   background-color: #ffffff;
   background-image: none;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  box-shadow: none;
 }
 
 switch:not(:checked):active > slider,
 switch:not(:checked) > slider:active,
 adwswitchrow switch:not(:checked):active > slider,
-switch:not(:checked):focus > slider {
-  min-width: 26px;
-  min-height: 20px;
-  margin: 2px 1px;
-  background-color: #d1d1d6;
-  background-image: none;
-  border-style: none;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
-  transition: min-width 100ms cubic-bezier(0, 0, 0.2, 1),
-              min-height 100ms cubic-bezier(0, 0, 0.2, 1),
-              margin 100ms cubic-bezier(0, 0, 0.2, 1),
-              background-color 100ms ease-in,
-              box-shadow 100ms cubic-bezier(0, 0, 0.2, 1);
-}
-
 switch:checked:active > slider,
 switch:checked > slider:active,
-adwswitchrow switch:checked:active > slider,
-switch:checked:focus > slider {
-  min-width: 26px;
-  min-height: 20px;
-  margin: 2px 1px;
-  background-color: @accent_bg_color;
+adwswitchrow switch:checked:active > slider {
+  min-width: 31px;
+  min-height: 18px;
+  margin: 3px 2px;
+  background-color: rgba(255, 255, 255, 0.32);
   background-image: none;
-  border: 2px solid #ffffff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  transition: min-width 100ms cubic-bezier(0, 0, 0.2, 1),
-              min-height 100ms cubic-bezier(0, 0, 0.2, 1),
-              margin 100ms cubic-bezier(0, 0, 0.2, 1),
-              background-color 100ms ease-in,
-              box-shadow 100ms cubic-bezier(0, 0, 0.2, 1);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: none;
 }
 
 /* =========================================================================
@@ -1555,35 +1566,38 @@ NautilusHistoryControls button:active {
   color: var(--mac-text-primary, @window_fg_color);
 }
 
-/* Nautilus View Controls (splitbutton: grid/list + options dropdown) —
-   macW1Y Finder pill capsule with circular ends */
+/* Global SplitButtons (AdwSplitButton across ALL GTK4/Libadwaita apps, e.g. Resources, Nautilus) */
+splitbutton,
+headerbar splitbutton,
 .nautilus-window headerbar splitbutton,
 .nautilus-window headerbar NautilusViewControls splitbutton,
 .nautilus-window headerbar #view_split_button,
 .nautilus-window headerbar splitbutton.flat {
-  min-height: 26px;
+  min-height: 30px;
   border-radius: 9999px;
   background-color: var(--mac-input-bg, rgba(255, 255, 255, 0.09));
-  border: 1px solid var(--mac-input-border, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--mac-input-border, rgba(255, 255, 255, 0.10));
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
   padding: 0;
   margin: 2px 3px;
   border-spacing: 0;
 }
 
+splitbutton > separator,
 .nautilus-window headerbar splitbutton > separator {
   min-width: 1px;
   min-height: 14px;
-  margin: 5px 0;
+  margin: 6px 0;
   padding: 0;
-  background-color: var(--mac-card-sep, rgba(255, 255, 255, 0.12));
+  background-color: var(--mac-card-sep, rgba(255, 255, 255, 0.14));
   border: none;
 }
 
+splitbutton > button,
 .nautilus-window headerbar splitbutton > button {
-  min-width: 26px;
-  min-height: 26px;
-  padding: 0 4px 0 6px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 8px 0 12px;
   margin: 0;
   border: none;
   background: transparent;
@@ -1593,13 +1607,31 @@ NautilusHistoryControls button:active {
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
   box-shadow: none;
-  color: var(--mac-text-primary, @window_fg_color);
+  color: inherit;
   transition: background-color 150ms ease-out, color 150ms ease-out;
 }
 
+splitbutton > menubutton,
+splitbutton > menubutton > button {
+  min-width: 24px;
+  min-height: 28px;
+  padding: 0 8px 0 4px;
+  margin: 0;
+  border: none;
+  background: transparent;
+  background-color: transparent;
+  border-top-right-radius: 9999px;
+  border-bottom-right-radius: 9999px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  box-shadow: none;
+  color: inherit;
+}
+
+splitbutton > button:hover,
+splitbutton > menubutton > button:hover,
 .nautilus-window headerbar splitbutton > button:hover {
-  background-color: var(--mac-row-hover, rgba(255, 255, 255, 0.12));
-  color: var(--mac-text-primary, @window_fg_color);
+  background-color: rgba(255, 255, 255, 0.12);
 }
 
 .nautilus-window headerbar splitbutton > button:active,
@@ -1917,10 +1949,17 @@ button.destructive-action,
 button.destructive-action:hover,
 button.destructive-action:active,
 menubutton.destructive-action > button,
-splitbutton.destructive-action > button {
+splitbutton.destructive-action,
+splitbutton.destructive-action > button,
+splitbutton.destructive-action > menubutton > button {
   background-color: #e01b24;
   border-color: #e01b24;
   color: #ffffff;
+}
+
+splitbutton.destructive-action > separator,
+splitbutton.suggested-action > separator {
+  background-color: rgba(255, 255, 255, 0.28);
 }
 
 button.pill,
@@ -1987,17 +2026,33 @@ box.linked:not(.vertical) > togglebutton:checked,
 .linked:not(.vertical) > togglebutton:checked,
 .linked > button.toggle:checked,
 .linked > button:checked,
-.linked > togglebutton:checked,
-togglebutton:checked:not(.flat),
-togglebutton:checked,
-button.toggle:checked,
-button:checked:not(.flat):not(.accent-button) {
+.linked > togglebutton:checked {
   background-color: @accent_bg_color;
   background-image: none;
   border-color: @accent_bg_color;
   color: @accent_fg_color;
   font-weight: 600;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+/* Non-headerbar standalone toggle buttons use accent, while headerbar togglebuttons keep Liquid Glass circle */
+:not(headerbar) > togglebutton:checked:not(.flat),
+:not(headerbar) > button.toggle:checked:not(.flat) {
+  background-color: @accent_bg_color;
+  background-image: none;
+  border-color: @accent_bg_color;
+  color: @accent_fg_color;
+  font-weight: 600;
+}
+
+headerbar togglebutton:checked,
+headerbar button.toggle:checked,
+.titlebar togglebutton:checked,
+.titlebar button.toggle:checked {
+  background: rgba(255, 255, 255, 0.20);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+  box-shadow: none;
 }
 
 box.linked:not(.vertical) > button:checked:hover,
@@ -2008,9 +2063,7 @@ box.linked:not(.vertical) > togglebutton:checked:hover,
 .linked:not(.vertical) > togglebutton:checked:hover,
 .linked > button.toggle:checked:hover,
 .linked > button:checked:hover,
-.linked > togglebutton:checked:hover,
-togglebutton:checked:hover,
-button.toggle:checked:hover {
+.linked > togglebutton:checked:hover {
   background-color: color-mix(in srgb, @accent_bg_color 85%, white);
   background-image: none;
   color: #ffffff;
@@ -2092,7 +2145,7 @@ spinbutton.horizontal button.image-button:hover {
 }
 
 /* =========================================================================
- * 7. Text Inputs & Searchbars
+ * 7. Text Inputs & Searchbars (GTK4 entry + GTK4 searchentry + GtkSearchBar)
  * ========================================================================= */
 entry {
   min-height: 28px;
@@ -2116,18 +2169,88 @@ entry:focus-within {
   box-shadow: 0 0 0 2px alpha(@accent_bg_color, 0.22);
 }
 
-searchbar entry,
+searchentry,
 entry.search,
+searchbar searchentry,
+searchbar entry,
+headerbar searchentry,
 headerbar entry {
-  border-radius: 9999px;
+  min-height: 28px;
   padding: 2px 12px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.09);
+  background-image: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+  outline: 2px solid transparent;
+  outline-offset: 0px;
+  color: var(--mac-text-primary, @window_fg_color);
+  font-size: 13px;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out, outline-color 160ms ease-out, box-shadow 160ms ease-out;
 }
 
-searchbar {
+searchentry:focus-within,
+entry.search:focus-within,
+searchbar searchentry:focus-within,
+searchbar entry:focus-within,
+headerbar searchentry:focus-within,
+headerbar entry:focus-within {
+  background-color: rgba(255, 255, 255, 0.13);
+  border-color: alpha(@accent_bg_color, 0.85);
+  outline: 2px solid alpha(@accent_bg_color, 0.55);
+  outline-offset: 0px;
+  box-shadow: 0 0 0 2px alpha(@accent_bg_color, 0.18);
+}
+
+.sidebar-pane searchentry,
+.sidebar-pane searchbar searchentry,
+.sidebar-pane searchbar entry {
+  min-height: 26px;
+  margin: 2px 12px;
+  padding: 1px 10px;
+  font-size: 12.5px;
+}
+
+searchentry > text,
+entry.search > text {
   background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+}
+
+searchentry > image,
+entry.search > image {
+  min-width: 14px;
+  min-height: 14px;
+  -gtk-icon-size: 14px;
+  margin-right: 6px;
+  color: rgba(255, 255, 255, 0.58);
+}
+
+searchentry button,
+searchentry > button {
+  min-width: 20px;
+  min-height: 20px;
+  padding: 0;
+  margin: 0 0 0 4px;
+  border-radius: 9999px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+searchbar,
+searchbar > revealer,
+searchbar > revealer > box {
+  background: transparent;
+  background-color: transparent;
+  background-image: none;
+  border: none;
   border-style: none;
   box-shadow: none;
-  padding: 4px 0px;
+  padding: 2px 6px;
 }
 
 /* =========================================================================
@@ -3068,19 +3191,10 @@ navigation-split-view .sidebar-pane toolbarview.undershoot-top scrolledwindow > 
 navigation-split-view > .sidebar-pane scrolledwindow undershoot.top,
 navigation-split-view > .sidebar-pane scrolledwindow > undershoot.top,
 navigation-split-view > .sidebar-pane scrolledwindow.undershoot-top > undershoot.top,
-navigation-split-view > .sidebar-pane toolbarview.undershoot-top scrolledwindow > undershoot.top {
-  min-height: 34px;
-  background: linear-gradient(to bottom,
-    var(--mac-window-bg, #202022) 0%,
-    alpha(var(--mac-window-bg, #202022), 0.85) 8px,
-    alpha(var(--mac-window-bg, #202022), 0.50) 18px,
-    alpha(var(--mac-window-bg, #202022), 0.15) 28px,
-    transparent 34px);
-  border: none;
-  box-shadow: none;
-  opacity: 1;
-}
-
+navigation-split-view > .sidebar-pane toolbarview.undershoot-top scrolledwindow > undershoot.top,
+overlay-split-view .sidebar-pane scrolledwindow undershoot.top,
+overlay-split-view .sidebar-pane scrolledwindow > undershoot.top,
+overlay-split-view .sidebar-pane toolbarview.undershoot-top scrolledwindow > undershoot.top,
 .sidebar-pane scrolledwindow undershoot.bottom,
 .sidebar-pane scrolledwindow > undershoot.bottom,
 .sidebar-pane scrolledwindow.undershoot-bottom > undershoot.bottom,
@@ -3093,17 +3207,18 @@ navigation-split-view .sidebar-pane toolbarview.undershoot-bottom scrolledwindow
 navigation-split-view > .sidebar-pane scrolledwindow undershoot.bottom,
 navigation-split-view > .sidebar-pane scrolledwindow > undershoot.bottom,
 navigation-split-view > .sidebar-pane scrolledwindow.undershoot-bottom > undershoot.bottom,
-navigation-split-view > .sidebar-pane toolbarview.undershoot-bottom scrolledwindow > undershoot.bottom {
-  min-height: 24px;
-  background: linear-gradient(to top,
-    var(--mac-window-bg, #202022) 0%,
-    alpha(var(--mac-window-bg, #202022), 0.85) 6px,
-    alpha(var(--mac-window-bg, #202022), 0.50) 14px,
-    alpha(var(--mac-window-bg, #202022), 0.15) 20px,
-    transparent 24px);
+navigation-split-view > .sidebar-pane toolbarview.undershoot-bottom scrolledwindow > undershoot.bottom,
+overlay-split-view .sidebar-pane scrolledwindow undershoot.bottom,
+overlay-split-view .sidebar-pane scrolledwindow > undershoot.bottom,
+overlay-split-view .sidebar-pane toolbarview.undershoot-bottom scrolledwindow > undershoot.bottom {
+  min-height: 0px;
+  min-width: 0px;
+  background: none;
+  background-color: transparent;
+  background-image: none;
   border: none;
   box-shadow: none;
-  opacity: 1;
+  opacity: 0;
 }
 
 .sidebar-pane undershoot.left,

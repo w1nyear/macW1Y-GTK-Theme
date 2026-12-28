@@ -61,7 +61,7 @@ def get_file_md5(path):
 
 def audit_dock():
     issues = []
-    print("\n🔍 [1/5] Auditing Dock Configuration...")
+    print("\n🔍 [1/6] Auditing Dock Configuration...")
     
     # Check dash2dock-motion
     motion_dump = run_cmd(["dconf", "dump", "/org/gnome/shell/extensions/dash2dock-motion/"])
@@ -100,7 +100,7 @@ def audit_dock():
 
 def audit_libraries():
     issues = []
-    print("\n🔍 [2/5] Auditing Shared Libraries & Control Center Injections...")
+    print("\n🔍 [2/6] Auditing Shared Libraries, GIO Module & Control Center Injections...")
     
     target_lib = REPO_DIR / "lib" / "libmac_settings.so"
     if not target_lib.exists():
@@ -133,9 +133,30 @@ def audit_libraries():
             if not os.access(p, os.W_OK) and user_local_synced:
                 continue
             issues.append(f"Outdated binary at {p} (md5: {m} != {target_md5})")
+
+    for shared_name in ("libmacpopover.so", "libmac_nautilus.so", "libmac_terminal.so", "libmac_textedit.so", "libmac_memtrim.so"):
+        repo_so = REPO_DIR / "lib" / shared_name
+        if repo_so.exists():
+            rmd5 = get_file_md5(repo_so)
+            for sys_so in (f"/usr/local/lib/{shared_name}", f"{sys_lib_dir}/{shared_name}"):
+                if os.path.exists(sys_so) and get_file_md5(sys_so) != rmd5:
+                    issues.append(f"Outdated binary at {sys_so} (does not match lib/{shared_name})")
+
+    gio_repo = REPO_DIR / "lib" / "libgiomacw1y.so"
+    gio_sys = Path(f"{sys_lib_dir}/gio/modules/libgiomacw1y.so")
+    if gio_repo.exists() and os.path.isdir(f"{sys_lib_dir}/gio/modules"):
+        if not gio_sys.exists():
+            issues.append(f"Missing global GTK4 GIO module at {gio_sys}")
+        elif get_file_md5(gio_sys) != get_file_md5(gio_repo):
+            issues.append(f"Outdated GIO module at {gio_sys}")
+
+    cc_c1 = REPO_DIR / "control-center" / "libmac_settings.c"
+    cc_c2 = REPO_DIR / "gnome-control-center-overlay" / "libmac_settings.c"
+    if cc_c1.exists() and cc_c2.exists() and get_file_md5(cc_c1) != get_file_md5(cc_c2):
+        issues.append("Divergence between control-center/libmac_settings.c and gnome-control-center-overlay/libmac_settings.c")
             
     if not issues:
-        print("  ✓ All libmac_settings.so instances are identical and synchronized")
+        print("  ✓ All native shared libraries, GIO module, and Control Center sources are synchronized")
     else:
         for iss in issues:
             print(f"  ❌ {iss}")
@@ -143,9 +164,9 @@ def audit_libraries():
 
 def audit_binaries():
     issues = []
-    print("\n🔍 [3/5] Auditing Command-Line Tools & Scripts...")
+    print("\n🔍 [3/6] Auditing Command-Line Tools & Scripts...")
     
-    core_scripts = ["gnome-control-center", "mac-apply-theme", "mac-touchpad-daemon", "mac-diagnostics", "mac-extension-guard", "mac-build-theme", "mac-audit-sync", "mac-setup-wizard", "mac-apply-locale"]
+    core_scripts = ["gnome-control-center", "mac-apply-theme", "mac-touchpad-daemon", "mac-diagnostics", "mac-extension-guard", "mac-build-theme", "mac-leftbar-wallpaper", "mac-theme-sync", "update-mac-styling-css", "mac-audit-sync", "mac-setup-wizard", "mac-apply-locale"]
     if (BIN_DIR / "mac-gdm-bypass").is_file():
         core_scripts.append("mac-gdm-bypass")
     for s in core_scripts:
@@ -184,7 +205,7 @@ def audit_binaries():
 
 def audit_extensions_and_guard():
     issues = []
-    print("\n🔍 [4/5] Auditing GNOME Extensions Guard & Integrity...")
+    print("\n🔍 [4/6] Auditing GNOME Extensions Guard & Integrity...")
     guard_bin = BIN_DIR / "mac-extension-guard"
     if guard_bin.exists():
         res = subprocess.run([str(guard_bin), "verify"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -194,11 +215,20 @@ def audit_extensions_and_guard():
             print("  ✓ 21/21 GNOME Shell Extensions verified by mac-extension-guard")
     else:
         issues.append("mac-extension-guard tool missing in bin/")
+
+    ding_patches = REPO_DIR / "extensions" / "ding-patches"
+    ding_app = REPO_DIR / "extensions" / "ding@rastersoft.com" / "app"
+    if ding_patches.is_dir() and ding_app.is_dir():
+        for pf in ding_patches.iterdir():
+            if pf.is_file():
+                af = ding_app / pf.name
+                if not af.exists() or get_file_md5(pf) != get_file_md5(af):
+                    issues.append(f"DING patch drift: extensions/ding-patches/{pf.name} != extensions/ding@rastersoft.com/app/{pf.name}")
     return issues
 
 def audit_settings_overlay():
     issues = []
-    print("\n🔍 [5/5] Auditing GNOME Control Center Overlay...")
+    print("\n🔍 [5/6] Auditing GNOME Control Center Overlay...")
     overlay_ui = Path("/usr/share/mactheme/gnome-control-center-overlay/cc-power-panel.ui")
     if overlay_ui.exists():
         txt = overlay_ui.read_text(encoding="utf-8", errors="ignore")
@@ -208,6 +238,38 @@ def audit_settings_overlay():
             print("  ✓ cc-power-panel.ui has no header bar overlap")
     else:
         issues.append("Missing /usr/share/mactheme/gnome-control-center-overlay/cc-power-panel.ui")
+    return issues
+
+def audit_theme_ssot():
+    issues = []
+    print("\n🔍 [6/6] Auditing Theme SSOT & Repository Hygiene...")
+    scheme = run_cmd(["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"]).strip("'\"")
+    variant_dir = "macW1Y-Light" if scheme == "prefer-light" else "macW1Y-Dark"
+    for rel_css in ("gtk-4.0/macw1y-components.css", "gtk-4.0/macw1y-tokens.css"):
+        repo_css = REPO_DIR / variant_dir / rel_css
+        user_css = Path.home() / ".config" / rel_css
+        if repo_css.exists() and user_css.exists() and get_file_md5(repo_css) != get_file_md5(user_css):
+            issues.append(f"Active GTK4 SSOT drift: ~/.config/{rel_css} != {variant_dir}/{rel_css}")
+
+    repo_shell = REPO_DIR / "gnome-shell-theme" / "gnome-shell.css"
+    dark_shell = REPO_DIR / "macW1Y-Dark" / "gnome-shell" / "gnome-shell.css"
+    user_shell = Path.home() / ".themes" / "macW1Y-Dark" / "gnome-shell" / "gnome-shell.css"
+    if repo_shell.exists() and dark_shell.exists() and get_file_md5(repo_shell) != get_file_md5(dark_shell):
+        issues.append("GNOME Shell CSS drift: gnome-shell-theme/gnome-shell.css != macW1Y-Dark/gnome-shell/gnome-shell.css")
+    if repo_shell.exists() and user_shell.exists() and get_file_md5(repo_shell) != get_file_md5(user_shell):
+        issues.append("GNOME Shell CSS drift: ~/.themes/macW1Y-Dark/gnome-shell/gnome-shell.css != gnome-shell-theme/gnome-shell.css")
+
+    clutter_logs = list(REPO_DIR.glob("log_*.txt"))
+    if clutter_logs:
+        issues.append(f"Repository root contains {len(clutter_logs)} temporary log_*.txt file(s)")
+    if (REPO_DIR / "libmac_settings").exists():
+        issues.append("Repository contains duplicate binary directory libmac_settings/ (use lib/ only)")
+
+    if not issues:
+        print("  ✓ Theme SSOT stylesheets and repository hygiene verified (0 drift, 0 duplicate folders)")
+    else:
+        for iss in issues:
+            print(f"  ❌ {iss}")
     return issues
 
 def export_clean_dconf():
@@ -259,6 +321,7 @@ def main():
         all_issues += audit_binaries()
         all_issues += audit_extensions_and_guard()
         all_issues += audit_settings_overlay()
+        all_issues += audit_theme_ssot()
         
         print("\n===================================================================")
         if not all_issues:
