@@ -1531,7 +1531,14 @@ if (corner_r > 0.5 && frame_w > 1.0 && frame_h > 1.0) {
     bool in_frame = (px.x >= fMin.x && px.x <= fMax.x && px.y >= fMin.y && px.y <= fMax.y);
     bool in_corner_quad = (abs(p.x) > halfSize.x - r) && (abs(p.y) > halfSize.y - r);
     if (in_frame && in_corner_quad) {
-        cogl_color_out *= alpha;
+        bool has_csd_shadow = (fMin.x > 1.5 || fMin.y > 1.5);
+        if (has_csd_shadow) {
+            float sh_a = 0.22 * exp(-max(dist, 0.0) * 0.14);
+            vec4 sh_c = vec4(0.0, 0.0, 0.0, sh_a);
+            cogl_color_out = mix(sh_c, cogl_color_out, alpha);
+        } else {
+            cogl_color_out *= alpha;
+        }
     }
 }
 `;

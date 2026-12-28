@@ -9363,3 +9363,7 @@ Task #938:
 1325. 2026-12-28 — Переведення всіх перемикачів `GtkSwitch` у системі на компактну пропорцію `40×20px` (`macW1Y 0.12`):
    - `config/macw1y-tokens.json` (рядки 85-90), `bin/mac-build-theme` (рядки 1081-1135) та `src/mac_tahoe_switch.h` (рядки 306-309): замінено довгий розмір `52×18px` на короткий компактний `40×20px` (`slider 14×14px`, `margin: 3px`, `active 16×14px`), перекомпільовано `libmacpopover.so` і `libmac_settings.so`, перегенеровано теми та синхронізовано з системою.
    - Живим тестом GTK4/Libadwaita підтверджено єдиний розмір `40×20px` для `HeaderBar`, `AdwSwitchRow` і `AdwActionRow` як із `.mac-settings-window`, так і без нього; пройдено `unittest`, `mac-extension-guard verify` та `mac-audit-sync check`.
+
+1326. 2026-12-28 — Усунення світлого квадратного вирізу в тіні на заокруглених кутах вікон (`extensions/kiwi@kemma/apps/macWindowManagement.js`, `macW1Y 0.12`):
+   - У фрагментному шейдері `_WINDOW_CORNER_BODY` (`mac-global-window-corners`, рядки 1531-1542) для вікон із зовнішнім CSD-полем тіні (`fMin.x > 1.5 || fMin.y > 1.5`) замість обнулення альфи (`cogl_color_out *= alpha`, що вирізало світлий квадрат 24×24px у тіні на межі `fMin`/`fMax`) додано плавний перехід у м'яку премультипліковану тінь (`0.22 * exp(-max(dist, 0.0) * 0.14)`).
+   - Синхронізовано `~/.local/share/gnome-shell/extensions/kiwi@kemma/`, оновлено `extensions.lock.json`, перезавантажено `kiwi@kemma`, пройдено `mac-extension-guard verify` (`21/21`), `unittest` (`118/118`) і `mac-audit-sync check` (`100% PASS`).
