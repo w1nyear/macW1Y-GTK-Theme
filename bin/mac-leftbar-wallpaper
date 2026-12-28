@@ -95,6 +95,13 @@ window.mac-du-window.background.csd {{
   background-image: none;
 }}
 
+overlay-split-view,
+navigation-split-view {{
+  margin: 0px;
+  padding: 0px;
+  border-spacing: 0px;
+}}
+
 window.background.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > toolbarview,
 window.background.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > navigation-view,
 window.background.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > box,
@@ -151,12 +158,28 @@ overlay-split-view > widget:last-child,
 .mac-du-right {{
   background-color: {content_bg};
   background-image: none;
+  margin: 0px;
+  border: none;
+  border-top-left-radius: 0px;
+  border-bottom-left-radius: 0px;
+}}
+
+window.csd:not(.maximized):not(.fullscreen) navigation-split-view:not(.collapsed) > widget:first-child,
+window.csd:not(.maximized):not(.fullscreen) overlay-split-view:not(.collapsed) > widget:first-child,
+window.csd:not(.maximized):not(.fullscreen) .sidebar-pane,
+window.csd:not(.maximized):not(.fullscreen) .mac-du-sidebar {{
+  border-top-left-radius: 24px;
+  border-bottom-left-radius: 24px;
+  border-top-right-radius: 0px;
+  border-bottom-right-radius: 0px;
 }}
 
 window.csd:not(.maximized):not(.fullscreen) navigation-split-view:not(.collapsed) > widget:last-child,
 window.csd:not(.maximized):not(.fullscreen) overlay-split-view:not(.collapsed) > widget:last-child,
 window.csd:not(.maximized):not(.fullscreen) .content-pane,
 window.csd:not(.maximized):not(.fullscreen) .mac-du-right {{
+  border-top-left-radius: 0px;
+  border-bottom-left-radius: 0px;
   border-top-right-radius: 24px;
   border-bottom-right-radius: 24px;
 }}
