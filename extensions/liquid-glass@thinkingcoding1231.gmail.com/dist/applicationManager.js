@@ -619,7 +619,28 @@ export class ApplicationManager {
             return false;
         }
 
-        return true;
+        // Шейдер скла для контекстних меню застосовується лише на робочому столі (DING)
+        // та для наших прозорих системних GTK-програм (whitelist / org.gnome.*).
+        // Сторонні програми (Electron, Chromium, Firefox тощо) мають власний непрозорий фон меню.
+        const target = rootWin || metaWindow;
+        if (target.get_window_type?.() === Meta.WindowType.DESKTOP)
+            return true;
+        const wmCls = (target.get_wm_class?.() || '').toLowerCase();
+        const appId = (target.get_gtk_application_id?.() || '').toLowerCase();
+        if (wmCls.includes('com.rastersoft.ding') || appId.includes('com.rastersoft.ding') ||
+            appId.startsWith('org.gnome.') || wmCls.startsWith('org.gnome.') ||
+            wmCls.includes('nautilus') || wmCls.includes('resources') || wmCls.includes('gnome-')) {
+            return true;
+        }
+        try {
+            const whitelist = this._settings.get_strv('application-window-whitelist') || [];
+            if (this._listContainsClass(whitelist, target.get_wm_class?.()) ||
+                this._listContainsClass(whitelist, target.get_gtk_application_id?.())) {
+                return true;
+            }
+        } catch (_) {}
+
+        return false;
     }
     _getMenuArrowConfig(metaWindow, rect, visW, visH) {
 
