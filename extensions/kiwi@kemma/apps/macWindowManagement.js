@@ -1471,7 +1471,7 @@ if (corner_r > 0.5 && frame_w > 1.0 && frame_h > 1.0) {
 
 function _createWindowCornerEffect() {
     if (Clutter.ShaderEffect.prototype.set_shader_source) {
-        if (!globalThis.__macWindowCornerShaderClassV2) {
+        if (!globalThis.__macWindowCornerShaderClassV3) {
             const shaderSrc = `
                 uniform sampler2D tex;
                 ${_WINDOW_CORNER_DECL}
@@ -1482,25 +1482,19 @@ function _createWindowCornerEffect() {
                 }
             `;
             try {
-                globalThis.__macWindowCornerShaderClassV2 = GObject.registerClass(
-                class MacGlobalWindowCornerEffectV2 extends Clutter.ShaderEffect {
-                    constructor() {
-                        super();
-                        this.set_shader_source(shaderSrc);
-                    }
-                });
-            } catch (_dupErr) {
-                globalThis.__macWindowCornerShaderClassV2 = GObject.registerClass({
-                    GTypeName: `MacGlobalWindowCornerEffectV2_${Date.now()}`,
+                globalThis.__macWindowCornerShaderClassV3 = GObject.registerClass({
+                    GTypeName: `MacGlobalWindowCornerEffectV3_${Date.now()}`,
                 }, class extends Clutter.ShaderEffect {
                     constructor() {
                         super();
                         this.set_shader_source(shaderSrc);
                     }
                 });
+            } catch (_dupErr) {
+                return null;
             }
         }
-        return new globalThis.__macWindowCornerShaderClassV2();
+        return new globalThis.__macWindowCornerShaderClassV3();
     }
     return Clutter.ShaderEffect.new_with_snippet(
         Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, _WINDOW_CORNER_DECL, _WINDOW_CORNER_BODY)
@@ -1577,23 +1571,25 @@ function _attachCornerEffect(actor) {
         sigs.push([win, win.connect('notify::maximized-vertically', sync)]);
         sigs.push([win, win.connect('notify::fullscreen', sync)]);
         sigs.push([win, win.connect('size-changed', sync)]);
-        sigs.push([actor, actor.connect('destroy', () => _detachCornerEffect(actor))]);
+        sigs.push([actor, actor.connect('destroy', () => _detachCornerEffect(actor, true))]);
     } catch (_) {}
     _cornerTrackedActors.set(actor, { effect, sigs });
     sync();
 }
 
-function _detachCornerEffect(actor) {
+function _detachCornerEffect(actor, isDestroying = false) {
     const entry = _cornerTrackedActors.get(actor);
     if (!entry) return;
     _cornerTrackedActors.delete(actor);
     for (const [obj, id] of entry.sigs) {
         try { obj.disconnect(id); } catch (_) {}
     }
-    try {
-        if (entry.effect && typeof actor.remove_effect === 'function')
-            actor.remove_effect(entry.effect);
-    } catch (_) {}
+    if (!isDestroying) {
+        try {
+            if (entry.effect && actor.get_effect?.('mac-global-window-corners') === entry.effect)
+                actor.remove_effect(entry.effect);
+        } catch (_) {}
+    }
 }
 
 function _enableGlobalWindowCorners() {
@@ -1605,9 +1601,6 @@ function _enableGlobalWindowCorners() {
             _attachCornerEffect(actor);
         })]);
         _cornerWmSignals.push([global.window_manager, global.window_manager.connect('size-change', (_wm, actor) => {
-            _syncActorCornerEffect(actor);
-        })]);
-        _cornerWmSignals.push([global.window_manager, global.window_manager.connect('size-changed', (_wm, actor) => {
             _syncActorCornerEffect(actor);
         })]);
     } catch (e) {
