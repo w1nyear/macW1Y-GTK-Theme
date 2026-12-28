@@ -24,8 +24,10 @@ static void (*orig_switch_snapshot)(GtkWidget *w, GtkSnapshot *snapshot) = NULL;
 
 static const char *MAC_TAHOE_SWITCH_FRAG =
     "uniform sampler2D u_source;\n"
-    "uniform vec4 u_lens;\n"   /* cx, cy, half_w, half_h in widget coords */
+    "uniform vec4 u_lens;\n"        /* cx, cy, half_w, half_h in shader coords */
+    "uniform vec4 u_track_color;\n" /* r, g, b, a of active/inactive track */
     "uniform float u_alpha;\n"
+    "uniform float u_pos;\n"        /* 0.0 (OFF/left) .. 1.0 (ON/right) */
     "float sdCapsule(vec2 p, vec2 b, float r) {\n"
     "    vec2 q = abs(p) - b + vec2(r);\n"
     "    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;\n"
@@ -49,25 +51,26 @@ static const char *MAC_TAHOE_SWITCH_FRAG =
     "    float bevelW = clamp(min(b.x, b.y) * 0.85, 4.0, 12.0);\n"
     "    float depth = clamp(-d / bevelW, 0.0, 1.0);\n"
     "    float u = 1.0 - depth;\n"
-    "    float slope = pow(u, 2.4) * 0.88;\n"
-    "    vec3 normal = vec3(n2d * sin(slope), cos(slope));\n"
-    "    vec3 refr = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.48);\n"
-    "    float edgeDamp = smoothstep(0.0, feather * 2.2, -d);\n"
-    "    vec2 disp = (refr.xy / max(-refr.z, 0.18)) * (7.5 / max(min(resolution.x, resolution.y), 1.0)) * edgeDamp;\n"
-    "    vec2 ruv = clamp(uv + disp, vec2(0.001), vec2(0.999));\n"
-    "    vec2 chOff = n2d * (1.2 / max(min(resolution.x, resolution.y), 1.0)) * edgeDamp;\n"
-    "    float rC = GskTexture(u_source, clamp(ruv + chOff, vec2(0.001), vec2(0.999))).r;\n"
-    "    vec4 gC  = GskTexture(u_source, ruv);\n"
-    "    float bC = GskTexture(u_source, clamp(ruv - chOff, vec2(0.001), vec2(0.999))).b;\n"
-    "    vec3 glass = vec3(rC, gC.g, bC);\n"
-    "    float alpha = max(gC.a, 0.18);\n"
-    "    glass = mix(glass, vec3(1.0), 0.10);\n"
+    "    /* Внутрішній фон меншої висоти та ширини від сторін наявного кольору (без просвічування фону вікна) */\n"
+    "    float dir = mix(-1.0, 1.0, clamp(u_pos, 0.0, 1.0));\n"
+    "    vec2 pIn = p - vec2(-dir * 3.0, 0.0);\n"
+    "    vec2 bIn = vec2(max(2.0, b.x - 3.0), max(2.0, b.y - 4.8));\n"
+    "    float rIn = min(bIn.x, bIn.y);\n"
+    "    float dIn = sdCapsule(pIn, bIn, rIn);\n"
+    "    float inMask = 1.0 - smoothstep(-1.0, 1.0, dIn);\n"
+    "    vec3 trackCol = clamp(u_track_color.rgb, 0.0, 1.0);\n"
+    "    /* У вимкненому стані внутрішній овал світліший за темну скляну обойму */\n"
+    "    vec3 innerFill = mix(trackCol * 0.92 + vec3(0.06), trackCol, 0.82);\n"
+    "    innerFill += vec3(0.04) * (1.0 - u);\n"
+    "    vec3 shellCol = vec3(0.145, 0.149, 0.160);\n"
+    "    vec3 glass = mix(shellCol, innerFill, inMask);\n"
     "    float rimBand = smoothstep(0.0, 1.2, -d) * (1.0 - smoothstep(1.2, 2.8, -d));\n"
     "    vec2 lightDir = normalize(vec2(-0.35, -0.94));\n"
     "    float dirRim = pow(max(0.0, dot(n2d, lightDir)), 1.6) * 0.65 + pow(max(0.0, dot(n2d, -lightDir)), 2.2) * 0.35;\n"
-    "    float fresnel = pow(u, 3.0) * 0.22;\n"
-    "    glass += vec3(1.0) * (rimBand * (0.28 + dirRim * 0.55) + fresnel);\n"
-    "    vec4 outGlass = vec4(glass * alpha, alpha);\n"
+    "    float fresnel = pow(u, 3.0) * 0.20;\n"
+    "    vec3 rimTint = mix(vec3(0.85), mix(vec3(1.0), trackCol, 0.45), 0.65);\n"
+    "    glass += rimTint * (rimBand * (0.26 + dirRim * 0.52)) + vec3(1.0) * fresnel;\n"
+    "    vec4 outGlass = vec4(clamp(glass, 0.0, 1.0), 1.0);\n"
     "    fragColor = mix(base, outGlass, mask);\n"
     "}\n";
 
@@ -384,8 +387,16 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
                            cy - shader_bounds.origin.y,
                            gw * 0.5f,
                            gh * 0.5f);
+        graphene_vec4_t track_vec;
+        graphene_vec4_init(&track_vec,
+                           tr_col.red,
+                           tr_col.green,
+                           tr_col.blue,
+                           tr_col.alpha);
         gsk_shader_args_builder_set_vec4(ab, 0, &lens_vec);
-        gsk_shader_args_builder_set_float(ab, 1, (float)ga);
+        gsk_shader_args_builder_set_vec4(ab, 1, &track_vec);
+        gsk_shader_args_builder_set_float(ab, 2, (float)ga);
+        gsk_shader_args_builder_set_float(ab, 3, (float)p);
         GBytes *args = gsk_shader_args_builder_free_to_args(ab);
 
         gtk_snapshot_push_gl_shader(snapshot, shader, &shader_bounds, args);
@@ -397,7 +408,7 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
         gtk_snapshot_pop(snapshot);
         g_bytes_unref(args);
     } else if (ga > 0.01) {
-        /* Fallback if GSK GL shader unavailable (still no shadow) */
+        /* Fallback: dark glass capsule + smaller inset colored inner pill */
         float gw = thumb_w + 10.0f * (float)ga;
         float gh = th + 4.0f * (float)ga;
         float gx = tx + (thumb_w - gw) * 0.5f;
@@ -405,15 +416,26 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
         GskRoundedRect gr;
         gsk_rounded_rect_init_from_rect(&gr, &GRAPHENE_RECT_INIT(gx, gy, gw, gh), gh * 0.5f);
         gtk_snapshot_push_rounded_clip(snapshot, &gr);
-        GdkRGBA glass_fill = { 1.0f, 1.0f, 1.0f, (float)(0.12 * ga) };
-        gtk_snapshot_append_color(snapshot, &glass_fill, &GRAPHENE_RECT_INIT(gx, gy, gw, gh));
+        GdkRGBA shell_col = { 0.145f, 0.149f, 0.160f, (float)ga };
+        gtk_snapshot_append_color(snapshot, &shell_col, &GRAPHENE_RECT_INIT(gx, gy, gw, gh));
+        float dir = (float)(-1.0 + 2.0 * p);
+        float in_w = MAX(4.0f, gw - 6.0f);
+        float in_h = MAX(4.0f, gh - 9.6f);
+        float in_x = gx + (gw - in_w) * 0.5f - dir * 3.0f;
+        float in_y = gy + (gh - in_h) * 0.5f;
+        GskRoundedRect ir;
+        gsk_rounded_rect_init_from_rect(&ir, &GRAPHENE_RECT_INIT(in_x, in_y, in_w, in_h), in_h * 0.5f);
+        gtk_snapshot_push_rounded_clip(snapshot, &ir);
+        GdkRGBA in_col = { tr_col.red, tr_col.green, tr_col.blue, (float)ga };
+        gtk_snapshot_append_color(snapshot, &in_col, &GRAPHENE_RECT_INIT(in_x, in_y, in_w, in_h));
+        gtk_snapshot_pop(snapshot);
         gtk_snapshot_pop(snapshot);
         float bw[4] = { 1.3f, 1.0f, 1.2f, 1.0f };
         GdkRGBA bc[4] = {
-            { 1.0f, 1.0f, 1.0f, (float)(0.75 * ga) },
-            { 1.0f, 1.0f, 1.0f, (float)(0.30 * ga) },
-            { 1.0f, 1.0f, 1.0f, (float)(0.50 * ga) },
-            { 1.0f, 1.0f, 1.0f, (float)(0.30 * ga) },
+            { 1.0f, 1.0f, 1.0f, (float)(0.65 * ga) },
+            { 1.0f, 1.0f, 1.0f, (float)(0.28 * ga) },
+            { 1.0f, 1.0f, 1.0f, (float)(0.45 * ga) },
+            { 1.0f, 1.0f, 1.0f, (float)(0.28 * ga) },
         };
         gtk_snapshot_append_border(snapshot, &gr, bw, bc);
     }
