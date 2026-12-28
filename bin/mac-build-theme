@@ -445,7 +445,10 @@ placessidebar .navigation-sidebar row,
 navigation-split-view list.navigation-sidebar row,
 .nautilus-window .sidebar-pane placessidebar row,
 .nautilus-window .sidebar-pane placessidebar .navigation-sidebar:not(.view) > row,
-window.nautilus-window .sidebar-pane placessidebar row {{
+window.nautilus-window .sidebar-pane placessidebar row,
+window.nautilus-window .sidebar-pane placessidebar .navigation-sidebar:not(.view) > row,
+window.nautilus-window .sidebar-pane placessidebar row:selected,
+window.nautilus-window .sidebar-pane placessidebar .navigation-sidebar:not(.view) > row:selected {{
   min-height: {d["sidebar_row_height"]}px;
   padding: 2px 8px;
   margin: 1.5px {d.get("sidebar_row_margin_right", 15)}px 1.5px {d.get("sidebar_row_margin_left", 10)}px;

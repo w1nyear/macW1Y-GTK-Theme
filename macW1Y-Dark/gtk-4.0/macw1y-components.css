@@ -299,7 +299,10 @@ placessidebar .navigation-sidebar row,
 navigation-split-view list.navigation-sidebar row,
 .nautilus-window .sidebar-pane placessidebar row,
 .nautilus-window .sidebar-pane placessidebar .navigation-sidebar:not(.view) > row,
-window.nautilus-window .sidebar-pane placessidebar row {
+window.nautilus-window .sidebar-pane placessidebar row,
+window.nautilus-window .sidebar-pane placessidebar .navigation-sidebar:not(.view) > row,
+window.nautilus-window .sidebar-pane placessidebar row:selected,
+window.nautilus-window .sidebar-pane placessidebar .navigation-sidebar:not(.view) > row:selected {
   min-height: 28px;
   padding: 2px 8px;
   margin: 1.5px 15px 1.5px 10px;

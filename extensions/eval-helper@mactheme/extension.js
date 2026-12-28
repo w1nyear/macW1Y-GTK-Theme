@@ -7475,9 +7475,8 @@ void main() {
                         ent._lastY = ry;
                     }
                     if (ent.blurSource) {
-                        if (ent._lastSrcX !== -rx || ent._lastSrcY !== -ry || ent._lastSw !== rw || ent._lastH !== rh) {
+                        if (ent._lastSrcX !== -rx || ent._lastSrcY !== -ry) {
                             ent.blurSource.set_position(-rx, -ry);
-                            ent.blurSource.set_clip(rx - 32, ry - 32, rw + 64, rh + 64);
                             ent._lastSrcX = -rx;
                             ent._lastSrcY = -ry;
                         }
@@ -7584,7 +7583,7 @@ void main() {
                 const actor = passedActor || win.get_compositor_private?.();
                 if (!actor || !global.window_group) return;
 
-                const Clazz = await loadCornerEffect();
+                try { await loadCornerEffect(); } catch (_) {}
                 if (!this._cornerCleanups || lbEntries.has(win)) return;
 
                 const bgActor = new St.Widget({
@@ -7592,17 +7591,21 @@ void main() {
                     reactive: false,
                     visible: false,
                 });
+                try {
+                    bgActor.set_offscreen_redirect(Clutter.OffscreenRedirect.ALWAYS);
+                } catch (_) {}
                 const blurSource = new Clutter.Actor({
                     reactive: false,
                 });
+                bgActor.add_child(blurSource);
+
                 const blurRadius = Math.max(1, Math.round(lbBlur * 0.7));
                 const blurEffect = new Shell.BlurEffect({
                     mode: Shell.BlurMode.ACTOR,
                     radius: blurRadius,
                     brightness: isDarkTheme() ? 0.78 : 0.96,
                 });
-                blurSource.add_effect(blurEffect);
-                bgActor.add_child(blurSource);
+                bgActor.add_effect(blurEffect);
 
                 let leftCornerEffect = null;
                 try {
