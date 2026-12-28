@@ -962,7 +962,7 @@ export const MacSpotlightDialog = GObject.registerClass({
                 try {
                     for (const child of scrollView.get_children()) {
                         if (child instanceof St.ScrollBar) {
-                            child.style = 'padding: 0 !important; margin: 10px 4px 24px 0 !important;';
+                            child.style = 'padding: 0 !important; margin: 6px 4px 8px 0 !important;';
                         }
                     }
                 } catch (_) {}
@@ -978,16 +978,15 @@ export const MacSpotlightDialog = GObject.registerClass({
             hscrollbar_policy: St.PolicyType.NEVER,
             x_expand: true,
             y_expand: true,
-            style: 'max-height: 460px;',
+            style: 'max-height: 472px;',
         });
         this._scrollWrapper.add_child(this._scrollView);
         setupScrollbarConstraints(this._scrollView);
-        applyGradientBlurFade(this._scrollWrapper, 44.0, 72.0, this._scrollView);
 
         this._resultsBox = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
-            style: 'padding: 0 18px 20px 10px;',
+            style: 'padding: 0 12px 6px 10px;',
         });
         this._scrollView.add_child(this._resultsBox);
 
@@ -1896,6 +1895,8 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         const category = this._selectedAppsCategory;
 
         if (q) {
+            const recentList = loadLaunchpadRecents();
+            const recentRank = new Map(recentList.map((id, idx) => [id, idx]));
             return allApps.filter(app => {
                 const name = (app.get_name() || '').toLowerCase();
                 const desc = (app.get_description?.() || '').toLowerCase();
@@ -1917,6 +1918,11 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 if (category && this._getAppCategory(app) !== category) return false;
                 return true;
             }).sort((a, b) => {
+                const ra = recentRank.has(a.get_id?.()) ? recentRank.get(a.get_id()) : -1;
+                const rb = recentRank.has(b.get_id?.()) ? recentRank.get(b.get_id()) : -1;
+                if (ra >= 0 && rb >= 0) return ra - rb;
+                if (ra >= 0) return -1;
+                if (rb >= 0) return 1;
                 const aName = (a.get_name() || '').toLowerCase();
                 const bName = (b.get_name() || '').toLowerCase();
                 const aStarts = aName.startsWith(q);
@@ -3471,12 +3477,23 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                     title: name,
                     subtitle: desc || id,
                     app,
+                    id,
                     score,
                     category: t('category_app', 'Програма'),
                 });
             }
         }
-        return hits.sort((a, b) => a.score - b.score);
+        const recentList = loadLaunchpadRecents();
+        const recentRank = new Map(recentList.map((id, idx) => [id, idx]));
+        return hits.sort((a, b) => {
+            const ra = recentRank.has(a.id) ? recentRank.get(a.id) : -1;
+            const rb = recentRank.has(b.id) ? recentRank.get(b.id) : -1;
+            if (ra >= 0 && rb >= 0) return ra - rb;
+            if (ra >= 0) return -1;
+            if (rb >= 0) return 1;
+            if (a.score !== b.score) return a.score - b.score;
+            return a.title.localeCompare(b.title);
+        });
     }
 
     _searchSettings(query) {
@@ -3723,12 +3740,46 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
             this._resultsBox.add_child(btn);
         }
 
-        const visibleCount = Math.min(items.length, 7);
-        const targetHeight = EXP_PILL_HEIGHT + 14 + visibleCount * 52;
+        const visibleCount = Math.min(items.length, 8);
+        const targetHeight = EXP_PILL_HEIGHT + 12 + visibleCount * 48;
         this._expandToHeight(targetHeight);
 
         this._resetPointerTracking();
         this._setSelectedIndex(0);
+    }
+
+    _ensureScrollVisible(scrollView, itemActor) {
+        if (!scrollView || !itemActor) return;
+        const doScroll = () => {
+            try {
+                const vAdj = scrollView.get_vadjustment?.() || scrollView.vadjustment;
+                const content = scrollView.get_child?.();
+                if (!vAdj || !content) return;
+                const page = vAdj.page_size;
+                const upper = vAdj.upper;
+                if (!(page > 0) || !(upper > page)) return;
+                let target = itemActor;
+                while (target && target.get_parent?.() !== content) {
+                    target = target.get_parent?.();
+                }
+                const box = (target || itemActor).get_allocation_box?.();
+                if (!box) return;
+                const y1 = box.y1;
+                const y2 = box.y2;
+                const cur = vAdj.value;
+                const pad = 6;
+                if (y1 < cur + pad) {
+                    vAdj.set_value(Math.max(0, y1 - pad));
+                } else if (y2 > cur + page - pad) {
+                    vAdj.set_value(Math.min(Math.max(0, upper - page), y2 - page + pad));
+                }
+            } catch (_) {}
+        };
+        doScroll();
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            doScroll();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _setSelectedIndex(index) {
@@ -3746,7 +3797,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
             btn.set_style(
                 'padding: 8px 12px; margin: 2px 4px; border-radius: 10px; background-color: rgba(255, 255, 255, 0.16);'
             );
-            try { Util.ensureActorVisibleInScrollView?.(this._scrollView, btn); } catch (_) {}
+            this._ensureScrollVisible(this._scrollView, btn);
 
             if (this._mode === 'search' && btn.itemData) {
                 this._updateSearchResultDisplay(btn.itemData);
@@ -4424,7 +4475,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                     }
                 }
             }
-            try { Util.ensureActorVisibleInScrollView?.(this._appsScrollView, curr); } catch (_) {}
+            this._ensureScrollVisible(this._appsScrollView, curr);
 
             if (updateAutocomplete && curr._app) {
                 this._updateAppSelectionDisplay(curr._app);
