@@ -226,7 +226,6 @@ case "$1" in
         ;;
     *)
         install_wrappers
-        clean_stale_caches
         verify_cs2_config
         ;;
 esac
