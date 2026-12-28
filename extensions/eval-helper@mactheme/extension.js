@@ -7407,9 +7407,8 @@ void main() {
             const syncLbEntry = (win, ent, forceRestack = false) => {
                 if (!win || !ent || !ent.bgActor || !ent.actor) return;
                 try {
-                    const targetNode = ent.clipWrap || ent.bgActor;
                     if (Main.overview?.visible) {
-                        if (targetNode.visible) targetNode.visible = false;
+                        if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
                     }
                     const isClosing = Boolean(ent._closing);
@@ -7420,11 +7419,11 @@ void main() {
                         if (!onActiveWs || win.showing_on_its_workspace?.() === false ||
                             ent.actor.get_parent() !== global.window_group ||
                             !ent.actor.visible || !ent.actor.mapped || win.minimized || win.is_fullscreen?.()) {
-                            if (targetNode.visible) targetNode.visible = false;
+                            if (ent.bgActor.visible) ent.bgActor.visible = false;
                             return;
                         }
                     } else if (ent.actor.get_parent() !== global.window_group || !ent.actor.visible) {
-                        if (targetNode.visible) targetNode.visible = false;
+                        if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
                     }
                     const hasDeform = ent.actor.get_effects?.().some(e => {
@@ -7432,7 +7431,7 @@ void main() {
                         return n.includes('MagicLamp') || n.includes('Deform');
                     });
                     if (hasDeform) {
-                        if (targetNode.visible) targetNode.visible = false;
+                        if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
                     }
                     let fr = null;
@@ -7443,12 +7442,12 @@ void main() {
                         fr = ent._lastFr || null;
                     }
                     if (!fr || fr.width < 540 || fr.height < 200) {
-                        if (targetNode.visible) targetNode.visible = false;
+                        if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
                     }
                     const sw = isClosing ? (ent._lastSw || 0) : getSidebarWidth(win, fr.width);
                     if (sw <= 0) {
-                        if (targetNode.visible) targetNode.visible = false;
+                        if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
                     }
                     const sx = ent.actor.scale_x;
@@ -7473,7 +7472,7 @@ void main() {
                     const rw = Math.max(1, Math.round(targetW));
                     const rh = Math.max(1, Math.round(targetH));
                     if (ent._lastX !== rx || ent._lastY !== ry) {
-                        (ent.clipWrap || ent.bgActor).set_position(rx, ry);
+                        ent.bgActor.set_position(rx, ry);
                         ent._lastX = rx;
                         ent._lastY = ry;
                     }
@@ -7485,42 +7484,35 @@ void main() {
                         ent.bgActor.set_scale(1.0, 1.0);
                     }
                     if (ent._lastSw !== rw || ent._lastH !== rh) {
-                        if (ent.clipWrap) {
-                            ent.clipWrap.set_size(rw, rh);
-                            ent.bgActor.set_size(rw + 48, rh);
-                            ent.bgActor.set_position(0, 0);
-                        } else {
-                            ent.bgActor.set_size(ent.hasRoundedBlur ? rw + 24 : rw, rh);
-                            ent.bgActor.set_clip(0, 0, rw, rh);
-                        }
+                        ent.bgActor.set_size(rw, rh);
+                        ent.bgActor.set_clip(0, 0, rw, rh);
                         const scaledR = Math.max(4.0, 24.0 * Math.min(sx, sy));
-                        if (ent.hasRoundedBlur && ent.blurEffect && 'corner_radius' in ent.blurEffect) {
-                            ent.blurEffect.corner_radius = scaledR;
-                        }
-                        if (ent.cornerEffect) {
-                            ent.cornerEffect.enabled = true;
-                            ent.cornerEffect.radius = scaledR;
-                            ent.cornerEffect.width = ent.clipWrap ? rw + 48 : rw;
-                            ent.cornerEffect.height = rh;
-                            ent.cornerEffect.clip = [0, 0, ent.clipWrap ? rw + 48 : rw, rh];
+                        if (ent.leftCornerEffect) {
+                            const setF = (n, v) => {
+                                const gv = new GObject.Value();
+                                gv.init(GObject.TYPE_FLOAT);
+                                gv.set_float(v);
+                                ent.leftCornerEffect.set_uniform_value(n, gv);
+                            };
+                            try {
+                                setF('lb_w', rw);
+                                setF('lb_h', rh);
+                                setF('lb_r', scaledR);
+                            } catch (_) {}
                         }
                         ent._lastSw = rw;
                         ent._lastH = rh;
                     }
-                    const targetVis = ent.clipWrap || ent.bgActor;
                     if (ent._lastOp !== ent.actor.opacity) {
-                        targetVis.opacity = ent.actor.opacity;
+                        ent.bgActor.opacity = ent.actor.opacity;
                         ent._lastOp = ent.actor.opacity;
                     }
-                    const wasVisible = targetVis.visible;
-                    if (!wasVisible) {
-                        targetVis.visible = true;
-                        ent.bgActor.visible = true;
-                    }
+                    const wasVisible = ent.bgActor.visible;
+                    if (!wasVisible) ent.bgActor.visible = true;
                     if ((forceRestack || !wasVisible) &&
                         ent.actor.get_parent() === global.window_group &&
-                        targetVis.get_parent() === global.window_group) {
-                        global.window_group.set_child_below_sibling(targetVis, ent.actor);
+                        ent.bgActor.get_parent() === global.window_group) {
+                        global.window_group.set_child_below_sibling(ent.bgActor, ent.actor);
                     }
                 } catch (_) {}
             };
@@ -7535,7 +7527,6 @@ void main() {
                 for (const id of ent.actSigs) {
                     try { ent.actor?.disconnect(id); } catch (_) {}
                 }
-                try { ent.clipWrap?.destroy(); } catch (_) {}
                 try { ent.bgActor?.destroy(); } catch (_) {}
             };
 
@@ -7552,54 +7543,61 @@ void main() {
                 const Clazz = await loadCornerEffect();
                 if (!this._cornerCleanups || lbEntries.has(win)) return;
 
-                const clipWrap = new St.Widget({
-                    name: 'mac-leftbar-blur-clip',
-                    reactive: false,
-                    visible: false,
-                    clip_to_allocation: true,
-                });
                 const bgActor = new St.Widget({
                     name: 'mac-leftbar-blur',
                     reactive: false,
-                    visible: true,
+                    visible: false,
                 });
                 const blurRadius = Math.max(1, Math.round(lbBlur * 0.7));
-                let blurEffect = null;
-                let cornerEffect = null;
-                const hasRoundedBlur = Boolean(GbBlur?.BlurEffect);
-                if (hasRoundedBlur) {
-                    blurEffect = new GbBlur.BlurEffect({
-                        mode: GbBlur.BlurMode.BACKGROUND,
-                        radius: blurRadius,
-                        corner_radius: 24.0,
-                        brightness: 1.0,
-                    });
-                    bgActor.add_effect(blurEffect);
-                } else {
-                    blurEffect = new Shell.BlurEffect({
-                        mode: Shell.BlurMode.BACKGROUND,
-                        radius: blurRadius,
-                    });
-                    bgActor.add_effect(blurEffect);
-                    if (Clazz) {
-                        cornerEffect = new Clazz({
-                            radius: 24.0,
-                            corners_top: true,
-                            corners_bottom: true,
-                            straight_corners: false,
-                        });
-                        const src = getCornerShaderSource();
-                        if (src && typeof cornerEffect.set_shader_source === 'function')
-                            cornerEffect.set_shader_source(src);
-                        bgActor.add_effect(cornerEffect);
-                    }
-                }
+                const blurEffect = new Shell.BlurEffect({
+                    mode: Shell.BlurMode.BACKGROUND,
+                    radius: blurRadius,
+                });
+                bgActor.add_effect(blurEffect);
 
-                clipWrap.add_child(bgActor);
-                global.window_group.insert_child_below(clipWrap, actor);
+                let leftCornerEffect = null;
+                try {
+                    if (!globalThis.__macLeftbarCornerEffectClass && Clutter.ShaderEffect.prototype.set_shader_source) {
+                        const lbShaderSrc = `
+                            uniform sampler2D tex;
+                            uniform float lb_w;
+                            uniform float lb_h;
+                            uniform float lb_r;
+                            void main() {
+                                vec4 c = texture2D(tex, cogl_tex_coord_in[0].st);
+                                if (lb_w > 1.0 && lb_h > 1.0 && lb_r > 0.5) {
+                                    vec2 px = cogl_tex_coord_in[0].st * vec2(lb_w, lb_h);
+                                    float r = min(lb_r, min(lb_w * 0.5, lb_h * 0.5));
+                                    if (px.x < r && (px.y < r || px.y > lb_h - r)) {
+                                        float cy = (px.y < r) ? r : (lb_h - r);
+                                        float dist = length(px - vec2(r, cy)) - r;
+                                        float fw = max(fwidth(dist), 1.2);
+                                        float a = 1.0 - smoothstep(-fw, 0.25, dist);
+                                        c *= a;
+                                    }
+                                }
+                                cogl_color_out = c;
+                            }
+                        `;
+                        globalThis.__macLeftbarCornerEffectClass = GObject.registerClass({
+                            GTypeName: `MacLeftbarCornerEffect_${Date.now()}`,
+                        }, class extends Clutter.ShaderEffect {
+                            constructor() {
+                                super();
+                                this.set_shader_source(lbShaderSrc);
+                            }
+                        });
+                    }
+                    if (globalThis.__macLeftbarCornerEffectClass) {
+                        leftCornerEffect = new globalThis.__macLeftbarCornerEffectClass();
+                        bgActor.add_effect(leftCornerEffect);
+                    }
+                } catch (_) {}
+
+                global.window_group.insert_child_below(bgActor, actor);
 
                 const ent = {
-                    actor, clipWrap, bgActor, blurEffect, cornerEffect, hasRoundedBlur,
+                    actor, bgActor, blurEffect, leftCornerEffect, hasRoundedBlur: false,
                     winSigs: [], actSigs: [],
                 };
                 applyLbStyleToEntry(ent);
