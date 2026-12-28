@@ -7551,7 +7551,6 @@ void main() {
                         ent._lastOp = ent.actor.opacity;
                     }
                     const wasVisible = ent.bgActor.visible;
-                    const wasVisible = ent.bgActor.visible;
                     if (!wasVisible) ent.bgActor.visible = true;
                     const highLoad = lbEntries.size > 4;
                     const isFocused = win.has_focus?.() || win === global.display?.focus_window;
