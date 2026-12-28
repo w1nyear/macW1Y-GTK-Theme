@@ -440,6 +440,13 @@ export const DockDash = GObject.registerClass({
             GLib.source_remove(this._ensureActorVisibilityTimeoutId);
             delete this._ensureActorVisibilityTimeoutId;
         }
+        if (this._macBgAppsTimerId) {
+            GLib.source_remove(this._macBgAppsTimerId);
+            delete this._macBgAppsTimerId;
+        }
+        if (this._macTrackedBgApps) {
+            this._macTrackedBgApps.clear();
+        }
     }
 
 
@@ -1225,6 +1232,68 @@ export const DockDash = GObject.registerClass({
                     running.push(app);
                 }
             }
+        }
+        if (!this._macTrackedBgApps)
+            this._macTrackedBgApps = new Map();
+        const runningIds = new Set();
+        for (const app of running) {
+            const id = app?.get_id?.();
+            if (!id || id === 'launchpad.desktop' || id.startsWith('location:'))
+                continue;
+            runningIds.add(id);
+            let ent = this._macTrackedBgApps.get(id);
+            if (!ent) {
+                ent = { app, pids: new Set() };
+                this._macTrackedBgApps.set(id, ent);
+            } else {
+                ent.app = app;
+            }
+            try {
+                for (const pid of (app.get_pids?.() || [])) {
+                    if (pid > 1) ent.pids.add(pid);
+                }
+            } catch (_) {}
+        }
+        let hasBgWithoutWindows = false;
+        for (const [id, ent] of Array.from(this._macTrackedBgApps.entries())) {
+            if (runningIds.has(id))
+                continue;
+            if (AppIcons.isAppRunningInBackground(ent.app, 0, ent.pids)) {
+                running.push(ent.app);
+                runningIds.add(id);
+                hasBgWithoutWindows = true;
+            } else {
+                this._macTrackedBgApps.delete(id);
+            }
+        }
+        if (hasBgWithoutWindows && !this._macBgAppsTimerId) {
+            this._macBgAppsTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 2, () => {
+                this._macBgAppsTimerId = 0;
+                if (!this._macTrackedBgApps || this._macTrackedBgApps.size === 0)
+                    return GLib.SOURCE_REMOVE;
+                let changed = false;
+                let stillAnyBg = false;
+                for (const [id, ent] of Array.from(this._macTrackedBgApps.entries())) {
+                    const wins = ent.app?.get_windows?.()?.length || 0;
+                    if (wins > 0)
+                        continue;
+                    if (AppIcons.isAppRunningInBackground(ent.app, 0, ent.pids)) {
+                        stillAnyBg = true;
+                    } else {
+                        this._macTrackedBgApps.delete(id);
+                        changed = true;
+                    }
+                }
+                if (changed)
+                    this._queueRedisplay();
+                else if (stillAnyBg)
+                    this._macBgAppsTimerId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 2, () => {
+                        this._macBgAppsTimerId = 0;
+                        this._queueRedisplay();
+                        return GLib.SOURCE_REMOVE;
+                    });
+                return GLib.SOURCE_REMOVE;
+            });
         }
         const dockManager = Docking.DockManager.getDefault();
         const {settings} = dockManager;

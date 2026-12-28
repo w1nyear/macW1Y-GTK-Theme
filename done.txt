@@ -10930,3 +10930,8 @@ Task #938:
    - **Синхронізація та верифікація**:
      * Синхронізовано `appmenu@ChathurangaBW.github.io`, оновлено `config/extensions.lock.json` та `/usr/share/mactheme/config/extensions.lock.json`.
      * Пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1358. 2026-12-28 — Утримання в доці незакріплених програм, які працюють у фоні після закриття вікна (`extensions/dash2dock-motion@unmade.space/dash.js`, `extensions/dash2dock-motion@unmade.space/appIcons.js`, `macW1Y 0.12`):
+   - У `extensions/dash2dock-motion@unmade.space/appIcons.js` (`isPidAlive`, `isAppRunningInBackground`, рядки 96–157): додано універсальну перевірку живих процесів у `/proc/<pid>/stat` (за відстеженими PID та `app.get_pids()`) із відсіюванням зомбі-процесів `'Z'` на додачу до перевірки відомих трей-процесів (`telegram`, `steam`, `discord`).
+   - У `extensions/dash2dock-motion@unmade.space/dash.js` (`_redisplay`, `destroy`, рядки 443–449, 1228–1288): додано відстеження `_macTrackedBgApps` — якщо незакріплена програма закрила всі свої вікна, але її процес продовжує працювати у фоні, вона залишається в доці з активною крапкою до моменту повного завершення процесу (перевірка таймером раз на 2 с).
+   - Синхронізовано `dash2dock-motion@unmade.space`, оновлено `config/extensions.lock.json` та `/usr/share/mactheme/config/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).

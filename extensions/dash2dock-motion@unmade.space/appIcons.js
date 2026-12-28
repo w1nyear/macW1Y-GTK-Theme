@@ -93,7 +93,27 @@ function getRunningProcessComms() {
     return comms;
 }
 
-function isAppRunningInBackground(app, windowsCount) {
+export function isPidAlive(pid) {
+    if (!pid || pid <= 1)
+        return false;
+    try {
+        const statPath = `/proc/${pid}/stat`;
+        if (!GLib.file_test(statPath, GLib.FileTest.EXISTS))
+            return false;
+        const [ok, bytes] = GLib.file_get_contents(statPath);
+        if (!ok || !bytes)
+            return false;
+        const txt = new TextDecoder().decode(bytes);
+        const rp = txt.lastIndexOf(')');
+        if (rp > 0 && txt[rp + 2] === 'Z')
+            return false;
+        return true;
+    } catch (_) {
+        return false;
+    }
+}
+
+export function isAppRunningInBackground(app, windowsCount, trackedPids = null) {
     if (!app)
         return false;
     if (windowsCount > 0)
@@ -102,6 +122,20 @@ function isAppRunningInBackground(app, windowsCount) {
     const id = app.get_id ? app.get_id() : '';
     if (id === 'launchpad.desktop' || id.startsWith('location:'))
         return false;
+
+    if (trackedPids) {
+        for (const pid of trackedPids) {
+            if (isPidAlive(pid))
+                return true;
+        }
+    }
+    try {
+        const appPids = app.get_pids ? app.get_pids() : [];
+        for (const pid of appPids) {
+            if (isPidAlive(pid))
+                return true;
+        }
+    } catch (_) {}
 
     const info = app.get_app_info ? app.get_app_info() : null;
     if (!info)
@@ -113,8 +147,6 @@ function isAppRunningInBackground(app, windowsCount) {
     if (!base || base.endsWith('.sh'))
         return false;
 
-    // Only keep the running dot with 0 windows for true tray/background apps;
-    // regular GTK/GApplication apps linger in /proc briefly after closing their last window.
     if (base.includes('telegram')) {
         const comms = getRunningProcessComms();
         return comms.has('telegram-deskto') || comms.has('Telegram');
