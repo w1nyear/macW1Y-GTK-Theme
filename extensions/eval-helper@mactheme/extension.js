@@ -7320,6 +7320,13 @@ void main() {
                 } catch (_) {}
             };
             readLbConfig();
+            const isDarkTheme = () => {
+                try {
+                    return new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' }).get_string('color-scheme') !== 'prefer-light';
+                } catch (_) {
+                    return true;
+                }
+            };
             const applyLbStyleToEntry = (ent) => {
                 if (!ent) return;
                 const r = Math.max(1, Math.round(lbBlur * 0.7));
