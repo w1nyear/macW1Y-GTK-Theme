@@ -16,6 +16,8 @@ typedef struct {
     double squash_vel;
     double drag_vel;
     double drag_over;
+    double drag_start_x;
+    double drag_start_y;
     double drag_last_ox;
     gint64 drag_last_us;
     gint64 last_tick_us;
@@ -152,72 +154,70 @@ static void mac_slider_on_value_changed(GtkRange *range, gpointer user_data G_GN
     gtk_widget_queue_draw(w);
 }
 
-static void mac_slider_drag_begin(GtkGestureDrag *gesture G_GNUC_UNUSED, double start_x G_GNUC_UNUSED, double start_y G_GNUC_UNUSED, gpointer user_data)
+static gboolean mac_slider_legacy_event(GtkEventControllerLegacy *ctrl G_GNUC_UNUSED, GdkEvent *ev, gpointer user_data)
 {
     GtkWidget *w = GTK_WIDGET(user_data);
-    if (!gtk_widget_get_sensitive(w)) return;
+    if (!gtk_widget_get_sensitive(w)) return FALSE;
     MacTahoeSliderData *d = mac_slider_get_data(w);
-    d->pressed = TRUE;
-    d->dragging = FALSE;
-    d->drag_vel = 0.0;
-    d->drag_over = 0.0;
-    d->drag_last_ox = 0.0;
-    d->drag_last_us = g_get_monotonic_time();
-    d->last_pos = mac_slider_get_norm_pos(w);
-    mac_slider_start_tick(w, d, 0);
-}
+    GdkEventType et = gdk_event_get_event_type(ev);
 
-static void mac_slider_drag_update(GtkGestureDrag *gesture G_GNUC_UNUSED, double offset_x, double offset_y, gpointer user_data)
-{
-    GtkWidget *w = GTK_WIDGET(user_data);
-    MacTahoeSliderData *d = mac_slider_get_data(w);
-    if (!d->pressed) return;
-    GtkOrientation orient = gtk_orientable_get_orientation(GTK_ORIENTABLE(w));
-    double main_off = (orient == GTK_ORIENTATION_HORIZONTAL) ? offset_x : offset_y;
-    if (!d->dragging && fabs(main_off) > 2.5) {
-        d->dragging = TRUE;
-    }
-    if (d->dragging) {
-        double delta = main_off - d->drag_last_ox;
-        d->drag_last_ox = main_off;
-        double np = mac_slider_get_norm_pos(w);
-        /* Якщо досягли краю (0.0 або 1.0), але курсор тягне далі — гнучке натягнення желе */
-        if (np <= 0.002 && delta < 0.0) {
-            d->drag_over = CLAMP(d->drag_over + delta / 34.0, -1.0, 0.0);
-        } else if (np >= 0.998 && delta > 0.0) {
-            d->drag_over = CLAMP(d->drag_over + delta / 34.0, 0.0, 1.0);
-        } else {
-            d->drag_over *= 0.65;
-        }
-        d->glass_alpha = 1.0;
-        if (!d->tick_id)
+    if (et == GDK_BUTTON_PRESS) {
+        if (gdk_button_event_get_button(ev) == 1) {
+            double x = 0.0, y = 0.0;
+            gdk_event_get_position(ev, &x, &y);
+            d->pressed = TRUE;
+            d->dragging = FALSE;
+            d->drag_vel = 0.0;
+            d->drag_over = 0.0;
+            d->drag_start_x = x;
+            d->drag_start_y = y;
+            d->drag_last_ox = 0.0;
+            d->drag_last_us = g_get_monotonic_time();
+            d->last_pos = mac_slider_get_norm_pos(w);
             mac_slider_start_tick(w, d, 0);
-        gtk_widget_queue_draw(w);
+        }
+    } else if (et == GDK_MOTION_NOTIFY && d->pressed) {
+        if (!(gdk_event_get_modifier_state(ev) & GDK_BUTTON1_MASK)) {
+            d->pressed = FALSE;
+            d->dragging = FALSE;
+            d->drag_over = 0.0;
+            d->drag_vel = 0.0;
+            mac_slider_start_tick(w, d, 1);
+            return FALSE;
+        }
+        double x = 0.0, y = 0.0;
+        gdk_event_get_position(ev, &x, &y);
+        GtkOrientation orient = gtk_orientable_get_orientation(GTK_ORIENTABLE(w));
+        double main_off = (orient == GTK_ORIENTATION_HORIZONTAL) ? (x - d->drag_start_x) : (y - d->drag_start_y);
+        if (!d->dragging && fabs(main_off) > 2.5) {
+            d->dragging = TRUE;
+        }
+        if (d->dragging) {
+            double delta = main_off - d->drag_last_ox;
+            d->drag_last_ox = main_off;
+            double np = mac_slider_get_norm_pos(w);
+            if (np <= 0.002 && delta < 0.0) {
+                d->drag_over = CLAMP(d->drag_over + delta / 34.0, -1.0, 0.0);
+            } else if (np >= 0.998 && delta > 0.0) {
+                d->drag_over = CLAMP(d->drag_over + delta / 34.0, 0.0, 1.0);
+            } else {
+                d->drag_over *= 0.65;
+            }
+            d->glass_alpha = 1.0;
+            if (!d->tick_id)
+                mac_slider_start_tick(w, d, 0);
+            gtk_widget_queue_draw(w);
+        }
+    } else if (et == GDK_BUTTON_RELEASE && d->pressed) {
+        if (gdk_button_event_get_button(ev) == 1) {
+            d->pressed = FALSE;
+            d->dragging = FALSE;
+            d->drag_over = 0.0;
+            d->drag_vel = 0.0;
+            mac_slider_start_tick(w, d, 1);
+        }
     }
-}
-
-static void mac_slider_drag_end(GtkGestureDrag *gesture G_GNUC_UNUSED, double offset_x G_GNUC_UNUSED, double offset_y G_GNUC_UNUSED, gpointer user_data)
-{
-    GtkWidget *w = GTK_WIDGET(user_data);
-    MacTahoeSliderData *d = mac_slider_get_data(w);
-    if (!d->pressed) return;
-    d->pressed = FALSE;
-    d->dragging = FALSE;
-    d->drag_over = 0.0;
-    d->drag_vel = 0.0;
-    mac_slider_start_tick(w, d, 1);
-}
-
-static void mac_slider_drag_cancel(GtkGesture *gesture G_GNUC_UNUSED, GdkEventSequence *seq G_GNUC_UNUSED, gpointer user_data)
-{
-    GtkWidget *w = GTK_WIDGET(user_data);
-    MacTahoeSliderData *d = mac_slider_get_data(w);
-    if (!d->pressed && !d->dragging) return;
-    d->pressed = FALSE;
-    d->dragging = FALSE;
-    d->drag_over = 0.0;
-    d->drag_vel = 0.0;
-    mac_slider_start_tick(w, d, 1);
+    return FALSE;
 }
 
 static void mac_slider_ensure_bound(GtkWidget *w)
@@ -229,14 +229,10 @@ static void mac_slider_ensure_bound(GtkWidget *w)
         gtk_widget_set_overflow(w, GTK_OVERFLOW_VISIBLE);
         g_signal_connect(w, "value-changed", G_CALLBACK(mac_slider_on_value_changed), NULL);
 
-        GtkGesture *drag = gtk_gesture_drag_new();
-        gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(drag), 1);
-        gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(drag), GTK_PHASE_CAPTURE);
-        g_signal_connect(drag, "drag-begin", G_CALLBACK(mac_slider_drag_begin), w);
-        g_signal_connect(drag, "drag-update", G_CALLBACK(mac_slider_drag_update), w);
-        g_signal_connect(drag, "drag-end", G_CALLBACK(mac_slider_drag_end), w);
-        g_signal_connect(drag, "cancel", G_CALLBACK(mac_slider_drag_cancel), w);
-        gtk_widget_add_controller(w, GTK_EVENT_CONTROLLER(drag));
+        GtkEventController *legacy = gtk_event_controller_legacy_new();
+        gtk_event_controller_set_propagation_phase(legacy, GTK_PHASE_CAPTURE);
+        g_signal_connect(legacy, "event", G_CALLBACK(mac_slider_legacy_event), w);
+        gtk_widget_add_controller(w, legacy);
     }
 }
 

@@ -11078,3 +11078,8 @@ Task #938:
    - **CSS (`bin/mac-build-theme`)**: прибрано старі круглі та п'ятикутні повзунки (`.marks-before`, `.marks-after`), перегенеровано всі теми.
    - Підключено `install_mac_tahoe_slider_hooks()` у `mac_popover.c`, `mac_diskutility.c`, `control-center/libmac_settings.c`, `gnome-control-center-overlay/libmac_settings.c`; перезібрано та встановлено `libmacpopover.so`, `libmac_settings.so`, `bin/mac-diskutility`.
    - Пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1381. 2026-12-28 — Переведено відстеження ЛКМ у слайдерах на `GtkEventControllerLegacy` (`src/mac_tahoe_slider.h`, `lib/libmacpopover.so`, `lib/libmac_settings.so`, `bin/mac-diskutility`, `macW1Y 0.12`):
+   - **Причина миттєвого відпускання**: внутрішній `GtkGestureDrag` у `GtkRange` перехоплював послідовність події та надсилав `"cancel"` нашому `GtkGestureDrag`, через що скляна лінза одразу згорталася назад у білу пілюлю при натисканні.
+   - У `mac_slider_ensure_bound()` замінено `GtkGestureDrag` на `GtkEventControllerLegacy` у фазі `GTK_PHASE_CAPTURE` (`mac_slider_legacy_event`), який читає `GDK_BUTTON_PRESS`/`GDK_MOTION_NOTIFY`/`GDK_BUTTON_RELEASE` і повертає `FALSE` — `GtkRange` безперешкодно рухає повзунок, а лінза утримується стільки, скільки затиснута ЛКМ.
+   - Перезібрано та встановлено `libmacpopover.so`, `libmac_settings.so` і `bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
