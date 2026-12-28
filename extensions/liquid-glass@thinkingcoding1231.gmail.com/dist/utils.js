@@ -3751,42 +3751,10 @@ export class WindowCloneManager {
 
         if (!isActorValid(this.windowClonesContainer))
             return;
-        const activeWs = global.workspace_manager?.get_active_workspace?.() ?? null;
-        let topOccludingIdx = -1;
-        const cr = this._cullRect;
-        if (cr && cr.length >= 4 && cr[2] > 0 && cr[3] > 0) {
-            const [cx, cy, cw, ch] = cr;
-            for (let i = windows.length - 1; i >= 0; i--) {
-                const ow = windows[i];
-                if (!isActorValid(ow) || !ow.visible || ow.mapped === false) continue;
-                const omw = typeof ow.get_meta_window === 'function' ? ow.get_meta_window() : null;
-                if (!omw || omw.minimized) continue;
-                if (activeWs && !omw.is_on_all_workspaces?.() &&
-                    omw.located_on_workspace && !omw.located_on_workspace(activeWs))
-                    continue;
-                if ((ow.opacity ?? 255) < 254) continue;
-                if (Math.abs((ow.scale_x ?? 1) - 1) > 0.01 || Math.abs((ow.scale_y ?? 1) - 1) > 0.01) continue;
-                if (ow.get_transition?.('opacity') || ow.get_transition?.('scale-x')) continue;
-                const [owW, owH] = getAllocatedSize(ow);
-                if (owW <= 0 || owH <= 0) continue;
-                const owX = ow.x + (ow.translation_x || 0);
-                const owY = ow.y + (ow.translation_y || 0);
-                if (owX <= cx + 1 && owY <= cy + 1 && (owX + owW) >= (cx + cw - 1) && (owY + owH) >= (cy + ch - 1)) {
-                    topOccludingIdx = i;
-                    break;
-                }
-            }
-        }
         if (isActorValid(this.bgClone))
-            setActorVisible(this.bgClone, topOccludingIdx < 0);
-        for (let wi = 0; wi < windows.length; wi++) {
-            let w = windows[wi];
-            if (wi < topOccludingIdx) {
-                const oldClone = this._windowClones.get(w);
-                if (oldClone && isActorValid(oldClone)) oldClone.destroy();
-                this._windowClones.delete(w);
-                continue;
-            }
+            setActorVisible(this.bgClone, true);
+        const activeWs = global.workspace_manager?.get_active_workspace?.() ?? null;
+        for (let w of windows) {
             if (!isActorValid(w))
                 continue;
             if (w === bgGroup || w === this.container || w === this.cloneContainer || w === this.windowClonesContainer)

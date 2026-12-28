@@ -7552,13 +7552,6 @@ void main() {
                     }
                     const wasVisible = ent.bgActor.visible;
                     if (!wasVisible) ent.bgActor.visible = true;
-                    const occluded = isLbRectOccluded(ent, rx, ry, rw, rh);
-                    if (occluded) {
-                        if (ent.bgActor.visible) ent.bgActor.visible = false;
-                        if (ent.blurSource && ent.blurSource.get_n_children() > 0)
-                            ent.blurSource.destroy_all_children();
-                        return;
-                    }
                     if ((forceRestack || !wasVisible) &&
                         ent.actor.get_parent() === global.window_group &&
                         ent.bgActor.get_parent() === global.window_group) {
@@ -7568,39 +7561,8 @@ void main() {
                 } catch (_) {}
             };
 
-            const rectCovers = (ax, ay, aw, ah, bx, by, bw, bh) =>
-                ax <= bx + 1 && ay <= by + 1 && (ax + aw) >= (bx + bw - 1) && (ay + ah) >= (by + bh - 1);
-
             const rectIntersects = (ax, ay, aw, ah, bx, by, bw, bh) =>
                 ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
-
-            const isOpaqueStaticActor = (child) => {
-                if (!child || !child.visible || child.mapped === false) return false;
-                if ((child.opacity ?? 255) < 254) return false;
-                if (Math.abs((child.scale_x ?? 1) - 1) > 0.01 || Math.abs((child.scale_y ?? 1) - 1) > 0.01) return false;
-                if (child.get_transition?.('opacity') || child.get_transition?.('scale-x')) return false;
-                return true;
-            };
-
-            const isLbRectOccluded = (ent, rx, ry, rw, rh) => {
-                if (!ent?.actor || !global.window_group || rw <= 0 || rh <= 0) return false;
-                try {
-                    const children = global.window_group.get_children();
-                    for (let i = children.length - 1; i >= 0; i--) {
-                        const child = children[i];
-                        if (child === ent.actor || child === ent.bgActor) break;
-                        if (!child.meta_window || !isOpaqueStaticActor(child)) continue;
-                        const cw = child.width || 0;
-                        const ch = child.height || 0;
-                        if (cw <= 0 || ch <= 0) continue;
-                        const cx = child.x + (child.translation_x || 0);
-                        const cy = child.y + (child.translation_y || 0);
-                        if (rectCovers(cx, cy, cw, ch, rx, ry, rw, rh))
-                            return true;
-                    }
-                } catch (_) {}
-                return false;
-            };
 
             const syncLbClones = (ent) => {
                 if (!ent || !ent.blurSource || !ent.actor || !global.window_group) return;
@@ -7611,14 +7573,15 @@ void main() {
                     const rw = ent._lastSw ?? 0;
                     const rh = ent._lastH ?? 0;
                     if (rw <= 0 || rh <= 0) return;
+                    if (Main.layoutManager?._backgroundGroup) {
+                        const bgClone = new Clutter.Clone({ source: Main.layoutManager._backgroundGroup });
+                        ent.blurSource.add_child(bgClone);
+                    }
                     const children = global.window_group.get_children();
-                    let myIdx = children.indexOf(ent.actor);
-                    if (myIdx < 0) myIdx = children.length;
-                    const visibleBelow = [];
-                    let fullyCovered = false;
-                    for (let i = myIdx - 1; i >= 0; i--) {
-                        const child = children[i];
-                        if (child === ent.bgActor || !child || child === Main.layoutManager?._backgroundGroup)
+                    for (const child of children) {
+                        if (child === ent.actor || child === ent.bgActor)
+                            break;
+                        if (!child || child === Main.layoutManager?._backgroundGroup)
                             continue;
                         if (child.name === 'mac-leftbar-blur' || !child.visible || !child.meta_window)
                             continue;
@@ -7629,18 +7592,6 @@ void main() {
                         const cy = child.y + (child.translation_y || 0);
                         if (!rectIntersects(cx, cy, cw, ch, rx, ry, rw, rh))
                             continue;
-                        visibleBelow.push(child);
-                        if (isOpaqueStaticActor(child) && rectCovers(cx, cy, cw, ch, rx, ry, rw, rh)) {
-                            fullyCovered = true;
-                            break;
-                        }
-                    }
-                    if (!fullyCovered && Main.layoutManager?._backgroundGroup) {
-                        const bgClone = new Clutter.Clone({ source: Main.layoutManager._backgroundGroup });
-                        ent.blurSource.add_child(bgClone);
-                    }
-                    for (let i = visibleBelow.length - 1; i >= 0; i--) {
-                        const child = visibleBelow[i];
                         const wClone = new Clutter.Clone({
                             source: child,
                             x: child.x,
