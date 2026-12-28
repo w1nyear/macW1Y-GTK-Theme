@@ -11024,3 +11024,11 @@ Task #938:
      * Збільшено `shader_bounds` щоб розтягнута лінза не обрізалася, та посилено зовнішнє заломлення синього/сірого кольору по верхній і нижній призмі (`arcMask * 0.90`).
    - Перезібрано й синхронізовано `libmacpopover.so`, `libmac_settings.so` та `/usr/local/bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`), `mac-audit-sync check` (`100% PASS`).
    - Знято 15-секундне 60 FPS відео (`switch_spring_demo.mp4`, 900 кадрів) та оновлено `switch_all_states.png`.
+
+1372. 2026-12-28 — Реалізовано універсальний математичний рендер желейного розтягування (`jellyWarp`) та оптичної рефракції Снелла для перемикача на Vulkan/NGL/GL/Cairo (`src/mac_tahoe_switch.h`, `lib/libmacpopover.so`, `lib/libmac_settings.so`, `bin/mac-diskutility`, `macW1Y 0.12`):
+   - **Причина невидимості на Vulkan**: у GTK 4.16+ стандартний рендерер `vulkan` не підтримує `GskGLShader` (`gsk_gl_shader_compile()` повертав `FALSE`), через що перемикач завжди переходив у простий fallback без деформації та заломлення.
+   - **Математичний рендер (`GdkMemoryTexture` 2x HiDPI у `src/mac_tahoe_switch.h`)**:
+     * У `mac_switch_snapshot()` для `ga > 0.01` реалізовано пряме попіксельне обчислення у C (`jellyWarp` з несиметричним витягуванням сторони тягнення, талією та збереженням об'єму по висоті `yScale`, `sdCapsule`, закон Снелла `refract` з `slope = pow(u, 3.0) * 1.18` та знаком `p + refrPull`, хроматична дисперсія й обідковий блік), що працює однаково на `vulkan`, `ngl`, `gl` та `cairo`.
+     * Виправлено знак рефракції (`p + refrPull` замість `p - refrPull`) та підібрано пропорції заломлення, завдяки чому внутрішній синій/сірий фон чітко заломлюється вгору й вниз на краї лінзи з темним скляним жолобом між центром і зовнішніми дугами.
+   - Перезібрано та встановлено `libmacpopover.so`, `libmac_settings.so` (усі системні шляхи) та `bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+   - Перерендерено `switch_all_states.png` та 15-секундне 60 FPS відео `switch_spring_demo.mp4` (900 кадрів).

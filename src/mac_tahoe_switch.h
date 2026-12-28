@@ -37,6 +37,8 @@ static const char *MAC_TAHOE_SWITCH_FRAG =
     "uniform vec4 u_track_color;\n" /* r, g, b, a of active/inactive track */
     "uniform float u_alpha;\n"
     "uniform float u_pos;\n"        /* 0.0 (OFF/left) .. 1.0 (ON/right) */
+    "uniform float u_stretch;\n"    /* -1.25 .. +1.25 directional jelly stretch */
+    "uniform float u_squash;\n"     /* 0.0 .. 0.45 velocity/drag squash */
     "float sdCapsule(vec2 p, vec2 b, float r) {\n"
     "    vec2 q = abs(p) - b + vec2(r);\n"
     "    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;\n"
@@ -47,55 +49,62 @@ static const char *MAC_TAHOE_SWITCH_FRAG =
     "    if (q.x > 0.0 && q.y > 0.0) return normalize(q) * s;\n"
     "    return (q.x > q.y) ? vec2(s.x, 0.0) : vec2(0.0, s.y);\n"
     "}\n"
+    "/* Желейна деформація простору: витягує бік, у який тягнуть, і помітно приплюскує висоту */\n"
+    "vec2 jellyWarp(vec2 p, vec2 b, float stretch, float squash) {\n"
+    "    float nx = clamp(p.x / max(b.x, 1.0), -1.6, 1.6);\n"
+    "    float sDir = (stretch >= 0.0) ? 1.0 : -1.0;\n"
+    "    float sMag = min(abs(stretch), 1.5);\n"
+    "    float pullSide = smoothstep(-0.35, 1.0, nx * sDir) * sMag;\n"
+    "    float waist = exp(-nx * nx * 1.6) * (sMag * 0.16 + squash * 0.18);\n"
+    "    float xScale = 1.0 + squash * 0.72 + pullSide * 1.15;\n"
+    "    float yScale = max(0.38, 1.0 - squash * 0.62 - pullSide * 0.34 - waist);\n"
+    "    return vec2(p.x / xScale, p.y / yScale);\n"
+    "}\n"
     "vec3 sampleInnerScene(vec2 pt, vec2 bIn, float rIn, float dir, vec3 trackCol, vec3 shellCol) {\n"
-    "    vec2 pIn = pt - vec2(-dir * 3.8, 0.0);\n"
+    "    vec2 pIn = pt - vec2(-dir * 3.5, 0.0);\n"
     "    float dIn = sdCapsule(pIn, bIn, rIn);\n"
-    "    float inMask = 1.0 - smoothstep(-1.1, 1.1, dIn);\n"
-    "    vec3 innerFill = mix(trackCol * 0.92 + vec3(0.06), trackCol, 0.85);\n"
+    "    float inMask = 1.0 - smoothstep(-1.0, 1.0, dIn);\n"
+    "    vec3 innerFill = mix(trackCol * 0.90 + vec3(0.06), trackCol, 0.85);\n"
     "    return mix(shellCol, innerFill, inMask);\n"
     "}\n"
     "void mainImage(out vec4 fragColor, in vec2 fragCoord, in vec2 resolution, in vec2 uv) {\n"
     "    vec4 base = GskTexture(u_source, uv);\n"
-    "    vec2 p = fragCoord - u_lens.xy;\n"
+    "    vec2 pRaw = fragCoord - u_lens.xy;\n"
     "    vec2 b = u_lens.zw;\n"
+    "    vec2 p = jellyWarp(pRaw, b, u_stretch, u_squash);\n"
     "    float r = min(b.x, b.y);\n"
     "    float d = sdCapsule(p, b, r);\n"
     "    float feather = 1.0;\n"
     "    float mask = (1.0 - smoothstep(-feather, feather, d)) * clamp(u_alpha, 0.0, 1.0);\n"
     "    if (mask <= 0.001) { fragColor = base; return; }\n"
     "    vec2 n2d = sdCapsuleDir(p, b, r);\n"
-    "    float bevelW = clamp(min(b.x, b.y) * 0.88, 5.0, 13.0);\n"
+    "    float bevelW = clamp(min(b.x, b.y) * 0.85, 5.0, 12.0);\n"
     "    float depth = clamp(-d / bevelW, 0.0, 1.0);\n"
     "    float u = 1.0 - depth;\n"
-    "    float slope = pow(u, 2.0) * 0.96;\n"
+    "    float slope = pow(u, 3.2) * 1.18;\n"
     "    vec3 normal = vec3(n2d * sin(slope), cos(slope));\n"
-    "    vec3 refr = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.52);\n"
+    "    vec3 refr = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.56);\n"
     "    float dir = mix(-1.0, 1.0, clamp(u_pos, 0.0, 1.0));\n"
-    "    vec2 bIn = vec2(max(2.0, b.x - 4.2), max(2.0, b.y - 6.2));\n"
+    "    vec2 bIn = vec2(max(2.0, b.x * 0.60), max(2.0, b.y * 0.42));\n"
     "    float rIn = min(bIn.x, bIn.y);\n"
     "    vec3 trackCol = clamp(u_track_color.rgb, 0.0, 1.0);\n"
-    "    vec3 shellCol = vec3(0.135, 0.140, 0.152);\n"
-    "    /* Заломлення: у центрі менший внутрішній овал, а по верхній і нижній призмі лінзи заломлюється колір вгору і вниз */\n"
-    "    float edgeDamp = smoothstep(0.0, feather * 1.4, -d);\n"
-    "    vec2 refrOff = (refr.xy / max(-refr.z, 0.18)) * 4.5 * edgeDamp;\n"
-    "    vec2 pRefr = p - refrOff;\n"
-    "    vec2 chOff = n2d * 1.1 * edgeDamp;\n"
+    "    vec3 shellCol = vec3(0.11, 0.115, 0.128);\n"
+    "    /* Оптична рефракція Снеліуса: refr.xy спрямований всередину (-n2d), тому p + refrPull заломлює внутрішній фон вверх і вниз на краї лінзи */\n"
+    "    float edgeDamp = smoothstep(0.0, feather * 1.2, -d);\n"
+    "    vec2 refrPull = vec2(refr.x * 16.0, refr.y * 34.0) * edgeDamp;\n"
+    "    vec2 pRefr = p + refrPull;\n"
+    "    vec2 chOff = n2d * 1.35 * edgeDamp;\n"
     "    float rC = sampleInnerScene(pRefr + chOff, bIn, rIn, dir, trackCol, shellCol).r;\n"
     "    vec3 gC  = sampleInnerScene(pRefr,         bIn, rIn, dir, trackCol, shellCol);\n"
     "    float bC = sampleInnerScene(pRefr - chOff, bIn, rIn, dir, trackCol, shellCol).b;\n"
     "    vec3 glass = vec3(rC, gC.g, bC);\n"
-    "    /* Виразне зовнішнє заломлення синього/сірого фону вгору, вниз і на сторони по дугах лінзи */\n"
-    "    float topBotRim = smoothstep(0.30, 0.72, abs(n2d.y));\n"
-    "    float refrZone = smoothstep(0.2, 1.4, -d) * (1.0 - smoothstep(2.6, 5.6, -d));\n"
-    "    float sideStretch = smoothstep(-0.35, 0.85, -p.x * dir / max(b.x, 1.0));\n"
-    "    float arcMask = refrZone * topBotRim * mix(0.65, 1.0, sideStretch);\n"
-    "    glass = mix(glass, trackCol * 1.18 + vec3(0.05), arcMask * 0.90);\n"
-    "    float rimBand = smoothstep(0.0, 1.0, -d) * (1.0 - smoothstep(1.0, 2.2, -d));\n"
+    "    /* Темна канавка розділення між центром і заломленими верхньою/нижньою дугами */\n"
+    "    float rimBand = smoothstep(0.0, 0.9, -d) * (1.0 - smoothstep(0.9, 2.2, -d));\n"
     "    vec2 lightDir = normalize(vec2(-0.35, -0.94));\n"
     "    float dirRim = pow(max(0.0, dot(n2d, lightDir)), 1.6) * 0.65 + pow(max(0.0, dot(n2d, -lightDir)), 2.2) * 0.35;\n"
-    "    float fresnel = pow(u, 3.2) * 0.16;\n"
-    "    vec3 rimTint = mix(vec3(0.90), mix(vec3(1.0), trackCol, 0.55), 0.60);\n"
-    "    glass += rimTint * (rimBand * (0.24 + dirRim * 0.48)) + vec3(1.0) * fresnel;\n"
+    "    float fresnel = pow(u, 3.0) * 0.18;\n"
+    "    vec3 rimTint = mix(vec3(0.90), mix(vec3(1.0), trackCol, 0.55), 0.55);\n"
+    "    glass += rimTint * (rimBand * (0.22 + dirRim * 0.45)) + vec3(1.0) * fresnel;\n"
     "    vec4 outGlass = vec4(clamp(glass, 0.0, 1.0), 1.0);\n"
     "    fragColor = mix(base, outGlass, mask);\n"
     "}\n";
@@ -469,16 +478,16 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
 
     if (shader) {
         GskRenderNode *bg_node = gtk_snapshot_free_to_node(target);
-        float gw = (thumb_w + 10.0f * (float)ga) * (1.0f + sq * 0.70f + fabsf(sx) * 0.34f);
-        float gh = (th + 4.0f * (float)ga) * (1.0f - sq * 0.38f - fabsf(sx) * 0.14f);
-        float cx = tx + thumb_w * 0.5f + sx * 8.0f;
+        float gw = thumb_w + 10.0f * (float)ga;
+        float gh = th + 4.0f * (float)ga;
+        float cx = tx + thumb_w * 0.5f + sx * 5.0f;
         float cy = ty + th * 0.5f;
 
         graphene_rect_t shader_bounds = GRAPHENE_RECT_INIT(
-            MIN(-18.0f, cx - gw * 0.5f - 6.0f),
-            MIN(ty - 6.0f, cy - gh * 0.5f - 6.0f),
-            MAX(tw + 36.0f, gw + 20.0f),
-            MAX(th + 12.0f, gh + 12.0f)
+            MIN(-44.0f, cx - gw * 1.15f - 10.0f),
+            MIN(ty - 10.0f, cy - gh * 0.85f - 6.0f),
+            MAX(tw + 88.0f, gw * 2.3f + 24.0f),
+            MAX(th + 20.0f, gh * 1.7f + 12.0f)
         );
         GskShaderArgsBuilder *ab = gsk_shader_args_builder_new(shader, NULL);
         graphene_vec4_t lens_vec;
@@ -497,6 +506,8 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
         gsk_shader_args_builder_set_vec4(ab, 1, &track_vec);
         gsk_shader_args_builder_set_float(ab, 2, (float)ga);
         gsk_shader_args_builder_set_float(ab, 3, (float)p);
+        gsk_shader_args_builder_set_float(ab, 4, sx);
+        gsk_shader_args_builder_set_float(ab, 5, sq);
         GBytes *args = gsk_shader_args_builder_free_to_args(ab);
 
         gtk_snapshot_push_gl_shader(snapshot, shader, &shader_bounds, args);
@@ -508,36 +519,154 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
         gtk_snapshot_pop(snapshot);
         g_bytes_unref(args);
     } else if (ga > 0.01) {
-        /* Fallback: dark glass capsule + smaller inset colored inner pill */
+        /* Universal Liquid Glass + Jelly Squash/Stretch + Snell Refraction (works on Vulkan, NGL, GL, Cairo) */
         float gw = thumb_w + 10.0f * (float)ga;
         float gh = th + 4.0f * (float)ga;
-        float gx = tx + (thumb_w - gw) * 0.5f;
-        float gy = ty + (th - gh) * 0.5f;
-        GskRoundedRect gr;
-        gsk_rounded_rect_init_from_rect(&gr, &GRAPHENE_RECT_INIT(gx, gy, gw, gh), gh * 0.5f);
-        gtk_snapshot_push_rounded_clip(snapshot, &gr);
-        GdkRGBA shell_col = { 0.145f, 0.149f, 0.160f, (float)ga };
-        gtk_snapshot_append_color(snapshot, &shell_col, &GRAPHENE_RECT_INIT(gx, gy, gw, gh));
+        float cx = tx + thumb_w * 0.5f + sx * 3.5f;
+        float cy = ty + th * 0.5f;
+
+        float bx = gw * 0.5f;
+        float by = gh * 0.5f;
+        float br = fminf(bx, by);
+        float max_x_ext = bx * (1.0f + sq * 0.45f + fminf(fabsf(sx), 1.5f) * 0.52f) + 6.0f;
+        float max_y_ext = by + 6.0f;
+
+        int x0 = (int)floorf(cx - max_x_ext);
+        int y0 = (int)floorf(cy - max_y_ext);
+        int x1 = (int)ceilf(cx + max_x_ext);
+        int y1 = (int)ceilf(cy + max_y_ext);
+        int tex_scale = 2;
+        int pw = MAX(1, (x1 - x0) * tex_scale);
+        int ph = MAX(1, (y1 - y0) * tex_scale);
+
+        gsize byte_len = (gsize)pw * (gsize)ph * 4;
+        guint8 *buf = g_malloc0(byte_len);
+
+        float sDir = (sx >= 0.0f) ? 1.0f : -1.0f;
+        float sMag = fminf(fabsf(sx), 1.5f);
         float dir = (float)(-1.0 + 2.0 * p);
-        float in_w = MAX(4.0f, gw - 6.0f);
-        float in_h = MAX(4.0f, gh - 9.6f);
-        float in_x = gx + (gw - in_w) * 0.5f - dir * 3.0f;
-        float in_y = gy + (gh - in_h) * 0.5f;
-        GskRoundedRect ir;
-        gsk_rounded_rect_init_from_rect(&ir, &GRAPHENE_RECT_INIT(in_x, in_y, in_w, in_h), in_h * 0.5f);
-        gtk_snapshot_push_rounded_clip(snapshot, &ir);
-        GdkRGBA in_col = { tr_col.red, tr_col.green, tr_col.blue, (float)ga };
-        gtk_snapshot_append_color(snapshot, &in_col, &GRAPHENE_RECT_INIT(in_x, in_y, in_w, in_h));
-        gtk_snapshot_pop(snapshot);
-        gtk_snapshot_pop(snapshot);
-        float bw[4] = { 1.3f, 1.0f, 1.2f, 1.0f };
-        GdkRGBA bc[4] = {
-            { 1.0f, 1.0f, 1.0f, (float)(0.65 * ga) },
-            { 1.0f, 1.0f, 1.0f, (float)(0.28 * ga) },
-            { 1.0f, 1.0f, 1.0f, (float)(0.45 * ga) },
-            { 1.0f, 1.0f, 1.0f, (float)(0.28 * ga) },
-        };
-        gtk_snapshot_append_border(snapshot, &gr, bw, bc);
+        float bInX = fmaxf(2.0f, bx * 0.60f);
+        float bInY = fmaxf(2.0f, by * 0.43f);
+        float rIn = fminf(bInX, bInY);
+        float bevelW = CLAMP(br * 0.85f, 5.0f, 12.0f);
+        float eta = 1.0f / 1.56f;
+        float ldx = -0.3492f, ldy = -0.9370f;
+
+        float trR = CLAMP(tr_col.red, 0.0f, 1.0f);
+        float trG = CLAMP(tr_col.green, 0.0f, 1.0f);
+        float trB = CLAMP(tr_col.blue, 0.0f, 1.0f);
+        float inR = (trR * 0.92f + 0.06f) * 0.15f + trR * 0.85f;
+        float inG = (trG * 0.92f + 0.06f) * 0.15f + trG * 0.85f;
+        float inB = (trB * 0.92f + 0.06f) * 0.15f + trB * 0.85f;
+        float shR = 0.11f, shG = 0.115f, shB = 0.128f;
+        float rimTintR = 0.90f * 0.45f + (1.0f * 0.45f + trR * 0.55f) * 0.55f;
+        float rimTintG = 0.90f * 0.45f + (1.0f * 0.45f + trG * 0.55f) * 0.55f;
+        float rimTintB = 0.90f * 0.45f + (1.0f * 0.45f + trB * 0.55f) * 0.55f;
+
+        for (int iy = 0; iy < ph; iy++) {
+            float py_raw = ((float)y0 + ((float)iy + 0.5f) / (float)tex_scale) - cy;
+            for (int ix = 0; ix < pw; ix++) {
+                float px_raw = ((float)x0 + ((float)ix + 0.5f) / (float)tex_scale) - cx;
+
+                /* Jelly warp: plump jelly stretch + volume-preserving vertical squash */
+                float nx = CLAMP(px_raw / fmaxf(bx, 1.0f), -1.6f, 1.6f);
+                float pull_t = CLAMP((nx * sDir + 0.35f) / 1.35f, 0.0f, 1.0f);
+                float pullSide = (pull_t * pull_t * (3.0f - 2.0f * pull_t)) * sMag;
+                float waist = expf(-nx * nx * 1.6f) * (sMag * 0.08f + sq * 0.10f);
+                float xScale = 1.0f + sq * 0.42f + pullSide * 0.48f;
+                float yScale = fmaxf(0.58f, 1.0f - sq * 0.34f - pullSide * 0.16f - waist);
+
+                float px = px_raw / xScale;
+                float py = py_raw / yScale;
+
+                /* Outer capsule SDF */
+                float qx = fabsf(px) - bx + br;
+                float qy = fabsf(py) - by + br;
+                float mq = fmaxf(qx, qy);
+                float d = (mq < 0.0f ? mq : 0.0f) + hypotf(fmaxf(qx, 0.0f), fmaxf(qy, 0.0f)) - br;
+
+                if (d >= 0.85f) continue;
+                float mt = CLAMP((d + 0.85f) / 1.70f, 0.0f, 1.0f);
+                float mask = (1.0f - mt * mt * (3.0f - 2.0f * mt)) * (float)ga;
+                if (mask <= 0.002f) continue;
+
+                /* Capsule normal */
+                float n2x, n2y;
+                float sx_sign = (px < 0.0f) ? -1.0f : 1.0f;
+                float sy_sign = (py < 0.0f) ? -1.0f : 1.0f;
+                if (qx > 0.0f && qy > 0.0f) {
+                    float ql = hypotf(qx, qy);
+                    n2x = (qx / ql) * sx_sign;
+                    n2y = (qy / ql) * sy_sign;
+                } else if (qx > qy) {
+                    n2x = sx_sign; n2y = 0.0f;
+                } else {
+                    n2x = 0.0f; n2y = sy_sign;
+                }
+
+                float depth = CLAMP(-d / bevelW, 0.0f, 1.0f);
+                float u = 1.0f - depth;
+                float slope = powf(u, 3.0f) * 1.18f;
+                float nxy = sinf(slope);
+                float nz = cosf(slope);
+
+                /* Snell refraction */
+                float k = 1.0f - eta * eta * (1.0f - nz * nz);
+                float fac = -eta * nz + sqrtf(fmaxf(0.0f, k));
+                float refrX = -fac * n2x * nxy;
+                float refrY = -fac * n2y * nxy;
+
+                float ed_t = CLAMP(-d / 1.1f, 0.0f, 1.0f);
+                float edgeDamp = ed_t * ed_t * (3.0f - 2.0f * ed_t);
+                float rpx = px + refrX * 16.0f * edgeDamp;
+                float rpy = py + refrY * 34.0f * edgeDamp;
+
+                float chx = n2x * 0.55f * edgeDamp;
+                float chy = n2y * 0.55f * edgeDamp;
+
+                /* Sample inner pill at R, G, B offsets */
+                float outRGB[3];
+                for (int c = 0; c < 3; c++) {
+                    float off = (c == 0) ? 1.0f : (c == 2 ? -1.0f : 0.0f);
+                    float sptx = (rpx + chx * off) - (-dir * 3.5f);
+                    float spty = (rpy + chy * off);
+                    float iqx = fabsf(sptx) - bInX + rIn;
+                    float iqy = fabsf(spty) - bInY + rIn;
+                    float imq = fmaxf(iqx, iqy);
+                    float id = (imq < 0.0f ? imq : 0.0f) + hypotf(fmaxf(iqx, 0.0f), fmaxf(iqy, 0.0f)) - rIn;
+                    float it = CLAMP((id + 1.0f) / 2.0f, 0.0f, 1.0f);
+                    float imask = 1.0f - it * it * (3.0f - 2.0f * it);
+                    float sc = (c == 0) ? shR : (c == 1 ? shG : shB);
+                    float ic = (c == 0) ? inR : (c == 1 ? inG : inB);
+                    outRGB[c] = sc + (ic - sc) * imask;
+                }
+
+                /* Rim & Fresnel */
+                float rt1 = CLAMP(-d / 0.85f, 0.0f, 1.0f);
+                float rt2 = CLAMP((-d - 0.85f) / 1.15f, 0.0f, 1.0f);
+                float rimBand = (rt1 * rt1 * (3.0f - 2.0f * rt1)) * (1.0f - (rt2 * rt2 * (3.0f - 2.0f * rt2)));
+                float dotL = n2x * ldx + n2y * ldy;
+                float dirRim = powf(fmaxf(0.0f, dotL), 1.6f) * 0.65f + powf(fmaxf(0.0f, -dotL), 2.2f) * 0.35f;
+                float fresnel = powf(u, 3.0f) * 0.18f;
+                float rimStrength = rimBand * (0.22f + dirRim * 0.45f);
+
+                float rCol = CLAMP(outRGB[0] + rimTintR * rimStrength + fresnel, 0.0f, 1.0f);
+                float gCol = CLAMP(outRGB[1] + rimTintG * rimStrength + fresnel, 0.0f, 1.0f);
+                float bCol = CLAMP(outRGB[2] + rimTintB * rimStrength + fresnel, 0.0f, 1.0f);
+
+                gsize idx = ((gsize)iy * (gsize)pw + (gsize)ix) * 4;
+                buf[idx + 0] = (guint8)(bCol * mask * 255.0f + 0.5f);
+                buf[idx + 1] = (guint8)(gCol * mask * 255.0f + 0.5f);
+                buf[idx + 2] = (guint8)(rCol * mask * 255.0f + 0.5f);
+                buf[idx + 3] = (guint8)(mask * 255.0f + 0.5f);
+            }
+        }
+
+        GBytes *bytes = g_bytes_new_take(buf, byte_len);
+        GdkTexture *tex = gdk_memory_texture_new(pw, ph, GDK_MEMORY_B8G8R8A8_PREMULTIPLIED, bytes, (gsize)pw * 4);
+        g_bytes_unref(bytes);
+        gtk_snapshot_append_texture(snapshot, tex, &GRAPHENE_RECT_INIT((float)x0, (float)y0, (float)(x1 - x0), (float)(y1 - y0)));
+        g_object_unref(tex);
     }
 }
 
