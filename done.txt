@@ -9359,3 +9359,7 @@ Task #938:
 1324. 2026-12-28 — Відновлення безшовного стилю лівої панелі та правої контентної області у Nautilus (`bin/mac-leftbar-wallpaper`, `macW1Y 0.12`):
    - У `bin/mac-leftbar-wallpaper` (рядки 92-177) явно скинуто зовнішні відступи та внутрішні заокруглення для `overlay-split-view` / `navigation-split-view` (`margin: 0px; padding: 0px; border-spacing: 0px;`), а також для `.content-pane` / `> widget:last-child` (`margin: 0px; border: none; border-top-left-radius: 0px; border-bottom-left-radius: 0px;`) і `.sidebar-pane` (`border-top-right-radius: 0px; border-bottom-right-radius: 0px;`), при збереженні зовнішнього радіусу вікна `24px`.
    - Перегенеровано `macw1y-leftbar.css` у всіх темах, `~/.config/gtk-{3,4}.0/` та Snap/Flatpak-профілях, перезапущено `nautilus -q`, пройдено `mac-audit-sync check` (`100% PASS`).
+
+1325. 2026-12-28 — Переведення всіх перемикачів `GtkSwitch` у системі на компактну пропорцію `40×20px` (`macW1Y 0.12`):
+   - `config/macw1y-tokens.json` (рядки 85-90), `bin/mac-build-theme` (рядки 1081-1135) та `src/mac_tahoe_switch.h` (рядки 306-309): замінено довгий розмір `52×18px` на короткий компактний `40×20px` (`slider 14×14px`, `margin: 3px`, `active 16×14px`), перекомпільовано `libmacpopover.so` і `libmac_settings.so`, перегенеровано теми та синхронізовано з системою.
+   - Живим тестом GTK4/Libadwaita підтверджено єдиний розмір `40×20px` для `HeaderBar`, `AdwSwitchRow` і `AdwActionRow` як із `.mac-settings-window`, так і без нього; пройдено `unittest`, `mac-extension-guard verify` та `mac-audit-sync check`.

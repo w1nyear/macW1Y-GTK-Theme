@@ -303,8 +303,8 @@ static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
         return;
     }
 
-    float tw = (float)MIN(aw, 52);
-    float th = (float)MIN(ah, 18);
+    float tw = (float)MIN(aw, 40);
+    float th = (float)MIN(ah, 20);
     float tx0 = ((float)aw - tw) * 0.5f;
     float ty = ((float)ah - th) * 0.5f;
     float tr = th * 0.5f;

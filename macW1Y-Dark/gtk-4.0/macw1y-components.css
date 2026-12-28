@@ -880,8 +880,8 @@ adwswitchrow switch,
 list.boxed-list row switch,
 preferencespage switch,
 preferencesgroup switch {
-  min-width: 52px;
-  min-height: 18px;
+  min-width: 40px;
+  min-height: 20px;
   padding: 0;
   margin-top: 0;
   margin-bottom: 0;
@@ -943,8 +943,8 @@ list.boxed-list row switch > slider,
 preferencespage switch > slider,
 preferencesgroup switch > slider,
 switch slider {
-  min-width: 20px;
-  min-height: 12px;
+  min-width: 14px;
+  min-height: 14px;
   margin: 3px;
   padding: 0;
   border-radius: 9999px;
@@ -984,8 +984,8 @@ adwswitchrow switch:not(:checked):active > slider,
 switch:checked:active > slider,
 switch:checked > slider:active,
 adwswitchrow switch:checked:active > slider {
-  min-width: 22px;
-  min-height: 12px;
+  min-width: 16px;
+  min-height: 14px;
   margin: 3px 2px;
   background-color: rgba(255, 255, 255, 0.32);
   background-image: none;
