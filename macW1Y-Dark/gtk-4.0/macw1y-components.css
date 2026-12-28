@@ -2998,7 +2998,12 @@ window.mac-settings-window .panel-has-switcher .mac-settings-content-headerbar {
 window.mac-settings-window,
 window.mac-settings-window.background,
 window.mac-settings-window > dialog-host,
-window.mac-settings-window navigation-split-view,
+window.mac-settings-window navigation-split-view {
+  background: transparent;
+  background-color: transparent;
+  color: #ffffff;
+}
+
 window.mac-settings-window .content-pane,
 window.mac-settings-window .mac-settings-content {
   background: #202022;
@@ -3006,18 +3011,16 @@ window.mac-settings-window .mac-settings-content {
   color: #ffffff;
 }
 
-window.mac-settings-window .mac-settings-sidebar,
 window.mac-settings-window .mac-settings-sidebar toolbarview,
 window.mac-settings-window .mac-settings-sidebar toolbarview > .top-bar,
 window.mac-settings-window .mac-settings-sidebar toolbarview > .top-bar headerbar,
 window.mac-settings-window .mac-settings-sidebar headerbar,
 window.mac-settings-window .mac-settings-sidebar-headerbar,
-window.mac-settings-window navigation-split-view > widget:first-child,
 window.mac-settings-window navigation-split-view > widget:first-child toolbarview,
 window.mac-settings-window navigation-split-view > widget:first-child toolbarview > .top-bar,
 window.mac-settings-window navigation-split-view > widget:first-child headerbar {
-  background: #18181a;
-  background-color: #18181a;
+  background: transparent;
+  background-color: transparent;
   border: none;
   border-bottom: none;
   box-shadow: none;
@@ -3026,9 +3029,11 @@ window.mac-settings-window navigation-split-view > widget:first-child headerbar 
 window.mac-settings-window .mac-settings-sidebar,
 window.mac-settings-window navigation-split-view > widget:first-child,
 window.mac-settings-window navigation-split-view .sidebar-pane {
+  border: none;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
   margin: 0px;
   border-radius: 0px;
+  box-shadow: none;
 }
 
 :dir(rtl) window.mac-settings-window .mac-settings-sidebar,
