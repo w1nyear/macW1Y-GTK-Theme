@@ -65,7 +65,7 @@ export default class KiwiExtension extends Extension {
             try {
                 const wmUri = `${this.dir.get_child('apps').get_child('macWindowManagement.js').get_uri()}?v=${Date.now()}`;
                 import(wmUri).then(mod => {
-                    if (!this._enabled) return;
+                    if (!this._settings) return;
                     if (this._macWindowManagementMod && this._macWindowManagementMod !== mod) {
                         try { this._macWindowManagementMod.disable(); } catch (_) {}
                     }
@@ -86,7 +86,7 @@ export default class KiwiExtension extends Extension {
             try {
                 const qlUri = `${this.dir.get_child('apps').get_child('tahoeQuickLook.js').get_uri()}?v=${Date.now()}`;
                 import(qlUri).then(mod => {
-                    if (!this._enabled) return;
+                    if (!this._settings) return;
                     if (this._tahoeQL && this._tahoeQL !== mod) {
                         try { this._tahoeQL.disable(); } catch (_) {}
                     }
