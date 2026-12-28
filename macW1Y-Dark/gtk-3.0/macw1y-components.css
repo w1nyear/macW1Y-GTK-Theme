@@ -20,28 +20,41 @@ messagedialog.csd:not(.maximized):not(.fullscreen) > decoration,
   border-radius: 24px;
 }
 
-/* Unified macW1Y Titlebar for all GTK3 system apps & crash/modal dialogs (matches GTK4 Terminal/TextEdit) */
+/* Unified macW1Y Titlebar for all GTK3 system apps & crash/modal dialogs */
 headerbar,
+headerbar:backdrop,
 headerbar.titlebar,
+headerbar.titlebar:backdrop,
 headerbar.default-decoration,
+headerbar.default-decoration:backdrop,
 .titlebar,
+.titlebar:backdrop,
 .titlebar:not(headerbar),
 window headerbar,
+window headerbar:backdrop,
 window headerbar.titlebar,
+window headerbar.titlebar:backdrop,
 dialog headerbar,
-messagedialog headerbar {
+dialog headerbar:backdrop,
+messagedialog headerbar,
+messagedialog headerbar:backdrop {
   min-height: 42px;
   padding-top: 0;
   padding-bottom: 0;
   margin-top: 0;
   margin-bottom: 0;
-  background-color: transparent;
+  background-color: #202022;
   background-image: none;
   border: none;
   border-bottom: none;
   box-shadow: none;
   border-bottom-left-radius: 0px;
   border-bottom-right-radius: 0px;
+}
+
+.sidebar-pane headerbar,
+.sidebar-pane headerbar:backdrop {
+  background-color: transparent;
 }
 
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) headerbar,
@@ -52,15 +65,6 @@ messagedialog.csd:not(.maximized):not(.fullscreen) headerbar {
   border-top-right-radius: 24px;
   border-bottom-left-radius: 0px;
   border-bottom-right-radius: 0px;
-}
-
-headerbar:backdrop,
-headerbar.titlebar:backdrop,
-.titlebar:backdrop {
-  background-color: transparent;
-  background-image: none;
-  border: none;
-  box-shadow: none;
 }
 
 window.desktopwindow,

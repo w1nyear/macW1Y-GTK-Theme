@@ -252,12 +252,17 @@ overlay-split-view .sidebar-pane {{
 }}
 
 headerbar,
+headerbar:backdrop,
 headerbar.flat,
+headerbar.flat:backdrop,
 headerbar.titlebar,
+headerbar.titlebar:backdrop,
 headerbar.default-decoration,
+headerbar.default-decoration:backdrop,
 windowheaderbar,
 .titlebar headerbar,
 toolbarview > .top-bar,
+toolbarview > .top-bar:backdrop,
 toolbarview > .top-bar.flat,
 toolbarview > .top-bar.raised,
 toolbarview > .top-bar headerbar {{
@@ -271,6 +276,15 @@ toolbarview > .top-bar headerbar {{
   border-style: none;
   border-bottom-style: none;
   box-shadow: none;
+}}
+
+window:not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window) headerbar,
+window:not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window) headerbar:backdrop,
+dialog headerbar,
+dialog headerbar:backdrop,
+alertdialog headerbar,
+alertdialog headerbar:backdrop {{
+  background-color: var(--mac-window-bg, {c["window_bg"]});
 }}
 
 headerbar > windowhandle > box,
@@ -3602,28 +3616,41 @@ messagedialog.csd:not(.maximized):not(.fullscreen) > decoration,
   border-radius: {g["window_radius"]}px;
 }}
 
-/* Unified macW1Y Titlebar for all GTK3 system apps & crash/modal dialogs (matches GTK4 Terminal/TextEdit) */
+/* Unified macW1Y Titlebar for all GTK3 system apps & crash/modal dialogs */
 headerbar,
+headerbar:backdrop,
 headerbar.titlebar,
+headerbar.titlebar:backdrop,
 headerbar.default-decoration,
+headerbar.default-decoration:backdrop,
 .titlebar,
+.titlebar:backdrop,
 .titlebar:not(headerbar),
 window headerbar,
+window headerbar:backdrop,
 window headerbar.titlebar,
+window headerbar.titlebar:backdrop,
 dialog headerbar,
-messagedialog headerbar {{
+dialog headerbar:backdrop,
+messagedialog headerbar,
+messagedialog headerbar:backdrop {{
   min-height: 42px;
   padding-top: 0;
   padding-bottom: 0;
   margin-top: 0;
   margin-bottom: 0;
-  background-color: transparent;
+  background-color: {c["window_bg"]};
   background-image: none;
   border: none;
   border-bottom: none;
   box-shadow: none;
   border-bottom-left-radius: 0px;
   border-bottom-right-radius: 0px;
+}}
+
+.sidebar-pane headerbar,
+.sidebar-pane headerbar:backdrop {{
+  background-color: transparent;
 }}
 
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) headerbar,
@@ -3634,15 +3661,6 @@ messagedialog.csd:not(.maximized):not(.fullscreen) headerbar {{
   border-top-right-radius: {g["window_radius"]}px;
   border-bottom-left-radius: 0px;
   border-bottom-right-radius: 0px;
-}}
-
-headerbar:backdrop,
-headerbar.titlebar:backdrop,
-.titlebar:backdrop {{
-  background-color: transparent;
-  background-image: none;
-  border: none;
-  box-shadow: none;
 }}
 
 window.desktopwindow,

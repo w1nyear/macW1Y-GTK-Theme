@@ -106,12 +106,17 @@ overlay-split-view .sidebar-pane {
 }
 
 headerbar,
+headerbar:backdrop,
 headerbar.flat,
+headerbar.flat:backdrop,
 headerbar.titlebar,
+headerbar.titlebar:backdrop,
 headerbar.default-decoration,
+headerbar.default-decoration:backdrop,
 windowheaderbar,
 .titlebar headerbar,
 toolbarview > .top-bar,
+toolbarview > .top-bar:backdrop,
 toolbarview > .top-bar.flat,
 toolbarview > .top-bar.raised,
 toolbarview > .top-bar headerbar {
@@ -125,6 +130,15 @@ toolbarview > .top-bar headerbar {
   border-style: none;
   border-bottom-style: none;
   box-shadow: none;
+}
+
+window:not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window) headerbar,
+window:not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window) headerbar:backdrop,
+dialog headerbar,
+dialog headerbar:backdrop,
+alertdialog headerbar,
+alertdialog headerbar:backdrop {
+  background-color: var(--mac-window-bg, #202022);
 }
 
 headerbar > windowhandle > box,

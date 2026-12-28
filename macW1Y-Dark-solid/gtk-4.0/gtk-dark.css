@@ -10373,14 +10373,7 @@ window.nautilus-window .sidebar-pane list.navigation-sidebar {
     margin-left: 0px;
 }
 
-window.nautilus-window .sidebar-pane placessidebar row,
-window.nautilus-window .sidebar-pane placessidebar list.navigation-sidebar row,
-window.nautilus-window .sidebar-pane list.navigation-sidebar row,
-window.nautilus-window .sidebar-pane placessidebar .navigation-sidebar:not(.view) > row {
-    min-height: 32px;
-    padding: 3px 6px 3px 6px;
-    margin: 1.5px 8px 1.5px 0px;
-}
+window.nautilus-window .sidebar-pane placessidebar row { min-height: 28px; padding: 2px 8px; margin: 1.5px 8px; }
 
 window.nautilus-window .sidebar-pane placessidebar row image,
 window.nautilus-window .sidebar-pane placessidebar list.navigation-sidebar row image,
@@ -10414,14 +10407,7 @@ window.nautilus-window .sidebar-pane list.navigation-sidebar {
     background-image: none;
 }
 
-/* Alignment for Resources (net.nokyan.Resources) */
-overlay-split-view headerbar {
-    margin-top: -4px;
-    margin-left: 6px;
-}
-overlay-split-view headerbar windowcontrols:not(.empty).start:dir(ltr) {
-    margin-left: 6px;
-}
+/* Unified split-view headerbar alignment */
 
 /* ============================================================
    Completely remove overscroll glow (overshoot) and fake gradients

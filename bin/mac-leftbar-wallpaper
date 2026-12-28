@@ -109,10 +109,20 @@ window.background.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > gri
   border-radius: 24px;
 }}
 
+window.background.csd:not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window),
+window.background.csd:not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window):backdrop,
 window.background.csd:not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window) > toolbarview,
+window.background.csd:not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window) > toolbarview > .top-bar,
+window.background.csd:not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window) > toolbarview > .bottom-bar,
 window.background.csd:not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window) > navigation-view,
 window.background.csd:not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window) > box,
-window.background.csd:not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window) > grid {{
+window.background.csd:not(.mac-has-leftbar):not(.mac-settings-window):not(.nautilus-window):not(.mac-du-window) > grid,
+dialog,
+dialog:backdrop,
+messagedialog,
+messagedialog:backdrop,
+alertdialog,
+alertdialog:backdrop {{
   background-color: {content_bg};
 }}
 
@@ -153,8 +163,15 @@ overlay-split-view.collapsed > widget:first-child {{
 }}
 
 navigation-split-view > widget:last-child,
+navigation-split-view > widget:last-child > *,
 overlay-split-view > widget:last-child,
+overlay-split-view > widget:last-child > *,
 .content-pane,
+.content-pane > toolbarview,
+.content-pane > navigation-view,
+.content-pane > navigation-view-page,
+.content-pane > toolbarview > .top-bar,
+.content-pane > toolbarview > .bottom-bar,
 .mac-du-right {{
   background-color: {content_bg};
   background-image: none;
