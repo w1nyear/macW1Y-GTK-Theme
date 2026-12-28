@@ -1746,8 +1746,11 @@ class WidgetController {
 
     if (free) {
       const [lx, ly] = this._layer?.get_transformed_position?.() ?? [0, 0];
-      widget.x = Math.round(stageX - lx);
-      widget.y = Math.round(stageY - ly);
+      const rawX = Math.round(stageX - lx);
+      const rawY = Math.round(stageY - ly);
+      const snapped = this._magnetSnapPosition(widget, rawX, rawY, this._widgets);
+      widget.x = snapped.x;
+      widget.y = snapped.y;
       this._clampWidget(widget);
     } else {
       const position = this._findOpenPosition(widget, this._widgets);
@@ -1839,10 +1842,122 @@ class WidgetController {
     });
   };
 
+  _magnetSnapPosition(widget, rawX, rawY, others) {
+    const layerX = this._layerX ?? 0;
+    const layerY = this._layerY ?? 0;
+    const [width, height] = this._sizeFor(widget);
+    const monitor = monitorAtStage(
+      effectiveMonitors(),
+      rawX + layerX + width / 2,
+      rawY + layerY + height / 2);
+
+    if (!monitor) {
+      return {x: Math.round(rawX), y: Math.round(rawY)};
+    };
+
+    const monX = monitor.x - layerX;
+    const monY = monitor.y - layerY;
+    const gap = this._widgetGap ?? WIDGET_GAP;
+    const minX = monX + gap;
+    const minY = monY + topYFor(monitor) + gap;
+    const maxX = Math.max(minX, monX + monitor.width - width - gap);
+    const maxY = Math.max(minY, monY + monitor.height - height - gap);
+
+    let x = clamp(Math.round(rawX), minX, maxX);
+    let y = clamp(Math.round(rawY), minY, maxY);
+
+    const SNAP_THRESH = 18;
+    const xCandidates = [minX, maxX];
+    const yCandidates = [minY, maxY];
+
+    for (const other of others) {
+      if (other === widget) continue;
+      const r = this._rectFor(other);
+      xCandidates.push(r.x, r.x + r.width - width);
+      yCandidates.push(r.y, r.y + r.height - height);
+
+      if (y + height + gap + 48 >= r.y && y - gap - 48 <= r.y + r.height) {
+        xCandidates.push(r.x - width - gap, r.x + r.width + gap);
+      };
+      if (x + width + gap + 48 >= r.x && x - gap - 48 <= r.x + r.width) {
+        yCandidates.push(r.y - height - gap, r.y + r.height + gap);
+      };
+    };
+
+    let bestDx = SNAP_THRESH + 1;
+    let bestX = x;
+    for (const cx of xCandidates) {
+      const clampedCx = clamp(Math.round(cx), minX, maxX);
+      const dx = Math.abs(clampedCx - x);
+      if (dx < bestDx) {
+        bestDx = dx;
+        bestX = clampedCx;
+      };
+    };
+    if (bestDx <= SNAP_THRESH) x = bestX;
+
+    let bestDy = SNAP_THRESH + 1;
+    let bestY = y;
+    for (const cy of yCandidates) {
+      const clampedCy = clamp(Math.round(cy), minY, maxY);
+      const dy = Math.abs(clampedCy - y);
+      if (dy < bestDy) {
+        bestDy = dy;
+        bestY = clampedCy;
+      };
+    };
+    if (bestDy <= SNAP_THRESH) y = bestY;
+
+    if (this._positionIsFreeAgainst(widget, x, y, others)) {
+      return {x, y};
+    };
+
+    /* Якщо позиція перетинає інший віджет — виштовхуємо до найближчого вільного краю з рівним відступом gap */
+    const pushCandidates = [];
+    for (const other of others) {
+      if (other === widget) continue;
+      const r = this._rectFor(other);
+      if (!rectsOverlap({x, y, width, height}, r, gap)) continue;
+      const xs = [clamp(r.x - width - gap, minX, maxX), clamp(r.x + r.width + gap, minX, maxX)];
+      const ys = [clamp(r.y - height - gap, minY, maxY), clamp(r.y + r.height + gap, minY, maxY)];
+      for (const px of xs) {
+        pushCandidates.push({x: px, y});
+        for (const py of [r.y, r.y + r.height - height]) {
+          pushCandidates.push({x: px, y: clamp(py, minY, maxY)});
+        };
+      };
+      for (const py of ys) {
+        pushCandidates.push({x, y: py});
+        for (const px of [r.x, r.x + r.width - width]) {
+          pushCandidates.push({x: clamp(px, minX, maxX), y: py});
+        };
+      };
+    };
+
+    pushCandidates.sort((a, b) =>
+      (Math.hypot(a.x - rawX, a.y - rawY)) - (Math.hypot(b.x - rawX, b.y - rawY))
+    );
+    for (const cand of pushCandidates) {
+      if (this._positionIsFreeAgainst(widget, cand.x, cand.y, others)) {
+        return cand;
+      };
+    };
+
+    const savedX = widget.x;
+    const savedY = widget.y;
+    widget.x = x;
+    widget.y = y;
+    const open = this._findOpenPosition(widget, others);
+    widget.x = savedX;
+    widget.y = savedY;
+    return open;
+  };
+
   _beginDesktopWidgetDrag(view, startX, startY) {
     const { actor, widget } = view;
     const origX = widget.x;
     const origY = widget.y;
+    const others = this._widgets.filter(w => w !== widget);
     const hold = createHoldWatch(BUTTON1_MASK);
     let grab = null;
     try { grab = global.stage.grab(global.stage); } catch (_) {}
@@ -1854,6 +1969,9 @@ class WidgetController {
       grab = null;
       widget.free = true;
       widget.pinned = true;
+      const snapped = this._magnetSnapPosition(widget, widget.x, widget.y, others);
+      widget.x = snapped.x;
+      widget.y = snapped.y;
       this._clampWidget(widget);
       actor.set_position(widget.x, widget.y);
       if (view.glass) {
@@ -1872,8 +1990,11 @@ class WidgetController {
           return Clutter.EVENT_STOP;
         }
         const [mx, my] = ev.get_coords();
-        widget.x = Math.round(origX + (mx - startX));
-        widget.y = Math.round(origY + (my - startY));
+        const rawX = origX + (mx - startX);
+        const rawY = origY + (my - startY);
+        const snapped = this._magnetSnapPosition(widget, rawX, rawY, others);
+        widget.x = snapped.x;
+        widget.y = snapped.y;
         this._clampWidget(widget);
         actor.set_position(widget.x, widget.y);
         if (view.glass) {
@@ -2935,8 +3056,26 @@ class WidgetController {
     const originY = clamp(widget.y, minY, maxY);
     const candidates = [];
 
-    for (let y = minY; y <= maxY; y += GRID_SIZE) {
-      for (let x = minX; x <= maxX; x += GRID_SIZE) {
+    /* Спочатку шукаємо позиції без сітки: впритул із рівним відступом gap до сусідніх віджетів та країв */
+    const anchorXs = [minX, maxX];
+    const anchorYs = [minY, maxY];
+    for (const other of blockingWidgets) {
+      if (other === widget) continue;
+      const r = this._rectFor(other);
+      anchorXs.push(r.x, r.x + r.width - width, r.x - width - gap, r.x + r.width + gap);
+      anchorYs.push(r.y, r.y + r.height - height, r.y - height - gap, r.y + r.height + gap);
+    };
+    for (const ax of anchorXs) {
+      for (const ay of anchorYs) {
+        const sx = clamp(Math.round(ax), minX, maxX);
+        const sy = clamp(Math.round(ay), minY, maxY);
+        candidates.push({x: sx, y: sy, distance: Math.abs(sx - originX) + Math.abs(sy - originY)});
+      };
+    };
+
+    const step = Math.max(12, Math.round(gap));
+    for (let y = minY; y <= maxY; y += step) {
+      for (let x = minX; x <= maxX; x += step) {
         const snappedX = clamp(x, minX, maxX);
         const snappedY = clamp(y, minY, maxY);
         const distance = Math.abs(snappedX - originX) + Math.abs(snappedY - originY);
@@ -2971,12 +3110,6 @@ class WidgetController {
     let changed = false;
 
     for (const widget of orderedWidgets) {
-      if (widget.pinned || widget.free) {
-        this._clampWidget(widget);
-        settled.push(widget);
-        continue;
-      };
-
       this._clampWidget(widget);
 
       if (settled.some(other => rectsOverlap(this._rectFor(widget), this._rectFor(other), gap))) {

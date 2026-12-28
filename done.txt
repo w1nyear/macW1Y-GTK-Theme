@@ -11126,3 +11126,8 @@ Task #938:
 1390. 2026-12-28 — Повністю видалено пункт «Віджети» з бокової панелі «Параметрів» (`gnome-control-center-overlay/libmac_settings.c`, `control-center/libmac_settings.c`, `lib/libmac_settings.so`, `macW1Y 0.12`):
    - Прибрано `"widgets"` зі списку панелей у `libmac_settings.c`, видалено створення й додавання рядка `widgets_row` («Віджети») у `main_listbox` та обробник `MAC_SETTINGS_OPEN_WIDGETS`.
    - Перезібрано та встановлено `libmac_settings.so` (усі системні шляхи), пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1391. 2026-12-28 — Реалізовано магнітне притягування, рівні відступи та заборону накладання віджетів без жорсткої сітки (`extensions/desktop-widgets@r3nhick/extension.js`, `config/extensions.lock.json`, `macW1Y 0.12`):
+   - Додано `_magnetSnapPosition()` (`SNAP_THRESH = 18px`): під час перетягування та розміщення віджетів із галереї (`_beginDesktopWidgetDrag`, `addWidgetAt`) віджети плавно рухаються без прив'язки до сітки, але магнітно вирівнюються по краях сусідніх віджетів та екрану з однаковим відступом `gap` (`widget-gap`).
+   - Гарантовано відсутність накладання: при перетині з іншим віджетом (`rectsOverlap(..., gap)`) позиція автоматично виштовхується до найближчого вільного краю з рівним відступом `gap`, а `_resolveLayout()` та `_findOpenPosition()` більше не пропускають `free`/`pinned` віджети й шукають вільні позиції відносно сусідніх віджетів без сітки.
+   - Синхронізовано `desktop-widgets@r3nhick`, оновлено `config/extensions.lock.json` та `/etc/macw1y/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
