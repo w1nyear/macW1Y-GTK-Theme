@@ -1795,17 +1795,24 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
     _getAllApps() {
         const installed = this._appSystem.get_installed() || [];
         const seen = new Set();
+        const seenNames = new Set();
         const apps = [];
 
         for (const info of installed) {
             const id = info.get_id?.();
-            if (!id || seen.has(id) || id === 'launchpad.desktop' || id === 'wine.desktop' || id === 'winetricks.desktop' || id.startsWith('winecfg') || id.startsWith('wine-wineboot')) continue;
+            if (!id || seen.has(id) || id.startsWith('applications-') ||
+                id === 'launchpad.desktop' || id === 'wine.desktop' || id === 'winetricks.desktop' ||
+                id.startsWith('winecfg') || id.startsWith('wine-wineboot')) continue;
             if (info.get_nodisplay?.()) continue;
             if (info.should_show && !info.should_show()) continue;
             seen.add(id);
 
             const app = this._appSystem.lookup_app(id);
-            if (app && app.get_name?.()) {
+            const rawName = app?.get_name?.();
+            if (app && rawName) {
+                const nameKey = rawName.trim().toLowerCase();
+                if (seenNames.has(nameKey)) continue;
+                seenNames.add(nameKey);
                 apps.push(app);
             }
         }

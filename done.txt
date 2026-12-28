@@ -10921,3 +10921,12 @@ Task #938:
 1356. 2026-12-28 — Видалено примусове стирання локальних кешів шейдерів Steam при старті (`bin/mac-steam-shader-optimizer`, `macW1Y 0.12`):
    - У `bin/mac-steam-shader-optimizer` (рядки 227–230): прибрано виклик `clean_stale_caches` зі стандартного запуску (`*`), що викликається з `bin/steam` перед кожним запуском Steam (щоб не видалялися `anv_*` та `mesa_shader_cache_sf` у `steamapps/shadercache/`). Ручна команда `mac-steam-shader-optimizer clean` збережена.
    - Встановлено оновлений скрипт у `/usr/local/bin/mac-steam-shader-optimizer` (`root:root 0755`), пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1357. 2026-12-28 — Усунено масове дублювання програм і підвисання Launchpad (`extensions/appmenu@ChathurangaBW.github.io/searchDialog.js`, `~/.local/share/applications/applications`, `macW1Y 0.12`):
+   - **Причина**: усередині `~/.local/share/applications/` існував рекурсивний симлінк `applications -> /home/vitaliy/.local/share/applications/`, через який GIO `AppInfo` обходив каталог по колу до ліміту глибини (`ELOOP`), генеруючи **2265** записів програм (`41x` дублікат кожної програми, `82x` для Firefox), що призводило до підвисання Launchpad при побудові тисяч іконок.
+   - **Виправлення**:
+     * Видалено циклічний симлінк `~/.local/share/applications/applications` (кількість `AppInfo` одразу знизилася з `2265` до `65`).
+     * У `extensions/appmenu@ChathurangaBW.github.io/searchDialog.js` (`_getAllApps()`, рядки 1795–1824): додано дедуплікацію за назвою (`seenNames`) та відсіювання префікса `applications-`, щоб у сітці Launchpad не з'являлися дублікати навіть за наявності кількох `.desktop`-файлів (наприклад, системного та Snap Firefox).
+   - **Синхронізація та верифікація**:
+     * Синхронізовано `appmenu@ChathurangaBW.github.io`, оновлено `config/extensions.lock.json` та `/usr/share/mactheme/config/extensions.lock.json`.
+     * Пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
