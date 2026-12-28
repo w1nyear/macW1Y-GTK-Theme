@@ -7323,19 +7323,17 @@ void main() {
             const applyLbStyleToEntry = (ent) => {
                 if (!ent) return;
                 const r = Math.max(1, Math.round(lbBlur * 0.7));
+                const dark = isDarkTheme();
                 try {
                     if (ent.blurEffect) {
                         ent.blurEffect.enabled = lbBlur > 0;
                         ent.blurEffect.radius = r;
+                        ent.blurEffect.brightness = dark ? 0.78 : 0.96;
                     }
                 } catch (_) {}
                 try {
                     if (ent.bgActor) {
-                        const dark = isDarkTheme();
-                        const alpha = Math.max(0, Math.min(1, lbTint / 100.0)).toFixed(2);
-                        ent.bgActor.set_style(dark
-                            ? `background-color: rgba(24, 24, 28, ${alpha});`
-                            : `background-color: rgba(245, 245, 248, ${alpha});`);
+                        ent.bgActor.set_style('background-color: transparent;');
                     }
                 } catch (_) {}
             };
@@ -7476,6 +7474,14 @@ void main() {
                         ent._lastX = rx;
                         ent._lastY = ry;
                     }
+                    if (ent.blurSource) {
+                        if (ent._lastSrcX !== -rx || ent._lastSrcY !== -ry || ent._lastSw !== rw || ent._lastH !== rh) {
+                            ent.blurSource.set_position(-rx, -ry);
+                            ent.blurSource.set_clip(rx - 32, ry - 32, rw + 64, rh + 64);
+                            ent._lastSrcX = -rx;
+                            ent._lastSrcY = -ry;
+                        }
+                    }
                     if (ent.bgActor.translation_x !== 0 || ent.bgActor.translation_y !== 0) {
                         ent.bgActor.translation_x = 0;
                         ent.bgActor.translation_y = 0;
@@ -7513,6 +7519,44 @@ void main() {
                         ent.actor.get_parent() === global.window_group &&
                         ent.bgActor.get_parent() === global.window_group) {
                         global.window_group.set_child_below_sibling(ent.bgActor, ent.actor);
+                        syncLbClones(ent);
+                    }
+                } catch (_) {}
+            };
+
+            const syncLbClones = (ent) => {
+                if (!ent || !ent.blurSource || !ent.actor || !global.window_group) return;
+                try {
+                    ent.blurSource.destroy_all_children();
+                    if (Main.layoutManager?._backgroundGroup) {
+                        const bgClone = new Clutter.Clone({ source: Main.layoutManager._backgroundGroup });
+                        ent.blurSource.add_child(bgClone);
+                    }
+                    const children = global.window_group.get_children();
+                    for (const child of children) {
+                        if (child === ent.actor || child === ent.bgActor)
+                            break;
+                        if (!child || child === Main.layoutManager?._backgroundGroup)
+                            continue;
+                        if (child.name === 'mac-leftbar-blur' || !child.visible || !child.meta_window)
+                            continue;
+                        const wClone = new Clutter.Clone({
+                            source: child,
+                            x: child.x,
+                            y: child.y,
+                            translation_x: child.translation_x,
+                            translation_y: child.translation_y,
+                            scale_x: child.scale_x,
+                            scale_y: child.scale_y,
+                            opacity: child.opacity,
+                        });
+                        try {
+                            child.bind_property('x', wClone, 'x', GObject.BindingFlags.SYNC_CREATE);
+                            child.bind_property('y', wClone, 'y', GObject.BindingFlags.SYNC_CREATE);
+                            child.bind_property('visible', wClone, 'visible', GObject.BindingFlags.SYNC_CREATE);
+                            child.bind_property('opacity', wClone, 'opacity', GObject.BindingFlags.SYNC_CREATE);
+                        } catch (_) {}
+                        ent.blurSource.add_child(wClone);
                     }
                 } catch (_) {}
             };
@@ -7548,12 +7592,17 @@ void main() {
                     reactive: false,
                     visible: false,
                 });
+                const blurSource = new Clutter.Actor({
+                    reactive: false,
+                });
                 const blurRadius = Math.max(1, Math.round(lbBlur * 0.7));
                 const blurEffect = new Shell.BlurEffect({
-                    mode: Shell.BlurMode.BACKGROUND,
+                    mode: Shell.BlurMode.ACTOR,
                     radius: blurRadius,
+                    brightness: isDarkTheme() ? 0.78 : 0.96,
                 });
-                bgActor.add_effect(blurEffect);
+                blurSource.add_effect(blurEffect);
+                bgActor.add_child(blurSource);
 
                 let leftCornerEffect = null;
                 try {
@@ -7597,7 +7646,7 @@ void main() {
                 global.window_group.insert_child_below(bgActor, actor);
 
                 const ent = {
-                    actor, bgActor, blurEffect, leftCornerEffect, hasRoundedBlur: false,
+                    actor, bgActor, blurSource, blurEffect, leftCornerEffect, hasRoundedBlur: false,
                     winSigs: [], actSigs: [],
                 };
                 applyLbStyleToEntry(ent);
