@@ -11005,3 +11005,7 @@ Task #938:
      * Зменшено розмір внутрішньої кольорової капсули (`bIn = vec2(b.x - 4.2, b.y - 6.2)`, зсув `-dir * 3.8`) для виразнішої темної скляної обойми.
      * Додано фізичне заломлення (`refract(vec3(0,0,-1), normal, 1/1.52)`) та хроматичне зміщення (`chOff`) внутрішньої сцени `sampleInnerScene(...)`, а також додаткове заломлення кольору перемикача (`trackCol`) по верхній, нижній та бокових дугах скосу лінзи (`arcBand * sideBias`).
    - Перезібрано й синхронізовано `libmacpopover.so`, `libmac_settings.so` та `/usr/local/bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`), `mac-audit-sync check` (`100% PASS`) та оновлено скріншот `switch_all_states.png`.
+
+1369. 2026-12-28 — Посилено дугове заломлення внутрішнього кольору перемикача вгору/вниз у сторони вздовж граней лінзи (`src/mac_tahoe_switch.h`, `lib/libmacpopover.so`, `lib/libmac_settings.so`, `bin/mac-diskutility`, `macW1Y 0.12`):
+   - У `src/mac_tahoe_switch.h` (`MAC_TAHOE_SWITCH_FRAG`, рядки 69–86): додано нелінійне викривлення координат заломлення по вертикалі (`yWarp = pow(yNorm, 1.7)`, `pRefr.y *= 1.0 - 0.56 * yWarp * edgeDamp`, `pRefr.x -= dir * 5.2 * yWarp * edgeDamp`), що загинає та витягує внутрішній колір треку вгору та вниз уздовж дуг скляної лінзи.
+   - Перезібрано та синхронізовано `libmacpopover.so`, `libmac_settings.so` та `/usr/local/bin/mac-diskutility`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`), `mac-audit-sync check` (`100% PASS`) та оновлено `switch_all_states.png`.
