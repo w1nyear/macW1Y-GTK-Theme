@@ -88,17 +88,30 @@ toolbarspring {
 #urlbar[breakout][breakout-extend] > .urlbarView,
 #urlbar[breakout][breakout-extend][open] > .urlbarView,
 .urlbarView {
-	background: light-dark(rgba(255, 255, 255, 0.96), rgba(42, 42, 46, 0.97)) !important;
-	background-color: light-dark(rgba(255, 255, 255, 0.96), rgba(42, 42, 46, 0.97)) !important;
-	color: light-dark(#1f1f1f, #f5f5f5) !important;
-	--panel-background: light-dark(rgba(255, 255, 255, 0.96), rgba(42, 42, 46, 0.97)) !important;
-	--arrowpanel-background: light-dark(rgba(255, 255, 255, 0.96), rgba(42, 42, 46, 0.97)) !important;
+	background: var(--gnome-popover-background) !important;
+	background-color: var(--gnome-popover-background) !important;
+	color: var(--gnome-urlbar-color) !important;
+	--panel-background: var(--gnome-popover-background) !important;
+	--arrowpanel-background: var(--gnome-popover-background) !important;
 	margin: 6px 0 0 0 !important;
 	width: 100% !important;
 	position: absolute !important;
 	box-shadow: var(--gnome-urlbar-box-shadow) !important;
 	border-radius: 16px !important;
-	border: 1px solid light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.12)) !important;
+	border: 1px solid var(--gnome-popover-border-color) !important;
+}
+
+:root[lwt-popup-brighttext] #urlbar .urlbarView,
+:root[lwt-popup-brighttext] #urlbar[open] > .urlbarView,
+:root[lwt-popup-brighttext] #urlbar[breakout][breakout-extend] > .urlbarView,
+:root[lwt-popup-brighttext] #urlbar[breakout][breakout-extend][open] > .urlbarView,
+:root[lwt-popup-brighttext] .urlbarView {
+	background: rgba(42, 42, 46, 0.97) !important;
+	background-color: rgba(42, 42, 46, 0.97) !important;
+	color: #f5f5f5 !important;
+	--panel-background: rgba(42, 42, 46, 0.97) !important;
+	--arrowpanel-background: rgba(42, 42, 46, 0.97) !important;
+	border: 1px solid rgba(255, 255, 255, 0.12) !important;
 }
 
 #urlbar .urlbarView-body-outer,
@@ -110,7 +123,7 @@ toolbarspring {
 	padding: 0 6px !important;
 	background: transparent !important;
 	background-color: transparent !important;
-	color: light-dark(#1f1f1f, #f5f5f5) !important;
+	color: inherit !important;
 }
 
 #urlbar .urlbarView-body-inner,
@@ -120,7 +133,7 @@ toolbarspring {
 	border: 0 !important;
 	background: transparent !important;
 	background-color: transparent !important;
-	color: light-dark(#1f1f1f, #f5f5f5) !important;
+	color: inherit !important;
 }
 
 .urlbarView-row-inner,
@@ -138,12 +151,12 @@ toolbarspring {
 	border-radius: 10px !important;
 
 	&[row-selectable]:not([selected]):hover {
-		background-color: var(--gnome-button-hover-color) !important;
+		background-color: var(--gnome-popover-button-hover-background) !important;
 	}
 
   &[selected] {
-		background-color: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.16)) !important;
-		color: light-dark(#1f1f1f, #f5f5f5) !important;
+		background-color: var(--gnome-popover-button-active-background) !important;
+		color: inherit !important;
   }
 }
 
