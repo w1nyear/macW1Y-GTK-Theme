@@ -12,6 +12,38 @@
 #include "mac_tahoe_switch.h"
 #include "mac_tahoe_slider.h"
 
+static const char *du_get_lang(void) {
+    static char cached[16] = {0};
+    if (!cached[0]) {
+        const char *home = g_get_home_dir();
+        if (home) {
+            char *lf = g_build_filename(home, ".config", "mac-styling", "locale", NULL);
+            char *contents = NULL;
+            if (g_file_get_contents(lf, &contents, NULL, NULL) && contents) {
+                g_strstrip(contents);
+                if (contents[0]) g_strlcpy(cached, contents, sizeof(cached));
+                g_free(contents);
+            }
+            g_free(lf);
+        }
+        if (!cached[0]) {
+            const char *env = g_getenv("LC_ALL");
+            if (!env || !env[0]) env = g_getenv("LC_MESSAGES");
+            if (!env || !env[0]) env = g_getenv("LANG");
+            if (env && env[0]) g_strlcpy(cached, env, sizeof(cached));
+            else g_strlcpy(cached, "en", sizeof(cached));
+        }
+    }
+    return cached;
+}
+
+static const char *du_tr(const char *uk, const char *ru, const char *en) {
+    const char *l = du_get_lang();
+    if (g_str_has_prefix(l, "ru")) return ru;
+    if (g_str_has_prefix(l, "uk")) return uk;
+    return en;
+}
+
 typedef struct {
     char name[64];
     char path[96];
@@ -549,7 +581,7 @@ static void part_on_add(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
     }
     PartSlice *ns = &ps->slices[idx + 1];
     memset(ns, 0, sizeof(*ns));
-    snprintf(ns->name, sizeof(ns->name), "Новий том %d", ps->count);
+    snprintf(ns->name, sizeof(ns->name), du_tr("Новий том %d", "Новый том %d", "New Volume %d"), ps->count);
     g_strlcpy(ns->fstype, "ext4", sizeof(ns->fstype));
     ns->size_gb = half;
     ns->min_gb = 1.0;
@@ -632,10 +664,10 @@ static void refresh_details(MacDiskCtx *ctx)
 
     char sub[192];
     if (e->is_disk) {
-        snprintf(sub, sizeof(sub), "Фізичний диск · %s", e->pttype[0] ? e->pttype : "GPT");
+        snprintf(sub, sizeof(sub), du_tr("Фізичний диск · %s", "Физический диск · %s", "Physical Disk · %s"), e->pttype[0] ? e->pttype : "GPT");
     } else {
-        snprintf(sub, sizeof(sub), "Том %s · %s", e->fstype[0] ? e->fstype : "data",
-                 e->mountpoint[0] ? "Підключено" : "Не підключено");
+        snprintf(sub, sizeof(sub), du_tr("Том %s · %s", "Том %s · %s", "Volume %s · %s"), e->fstype[0] ? e->fstype : "data",
+                 e->mountpoint[0] ? du_tr("Підключено", "Подключено", "Mounted") : du_tr("Не підключено", "Не подключено", "Not Mounted"));
     }
     gtk_label_set_text(GTK_LABEL(ctx->subtitle_lbl), sub);
     gtk_label_set_text(GTK_LABEL(ctx->os_lbl), e->path);
@@ -655,14 +687,14 @@ static void refresh_details(MacDiskCtx *ctx)
     gtk_label_set_text(GTK_LABEL(ctx->kv_avail), avail_s);
     gtk_label_set_text(GTK_LABEL(ctx->kv_used), used_s);
     gtk_label_set_text(GTK_LABEL(ctx->kv_label), e->label[0] ? e->label : (e->model[0] ? e->model : "—"));
-    gtk_label_set_text(GTK_LABEL(ctx->kv_type), e->is_disk ? "Пристрій зберігання" : (e->fstype[0] ? e->fstype : "—"));
-    gtk_label_set_text(GTK_LABEL(ctx->kv_owners), e->mountpoint[0] ? "Увімкнено" : "Вимкнено");
+    gtk_label_set_text(GTK_LABEL(ctx->kv_type), e->is_disk ? du_tr("Пристрій зберігання", "Устройство хранения", "Storage Device") : (e->fstype[0] ? e->fstype : "—"));
+    gtk_label_set_text(GTK_LABEL(ctx->kv_owners), e->mountpoint[0] ? du_tr("Увімкнено", "Включено", "Enabled") : du_tr("Вимкнено", "Выключено", "Disabled"));
     gtk_label_set_text(GTK_LABEL(ctx->kv_conn), e->tran[0] ? e->tran : "PCIe / NVMe");
     gtk_label_set_text(GTK_LABEL(ctx->kv_dev), e->name);
     gtk_label_set_text(GTK_LABEL(ctx->kv_uuid), e->uuid[0] ? e->uuid : "—");
 
     if (ctx->btn_mount_lbl) {
-        gtk_label_set_text(GTK_LABEL(ctx->btn_mount_lbl), e->mountpoint[0] ? "Відключити" : "Підключити");
+        gtk_label_set_text(GTK_LABEL(ctx->btn_mount_lbl), e->mountpoint[0] ? du_tr("Відключити", "Отключить", "Unmount") : du_tr("Підключити", "Подключить", "Mount"));
     }
     gtk_widget_queue_draw(ctx->usage_bar);
 }
@@ -706,7 +738,7 @@ static void populate_sidebar(MacDiskCtx *ctx)
         DiskEntry *e = &ctx->entries[i];
         if (!e->is_external && !added_int) {
             added_int = TRUE;
-            GtkWidget *h = gtk_label_new("Внутрішні");
+            GtkWidget *h = gtk_label_new(du_tr("Внутрішні", "Внутренние", "Internal"));
             gtk_widget_set_halign(h, GTK_ALIGN_START);
             gtk_widget_add_css_class(h, "mac-du-sb-header");
             GtkWidget *hr = gtk_list_box_row_new();
@@ -716,7 +748,7 @@ static void populate_sidebar(MacDiskCtx *ctx)
             gtk_list_box_append(GTK_LIST_BOX(ctx->sidebar_list), hr);
         } else if (e->is_external && !added_ext) {
             added_ext = TRUE;
-            GtkWidget *h = gtk_label_new("Зовнішні");
+            GtkWidget *h = gtk_label_new(du_tr("Зовнішні", "Внешние", "External"));
             gtk_widget_set_halign(h, GTK_ALIGN_START);
             gtk_widget_add_css_class(h, "mac-du-sb-header");
             GtkWidget *hr = gtk_list_box_row_new();
@@ -899,13 +931,13 @@ static gboolean query_drive_smart_summary(const char *block_path, char *out, siz
 
     char drive_obj[256] = {0};
     if (!read_udisks_key(blk_buf, "Drive", drive_obj, sizeof(drive_obj)) || !drive_obj[0]) {
-        snprintf(out, out_len, "Стан S.M.A.R.T.: недоступний (немає об'єкта UDisks2 Drive).");
+        snprintf(out, out_len, du_tr("Стан S.M.A.R.T.: недоступний (немає об'єкта UDisks2 Drive).", "Состояние S.M.A.R.T.: недоступно (нет объекта UDisks2 Drive).", "S.M.A.R.T. status: unavailable (no UDisks2 Drive object)."));
         return FALSE;
     }
     const char *drive_id = strrchr(drive_obj, '/');
     drive_id = drive_id ? drive_id + 1 : drive_obj;
     if (!drive_id[0] || g_strcmp0(drive_id, "/") == 0) {
-        snprintf(out, out_len, "Стан S.M.A.R.T.: недоступний для віртуального пристрою.");
+        snprintf(out, out_len, du_tr("Стан S.M.A.R.T.: недоступний для віртуального пристрою.", "Состояние S.M.A.R.T.: недоступно для виртуального устройства.", "S.M.A.R.T. status: unavailable for virtual device."));
         return FALSE;
     }
 
@@ -942,12 +974,12 @@ static gboolean query_drive_smart_summary(const char *block_path, char *out, siz
         read_udisks_key(drv_buf, "SmartSelftestStatus", selftest, sizeof(selftest));
         read_udisks_key(drv_buf, "SmartPowerOnHours", hours_s, sizeof(hours_s));
 
-        const char *health = warn[0] ? "Увага (критичне попередження NVMe)"
-            : (g_strcmp0(selftest, "success") == 0 ? "Норма (NVMe SMART OK)" : "Підключено (NVMe SMART)");
+        const char *health = warn[0] ? du_tr("Увага (критичне попередження NVMe)", "Внимание (критическое предупреждение NVMe)", "Warning (NVMe critical warning)")
+            : (g_strcmp0(selftest, "success") == 0 ? du_tr("Норма (NVMe SMART OK)", "Норма (NVMe SMART OK)", "Healthy (NVMe SMART OK)") : du_tr("Підключено (NVMe SMART)", "Подключено (NVMe SMART)", "Connected (NVMe SMART)"));
         char temp_line[48] = "—";
         if (temp_c >= 0) snprintf(temp_line, sizeof(temp_line), "%d °C", temp_c);
         snprintf(out, out_len,
-                 "Стан S.M.A.R.T.: %s\nТемпература: %s\nНапрацювання: %s год\nСерійний номер: %s | Прошивка: %s",
+                 du_tr("Стан S.M.A.R.T.: %s\nТемпература: %s\nНапрацювання: %s год\nСерійний номер: %s | Прошивка: %s", "Состояние S.M.A.R.T.: %s\nТемпература: %s\nНаработка: %s ч\nСерийный номер: %s | Прошивка: %s", "S.M.A.R.T. status: %s\nTemperature: %s\nPower-on hours: %s h\nSerial: %s | Firmware: %s"),
                  health, temp_line, hours_s[0] ? hours_s : "—",
                  serial[0] ? serial : "—", rev[0] ? rev : "—");
         return TRUE;
@@ -961,26 +993,26 @@ static gboolean query_drive_smart_summary(const char *block_path, char *out, siz
         read_udisks_key(drv_buf, "SmartPowerOnSeconds", sec_s, sizeof(sec_s));
 
         if (g_strcmp0(enabled, "true") != 0) {
-            snprintf(out, out_len, "Стан S.M.A.R.T.: вимкнено на контролері диска.\nСерійний номер: %s",
+            snprintf(out, out_len, du_tr("Стан S.M.A.R.T.: вимкнено на контролері диска.\nСерійний номер: %s", "Состояние S.M.A.R.T.: отключено на контроллере диска.\nСерийный номер: %s", "S.M.A.R.T. status: disabled on disk controller.\nSerial: %s"),
                      serial[0] ? serial : "—");
             return FALSE;
         }
         long hours = sec_s[0] ? atol(sec_s) / 3600 : -1;
         char hours_line[32] = "—";
-        if (hours >= 0) snprintf(hours_line, sizeof(hours_line), "%ld год", hours);
+        if (hours >= 0) snprintf(hours_line, sizeof(hours_line), du_tr("%ld год", "%ld ч", "%ld h"), hours);
         char temp_line[48] = "—";
         if (temp_c >= 0) snprintf(temp_line, sizeof(temp_line), "%d °C", temp_c);
         const char *health = (g_strcmp0(failing, "true") == 0)
-            ? "Попередження: виявлено збій S.M.A.R.T."
-            : "Норма (ATA SMART OK)";
+            ? du_tr("Попередження: виявлено збій S.M.A.R.T.", "Предупреждение: обнаружен сбой S.M.A.R.T.", "Warning: S.M.A.R.T. failure detected")
+            : du_tr("Норма (ATA SMART OK)", "Норма (ATA SMART OK)", "Healthy (ATA SMART OK)");
         snprintf(out, out_len,
-                 "Стан S.M.A.R.T.: %s\nТемпература: %s\nНапрацювання: %s | Пошкоджених атрибутів: %s\nСерійний номер: %s | Прошивка: %s",
+                 du_tr("Стан S.M.A.R.T.: %s\nТемпература: %s\nНапрацювання: %s | Пошкоджених атрибутів: %s\nСерійний номер: %s | Прошивка: %s", "Состояние S.M.A.R.T.: %s\nТемпература: %s\nНаработка: %s | Повреждённых атрибутов: %s\nСерийный номер: %s | Прошивка: %s", "S.M.A.R.T. status: %s\nTemperature: %s\nPower-on hours: %s | Failing attributes: %s\nSerial: %s | Firmware: %s"),
                  health, temp_line, hours_line, bad_attrs[0] ? bad_attrs : "0",
                  serial[0] ? serial : "—", rev[0] ? rev : "—");
         return TRUE;
     }
 
-    snprintf(out, out_len, "Стан S.M.A.R.T.: не підтримується цим накопичувачем (напр. USB / SD).\nСерійний номер: %s",
+    snprintf(out, out_len, du_tr("Стан S.M.A.R.T.: не підтримується цим накопичувачем (напр. USB / SD).\nСерійний номер: %s", "Состояние S.M.A.R.T.: не поддерживается этим накопителем (напр. USB / SD).\nСерийный номер: %s", "S.M.A.R.T. status: not supported by this drive (e.g. USB / SD).\nSerial: %s"),
              serial[0] ? serial : "—");
     return FALSE;
 }
@@ -998,19 +1030,19 @@ static void on_first_aid_fsck_done(GObject *source, GAsyncResult *res, gpointer 
 
     char msg[1024];
     if (err) {
-        snprintf(msg, sizeof(msg), "Помилка запуску перевірки: %s", err->message);
+        snprintf(msg, sizeof(msg), du_tr("Помилка запуску перевірки: %s", "Ошибка запуска проверки: %s", "Failed to start check: %s"), err->message);
         g_error_free(err);
     } else if (!ok || !g_subprocess_get_successful(proc)) {
         int code = g_subprocess_get_if_exited(proc) ? g_subprocess_get_exit_status(proc) : -1;
         if (code == 126 || code == 127) {
-            snprintf(msg, sizeof(msg), "Перевірку скасовано користувачем або pkexec недоступний.");
+            snprintf(msg, sizeof(msg), du_tr("Перевірку скасовано користувачем або pkexec недоступний.", "Проверка отменена пользователем или pkexec недоступен.", "Check cancelled by user or pkexec unavailable."));
         } else {
             const char *detail = (stdout_buf && stdout_buf[0]) ? stdout_buf : (stderr_buf && stderr_buf[0] ? stderr_buf : "Без деталей.");
-            snprintf(msg, sizeof(msg), "fsck -n (код %d):\n%.700s", code, detail);
+            snprintf(msg, sizeof(msg), du_tr("fsck -n (код %d):\n%.700s", "fsck -n (код %d):\n%.700s", "fsck -n (exit %d):\n%.700s"), code, detail);
         }
     } else {
-        const char *detail = (stdout_buf && stdout_buf[0]) ? stdout_buf : "fsck -n повернув код 0.";
-        snprintf(msg, sizeof(msg), "Перевірку fsck -n (лише читання) виконано (код 0):\n%.700s", detail);
+        const char *detail = (stdout_buf && stdout_buf[0]) ? stdout_buf : du_tr("fsck -n повернув код 0.", "fsck -n вернул код 0.", "fsck -n returned code 0.");
+        snprintf(msg, sizeof(msg), du_tr("Перевірку fsck -n (лише читання) виконано (код 0):\n%.700s", "Проверка fsck -n (только чтение) выполнена (код 0):\n%.700s", "fsck -n (read-only) check completed (code 0):\n%.700s"), detail);
     }
     if (GTK_IS_LABEL(status_lbl))
         gtk_label_set_text(GTK_LABEL(status_lbl), msg);
@@ -1031,20 +1063,20 @@ static void on_first_aid_run(GtkButton *btn, gpointer user_data)
         char smart[768] = {0};
         query_drive_smart_summary(e->path, smart, sizeof(smart));
         char msg[1024];
-        snprintf(msg, sizeof(msg), "Діагностика диска «%s» (%s):\n%s", e->name, e->path, smart);
+        snprintf(msg, sizeof(msg), du_tr("Діагностика диска «%s» (%s):\n%s", "Диагностика диска «%s» (%s):\n%s", "Disk diagnostics «%s» (%s):\n%s"), e->name, e->path, smart);
         gtk_label_set_text(GTK_LABEL(status_lbl), msg);
         return;
     }
 
     if (!e->mountpoint[0]) {
-        gtk_label_set_text(GTK_LABEL(status_lbl), "Виконується перевірка fsck -n (лише читання)...");
+        gtk_label_set_text(GTK_LABEL(status_lbl), du_tr("Виконується перевірка fsck -n (лише читання)...", "Выполняется проверка fsck -n (только чтение)...", "Running fsck -n (read-only) check..."));
         GError *err = NULL;
         GSubprocess *proc = g_subprocess_new(
             G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE,
             &err, "pkexec", "fsck", "-n", e->path, NULL);
         if (!proc) {
             char msg[512];
-            snprintf(msg, sizeof(msg), "Не вдалося запустити fsck -n: %s", err ? err->message : "невідома помилка");
+            snprintf(msg, sizeof(msg), du_tr("Не вдалося запустити fsck -n: %s", "Не удалось запустить fsck -n: %s", "Failed to start fsck -n: %s"), err ? err->message : du_tr("невідома помилка", "неизвестная ошибка", "unknown error"));
             if (err) g_error_free(err);
             gtk_label_set_text(GTK_LABEL(status_lbl), msg);
             return;
@@ -1086,8 +1118,8 @@ static void on_first_aid_run(GtkButton *btn, gpointer user_data)
                  e->name, e->mountpoint, ext4_errs, out[0] ? out : "");
     } else {
         snprintf(msg, sizeof(msg),
-                 "Змонтований том «%s» (%s):\nДля запуску fsck том потрібно відключити (розмонтувати).\n%s",
-                 e->name, e->mountpoint, out[0] ? out : "Немає даних.");
+                 du_tr("Змонтований том «%s» (%s):\nДля запуску fsck том потрібно відключити (розмонтувати).\n%s", "Смонтированный том «%s» (%s):\nДля запуска fsck том нужно отключить (размонтировать).\n%s", "Mounted volume «%s» (%s):\nUnmount the volume before running fsck.\n%s"),
+                 e->name, e->mountpoint, out[0] ? out : du_tr("Немає даних.", "Нет данных.", "No data."));
     }
     gtk_label_set_text(GTK_LABEL(status_lbl), msg);
 }
@@ -1097,14 +1129,14 @@ static void on_first_aid_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_dat
     MacDiskCtx *ctx = (MacDiskCtx *)user_data;
     DiskEntry *e = get_selected_entry(ctx);
     char title[192], sub[256];
-    snprintf(title, sizeof(title), "Запустити «Першу допомогу» на «%s»?",
-             e ? (e->label[0] ? e->label : (e->model[0] && e->is_disk ? e->model : e->name)) : "Диск");
-    snprintf(sub, sizeof(sub), "Перевірить том %s на наявність помилок файлової системи та структури.",
+    snprintf(title, sizeof(title), du_tr("Запустити «Першу допомогу» на «%s»?", "Запустить «Первую помощь» для «%s»?", "Run First Aid on «%s»?"),
+             e ? (e->label[0] ? e->label : (e->model[0] && e->is_disk ? e->model : e->name)) : du_tr("Диск", "Диск", "Disk"));
+    snprintf(sub, sizeof(sub), du_tr("Перевірить том %s на наявність помилок файлової системи та структури.", "Проверит том %s на наличие ошибок файловой системы и структуры.", "Checks volume %s for filesystem and structure errors."),
              e && e->path[0] ? e->path : "");
 
     GtkWidget *vbox = NULL;
     GtkWidget *dlg = make_sheet_dialog(ctx, 460, -1, title, sub, &vbox);
-    GtkWidget *status_lbl = gtk_label_new("Готово до перевірки.");
+    GtkWidget *status_lbl = gtk_label_new(du_tr("Готово до перевірки.", "Готово к проверке.", "Ready to check."));
     gtk_label_set_wrap(GTK_LABEL(status_lbl), TRUE);
     gtk_widget_set_halign(status_lbl, GTK_ALIGN_START);
     gtk_widget_add_css_class(status_lbl, "mac-du-sheet-sub");
@@ -1116,8 +1148,8 @@ static void on_first_aid_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_dat
     GtkWidget *bot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *sp = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(sp, TRUE);
-    GtkWidget *b_cancel = gtk_button_new_with_label("Закрити");
-    GtkWidget *b_run = gtk_button_new_with_label("Запустити");
+    GtkWidget *b_cancel = gtk_button_new_with_label(du_tr("Закрити", "Закрыть", "Close"));
+    GtkWidget *b_run = gtk_button_new_with_label(du_tr("Запустити", "Запустить", "Run"));
     gtk_widget_add_css_class(b_run, "mac-du-btn-orange");
     g_signal_connect_swapped(b_cancel, "clicked", G_CALLBACK(gtk_window_destroy), dlg);
     g_signal_connect(b_run, "clicked", G_CALLBACK(on_first_aid_run), dlg);
@@ -1137,8 +1169,8 @@ static void on_priv_cmd_done(GObject *source, GAsyncResult *res, gpointer user_d
     char *stderr_buf = NULL;
     gboolean ok = g_subprocess_communicate_utf8_finish(proc, res, &stdout_buf, &stderr_buf, &err);
     if (!ok || !g_subprocess_get_successful(proc)) {
-        const char *msg = (stderr_buf && stderr_buf[0]) ? stderr_buf : (err ? err->message : "Операцію скасовано або не вдалося виконати.");
-        show_info_sheet(ctx, "Операція не виконана", msg);
+        const char *msg = (stderr_buf && stderr_buf[0]) ? stderr_buf : (err ? err->message : du_tr("Операцію скасовано або не вдалося виконати.", "Операция отменена или не выполнена.", "Operation cancelled or failed."));
+        show_info_sheet(ctx, du_tr("Операція не виконана", "Операция не выполнена", "Operation Failed"), msg);
     }
     g_free(stdout_buf);
     g_free(stderr_buf);
@@ -1153,7 +1185,7 @@ static void run_priv_shell(MacDiskCtx *ctx, const char *shell_script)
     const char *argv[] = {"pkexec", "sh", "-c", shell_script, NULL};
     GSubprocess *proc = g_subprocess_newv(argv, G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE, &err);
     if (!proc) {
-        show_info_sheet(ctx, "Помилка запуску", err ? err->message : "Не вдалося запустити pkexec.");
+        show_info_sheet(ctx, du_tr("Помилка запуску", "Ошибка запуска", "Launch Error"), err ? err->message : du_tr("Не вдалося запустити pkexec.", "Не удалось запустить pkexec.", "Failed to start pkexec."));
         if (err) g_error_free(err);
         return;
     }
@@ -1196,22 +1228,22 @@ static void on_remove_volume_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user
     MacDiskCtx *ctx = (MacDiskCtx *)user_data;
     DiskEntry *e = get_selected_entry(ctx);
     if (!e || e->is_disk || is_system_protected(e)) {
-        show_info_sheet(ctx, "Видалення недоступне",
-                        e && e->is_disk ? "Виберіть конкретний розділ або том для видалення, а не фізичний диск."
-                                        : "Неможливо видалити активний системний розділ.");
+        show_info_sheet(ctx, du_tr("Видалення недоступне", "Удаление недоступно", "Delete Unavailable"),
+                        e && e->is_disk ? du_tr("Виберіть конкретний розділ або том для видалення, а не фізичний диск.", "Выберите конкретный раздел или том для удаления, а не физический диск.", "Select a specific partition or volume to delete, not a physical disk.")
+                                        : du_tr("Неможливо видалити активний системний розділ.", "Невозможно удалить активный системный раздел.", "Cannot delete an active system partition."));
         return;
     }
     char title[192], sub[256];
-    snprintf(title, sizeof(title), "Видалити том «%s»?", e->name);
-    snprintf(sub, sizeof(sub), "Усі дані на %s буде очищено, а розділ буде відключено.", e->path);
+    snprintf(title, sizeof(title), du_tr("Видалити том «%s»?", "Удалить том «%s»?", "Delete volume «%s»?"), e->name);
+    snprintf(sub, sizeof(sub), du_tr("Усі дані на %s буде очищено, а розділ буде відключено.", "Все данные на %s будут удалены, а раздел отключён.", "All data on %s will be erased and the partition will be removed."), e->path);
     GtkWidget *vbox = NULL;
     GtkWidget *dlg = make_sheet_dialog(ctx, 430, -1, title, sub, &vbox);
     g_object_set_data(G_OBJECT(dlg), "ctx", ctx);
     GtkWidget *bot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *sp = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(sp, TRUE);
-    GtkWidget *b_cancel = gtk_button_new_with_label("Скасувати");
-    GtkWidget *b_del = gtk_button_new_with_label("Видалити");
+    GtkWidget *b_cancel = gtk_button_new_with_label(du_tr("Скасувати", "Отмена", "Cancel"));
+    GtkWidget *b_del = gtk_button_new_with_label(du_tr("Видалити", "Удалить", "Delete"));
     gtk_widget_add_css_class(b_del, "mac-du-btn-orange");
     g_signal_connect_swapped(b_cancel, "clicked", G_CALLBACK(gtk_window_destroy), dlg);
     g_signal_connect(b_del, "clicked", G_CALLBACK(on_remove_volume_confirm), dlg);
@@ -1254,16 +1286,16 @@ static void on_erase_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
     MacDiskCtx *ctx = (MacDiskCtx *)user_data;
     DiskEntry *e = get_selected_entry(ctx);
     if (!e || e->is_disk || is_system_protected(e)) {
-        show_info_sheet(ctx, "Стирання недоступне",
-                        e && e->is_disk ? "Виберіть конкретний несистемний розділ для стирання."
-                                        : "Захищено: неможливо стерти системний том (/, /boot, /home).");
+        show_info_sheet(ctx, du_tr("Стирання недоступне", "Стирание недоступно", "Erase Unavailable"),
+                        e && e->is_disk ? du_tr("Виберіть конкретний несистемний розділ для стирання.", "Выберите конкретный несистемный раздел для стирания.", "Select a specific non-system partition to erase.")
+                                        : du_tr("Захищено: неможливо стерти системний том (/, /boot, /home).", "Защищено: невозможно стереть системный том (/, /boot, /home).", "Protected: cannot erase system volume (/, /boot, /home)."));
         return;
     }
     char title[192];
-    snprintf(title, sizeof(title), "Стерти «%s»?", e->label[0] ? e->label : e->name);
+    snprintf(title, sizeof(title), du_tr("Стерти «%s»?", "Стереть «%s»?", "Erase «%s»?"), e->label[0] ? e->label : e->name);
     GtkWidget *vbox = NULL;
     GtkWidget *dlg = make_sheet_dialog(ctx, 440, -1, title,
-                                       "Стирання знищить усі дані на вибраному томі та відформатує його.", &vbox);
+                                       du_tr("Стирання знищить усі дані на вибраному томі та відформатує його.", "Стирание уничтожит все данные на выбранном томе и отформатирует его.", "Erasing will destroy all data on the selected volume and format it."), &vbox);
 
     GtkWidget *grid = gtk_grid_new();
     gtk_grid_set_row_spacing(GTK_GRID(grid), 8);
@@ -1271,10 +1303,10 @@ static void on_erase_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
     GtkWidget *l1 = gtk_label_new("Ім'я:");
     gtk_widget_set_halign(l1, GTK_ALIGN_END);
     GtkWidget *ent = gtk_entry_new();
-    gtk_editable_set_text(GTK_EDITABLE(ent), e->label[0] ? e->label : "Без назви");
+    gtk_editable_set_text(GTK_EDITABLE(ent), e->label[0] ? e->label : du_tr("Без назви", "Без названия", "Untitled"));
     gtk_widget_set_hexpand(ent, TRUE);
     gtk_widget_add_css_class(ent, "mac-du-entry-focus");
-    GtkWidget *l2 = gtk_label_new("Формат:");
+    GtkWidget *l2 = gtk_label_new(du_tr("Формат:", "Формат:", "Format:"));
     gtk_widget_set_halign(l2, GTK_ALIGN_END);
     const char *fmts[] = {"ext4", "exFAT", "FAT32", "btrfs", NULL};
     GtkWidget *fmt = gtk_drop_down_new_from_strings(fmts);
@@ -1291,8 +1323,8 @@ static void on_erase_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
     GtkWidget *bot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *sp = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(sp, TRUE);
-    GtkWidget *b_cancel = gtk_button_new_with_label("Скасувати");
-    GtkWidget *b_erase = gtk_button_new_with_label("Стерти");
+    GtkWidget *b_cancel = gtk_button_new_with_label(du_tr("Скасувати", "Отмена", "Cancel"));
+    GtkWidget *b_erase = gtk_button_new_with_label(du_tr("Стерти", "Стереть", "Erase"));
     gtk_widget_add_css_class(b_erase, "mac-du-btn-orange");
     g_signal_connect_swapped(b_cancel, "clicked", G_CALLBACK(gtk_window_destroy), dlg);
     g_signal_connect(b_erase, "clicked", G_CALLBACK(on_erase_confirm), dlg);
@@ -1305,8 +1337,8 @@ static void on_erase_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
 
 static void on_restore_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
 {
-    show_info_sheet((MacDiskCtx *)user_data, "Відновлення недоступне",
-                    "Відновлення томів ще не реалізовано. Скористайтеся стандартною програмою «Диски» (gnome-disks).");
+    show_info_sheet((MacDiskCtx *)user_data, du_tr("Відновлення недоступне", "Восстановление недоступно", "Restore Unavailable"),
+                    du_tr("Відновлення томів ще не реалізовано. Скористайтеся стандартною програмою «Диски» (gnome-disks).", "Восстановление томов ещё не реализовано. Воспользуйтесь стандартным приложением «Диски» (gnome-disks).", "Volume restore is not implemented yet. Use GNOME Disks (gnome-disks)."));
 }
 
 static void on_mount_toggle_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
@@ -1315,11 +1347,11 @@ static void on_mount_toggle_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_
     DiskEntry *e = get_selected_entry(ctx);
     if (!e || !e->path[0]) return;
     if (e->is_disk) {
-        show_info_sheet(ctx, "Фізичний диск", "Виберіть конкретний том у бічній панелі, щоб підключити або відключити його.");
+        show_info_sheet(ctx, du_tr("Фізичний диск", "Физический диск", "Physical Disk"), du_tr("Виберіть конкретний том у бічній панелі, щоб підключити або відключити його.", "Выберите конкретный том на боковой панели, чтобы подключить или отключить его.", "Select a specific volume in the sidebar to mount or unmount it."));
         return;
     }
     if (is_system_protected(e) && e->mountpoint[0]) {
-        show_info_sheet(ctx, "Відключення неможливе", "Неможливо відключити активний системний розділ.");
+        show_info_sheet(ctx, du_tr("Відключення неможливе", "Отключение невозможно", "Unmount Unavailable"), du_tr("Неможливо відключити активний системний розділ.", "Невозможно отключить активный системный раздел.", "Cannot unmount an active system partition."));
         return;
     }
     char cmd[256];
@@ -1352,15 +1384,15 @@ static void on_more_smart_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_da
     if (disk && disk->path[0]) {
         query_drive_smart_summary(disk->path, smart, sizeof(smart));
     } else {
-        snprintf(smart, sizeof(smart), "Пристрій не вибрано.");
+        snprintf(smart, sizeof(smart), du_tr("Пристрій не вибрано.", "Устройство не выбрано.", "No device selected."));
     }
     char info[1024];
-    snprintf(info, sizeof(info), "Пристрій: %s\nМодель: %s\nІнтерфейс: %s\n%s",
+    snprintf(info, sizeof(info), du_tr("Пристрій: %s\nМодель: %s\nІнтерфейс: %s\n%s", "Устройство: %s\nМодель: %s\nИнтерфейс: %s\n%s", "Device: %s\nModel: %s\nInterface: %s\n%s"),
              disk ? disk->path : "—",
              disk && disk->model[0] ? disk->model : "—",
              disk && disk->tran[0] ? disk->tran : "—",
              smart);
-    show_info_sheet(ctx, "Інформація про диск і S.M.A.R.T.", info);
+    show_info_sheet(ctx, du_tr("Інформація про диск і S.M.A.R.T.", "Информация о диске и S.M.A.R.T.", "Disk & S.M.A.R.T. Info"), info);
 }
 
 static gboolean read_fstab_for_uuid(const char *uuid, char *mp_out, size_t mp_sz,
@@ -1479,11 +1511,11 @@ static void on_more_mount_options_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer
 
     DiskEntry *e = get_selected_entry(ctx);
     if (!e || e->is_disk || !e->uuid[0]) {
-        show_info_sheet(ctx, "Параметри монтування", "Виберіть том (розділ) із файловою системою та UUID у бічній панелі.");
+        show_info_sheet(ctx, du_tr("Параметри монтування", "Параметры монтирования", "Mount Options"), du_tr("Виберіть том (розділ) із файловою системою та UUID у бічній панелі.", "Выберите том (раздел) с файловой системой и UUID на боковой панели.", "Select a volume (partition) with a filesystem and UUID in the sidebar."));
         return;
     }
     if (is_system_protected(e)) {
-        show_info_sheet(ctx, "Системний том", "Системні томи (/, /boot, /home) керуються системою автоматично.");
+        show_info_sheet(ctx, du_tr("Системний том", "Системный том", "System Volume"), du_tr("Системні томи (/, /boot, /home) керуються системою автоматично.", "Системные тома (/, /boot, /home) управляются системой автоматически.", "System volumes (/, /boot, /home) are managed automatically."));
         return;
     }
 
@@ -1507,16 +1539,16 @@ static void on_more_mount_options_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer
              e->uuid);
 
     GtkWidget *vbox = NULL;
-    GtkWidget *dlg = make_sheet_dialog(ctx, 480, -1, "Параметри монтування", sub, &vbox);
+    GtkWidget *dlg = make_sheet_dialog(ctx, 480, -1, du_tr("Параметри монтування", "Параметры монтирования", "Mount Options"), sub, &vbox);
 
     GtkWidget *sw_auto = NULL, *sw_show = NULL, *sw_ro = NULL, *sw_noexec = NULL, *sw_nofail = NULL;
-    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row("Монтувати при запуску системи", auto_mnt, &sw_auto));
-    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row("Показувати в інтерфейсі (x-gvfs-show)", show_sb, &sw_show));
-    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row("Лише для читання (ro)", ro, &sw_ro));
-    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row("Заборонити запуск програм (noexec)", noexec, &sw_noexec));
-    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row("Не блокувати запуск без диска (nofail)", nofail, &sw_nofail));
+    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row(du_tr("Монтувати при запуску системи", "Монтировать при запуске системы", "Mount at system startup"), auto_mnt, &sw_auto));
+    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row(du_tr("Показувати в інтерфейсі (x-gvfs-show)", "Показывать в интерфейсе (x-gvfs-show)", "Show in user interface (x-gvfs-show)"), show_sb, &sw_show));
+    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row(du_tr("Лише для читання (ro)", "Только для чтения (ro)", "Read-only (ro)"), ro, &sw_ro));
+    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row(du_tr("Заборонити запуск програм (noexec)", "Запретить запуск программ (noexec)", "Prevent program execution (noexec)"), noexec, &sw_noexec));
+    gtk_box_append(GTK_BOX(vbox), make_mount_switch_row(du_tr("Не блокувати запуск без диска (nofail)", "Не блокировать запуск без диска (nofail)", "Do not block boot if missing (nofail)"), nofail, &sw_nofail));
 
-    GtkWidget *mp_lbl = gtk_label_new("Точка монтування:");
+    GtkWidget *mp_lbl = gtk_label_new(du_tr("Точка монтування:", "Точка монтирования:", "Mount point:"));
     gtk_label_set_xalign(GTK_LABEL(mp_lbl), 0.0f);
     gtk_widget_add_css_class(mp_lbl, "mac-du-kv-key");
     gtk_widget_set_margin_top(mp_lbl, 4);
@@ -1530,9 +1562,9 @@ static void on_more_mount_options_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer
     gtk_widget_set_margin_top(bot, 6);
     GtkWidget *sp = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(sp, TRUE);
-    GtkWidget *cancel = gtk_button_new_with_label("Скасувати");
+    GtkWidget *cancel = gtk_button_new_with_label(du_tr("Скасувати", "Отмена", "Cancel"));
     gtk_widget_add_css_class(cancel, "mac-du-btn-flat");
-    GtkWidget *apply = gtk_button_new_with_label("Застосувати");
+    GtkWidget *apply = gtk_button_new_with_label(du_tr("Застосувати", "Применить", "Apply"));
     gtk_widget_add_css_class(apply, "mac-du-btn-orange");
     g_signal_connect_swapped(cancel, "clicked", G_CALLBACK(gtk_window_destroy), dlg);
     g_signal_connect(apply, "clicked", G_CALLBACK(on_mount_options_apply), dlg);
@@ -1563,9 +1595,9 @@ static void on_more_clicked(GtkButton *btn, gpointer user_data)
     g_object_set_data(G_OBJECT(pop), "ctx", ctx);
 
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
-    GtkWidget *b_ref = gtk_button_new_with_label("Оновити список дисків");
-    GtkWidget *b_smt = gtk_button_new_with_label("Інформація про S.M.A.R.T.");
-    GtkWidget *b_mnt = gtk_button_new_with_label("Параметри монтування…");
+    GtkWidget *b_ref = gtk_button_new_with_label(du_tr("Оновити список дисків", "Обновить список дисков", "Refresh Disks"));
+    GtkWidget *b_smt = gtk_button_new_with_label(du_tr("Інформація про S.M.A.R.T.", "Информация о S.M.A.R.T.", "S.M.A.R.T. Info"));
+    GtkWidget *b_mnt = gtk_button_new_with_label(du_tr("Параметри монтування…", "Параметры монтирования…", "Mount Options…"));
     gtk_widget_add_css_class(b_ref, "flat");
     gtk_widget_add_css_class(b_smt, "flat");
     gtk_widget_add_css_class(b_mnt, "flat");
@@ -1610,8 +1642,8 @@ static void on_add_volume_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_da
 {
     MacDiskCtx *ctx = (MacDiskCtx *)user_data;
     GtkWidget *vbox = NULL;
-    GtkWidget *dlg = make_sheet_dialog(ctx, 440, -1, "Додати том у контейнер?",
-                                       "Усередині контейнера томи використовують спільний простір для зберігання.", &vbox);
+    GtkWidget *dlg = make_sheet_dialog(ctx, 440, -1, du_tr("Додати том у контейнер?", "Добавить том в контейнер?", "Add volume to container?"),
+                                       du_tr("Усередині контейнера томи використовують спільний простір для зберігання.", "Внутри контейнера тома используют общее пространство хранения.", "Volumes inside a container share storage space."), &vbox);
 
     GtkWidget *grid = gtk_grid_new();
     gtk_grid_set_row_spacing(GTK_GRID(grid), 8);
@@ -1619,10 +1651,10 @@ static void on_add_volume_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_da
     GtkWidget *l1 = gtk_label_new("Ім'я:");
     gtk_widget_set_halign(l1, GTK_ALIGN_END);
     GtkWidget *ent = gtk_entry_new();
-    gtk_editable_set_text(GTK_EDITABLE(ent), "Без назви");
+    gtk_editable_set_text(GTK_EDITABLE(ent), du_tr("Без назви", "Без названия", "Untitled"));
     gtk_widget_set_hexpand(ent, TRUE);
     gtk_widget_add_css_class(ent, "mac-du-entry-focus");
-    GtkWidget *l2 = gtk_label_new("Формат:");
+    GtkWidget *l2 = gtk_label_new(du_tr("Формат:", "Формат:", "Format:"));
     gtk_widget_set_halign(l2, GTK_ALIGN_END);
     const char *fmts[] = {"ext4", "btrfs", "exFAT", "FAT32", NULL};
     GtkWidget *fmt = gtk_drop_down_new_from_strings(fmts);
@@ -1637,11 +1669,11 @@ static void on_add_volume_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_da
     g_object_set_data(G_OBJECT(dlg), "fmt", fmt);
 
     GtkWidget *bot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *b_opts = gtk_button_new_with_label("Параметри розміру...");
+    GtkWidget *b_opts = gtk_button_new_with_label(du_tr("Параметри розміру...", "Параметры размера...", "Size Options..."));
     GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(spacer, TRUE);
-    GtkWidget *b_cancel = gtk_button_new_with_label("Скасувати");
-    GtkWidget *b_add = gtk_button_new_with_label("Додати");
+    GtkWidget *b_cancel = gtk_button_new_with_label(du_tr("Скасувати", "Отмена", "Cancel"));
+    GtkWidget *b_add = gtk_button_new_with_label(du_tr("Додати", "Добавить", "Add"));
     gtk_widget_add_css_class(b_add, "mac-du-btn-orange");
     g_signal_connect_swapped(b_cancel, "clicked", G_CALLBACK(gtk_window_destroy), dlg);
     g_signal_connect(b_add, "clicked", G_CALLBACK(on_add_volume_confirm), dlg);
@@ -1668,7 +1700,7 @@ static void on_partition_apply_cb(GtkButton *btn G_GNUC_UNUSED, gpointer user_da
             }
         }
         if (has_protected && ps->count == ps->orig_count) {
-            show_info_sheet(ctx, "Системний диск захищено", "Зміна розміру змонтованих системних розділів (/, /boot, /home) на льоту неможлива.");
+            show_info_sheet(ctx, du_tr("Системний диск захищено", "Системный диск защищён", "System Disk Protected"), "Зміна розміру змонтованих системних розділів (/, /boot, /home) на льоту неможлива.");
         } else if (ps->count > ps->orig_count) {
             PartSlice *ns = &ps->slices[ps->count - 1];
             char *lbl_esc = g_shell_quote(ns->name[0] ? ns->name : "NewVolume");
@@ -1693,7 +1725,7 @@ static void on_partition_apply_cb(GtkButton *btn G_GNUC_UNUSED, gpointer user_da
             snprintf(script, sizeof(script), "parted -s '%s' rm %d", disk->path, rem_num);
             run_priv_shell(ctx, script);
         } else {
-            show_info_sheet(ctx, "Операція розділу", "Додайте новий розділ із вільного місця або виберіть несистемний диск.");
+            show_info_sheet(ctx, du_tr("Операція розділу", "Операция раздела", "Partition Operation"), du_tr("Додайте новий розділ із вільного місця або виберіть несистемний диск.", "Добавьте новый раздел из свободного места или выберите несистемный диск.", "Add a new partition from free space or select a non-system disk."));
         }
     }
     gtk_window_destroy(GTK_WINDOW(ps->dlg));
@@ -1708,10 +1740,10 @@ static void on_partition_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_dat
                           : e;
 
     char hdr[192];
-    snprintf(hdr, sizeof(hdr), "Розбити «%s» на розділи?", disk ? (disk->model[0] ? disk->model : disk->name) : "Диск");
+    snprintf(hdr, sizeof(hdr), du_tr("Розбити «%s» на розділи?", "Разбить «%s» на разделы?", "Partition «%s»?"), disk ? (disk->model[0] ? disk->model : disk->name) : du_tr("Диск", "Диск", "Disk"));
     GtkWidget *vbox = NULL;
     GtkWidget *dlg = make_sheet_dialog(ctx, 720, 440, hdr,
-                                       "Натисніть «+», щоб додати розділ. Поточні розділи позначено штрихуванням; перетягуйте межу для зміни розміру.",
+                                       du_tr("Натисніть «+», щоб додати розділ. Поточні розділи позначено штрихуванням; перетягуйте межу для зміни розміру.", "Нажмите «+», чтобы добавить раздел. Текущие разделы отмечены штриховкой; перетаскивайте границу для изменения размера.", "Click «+» to add a partition. Existing partitions are shaded; drag dividers to resize."),
                                        &vbox);
 
     PartitionState *ps = g_new0(PartitionState, 1);
@@ -1739,7 +1771,7 @@ static void on_partition_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_dat
     }
     if (ps->count == 0) {
         ps->count = 1;
-        g_strlcpy(ps->slices[0].name, disk ? disk->name : "Том", sizeof(ps->slices[0].name));
+        g_strlcpy(ps->slices[0].name, disk ? disk->name : du_tr("Том", "Том", "Volume"), sizeof(ps->slices[0].name));
         g_strlcpy(ps->slices[0].fstype, "ext4", sizeof(ps->slices[0].fstype));
         ps->slices[0].size_gb = ps->total_gb;
         ps->slices[0].min_gb = 2.0;
@@ -1783,7 +1815,7 @@ static void on_partition_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_dat
     GtkWidget *info_col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     gtk_widget_set_valign(info_col, GTK_ALIGN_CENTER);
     gtk_widget_set_hexpand(info_col, TRUE);
-    GtkWidget *h_dev = gtk_label_new("Інформація про пристрій");
+    GtkWidget *h_dev = gtk_label_new(du_tr("Інформація про пристрій", "Информация об устройстве", "Device Information"));
     gtk_widget_set_halign(h_dev, GTK_ALIGN_START);
     gtk_widget_add_css_class(h_dev, "mac-du-sheet-title");
     gtk_box_append(GTK_BOX(info_col), h_dev);
@@ -1791,14 +1823,14 @@ static void on_partition_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_dat
     char d_sz[64] = "—";
     if (disk) format_size(disk->size_bytes, d_sz, sizeof(d_sz));
     char d_info[256];
-    snprintf(d_info, sizeof(d_info), "Пристрій:  %s\nСхема:     Таблиця розділів GUID\nРозмір:    %s",
+    snprintf(d_info, sizeof(d_info), du_tr("Пристрій:  %s\nСхема:     Таблиця розділів GUID\nРозмір:    %s", "Устройство:  %s\nСхема:     Таблица разделов GUID\nРазмер:    %s", "Device:  %s\nScheme:  GUID Partition Table\nSize:    %s"),
              disk ? (disk->model[0] ? disk->model : disk->name) : "—", d_sz);
     GtkWidget *l_dev = gtk_label_new(d_info);
     gtk_widget_set_halign(l_dev, GTK_ALIGN_START);
     gtk_widget_add_css_class(l_dev, "mac-du-sheet-sub");
     gtk_box_append(GTK_BOX(info_col), l_dev);
 
-    GtkWidget *h_part = gtk_label_new("Інформація про розділ");
+    GtkWidget *h_part = gtk_label_new(du_tr("Інформація про розділ", "Информация о разделе", "Partition Information"));
     gtk_widget_set_halign(h_part, GTK_ALIGN_START);
     gtk_widget_add_css_class(h_part, "mac-du-sheet-title");
     gtk_box_append(GTK_BOX(info_col), h_part);
@@ -1818,13 +1850,13 @@ static void on_partition_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_dat
 
     gtk_grid_attach(GTK_GRID(pg), gtk_label_new("Ім'я:"), 0, 0, 1, 1);
     gtk_grid_attach(GTK_GRID(pg), ps->ent_name, 1, 0, 1, 1);
-    gtk_grid_attach(GTK_GRID(pg), gtk_label_new("Формат:"), 0, 1, 1, 1);
+    gtk_grid_attach(GTK_GRID(pg), gtk_label_new(du_tr("Формат:", "Формат:", "Format:")), 0, 1, 1, 1);
     gtk_grid_attach(GTK_GRID(pg), ps->dd_fmt, 1, 1, 1, 1);
-    gtk_grid_attach(GTK_GRID(pg), gtk_label_new("Розмір:"), 0, 2, 1, 1);
+    gtk_grid_attach(GTK_GRID(pg), gtk_label_new(du_tr("Розмір:", "Размер:", "Size:")), 0, 2, 1, 1);
     gtk_grid_attach(GTK_GRID(pg), sz_box, 1, 2, 1, 1);
     gtk_box_append(GTK_BOX(info_col), pg);
 
-    GtkWidget *note = gtk_label_new("* Маленький розділ, відображуваний розмір якого більший за фактичний.");
+    GtkWidget *note = gtk_label_new(du_tr("* Маленький розділ, відображуваний розмір якого більший за фактичний.", "* Маленький раздел, отображаемый размер которого больше фактического.", "* Small partition whose displayed size is larger than actual."));
     gtk_label_set_wrap(GTK_LABEL(note), TRUE);
     gtk_widget_set_halign(note, GTK_ALIGN_START);
     gtk_widget_add_css_class(note, "mac-du-sheet-sub");
@@ -1835,11 +1867,11 @@ static void on_partition_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_dat
 
     GtkWidget *bot = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkWidget *b_help = gtk_button_new_with_label("?");
-    GtkWidget *b_rev = gtk_button_new_with_label("Повернути");
+    GtkWidget *b_rev = gtk_button_new_with_label(du_tr("Повернути", "Вернуть", "Revert"));
     GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(spacer, TRUE);
-    GtkWidget *b_cancel = gtk_button_new_with_label("Скасувати");
-    ps->btn_apply = gtk_button_new_with_label("Застосувати");
+    GtkWidget *b_cancel = gtk_button_new_with_label(du_tr("Скасувати", "Отмена", "Cancel"));
+    ps->btn_apply = gtk_button_new_with_label(du_tr("Застосувати", "Применить", "Apply"));
     gtk_widget_add_css_class(ps->btn_apply, "mac-du-btn-orange");
     gtk_widget_set_sensitive(ps->btn_apply, FALSE);
 
@@ -1936,7 +1968,7 @@ static GtkWidget *make_view_toolbar_action(GCallback cb, gpointer data)
     gtk_box_append(GTK_BOX(inner), arr);
     gtk_button_set_child(GTK_BUTTON(btn), inner);
 
-    GtkWidget *lbl = gtk_label_new("Вигляд");
+    GtkWidget *lbl = gtk_label_new(du_tr("Вигляд", "Вид", "View"));
     gtk_widget_add_css_class(lbl, "mac-du-tb-lbl");
     gtk_widget_set_halign(lbl, GTK_ALIGN_CENTER);
 
@@ -2069,7 +2101,7 @@ static void on_activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
     gtk_box_append(GTK_BOX(hb), ctx->right_wc);
 
     gtk_box_append(GTK_BOX(hb), make_view_toolbar_action(G_CALLBACK(on_toggle_sidebar), ctx));
-    GtkWidget *wtitle = gtk_label_new("Дискова утиліта");
+    GtkWidget *wtitle = gtk_label_new(du_tr("Дискова утиліта", "Дисковая утилита", "Disk Utility"));
     gtk_widget_add_css_class(wtitle, "mac-du-win-title");
     gtk_widget_set_valign(wtitle, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(hb), wtitle);
@@ -2099,18 +2131,18 @@ static void on_activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
     gtk_box_append(GTK_BOX(pm), b_plus);
     gtk_box_append(GTK_BOX(pm), pm_sep);
     gtk_box_append(GTK_BOX(pm), b_minus);
-    GtkWidget *vol_lbl = gtk_label_new("Том");
+    GtkWidget *vol_lbl = gtk_label_new(du_tr("Том", "Том", "Volume"));
     gtk_widget_add_css_class(vol_lbl, "mac-du-tb-lbl");
     gtk_widget_set_halign(vol_lbl, GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(vol_box), pm);
     gtk_box_append(GTK_BOX(vol_box), vol_lbl);
     gtk_box_append(GTK_BOX(hb), vol_box);
 
-    gtk_box_append(GTK_BOX(hb), make_toolbar_action("emblem-ok-symbolic", "Перша допомога", G_CALLBACK(on_first_aid_clicked), ctx, NULL));
-    gtk_box_append(GTK_BOX(hb), make_toolbar_action("mac-pie", "Розбити на розділи", G_CALLBACK(on_partition_clicked), ctx, NULL));
-    gtk_box_append(GTK_BOX(hb), make_toolbar_action("edit-clear-all-symbolic", "Стерти", G_CALLBACK(on_erase_clicked), ctx, NULL));
-    gtk_box_append(GTK_BOX(hb), make_toolbar_action("edit-undo-symbolic", "Відновити", G_CALLBACK(on_restore_clicked), ctx, NULL));
-    gtk_box_append(GTK_BOX(hb), make_toolbar_action("media-eject-symbolic", "Відключити", G_CALLBACK(on_mount_toggle_clicked), ctx, &ctx->btn_mount_lbl));
+    gtk_box_append(GTK_BOX(hb), make_toolbar_action("emblem-ok-symbolic", du_tr("Перша допомога", "Первая помощь", "First Aid"), G_CALLBACK(on_first_aid_clicked), ctx, NULL));
+    gtk_box_append(GTK_BOX(hb), make_toolbar_action("mac-pie", du_tr("Розбити на розділи", "Разбить на разделы", "Partition"), G_CALLBACK(on_partition_clicked), ctx, NULL));
+    gtk_box_append(GTK_BOX(hb), make_toolbar_action("edit-clear-all-symbolic", du_tr("Стерти", "Стереть", "Erase"), G_CALLBACK(on_erase_clicked), ctx, NULL));
+    gtk_box_append(GTK_BOX(hb), make_toolbar_action("edit-undo-symbolic", du_tr("Відновити", "Восстановить", "Restore"), G_CALLBACK(on_restore_clicked), ctx, NULL));
+    gtk_box_append(GTK_BOX(hb), make_toolbar_action("media-eject-symbolic", du_tr("Відключити", "Отключить", "Unmount"), G_CALLBACK(on_mount_toggle_clicked), ctx, &ctx->btn_mount_lbl));
 
     GtkWidget *chev_col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
     gtk_widget_set_valign(chev_col, GTK_ALIGN_START);
@@ -2143,7 +2175,7 @@ static void on_activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
 
     GtkWidget *hero_mid = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
     gtk_widget_set_hexpand(hero_mid, TRUE);
-    ctx->title_lbl = gtk_label_new("Диск");
+    ctx->title_lbl = gtk_label_new(du_tr("Диск", "Диск", "Disk"));
     gtk_widget_set_halign(ctx->title_lbl, GTK_ALIGN_START);
     gtk_widget_add_css_class(ctx->title_lbl, "mac-du-hero-title");
     ctx->subtitle_lbl = gtk_label_new("—");
@@ -2160,7 +2192,7 @@ static void on_activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
     GtkWidget *cap_col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     ctx->cap_box_lbl = gtk_label_new("0 ГБ");
     gtk_widget_add_css_class(ctx->cap_box_lbl, "mac-du-cap-box");
-    ctx->cap_sub_lbl = gtk_label_new("ВИКОРИСТОВУЄТЬСЯ СИСТЕМОЮ");
+    ctx->cap_sub_lbl = gtk_label_new(du_tr("ВИКОРИСТОВУЄТЬСЯ СИСТЕМОЮ", "ИСПОЛЬЗУЕТСЯ СИСТЕМОЙ", "USED BY SYSTEM"));
     gtk_widget_add_css_class(ctx->cap_sub_lbl, "mac-du-cap-sub");
     gtk_box_append(GTK_BOX(cap_col), ctx->cap_box_lbl);
     gtk_box_append(GTK_BOX(cap_col), ctx->cap_sub_lbl);
@@ -2173,7 +2205,7 @@ static void on_activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
     gtk_box_append(GTK_BOX(content), ctx->usage_bar);
 
     GtkWidget *leg = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 24);
-    const char *leg_titles[3] = {"<span foreground='#248aff'>●</span> Зайнято", "<span foreground='#8e8e93'>●</span> Інші томи", "<span foreground='#8e8e93'>○</span> Вільно"};
+    const char *leg_titles[3] = {du_tr("<span foreground='#248aff'>●</span> Зайнято", "<span foreground='#248aff'>●</span> Занято", "<span foreground='#248aff'>●</span> Used"), du_tr("<span foreground='#8e8e93'>●</span> Інші томи", "<span foreground='#8e8e93'>●</span> Другие тома", "<span foreground='#8e8e93'>●</span> Other Volumes"), "<span foreground='#8e8e93'>○</span> Вільно"};
     GtkWidget **leg_vals[3] = {&ctx->leg_used_val, &ctx->leg_other_val, &ctx->leg_free_val};
     for (int i = 0; i < 3; i++) {
         GtkWidget *col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
@@ -2198,17 +2230,17 @@ static void on_activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
     gtk_widget_add_css_class(kv_grid, "mac-du-kv-frame");
 
     GtkWidget *left_rows[5] = {
-        make_kv_row("Точка підключення:", &ctx->kv_mount),
-        make_kv_row("Ємність:", &ctx->kv_cap),
-        make_kv_row("Доступно:", &ctx->kv_avail),
-        make_kv_row("Зайнято:", &ctx->kv_used),
-        make_kv_row("Назва:", &ctx->kv_label),
+        make_kv_row(du_tr("Точка підключення:", "Точка подключения:", "Mount Point:"), &ctx->kv_mount),
+        make_kv_row(du_tr("Ємність:", "Ёмкость:", "Capacity:"), &ctx->kv_cap),
+        make_kv_row(du_tr("Доступно:", "Доступно:", "Available:"), &ctx->kv_avail),
+        make_kv_row(du_tr("Зайнято:", "Занято:", "Used:"), &ctx->kv_used),
+        make_kv_row(du_tr("Назва:", "Название:", "Name:"), &ctx->kv_label),
     };
     GtkWidget *right_rows[5] = {
-        make_kv_row("Тип:", &ctx->kv_type),
-        make_kv_row("Власники:", &ctx->kv_owners),
-        make_kv_row("Підключення:", &ctx->kv_conn),
-        make_kv_row("Пристрій:", &ctx->kv_dev),
+        make_kv_row(du_tr("Тип:", "Тип:", "Type:"), &ctx->kv_type),
+        make_kv_row(du_tr("Власники:", "Владельцы:", "Owners:"), &ctx->kv_owners),
+        make_kv_row(du_tr("Підключення:", "Подключение:", "Connection:"), &ctx->kv_conn),
+        make_kv_row(du_tr("Пристрій:", "Устройство:", "Device:"), &ctx->kv_dev),
         make_kv_row("UUID:", &ctx->kv_uuid),
     };
     for (int r = 0; r < 5; r++) {

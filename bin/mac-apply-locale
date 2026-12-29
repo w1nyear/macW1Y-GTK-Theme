@@ -366,34 +366,49 @@ def apply_accounts_service(uid, posix):
         print(f"[mac-apply-locale] Warning: AccountsService update failed: {e}", file=sys.stderr)
 
 def apply_systemd_env(posix, lang_env):
+    env_vars = [
+        f"LANG={posix}", f"LANGUAGE={lang_env}", f"LC_MESSAGES={posix}",
+        f"LC_TIME={posix}", f"LC_NUMERIC={posix}", f"LC_MONETARY={posix}",
+        f"LC_PAPER={posix}", f"LC_NAME={posix}", f"LC_ADDRESS={posix}",
+        f"LC_TELEPHONE={posix}", f"LC_MEASUREMENT={posix}", f"LC_IDENTIFICATION={posix}",
+    ]
     try:
-        subprocess.run(["systemctl", "--user", "set-environment",
-                        f"LANG={posix}", f"LANGUAGE={lang_env}", f"LC_MESSAGES={posix}"], check=False)
+        subprocess.run(["systemctl", "--user", "set-environment", *env_vars], check=False)
     except Exception:
         pass
     try:
-        subprocess.run(["dbus-update-activation-environment", "--systemd",
-                        f"LANG={posix}", f"LANGUAGE={lang_env}", f"LC_MESSAGES={posix}"], check=False)
+        subprocess.run(["dbus-update-activation-environment", "--systemd", *env_vars], check=False)
+    except Exception:
+        pass
+    try:
+        subprocess.run(["gsettings", "set", "org.gnome.system.locale", "region", posix],
+                       check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         pass
 
 def apply_system_locale(posix, lang_env):
     try:
-        subprocess.run(["sudo", "localectl", "set-locale", f"LANG={posix}"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(["sudo", "localectl", "set-locale",
+                        f"LANG={posix}", f"LC_TIME={posix}", f"LC_NUMERIC={posix}",
+                        f"LC_MONETARY={posix}", f"LC_PAPER={posix}", f"LC_NAME={posix}",
+                        f"LC_ADDRESS={posix}", f"LC_TELEPHONE={posix}",
+                        f"LC_MEASUREMENT={posix}", f"LC_IDENTIFICATION={posix}"],
+                       check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         pass
     try:
         if os.path.exists("/etc/locale.conf"):
             subprocess.run(
                 ["sudo", "tee", "/etc/locale.conf"],
-                input=f"LANG={posix}\n".encode("utf-8"),
+                input=f"LANG={posix}\nLC_TIME={posix}\n".encode("utf-8"),
                 check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
             )
     except Exception:
         pass
     try:
         if shutil.which("update-locale"):
-            subprocess.run(["sudo", "update-locale", f"LANG={posix}", f"LANGUAGE={lang_env}"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(["sudo", "update-locale", f"LANG={posix}", f"LANGUAGE={lang_env}", f"LC_TIME={posix}"],
+                           check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         pass
 
@@ -409,7 +424,12 @@ def write_user_configs(lang_code, posix, lang_env):
     # 2. ~/.config/locale.conf
     locale_conf = os.path.join(home, ".config/locale.conf")
     with open(locale_conf, "w", encoding="utf-8") as f:
-        f.write(f"LANG={posix}\nLANGUAGE={lang_env}\nLC_MESSAGES={posix}\n")
+        f.write(
+            f"LANG={posix}\nLANGUAGE={lang_env}\nLC_MESSAGES={posix}\n"
+            f"LC_TIME={posix}\nLC_NUMERIC={posix}\nLC_MONETARY={posix}\n"
+            f"LC_PAPER={posix}\nLC_NAME={posix}\nLC_ADDRESS={posix}\n"
+            f"LC_TELEPHONE={posix}\nLC_MEASUREMENT={posix}\nLC_IDENTIFICATION={posix}\n"
+        )
 
     # 3. ~/.pam_environment
     pam_env = os.path.join(home, ".pam_environment")
