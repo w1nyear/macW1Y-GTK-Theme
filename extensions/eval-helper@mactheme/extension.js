@@ -7807,7 +7807,42 @@ void main() {
                 });
             };
 
+            let lbOrderIdleId = 0;
+            const restackAllLbActors = () => {
+                try {
+                    const wg = global.window_group;
+                    if (!wg) return;
+                    let moved = false;
+                    for (const [_win, ent] of lbEntries) {
+                        if (!ent?.actor || !ent?.bgActor) continue;
+                        if (ent.actor.get_parent() !== wg || ent.bgActor.get_parent() !== wg) continue;
+                        if (ent.bgActor.get_next_sibling() !== ent.actor) {
+                            wg.set_child_below_sibling(ent.bgActor, ent.actor);
+                            moved = true;
+                        }
+                    }
+                    if (moved) {
+                        for (const [_win, ent] of lbEntries) {
+                            if (ent?.bgActor?.visible) {
+                                try { syncLbClones(ent); } catch (_) {}
+                            }
+                        }
+                    }
+                } catch (_) {}
+            };
+            const scheduleEnsureLbOrder = () => {
+                if (lbOrderIdleId) return;
+                lbOrderIdleId = GLib.idle_add(GLib.PRIORITY_HIGH_IDLE, () => {
+                    lbOrderIdleId = 0;
+                    if (!this._cornerCleanups) return GLib.SOURCE_REMOVE;
+                    restackAllLbActors();
+                    return GLib.SOURCE_REMOVE;
+                });
+            };
+
             const lbMapId = global.window_manager.connect('map', (_wm, a) => {
+                restackAllLbActors();
+                scheduleEnsureLbOrder();
                 if (!a?.meta_window) return;
                 const w = a.meta_window;
                 if (w.get_window_type?.() !== Meta.WindowType.NORMAL)
@@ -7815,6 +7850,20 @@ void main() {
                 globalThis.__macActiveMapUntil = Date.now() + 260;
                 attachLb(w, a);
                 scheduleLbRestack(260);
+            });
+            const lbDestroyId = global.window_manager.connect('destroy', () => {
+                restackAllLbActors();
+                scheduleEnsureLbOrder();
+            });
+            const lbWgAddId = global.window_group.connect('child-added', (_wg, child) => {
+                if (child?.name === 'mac-leftbar-blur') return;
+                restackAllLbActors();
+                scheduleEnsureLbOrder();
+            });
+            const lbWgRemId = global.window_group.connect('child-removed', (_wg, child) => {
+                if (child?.name === 'mac-leftbar-blur') return;
+                restackAllLbActors();
+                scheduleEnsureLbOrder();
             });
             let lastNormalOrderSig = '';
             const getNormalOrderSig = () => {
@@ -7827,21 +7876,9 @@ void main() {
                     return '';
                 }
             };
-            const restackAllLbActors = () => {
-                try {
-                    const wg = global.window_group;
-                    if (!wg) return;
-                    for (const [_win, ent] of lbEntries) {
-                        if (!ent?.actor || !ent?.bgActor) continue;
-                        if (ent.actor.get_parent() !== wg || ent.bgActor.get_parent() !== wg) continue;
-                        if (ent.bgActor.get_next_sibling() !== ent.actor) {
-                            wg.set_child_below_sibling(ent.bgActor, ent.actor);
-                        }
-                    }
-                } catch (_) {}
-            };
             const lbRestackId = global.display.connect('restacked', () => {
                 restackAllLbActors();
+                scheduleEnsureLbOrder();
                 const sig = getNormalOrderSig();
                 if (sig === lastNormalOrderSig)
                     return;
@@ -7854,6 +7891,7 @@ void main() {
             });
             const lbFocusId = global.display.connect('notify::focus-window', () => {
                 restackAllLbActors();
+                scheduleEnsureLbOrder();
                 for (const [_win, ent] of lbEntries) {
                     if (ent?.bgActor?.visible) {
                         try { syncLbClones(ent); } catch (_) {}
@@ -7996,9 +8034,16 @@ void main() {
                     WPClass.prototype._addWindow = WPClass.prototype._macOrigAddWindowLb;
                 }
                 try { global.window_manager.disconnect(lbMapId); } catch (_) {}
+                try { global.window_manager.disconnect(lbDestroyId); } catch (_) {}
+                try { global.window_group.disconnect(lbWgAddId); } catch (_) {}
+                try { global.window_group.disconnect(lbWgRemId); } catch (_) {}
                 try { global.display.disconnect(lbRestackId); } catch (_) {}
                 try { global.display.disconnect(lbFocusId); } catch (_) {}
                 try { global.workspace_manager.disconnect(lbWsId); } catch (_) {}
+                if (lbOrderIdleId) {
+                    try { GLib.source_remove(lbOrderIdleId); } catch (_) {}
+                    lbOrderIdleId = 0;
+                }
                 if (lbRestackTimerId) {
                     try { GLib.source_remove(lbRestackTimerId); } catch (_) {}
                     lbRestackTimerId = 0;

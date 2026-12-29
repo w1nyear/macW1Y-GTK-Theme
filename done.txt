@@ -1,3 +1,8 @@
+1017. 2026-12-29 — Виправлено перекриття вікон розмиттям leftbar при відкритті меню в Nautilus:
+   - Причина: при відкритті popup/меню (Meta.WindowType.POPUP_MENU/DROPDOWN_MENU/MENU) Mutter перебудовує порядок акторів у global.window_group, через що актор розмиття mac-leftbar-blur опинявся вище самого вікна, а map-хук ігнорував не-NORMAL вікна.
+   - У extensions/eval-helper@mactheme/extension.js (рядки 7815-7890, 8000-8015) додано відстеження child-added/child-removed у global.window_group, map/destroy усіх вікон (включно з меню/поповерами) та високопріоритетний idle-restack scheduleEnsureLbOrder(), який гарантовано тримає mac-leftbar-blur строго під своїм вікном.
+   - Синхронізовано у ~/.local/share/gnome-shell/extensions/eval-helper@mactheme/ та оновлено config/extensions.lock.json (21/21 LOCKED OK, 125/125 unittest OK).
+
 1016. 2026-12-29 — Повна локалізація (i18n), синхрон .desktop і unit-тести нових утиліт macW1Y:
    - Додано 45 нових ключів перекладу (Force Quit, Sequoia Window Tiling, Archive Utility, Preview, Time Machine, Finder Miller Columns) у config/i18n/extra_translations.py (всього 930 ключів) та перегенеровано mac_i18n.py, mac_i18n.h і mac_i18n.js у всіх 5 розширеннях.
    - Підключено mac_i18n.h (mac_tr) у src/mac_popover.c для локалізації меню зеленої кнопки Sequoia та перекомпільовано lib/libmacpopover.so.
