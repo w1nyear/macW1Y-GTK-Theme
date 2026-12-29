@@ -444,7 +444,7 @@ export function showGetInfo(uri) {
     });
     copyBtn.connect('clicked', () => {
         try { St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, path); } catch (_) {}
-        copyBtn.label = '✓ Скопійовано';
+        copyBtn.label = `✓ ${t('copied', 'Скопійовано')}`;
     });
     const openBtn = new St.Button({
         reactive: true, x_expand: true, label: t('ql_open', 'Відкрити'),

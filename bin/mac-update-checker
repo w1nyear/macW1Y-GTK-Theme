@@ -176,14 +176,30 @@ def format_bytes(sz: int) -> str:
 
 def format_eta(seconds: float) -> str:
     sec = max(1, int(round(seconds)))
+    loc = (os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG") or "").lower()
+    if loc.startswith("ru"):
+        if sec >= 90:
+            return f"Осталось примерно {max(1, int(round(sec / 60)))} мин..."
+        if sec >= 60:
+            return "Осталось примерно 1 мин..."
+        if sec < 5:
+            return "Осталось несколько секунд..."
+        return f"Осталось примерно {sec} с..."
+    if loc.startswith("uk"):
+        if sec >= 90:
+            return f"Залишилось приблизно {max(1, int(round(sec / 60)))} хв..."
+        if sec >= 60:
+            return "Залишилось приблизно 1 хв..."
+        if sec < 5:
+            return "Залишилось кілька секунд..."
+        return f"Залишилось приблизно {sec} с..."
     if sec >= 90:
-        mins = max(1, int(round(sec / 60)))
-        return f"Залишилось приблизно {mins} хв..."
+        return f"About {max(1, int(round(sec / 60)))} min remaining..."
     if sec >= 60:
-        return "Залишилось приблизно 1 хв..."
+        return "About 1 min remaining..."
     if sec < 5:
-        return "Залишилось кілька секунд..."
-    return f"Залишилось приблизно {sec} с..."
+        return "A few seconds remaining..."
+    return f"About {sec} s remaining..."
 
 
 def safe_tar_filter(member: tarfile.TarInfo, destination: str):

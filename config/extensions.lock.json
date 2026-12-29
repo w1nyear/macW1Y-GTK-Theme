@@ -20,7 +20,7 @@
         "50",
         "51"
       ],
-      "sha256": "a03f960d5dcf9a2898319a4541c79437cdf9d6119b4200aeef490d0e172f7d4a",
+      "sha256": "eb4105f1bc6fedbdb476d6e715aaa4a21820ffd423d05aef01ffc1c560e9f062",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -434,7 +434,7 @@
         "50",
         "51"
       ],
-      "sha256": "a46ff63f70ffd9c39c2d5e29ca02097be77d974ffbcbcb0f9e528209a14ffd6f",
+      "sha256": "8a4e6c2fca36be9ed10501e6e41f401b95a100be9e2f1bc601b7a9c7fd248f42",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -1115,7 +1115,7 @@
         "50",
         "51"
       ],
-      "sha256": "5035136ff2fb0bbb195aa6c34da909603eee83035e53091b4da0c2d8099d44eb",
+      "sha256": "d8f8da5eff4d06bbfd253dfd6a4a1a21003b7397e63ef73c6fdf79dd6f4d4cab",
       "status": "locked",
       "source": "github",
       "macw1y_components": [

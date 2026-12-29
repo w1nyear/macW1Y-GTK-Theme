@@ -46,7 +46,17 @@ function isUkrainianLocale() {
     }
 }
 
-function tr(uk, en) {
+function isRussianLocale() {
+    try {
+        const loc = (GLib.getenv('LC_ALL') || GLib.getenv('LC_MESSAGES') || GLib.getenv('LANG') || '').toLowerCase();
+        return loc.startsWith('ru');
+    } catch (_) {
+        return false;
+    }
+}
+
+function tr(uk, en, ru = en) {
+    if (isRussianLocale()) return ru;
     return isUkrainianLocale() ? uk : en;
 }
 
@@ -58,7 +68,17 @@ const SIZE_LABELS_UK = {
     tall: 'Високий',
 };
 
+const SIZE_LABELS_RU = {
+    small: 'Малый',
+    medium: 'Средний',
+    wide: 'Широкий',
+    large: 'Большой',
+    tall: 'Высокий',
+};
+
 function safeSizeLabel(sizeKey) {
+    if (isRussianLocale() && SIZE_LABELS_RU[sizeKey])
+        return SIZE_LABELS_RU[sizeKey];
     if (isUkrainianLocale() && SIZE_LABELS_UK[sizeKey])
         return SIZE_LABELS_UK[sizeKey];
     const s = String(sizeKey || 'small');
@@ -86,6 +106,29 @@ const WIDGET_LABELS_UK = {
     folder: 'Папка',
     lava: 'Лава',
     applauncher: 'Швидкий запуск',
+};
+
+const WIDGET_LABELS_RU = {
+    clock: 'Часы',
+    digitalclock: 'Цифровые часы',
+    binaryclock: 'Бинарные часы',
+    calendar: 'Календарь',
+    weather: 'Погода',
+    photos: 'Фотографии',
+    notes: 'Заметки',
+    todo: 'Напоминания',
+    timer: 'Таймер',
+    stopwatch: 'Секундомер',
+    pomodoro: 'Pomodoro',
+    battery: 'Аккумуляторы',
+    system: 'Система',
+    screentime: 'Экранное время',
+    github: 'GitHub',
+    music: 'Музыка',
+    quicktoggles: 'Быстрые переключатели',
+    folder: 'Папка',
+    lava: 'Лава',
+    applauncher: 'Быстрый запуск',
 };
 
 const WIDGET_ICONS = {
@@ -366,6 +409,8 @@ export class WidgetGallery {
     }
 
     _widgetDisplayName(mod) {
+        if (isRussianLocale() && WIDGET_LABELS_RU[mod.type])
+            return WIDGET_LABELS_RU[mod.type];
         if (isUkrainianLocale() && WIDGET_LABELS_UK[mod.type])
             return WIDGET_LABELS_UK[mod.type];
         return mod.label || mod.type;
@@ -808,7 +853,7 @@ export class WidgetGallery {
             y_align: Clutter.ActorAlign.CENTER,
         });
         const searchEntry = new St.Entry({
-            hint_text: tr('Пошук віджетів', 'Search Widgets'),
+            hint_text: tr('Пошук віджетів', 'Search Widgets', 'Поиск виджетов'),
             can_focus: true,
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
@@ -882,13 +927,13 @@ export class WidgetGallery {
             `,
         });
         const bottomHint = new St.Label({
-            text: tr('Перемістіть віджет і закріпіть на робочому столі…', 'Drag a widget to place it on the desktop…'),
+            text: tr('Перемістіть віджет і закріпіть на робочому столі…', 'Drag a widget to place it on the desktop…', 'Перетащите виджет и закрепите на рабочем столе…'),
             x_expand: true,
             y_align: Clutter.ActorAlign.CENTER,
             style: 'color: rgba(255, 255, 255, 0.90); font-size: 13px; font-weight: 500;',
         });
         const doneBtn = new St.Button({
-            label: tr('Готово', 'Done'),
+            label: tr('Готово', 'Done', 'Готово'),
             reactive: true,
             can_focus: true,
             y_align: Clutter.ActorAlign.CENTER,
@@ -1113,7 +1158,7 @@ export class WidgetGallery {
         };
 
         if (!this._searchQuery)
-            catList.add_child(makeRow('all', tr('Усі віджети', 'All Widgets'), 'view-grid-symbolic'));
+            catList.add_child(makeRow('all', tr('Усі віджети', 'All Widgets', 'Все виджеты'), 'view-grid-symbolic'));
 
         for (const mod of WIDGET_MODULES) {
             const label = this._widgetDisplayName(mod);
@@ -1169,7 +1214,7 @@ export class WidgetGallery {
 
         if (this._selectedCategory === 'all' && !this._searchQuery) {
             const hdr = new St.Label({
-                text: tr('Пропозиції', 'Suggestions'),
+                text: tr('Пропозиції', 'Suggestions', 'Предложения'),
                 style: 'color: rgba(255, 255, 255, 0.92); font-size: 14px; font-weight: 700; margin-bottom: 4px;',
             });
             gridBox.add_child(hdr);

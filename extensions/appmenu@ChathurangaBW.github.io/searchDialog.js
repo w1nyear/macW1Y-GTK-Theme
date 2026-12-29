@@ -3930,7 +3930,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
 
                         let title = m[2];
                         if (!title) {
-                            title = path.split('/').pop() || 'Файл';
+                            title = path.split('/').pop() || t('file', 'File');
                         }
                         const ext = path.split('.').pop().toLowerCase();
                         files.push({
@@ -4728,7 +4728,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
             row.add_child(textBox);
 
             const titleLbl = new St.Label({
-                text: item.title || item.text || 'Елемент',
+                text: item.title || item.text || t('item', 'Item'),
                 style: 'font-size: 13.5px; font-weight: 600; color: #ffffff;',
                 x_align: Clutter.ActorAlign.START,
             });

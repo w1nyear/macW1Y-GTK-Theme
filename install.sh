@@ -2357,6 +2357,9 @@ install_mac_firefox_theme() {
         for prof_dir in "$ff_root"/*.default*; do
             [ -d "$prof_dir" ] || continue
             chrome_dir="$prof_dir/chrome"
+            if [ -d "$chrome_dir" ] && [ ! -d "$chrome_dir/macW1Y" ] && [ ! -d "$prof_dir/chrome.bak_mactheme" ]; then
+                mv "$chrome_dir" "$prof_dir/chrome.bak_mactheme" 2>/dev/null || cp -a "$chrome_dir" "$prof_dir/chrome.bak_mactheme" 2>/dev/null || true
+            fi
             rm -rf "$chrome_dir"
             mkdir -p "$chrome_dir"
             cp -rf "$src_dir/macW1Y" "$chrome_dir/"
@@ -2905,6 +2908,13 @@ install_plymouth() {
     
     # Registering theme in Plymouth alternatives and setting default
     if [ -f "$PLYMOUTH_TARGET/macw1y-boot.plymouth" ]; then
+        sudo mkdir -p /var/lib/macw1y
+        if [ ! -f /var/lib/macw1y/orig-plymouth-theme ] && command -v plymouth-set-default-theme >/dev/null 2>&1; then
+            _orig_ply=$(sudo plymouth-set-default-theme 2>/dev/null | tr -d '[:space:]' || true)
+            if [ -n "$_orig_ply" ] && [ "$_orig_ply" != "macw1y-boot" ]; then
+                printf '%s\n' "$_orig_ply" | sudo tee /var/lib/macw1y/orig-plymouth-theme >/dev/null
+            fi
+        fi
         if command -v update-alternatives >/dev/null 2>&1; then
             sudo update-alternatives --install /usr/share/plymouth/themes/default.plymouth default.plymouth "$PLYMOUTH_TARGET/macw1y-boot.plymouth" 200 2>/dev/null || true
             sudo update-alternatives --set default.plymouth "$PLYMOUTH_TARGET/macw1y-boot.plymouth" 2>/dev/null || true
@@ -3028,10 +3038,8 @@ install_grub() {
         else
             echo 'GRUB_TIMEOUT_STYLE="menu"' | sudo tee -a /etc/default/grub >/dev/null
         fi
-        if grep -q '^GRUB_GFXMODE=' /etc/default/grub; then
-            sudo sed -i 's|^GRUB_GFXMODE=.*|GRUB_GFXMODE="1920x1080,2560x1440,3840x2160,auto"|' /etc/default/grub
-        else
-            echo 'GRUB_GFXMODE="1920x1080,2560x1440,3840x2160,auto"' | sudo tee -a /etc/default/grub >/dev/null
+        if ! grep -q '^GRUB_GFXMODE=' /etc/default/grub; then
+            echo 'GRUB_GFXMODE="auto"' | sudo tee -a /etc/default/grub >/dev/null
         fi
         if ! grep -q '^GRUB_GFXPAYLOAD_LINUX=' /etc/default/grub; then
             echo 'GRUB_GFXPAYLOAD_LINUX="keep"' | sudo tee -a /etc/default/grub >/dev/null
@@ -3106,12 +3114,30 @@ install_grub() {
     if [ -f /boot/grub2/grubenv ] && command -v grub2-editenv >/dev/null 2>&1; then
         sudo grub2-editenv /boot/grub2/grubenv unset env_block 2>/dev/null || true
     fi
-    if command -v update-grub >/dev/null 2>&1; then
-        sudo update-grub 2>/dev/null || true
-    elif command -v grub2-mkconfig >/dev/null 2>&1; then
-        sudo grub2-mkconfig -o /boot/grub2/grub.cfg 2>/dev/null || true 2>/dev/null || true
+    local _grub_mk="" _grub_cfg="" _grub_chk=""
+    if command -v grub2-mkconfig >/dev/null 2>&1; then
+        _grub_mk="grub2-mkconfig"
+        _grub_cfg="/boot/grub2/grub.cfg"
+        command -v grub2-script-check >/dev/null 2>&1 && _grub_chk="grub2-script-check"
     elif command -v grub-mkconfig >/dev/null 2>&1; then
-        sudo grub-mkconfig -o /boot/grub/grub.cfg 2>/dev/null || true
+        _grub_mk="grub-mkconfig"
+        _grub_cfg="/boot/grub/grub.cfg"
+        [ -d /boot/grub2 ] && [ ! -d /boot/grub ] && _grub_cfg="/boot/grub2/grub.cfg"
+        command -v grub-script-check >/dev/null 2>&1 && _grub_chk="grub-script-check"
+    fi
+    if [ -n "$_grub_mk" ] && [ -n "$_grub_cfg" ]; then
+        [ -f "$_grub_cfg" ] && [ ! -f "${_grub_cfg}.bak_mactheme" ] && sudo cp -p "$_grub_cfg" "${_grub_cfg}.bak_mactheme" 2>/dev/null || true
+        local _grub_tmp="${_grub_cfg}.macw1y-tmp"
+        if sudo "$_grub_mk" -o "$_grub_tmp" 2>/dev/null && \
+           { [ -z "$_grub_chk" ] || sudo "$_grub_chk" "$_grub_tmp" >/dev/null 2>&1; } && \
+           grep -q 'menuentry ' "$_grub_tmp" 2>/dev/null; then
+            sudo mv -f "$_grub_tmp" "$_grub_cfg"
+        else
+            sudo rm -f "$_grub_tmp" 2>/dev/null || true
+            log_info "WARNING: GRUB config validation failed; keeping existing $_grub_cfg untouched."
+        fi
+    elif command -v update-grub >/dev/null 2>&1; then
+        sudo update-grub 2>/dev/null || true
     fi
     log_success "macW1Y boot manager menu installed successfully!"
 }

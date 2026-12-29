@@ -4393,7 +4393,8 @@ static void menubar_preview_draw_func(GtkDrawingArea *area, cairo_t *cr, int wid
     const char *txt_window = mac_tr("window", "Window");
     const char *loc = mac_get_locale();
     const char *txt_clock = (loc && g_str_has_prefix(loc, "uk")) ? "Пн 2 лис 14:28"
-                          : ((loc && g_str_has_prefix(loc, "es")) ? "Lun 2 nov 14:28" : "Mon Nov 2 2:28 PM");
+                          : ((loc && g_str_has_prefix(loc, "ru")) ? "Пн 2 ноя 14:28"
+                          : ((loc && g_str_has_prefix(loc, "es")) ? "Lun 2 nov 14:28" : "Mon Nov 2 2:28 PM"));
 
     cairo_select_font_face(cr, "default", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.85);
@@ -8608,9 +8609,9 @@ static int get_row_sort_key(GtkListBoxRow *row) {
     } else if (ADW_IS_PREFERENCES_ROW(row)) {
         const char *title = adw_preferences_row_get_title(ADW_PREFERENCES_ROW(row));
         if (title) {
-            if (strstr(title, "Швидкодія") || strstr(title, "Performance") || strstr(title, "швидкодія")) {
+            if (strstr(title, "Швидкодія") || strstr(title, "Performance") || strstr(title, "швидкодія") || strstr(title, "Производительность")) {
                 profile_val = 0;
-            } else if (strstr(title, "Заощадження") || strstr(title, "Power") || strstr(title, "заощадження")) {
+            } else if (strstr(title, "Заощадження") || strstr(title, "Power") || strstr(title, "заощадження") || strstr(title, "Энергосбережение")) {
                 profile_val = 2;
             } else {
                 profile_val = 1;
@@ -8943,9 +8944,9 @@ static gboolean attach_fan_subrow_idle(gpointer user_data) {
     } else if (ADW_IS_PREFERENCES_ROW(row)) {
         const char *title = adw_preferences_row_get_title(ADW_PREFERENCES_ROW(row));
         if (title) {
-            if (strstr(title, "Швидкодія") || strstr(title, "Performance") || strstr(title, "швидкодія")) {
+            if (strstr(title, "Швидкодія") || strstr(title, "Performance") || strstr(title, "швидкодія") || strstr(title, "Производительность")) {
                 profile_idx = 0;
-            } else if (strstr(title, "Заощадження") || strstr(title, "Power") || strstr(title, "заощадження")) {
+            } else if (strstr(title, "Заощадження") || strstr(title, "Power") || strstr(title, "заощадження") || strstr(title, "Энергосбережение")) {
                 profile_idx = 2;
             } else {
                 profile_idx = 1;
@@ -13274,7 +13275,7 @@ static const char *get_panel_icon_name(const char *id) {
 
 static const char *get_panel_title_fallback(const char *id) {
     if (!id) return mac_tr("cc_panel_general", "Основні");
-    if (g_strcmp0(id, "mac-update") == 0) return "Оновлення macW1Y";
+    if (g_strcmp0(id, "mac-update") == 0) return mac_tr("mac_update_title", "Оновлення macW1Y");
     if (g_strcmp0(id, "system") == 0) return mac_tr("cc_panel_general", "Основні");
     if (g_strcmp0(id, "wifi") == 0) return mac_tr("wifi", "Wi-Fi");
     if (g_strcmp0(id, "bluetooth") == 0) return mac_tr("bluetooth", "Bluetooth");

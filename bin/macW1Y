@@ -254,6 +254,24 @@ fi
 
 # Fake Update demo controller (macW1Y fakeUpdate [version|stop])
 _cmd_lower="$(echo "${1:-}" | tr '[:upper:]' '[:lower:]')"
+if [ "$_cmd_lower" = "uninstall" ] || [ "$_cmd_lower" = "remove" ]; then
+    _uninst=""
+    for _cand in "$(dirname "${BASH_SOURCE[0]}")/../libexec/macw1y-uninstall" "/usr/share/mactheme/libexec/macw1y-uninstall"; do
+        if [ -f "$_cand" ]; then
+            _uninst="$_cand"
+            break
+        fi
+    done
+    if [ -n "$_uninst" ]; then
+        if [ "$_cmd_lower" = "remove" ]; then
+            shift
+            exec bash "$_uninst" --remove "$@"
+        else
+            shift
+            exec bash "$_uninst" "$@"
+        fi
+    fi
+fi
 if [ "$_cmd_lower" = "lq-blick" ] || [ "$_cmd_lower" = "lqblick" ]; then
     shift
     exec python3 "$(dirname "${BASH_SOURCE[0]}")/mac-lq-blick" "$@"

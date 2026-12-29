@@ -295,6 +295,7 @@ restore_ui() {
     # Видалення оверлею Параметрів та кастомних ярликів у каталозі користувача
     log_info "Видалення тем, іконок, шрифтів та оверлеїв користувача..."
     rm -rf "$TARGET_HOME/.themes/macW1Y"* "$TARGET_HOME/.themes/macOS"*
+    rm -rf "$TARGET_HOME/.local/share/themes/macW1Y"* "$TARGET_HOME/.local/share/themes/macOS"*
     rm -rf "$TARGET_HOME/.icons/macW1Y"* "$TARGET_HOME/.icons/macw1y"*
     rm -rf "$TARGET_HOME/.local/share/icons/macW1Y"* "$TARGET_HOME/.local/share/icons/macw1y"*
     rm -rf "$TARGET_HOME/.local/share/fonts/SF_Pro" "$TARGET_HOME/.local/share/fonts/Default"*
@@ -320,6 +321,10 @@ restore_ui() {
     rm -f "$TARGET_HOME/.config/environment.d/10-mac-theme.conf"
     rm -f "$TARGET_HOME/.config/environment.d/20-macw1y-performance.conf"
     rm -f "$TARGET_HOME/.config/environment.d/10-gnome-shell-overlay.conf"
+    rm -f "$TARGET_HOME/.config/environment.d/60-memory-opt.conf"
+
+    # Очищення теми Firefox (зі збереженням профілю, паролів та акаунтів)
+    remove_firefox_theme
     rm -f "$TARGET_HOME/.config/systemd/user/mac-app-manager.service"
     rm -f "$TARGET_HOME/.config/systemd/user/mac-screenshot-daemon.service"
     run_as_user systemctl --user disable --now mac-monitor-persist.service 2>/dev/null || true
@@ -440,11 +445,18 @@ restore_system() {
     sudo rm -f /etc/sudoers.d/99-mac-boot-config /usr/local/bin/mac-boot-config
     sudo systemctl unmask NetworkManager-wait-online.service 2>/dev/null || true
     sudo rm -f /etc/xdg/autostart/mac-ensure-extensions.desktop
+    local saved_orig_plymouth=""
+    if [ -f /var/lib/macw1y/orig-plymouth-theme ]; then
+        saved_orig_plymouth=$(tr -d '[:space:]' < /var/lib/macw1y/orig-plymouth-theme 2>/dev/null || true)
+    fi
+
     sudo rm -rf /var/lib/macw1y
     sudo rm -f /etc/sysctl.d/99-macw1y-performance.conf
     sudo rm -f /etc/modprobe.d/nvidia-runtimepm.conf
     sudo rm -f /etc/xdg/autostart/nautilus-daemon.desktop
-    sudo rm -rf /etc/macW1Y
+    sudo rm -rf /etc/macW1Y /etc/macw1y /usr/share/mactheme
+    sudo rm -f /usr/local/lib/libmac_settings.so /usr/local/lib/libmac_extension_manager.so
+    sudo rm -f /usr/lib/gio/modules/libmac_gio_theme.so /usr/lib/*/gio/modules/libmac_gio_theme.so 2>/dev/null || true
 
     # Відновлення обгорток Nautilus, Параметрів та Ptyxis
     log_info "Відновлення стандартних Nautilus, gnome-control-center та Ptyxis..."
@@ -508,7 +520,13 @@ restore_system() {
     sudo rm -f /etc/systemd/system/plymouth-quit.service.d/override.conf
     sudo rm -f /etc/dracut.conf.d/10-intel-kms.conf
     if command -v plymouth-set-default-theme >/dev/null 2>&1; then
-        if [ "$IS_UBUNTU" = "true" ]; then
+        if [ -n "$saved_orig_plymouth" ] && [ "$saved_orig_plymouth" != "macw1y-boot" ] && [ -d "/usr/share/plymouth/themes/$saved_orig_plymouth" ]; then
+            sudo plymouth-set-default-theme -R "$saved_orig_plymouth" 2>/dev/null || true
+        elif [ -d /usr/share/plymouth/themes/cachyos-bootanimation ]; then
+            sudo plymouth-set-default-theme -R cachyos-bootanimation 2>/dev/null || true
+        elif [ -d /usr/share/plymouth/themes/cachyos ]; then
+            sudo plymouth-set-default-theme -R cachyos 2>/dev/null || true
+        elif [ "$IS_UBUNTU" = "true" ]; then
             sudo plymouth-set-default-theme -R bgrt 2>/dev/null || sudo plymouth-set-default-theme -R ubuntu-logo 2>/dev/null || true
         elif [ "$IS_FEDORA" = "true" ]; then
             sudo plymouth-set-default-theme -R bgrt 2>/dev/null || sudo plymouth-set-default-theme -R spinner 2>/dev/null || true
@@ -520,7 +538,7 @@ restore_system() {
     # GRUB
     if command -v bootctl >/dev/null 2>&1 && bootctl is-installed 2>/dev/null; then
         log_info "Виявлено systemd-boot; очищення тем GRUB..."
-        sudo rm -rf /boot/grub/themes/macw1y-boot /boot/grub2/themes/macw1y-boot /boot/grub/themes/macw1y-boot-usb
+        sudo rm -rf /boot/grub/themes/macw1y-boot /boot/grub2/themes/macw1y-boot /boot/grub/themes/macw1y-boot-usb /boot/grub/themes/macw1y-boot-usb2
     else
         log_info "Відновлення оригінальної конфігурації GRUB..."
         if [ -f /etc/default/grub.bak_mactheme ]; then
@@ -550,15 +568,35 @@ exec tail -n +3 $0
 EOF_CUSTOM
             sudo chmod 755 /etc/grub.d/40_custom 2>/dev/null || true
         fi
-        sudo rm -rf /boot/grub/themes/macw1y-boot /boot/grub2/themes/macw1y-boot /boot/grub/themes/macw1y-boot-usb
+        sudo rm -rf /boot/grub/themes/macw1y-boot /boot/grub2/themes/macw1y-boot /boot/grub/themes/macw1y-boot-usb /boot/grub/themes/macw1y-boot-usb2
         sudo rm -f /etc/systemd/system/mac-grub-status.service
 
-        if command -v update-grub >/dev/null 2>&1; then
-            sudo update-grub 2>/dev/null || log_warning "update-grub завершився з попередженням."
-        elif command -v grub2-mkconfig >/dev/null 2>&1; then
-            sudo grub2-mkconfig -o /boot/grub2/grub.cfg 2>/dev/null || true
+        local _grub_mk="" _grub_cfg="" _grub_chk=""
+        if command -v grub2-mkconfig >/dev/null 2>&1; then
+            _grub_mk="grub2-mkconfig"
+            _grub_cfg="/boot/grub2/grub.cfg"
+            command -v grub2-script-check >/dev/null 2>&1 && _grub_chk="grub2-script-check"
         elif command -v grub-mkconfig >/dev/null 2>&1; then
-            sudo grub-mkconfig -o /boot/grub/grub.cfg 2>/dev/null || true
+            _grub_mk="grub-mkconfig"
+            _grub_cfg="/boot/grub/grub.cfg"
+            [ -d /boot/grub2 ] && [ ! -d /boot/grub ] && _grub_cfg="/boot/grub2/grub.cfg"
+            command -v grub-script-check >/dev/null 2>&1 && _grub_chk="grub-script-check"
+        fi
+        if [ -n "$_grub_mk" ] && [ -n "$_grub_cfg" ]; then
+            local _grub_tmp="${_grub_cfg}.macw1y-tmp"
+            if sudo "$_grub_mk" -o "$_grub_tmp" 2>/dev/null && \
+               { [ -z "$_grub_chk" ] || sudo "$_grub_chk" "$_grub_tmp" >/dev/null 2>&1; } && \
+               grep -q 'menuentry ' "$_grub_tmp" 2>/dev/null; then
+                sudo mv -f "$_grub_tmp" "$_grub_cfg"
+            else
+                sudo rm -f "$_grub_tmp" 2>/dev/null || true
+                if [ -f "${_grub_cfg}.bak_mactheme" ]; then
+                    sudo cp -p "${_grub_cfg}.bak_mactheme" "$_grub_cfg" 2>/dev/null || true
+                fi
+                log_warning "Помилка валідації GRUB; відновлено безпечний grub.cfg."
+            fi
+        elif command -v update-grub >/dev/null 2>&1; then
+            sudo update-grub 2>/dev/null || log_warning "update-grub завершився з попередженням."
         fi
     fi
 
@@ -566,6 +604,135 @@ EOF_CUSTOM
     log_info "Оновлення initramfs..."
     macw1y_rebuild_initramfs || log_warning "Оновлення initramfs завершилося з попередженням."
     log_success "Системні служби, Plymouth та GRUB повністю відновлено до стандарту!"
+}
+
+# ------------------------------------------------------------------------------
+# Modular Component Removal (Firefox, GRUB, Plymouth, Dock, Widgets, Touchpad)
+# ------------------------------------------------------------------------------
+remove_firefox_theme() {
+    local ff_root prof_dir chrome_dir user_js pref_key
+    for ff_root in \
+        "$TARGET_HOME/snap/firefox/common/.mozilla/firefox" \
+        "$TARGET_HOME/.mozilla/firefox" \
+        "$TARGET_HOME/.config/mozilla/firefox" \
+        "$TARGET_HOME/.var/app/org.mozilla.firefox/.mozilla/firefox"
+    do
+        [ -d "$ff_root" ] || continue
+        for prof_dir in "$ff_root"/*; do
+            [ -d "$prof_dir" ] || continue
+            chrome_dir="$prof_dir/chrome"
+            if [ -d "$chrome_dir/macW1Y" ]; then
+                rm -rf "$chrome_dir/macW1Y" "$chrome_dir/userChrome.css" "$chrome_dir/userContent.css" "$chrome_dir/customChrome.css" 2>/dev/null || true
+                rmdir "$chrome_dir" 2>/dev/null || true
+            fi
+            if [ -d "$prof_dir/chrome.bak_mactheme" ] && [ ! -d "$chrome_dir" ]; then
+                mv "$prof_dir/chrome.bak_mactheme" "$chrome_dir" 2>/dev/null || true
+            fi
+            user_js="$prof_dir/user.js"
+            if [ -f "$user_js" ]; then
+                for pref_key in \
+                    "toolkit.legacyUserProfileCustomizations.stylesheets" \
+                    "browser.tabs.inTitlebar" \
+                    "browser.tabs.drawInTitlebar" \
+                    "browser.uidensity" \
+                    "layers.acceleration.force-enabled" \
+                    "mozilla.widget.use-argb-visuals" \
+                    "widget.gtk.rounded-bottom-corners.enabled" \
+                    "svg.context-properties.content.enabled"
+                do
+                    sed -i "\|user_pref(\"$pref_key\"|d" "$user_js" 2>/dev/null || true
+                done
+            fi
+        done
+    done
+}
+
+remove_component() {
+    local comp="$1"
+    case "$comp" in
+        firefox)
+            remove_firefox_theme
+            rm -f "$TARGET_HOME/.local/share/applications/firefox_firefox.desktop" "$TARGET_HOME/.local/share/applications/firefox-esr.desktop" 2>/dev/null || true
+            sudo rm -rf /usr/share/mactheme/firefox 2>/dev/null || true
+            log_success "Firefox macW1Y theme removed (profiles and accounts preserved)."
+            ;;
+        widgets)
+            run_as_user gnome-extensions disable desktop-widgets@r3nhick 2>/dev/null || true
+            rm -rf "$TARGET_HOME/.local/share/gnome-shell/extensions/desktop-widgets@r3nhick"
+            run_as_user dconf reset -f /org/gnome/shell/extensions/desktop-widgets-r3nhick/ 2>/dev/null || true
+            log_success "Desktop widgets removed."
+            ;;
+        dock)
+            for _d in dash2dock-motion@unmade.space dash-to-dock@micxgx.gmail.com cupertino-dock-lite@rinzler69-wastaken.github.com; do
+                run_as_user gnome-extensions disable "$_d" 2>/dev/null || true
+                rm -rf "$TARGET_HOME/.local/share/gnome-shell/extensions/$_d"
+            done
+            run_as_user dconf reset -f /org/gnome/shell/extensions/dash2dock-motion/ 2>/dev/null || true
+            run_as_user dconf reset -f /org/gnome/shell/extensions/dash-to-dock/ 2>/dev/null || true
+            run_as_user dconf reset -f /org/gnome/shell/extensions/cupertino-dock-lite/ 2>/dev/null || true
+            [ "$IS_UBUNTU" = "true" ] && run_as_user gnome-extensions enable ubuntu-dock@ubuntu.com 2>/dev/null || true
+            log_success "macW1Y dock removed."
+            ;;
+        touchpad)
+            sudo systemctl stop mac-touchpad-daemon.service 2>/dev/null || true
+            sudo systemctl disable mac-touchpad-daemon.service 2>/dev/null || true
+            sudo rm -f /etc/systemd/system/mac-touchpad-daemon.service /usr/local/bin/mac-touchpad-daemon /usr/local/lib/libmac_3fg_drag.so /etc/mac-touchpad.conf
+            run_as_user gnome-extensions disable macw1y-touchpad-gestures@mactheme 2>/dev/null || true
+            rm -rf "$TARGET_HOME/.local/share/gnome-shell/extensions/macw1y-touchpad-gestures@mactheme"
+            log_success "Touchpad gestures removed."
+            ;;
+        grub)
+            require_root
+            if [ -f /etc/default/grub.bak_mactheme ]; then
+                sudo cp /etc/default/grub.bak_mactheme /etc/default/grub
+                sudo rm -f /etc/default/grub.bak_mactheme
+            else
+                sudo sed -i '/GRUB_THEME.*macw1y-boot/d' /etc/default/grub 2>/dev/null || true
+            fi
+            sudo rm -f /etc/grub.d/06_mac_theme_select /etc/grub.d/08_mac_usb_entry /etc/systemd/system/mac-grub-status.service
+            sudo rm -rf /boot/grub/themes/macw1y-boot /boot/grub2/themes/macw1y-boot /boot/grub/themes/macw1y-boot-usb /boot/grub/themes/macw1y-boot-usb2
+            if command -v grub2-mkconfig >/dev/null 2>&1; then
+                sudo grub2-mkconfig -o /boot/grub2/grub.cfg 2>/dev/null || true
+            elif command -v grub-mkconfig >/dev/null 2>&1; then
+                sudo grub-mkconfig -o /boot/grub/grub.cfg 2>/dev/null || true
+            elif command -v update-grub >/dev/null 2>&1; then
+                sudo update-grub 2>/dev/null || true
+            fi
+            log_success "GRUB macW1Y theme removed."
+            ;;
+        plymouth)
+            require_root
+            local _orig_ply=""
+            [ -f /var/lib/macw1y/orig-plymouth-theme ] && _orig_ply=$(tr -d '[:space:]' < /var/lib/macw1y/orig-plymouth-theme 2>/dev/null || true)
+            sudo systemctl disable --now plymouth-verbose-logger.service 2>/dev/null || true
+            sudo rm -rf /usr/share/plymouth/themes/macw1y-boot /etc/systemd/system/plymouth-verbose-logger.service /usr/local/bin/plymouth-verbose-logger
+            if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+                if [ -n "$_orig_ply" ] && [ "$_orig_ply" != "macw1y-boot" ] && [ -d "/usr/share/plymouth/themes/$_orig_ply" ]; then
+                    sudo plymouth-set-default-theme -R "$_orig_ply" 2>/dev/null || true
+                elif [ -d /usr/share/plymouth/themes/cachyos-bootanimation ]; then
+                    sudo plymouth-set-default-theme -R cachyos-bootanimation 2>/dev/null || true
+                elif [ -d /usr/share/plymouth/themes/cachyos ]; then
+                    sudo plymouth-set-default-theme -R cachyos 2>/dev/null || true
+                else
+                    sudo plymouth-set-default-theme -R bgrt 2>/dev/null || true
+                fi
+            fi
+            log_success "Plymouth restored."
+            ;;
+        themes)
+            rm -rf "$TARGET_HOME/.themes/macW1Y"* "$TARGET_HOME/.themes/macOS"* "$TARGET_HOME/.local/share/themes/macW1Y"* "$TARGET_HOME/.local/share/themes/macOS"*
+            rm -rf "$TARGET_HOME/.icons/macW1Y"* "$TARGET_HOME/.icons/macw1y"* "$TARGET_HOME/.local/share/icons/macW1Y"* "$TARGET_HOME/.local/share/icons/macw1y"*
+            sudo rm -rf /usr/share/themes/macW1Y* /usr/share/icons/macW1Y* /usr/share/icons/macw1y* 2>/dev/null || true
+            run_as_user gsettings reset org.gnome.desktop.interface gtk-theme 2>/dev/null || true
+            run_as_user gsettings reset org.gnome.desktop.interface icon-theme 2>/dev/null || true
+            run_as_user gsettings reset org.gnome.desktop.interface cursor-theme 2>/dev/null || true
+            log_success "macW1Y themes and icons removed."
+            ;;
+        *)
+            log_error "Unknown component: $comp (supported: firefox, widgets, dock, touchpad, grub, plymouth, themes)"
+            return 1
+            ;;
+    esac
 }
 
 # ------------------------------------------------------------------------------
@@ -637,23 +804,29 @@ elif [ "$1" = "--system" ]; then
     print_banner
     restore_system
     exit 0
+elif [ "$1" = "--remove" ] && [ -n "$2" ]; then
+    print_banner
+    remove_component "$2"
+    exit $?
 elif [ "$1" = "--help" ] || [ "$1" = "-h" ] || [ "$1" = "-?" ] || [ "$1" = "-help" ]; then
-    echo "Для видалення запустіть ./install.sh і виберіть пункт видалення."
-    echo "  --all, -y, --yes  Повне видалення та повернення стандартного вигляду GNOME"
-    echo "  --ui              Відновлення лише теми, іконок, шрифтів, дока та розширень"
-    echo "  --system          Відновлення системних компонентів (GRUB, Plymouth, служби, обгортки)"
-    echo "  --help, -h, -?    Показати цю довідку"
+    echo "macW1Y Uninstaller / Modular Removal:"
+    echo "  --all, -y, --yes       Full uninstall & restore GNOME"
+    echo "  --ui                   Restore GNOME UI (themes, icons, dock, extensions)"
+    echo "  --system               Restore system components (GRUB, Plymouth, services)"
+    echo "  --remove <component>   Remove a single component: firefox, widgets, dock, touchpad, grub, plymouth, themes"
+    echo "  --help, -h, -?         Show this help"
     exit 0
 fi
 
 # Interactive Menu
 print_banner
-echo -e " ${C_BOLD}Оберіть дію для деінсталяції:${C_RESET}\n"
-echo -e "  ${C_RED}[1]${C_RESET} ${C_BOLD}Повне видалення${C_RESET} (Відновити стандартний GNOME, вимкнути кастомні розширення, повернути завантажувач)"
-echo -e "  ${C_YELLOW}[2]${C_RESET} Відновити лише вигляд інтерфейсу GNOME (теми, іконки, шрифти, док, розширення)"
-echo -e "  ${C_CYAN}[3]${C_RESET} Вимкнути та видалити системні служби і компоненти (Touchpad daemon, GRUB, Plymouth, обгортки)"
-echo -e "  ${C_GREEN}[0]${C_RESET} Скасувати / Вийти\n"
-read -r -p " Введіть номер варіанту [0]: " CHOICE
+echo -e " ${C_BOLD}Select uninstall action / Оберіть дію / Выберите действие:${C_RESET}\n"
+echo -e "  ${C_RED}[1]${C_RESET} ${C_BOLD}Full Uninstall / Повне видалення / Полное удаление${C_RESET}"
+echo -e "  ${C_YELLOW}[2]${C_RESET} Restore GNOME UI only / Відновити інтерфейс / Восстановить интерфейс"
+echo -e "  ${C_CYAN}[3]${C_RESET} Remove system services & boot / Системні служби / Системные службы"
+echo -e "  ${C_CYAN}[4]${C_RESET} Remove a specific component / Видалити компонент / Удалить компонент (firefox, widgets, dock, touchpad, grub, plymouth, themes)"
+echo -e "  ${C_GREEN}[0]${C_RESET} Cancel / Скасувати / Отмена\n"
+read -r -p " [0]: " CHOICE
 
 case "$CHOICE" in
     1)
@@ -665,8 +838,12 @@ case "$CHOICE" in
     3)
         restore_system
         ;;
+    4)
+        read -r -p " Component (firefox/widgets/dock/touchpad/grub/plymouth/themes): " COMP_CHOICE
+        remove_component "$COMP_CHOICE"
+        ;;
     *)
-        echo -e "\nДеінсталяцію скасовано."
+        echo -e "\nCancelled."
         exit 0
         ;;
 esac
