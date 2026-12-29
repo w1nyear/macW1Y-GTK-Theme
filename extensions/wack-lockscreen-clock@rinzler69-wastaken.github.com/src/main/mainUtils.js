@@ -30,17 +30,23 @@ export function hasFingerprint(_userName) {
 }
 
 export function getAuthSubtitleText(_userName) {
-    let loc = 'en';
-    try {
-        const file = `${GLib.get_home_dir()}/.config/mac-styling/locale`;
-        if (GLib.file_test(file, GLib.FileTest.EXISTS)) {
-            const [ok, bytes] = GLib.file_get_contents(file);
-            if (ok) loc = new TextDecoder().decode(bytes).trim().toLowerCase();
-        } else {
-            loc = (GLib.getenv('LANGUAGE') || GLib.getenv('LANG') || 'en').toLowerCase();
-        }
-    } catch (_) {
-        loc = (GLib.getenv('LANG') || 'en').toLowerCase();
+    let loc = '';
+    for (const file of [
+        `${GLib.get_home_dir()}/.config/mac-styling/locale`,
+        '/etc/macw1y/locale',
+    ]) {
+        try {
+            if (GLib.file_test(file, GLib.FileTest.EXISTS)) {
+                const [ok, bytes] = GLib.file_get_contents(file);
+                if (ok && bytes) {
+                    const s = new TextDecoder().decode(bytes).trim().toLowerCase();
+                    if (s) { loc = s; break; }
+                }
+            }
+        } catch (_) {}
+    }
+    if (!loc) {
+        loc = (GLib.getenv('LANGUAGE') || GLib.getenv('LANG') || 'en').toLowerCase();
     }
     const code = loc.split('_')[0].split('.')[0].replace('-', '_');
     const map = {

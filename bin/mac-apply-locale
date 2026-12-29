@@ -399,7 +399,16 @@ def apply_systemd_env(posix, lang_env):
     except Exception:
         pass
 
-def apply_system_locale(posix, lang_env):
+def apply_system_locale(posix, lang_env, lang_code="en"):
+    try:
+        subprocess.run(["sudo", "mkdir", "-p", "/etc/macw1y"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        subprocess.run(
+            ["sudo", "tee", "/etc/macw1y/locale"],
+            input=f"{lang_code}\n".encode("utf-8"),
+            check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
+    except Exception:
+        pass
     try:
         subprocess.run(["sudo", "localectl", "set-locale",
                         f"LANG={posix}", f"LC_TIME={posix}", f"LC_NUMERIC={posix}",
@@ -575,7 +584,7 @@ def main():
     apply_accounts_service(uid, posix)
 
     # 5. Apply to system localectl and /etc/default/locale
-    apply_system_locale(posix, lang_env)
+    apply_system_locale(posix, lang_env, lang_code)
 
     # 6. Apply keyboard input sources
     apply_keyboard_layout(xkb)

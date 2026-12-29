@@ -89,26 +89,30 @@ export function normalizeLocaleTag(rawLocale) {
 }
 
 function getModpackOverrideLocale() {
-    try {
-        const file = `${GLib.get_home_dir()}/.config/mac-styling/locale`;
-        if (GLib.file_test(file, GLib.FileTest.EXISTS)) {
-            const [ok, bytes] = GLib.file_get_contents(file);
-            if (ok && bytes) {
-                const raw = new TextDecoder().decode(bytes).trim().toLowerCase();
-                if (raw) {
-                    const map = { uk: 'uk-UA', ru: 'ru-RU', en: 'en-US', pl: 'pl-PL', de: 'de-DE', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', pt: 'pt-PT', cs: 'cs-CZ', sk: 'sk-SK', nl: 'nl-NL', ro: 'ro-RO', hu: 'hu-HU', bg: 'bg-BG', tr: 'tr-TR', ja: 'ja-JP', ko: 'ko-KR', zh: 'zh-CN', zh_tw: 'zh-TW' };
-                    return normalizeLocaleTag(map[raw] || raw);
+    for (const file of [
+        `${GLib.get_home_dir()}/.config/mac-styling/locale`,
+        '/etc/macw1y/locale',
+    ]) {
+        try {
+            if (GLib.file_test(file, GLib.FileTest.EXISTS)) {
+                const [ok, bytes] = GLib.file_get_contents(file);
+                if (ok && bytes) {
+                    const raw = new TextDecoder().decode(bytes).trim().toLowerCase();
+                    if (raw) {
+                        const map = { uk: 'uk-UA', ru: 'ru-RU', en: 'en-US', pl: 'pl-PL', de: 'de-DE', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', pt: 'pt-PT', cs: 'cs-CZ', sk: 'sk-SK', nl: 'nl-NL', ro: 'ro-RO', hu: 'hu-HU', bg: 'bg-BG', tr: 'tr-TR', ja: 'ja-JP', ko: 'ko-KR', zh: 'zh-CN', zh_tw: 'zh-TW' };
+                        return normalizeLocaleTag(map[raw] || raw);
+                    }
                 }
             }
-        }
-    } catch (_) {}
+        } catch (_) {}
+    }
     return undefined;
 }
 
 export function getPrettyDate(style = 'full', wallClock = null, explicitLocale = null) {
     const overrideLoc = getModpackOverrideLocale();
-    const targetLocale = normalizeLocaleTag(explicitLocale) ??
-        overrideLoc ??
+    const targetLocale = overrideLoc ??
+        normalizeLocaleTag(explicitLocale) ??
         normalizeLocaleTag(GLib.getenv('LC_TIME')) ??
         normalizeLocaleTag(GLib.getenv('LANG')) ??
         undefined;
