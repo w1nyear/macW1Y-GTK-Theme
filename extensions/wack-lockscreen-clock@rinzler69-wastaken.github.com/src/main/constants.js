@@ -88,21 +88,42 @@ export function normalizeLocaleTag(rawLocale) {
     }
 }
 
+function getModpackOverrideLocale() {
+    try {
+        const file = `${GLib.get_home_dir()}/.config/mac-styling/locale`;
+        if (GLib.file_test(file, GLib.FileTest.EXISTS)) {
+            const [ok, bytes] = GLib.file_get_contents(file);
+            if (ok && bytes) {
+                const raw = new TextDecoder().decode(bytes).trim().toLowerCase();
+                if (raw) {
+                    const map = { uk: 'uk-UA', ru: 'ru-RU', en: 'en-US', pl: 'pl-PL', de: 'de-DE', fr: 'fr-FR', es: 'es-ES', it: 'it-IT', pt: 'pt-PT', cs: 'cs-CZ', sk: 'sk-SK', nl: 'nl-NL', ro: 'ro-RO', hu: 'hu-HU', bg: 'bg-BG', tr: 'tr-TR', ja: 'ja-JP', ko: 'ko-KR', zh: 'zh-CN', zh_tw: 'zh-TW' };
+                    return normalizeLocaleTag(map[raw] || raw);
+                }
+            }
+        }
+    } catch (_) {}
+    return undefined;
+}
+
 export function getPrettyDate(style = 'full', wallClock = null, explicitLocale = null) {
+    const overrideLoc = getModpackOverrideLocale();
     const targetLocale = normalizeLocaleTag(explicitLocale) ??
+        overrideLoc ??
         normalizeLocaleTag(GLib.getenv('LC_TIME')) ??
         normalizeLocaleTag(GLib.getenv('LANG')) ??
         undefined;
 
     if (style === 'short') {
-        const clock = wallClock ?? (_cachedWallClock ??= new GnomeDesktop.WallClock({ time_only: false }));
-        if (clock) {
-            const now = GLib.DateTime.new_now_local();
-            const full = clock.string_for_datetime(now, 0, true, true, false);
+        if (!overrideLoc) {
+            const clock = wallClock ?? (_cachedWallClock ??= new GnomeDesktop.WallClock({ time_only: false }));
+            if (clock) {
+                const now = GLib.DateTime.new_now_local();
+                const full = clock.string_for_datetime(now, 0, true, true, false);
 
-            const datePart = full ? full.split('\u2002')[0].trim() : '';
-            if (datePart)
-                return datePart;
+                const datePart = full ? full.split('\u2002')[0].trim() : '';
+                if (datePart)
+                    return datePart;
+            }
         }
 
         const dtf = new Intl.DateTimeFormat(targetLocale, { weekday: 'short', month: 'short', day: 'numeric' });
