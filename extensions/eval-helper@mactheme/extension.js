@@ -7529,6 +7529,7 @@ void main() {
                             ent.blurBox.set_size(rw, rh);
                             ent.blurBox.set_clip(0, 0, rw, rh);
                         }
+                        try { ent.blurEffect?.queue_repaint?.(); } catch (_) {}
                         const scaledR = Math.max(4.0, 24.0 * Math.min(sx, sy));
                         if (ent.leftCornerEffect) {
                             const setF = (n, v) => {
@@ -7669,7 +7670,7 @@ void main() {
                 try { ent.bgActor?.destroy(); } catch (_) {}
             };
 
-            const attachLb = async (win, passedActor = null) => {
+            const attachLb = (win, passedActor = null) => {
                 try {
                 if (!win || lbEntries.has(win)) return;
                 if (isExcludedNonGtkWindow(win))
@@ -7678,10 +7679,7 @@ void main() {
                 if (win.get_transient_for?.() || win.is_attached_dialog?.()) return;
 
                 const actor = passedActor || win.get_compositor_private?.();
-                if (!actor || !global.window_group) return;
-
-                try { await loadCornerEffect(); } catch (_) {}
-                if (!this._cornerCleanups || lbEntries.has(win)) return;
+                if (!actor || !global.window_group || !this._cornerCleanups) return;
 
                 const bgActor = new St.Widget({
                     name: 'mac-leftbar-blur',
@@ -7768,6 +7766,7 @@ void main() {
                 }));
 
                 ent.actSigs.push(actor.connect('notify::position', () => syncLbEntry(win, ent)));
+                ent.actSigs.push(actor.connect('notify::allocation', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::translation-x', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::translation-y', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::scale-x', () => syncLbEntry(win, ent)));
@@ -7777,6 +7776,8 @@ void main() {
                 ent.actSigs.push(actor.connect('notify::mapped', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('first-frame', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::opacity', () => syncLbEntry(win, ent)));
+                ent.actSigs.push(actor.connect('effects-changed', () => syncLbEntry(win, ent, true)));
+                ent.actSigs.push(actor.connect('transitions-completed', () => syncLbEntry(win, ent, true)));
                 ent.actSigs.push(actor.connect('destroy', () => untrackLb(win)));
 
                 lbEntries.set(win, ent);
@@ -7904,6 +7905,8 @@ void main() {
                 WPClass.prototype._addWindow = function (metaWindow) {
                     origWpAddWindow.call(this, metaWindow);
                     try {
+                        if (this._macOvLbWrap)
+                            return;
                         if (!metaWindow || metaWindow.get_window_type?.() !== Meta.WindowType.NORMAL)
                             return;
                         const fr0 = metaWindow.get_frame_rect?.();
@@ -7920,39 +7923,18 @@ void main() {
                             name: 'mac-leftbar-overview-wrap',
                             reactive: false,
                         });
+                        this._macOvLbWrap = ovWrap;
                         const ovBg = new St.Widget({
                             name: 'mac-leftbar-overview-blur',
                             reactive: false,
+                            clip_to_allocation: true,
                         });
                         const dark = isDarkTheme();
                         const alpha = Math.max(0, Math.min(1, lbTint / 100.0)).toFixed(2);
-                        ovBg.set_style(dark
-                            ? `background-color: rgba(24, 24, 28, ${alpha});`
-                            : `background-color: rgba(245, 245, 248, ${alpha});`);
-                        const r = Math.max(1, Math.round(lbBlur * 0.7));
-                        const bEff = new Shell.BlurEffect({
-                            mode: Shell.BlurMode.BACKGROUND,
-                            radius: r,
-                            enabled: lbBlur > 0,
-                        });
-                        ovBg.add_effect(bEff);
-                        let ovCorner = null;
-                        loadCornerEffect().then(Clazz => {
-                            try {
-                                if (!Clazz || !ovBg.get_stage?.()) return;
-                                ovCorner = new Clazz({
-                                    radius: 16.0,
-                                    corners_top: true,
-                                    corners_bottom: true,
-                                    straight_corners: false,
-                                });
-                                const cSrc = getCornerShaderSource();
-                                if (cSrc && typeof ovCorner.set_shader_source === 'function')
-                                    ovCorner.set_shader_source(cSrc);
-                                ovBg.add_effect(ovCorner);
-                                syncOvBg();
-                            } catch (_) {}
-                        }).catch(() => {});
+                        const bgRgba = dark
+                            ? `rgba(24, 24, 28, ${alpha})`
+                            : `rgba(245, 245, 248, ${alpha})`;
+                        let lastOvRad = -1;
                         ovWrap.add_child(ovBg);
                         this.insert_child_below(ovWrap, wc);
                         const syncOvBg = () => {
@@ -7977,12 +7959,10 @@ void main() {
                                 ovBg.set_position(Math.round(lx), Math.round(ly));
                                 ovBg.set_size(lw, lh);
                                 ovBg.set_clip(0, 0, lw, lh);
-                                if (ovCorner) {
-                                    ovCorner.enabled = true;
-                                    ovCorner.radius = Math.max(4.0, 24.0 * sx);
-                                    ovCorner.width = lw;
-                                    ovCorner.height = lh;
-                                    ovCorner.clip = [0, 0, lw, lh];
+                                const rad = Math.max(4, Math.round(24 * sx));
+                                if (rad !== lastOvRad) {
+                                    lastOvRad = rad;
+                                    ovBg.set_style(`background-color: ${bgRgba}; border-radius: ${rad}px 0 0 ${rad}px;`);
                                 }
                             } catch (_) {}
                         };
