@@ -1,0 +1,396 @@
+#!/usr/bin/env python3
+"""mac-force-quit — macOS-style Force Quit Applications window for macW1Y."""
+
+import json
+import os
+import signal
+import sys
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+gi.require_version("Gio", "2.0")
+gi.require_version("GLib", "2.0")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+try:
+    import mac_i18n
+except ImportError:
+    mac_i18n = None
+
+
+def tr(key: str, default: str) -> str:
+    if mac_i18n and hasattr(mac_i18n, "t"):
+        val = mac_i18n.t(key)
+        if val and val != key:
+            return val
+    return default
+
+
+APP_CSS = """
+window.mac-force-quit-win {
+    border-radius: 12px;
+}
+window.mac-force-quit-win headerbar {
+    min-height: 38px;
+    padding-left: 10px;
+    padding-right: 10px;
+    border-bottom: 1px solid alpha(currentColor, 0.10);
+}
+.mac-fq-title {
+    font-weight: 700;
+    font-size: 13px;
+}
+.mac-fq-subtitle {
+    font-size: 12.5px;
+    opacity: 0.78;
+}
+.mac-fq-list-frame {
+    border: 1px solid alpha(currentColor, 0.16);
+    border-radius: 8px;
+    background-color: @view_bg_color;
+}
+.mac-fq-list {
+    background-color: transparent;
+}
+.mac-fq-list row {
+    padding: 6px 10px;
+    border-radius: 5px;
+    margin: 2px 4px;
+}
+.mac-fq-list row:selected {
+    background-color: @accent_bg_color;
+    color: @accent_fg_color;
+}
+.mac-fq-list row:selected label {
+    color: @accent_fg_color;
+}
+.mac-fq-row-name {
+    font-size: 13px;
+    font-weight: 500;
+}
+.mac-fq-row-hung {
+    font-size: 11.5px;
+    opacity: 0.75;
+}
+.mac-fq-hint {
+    font-size: 11.5px;
+    opacity: 0.68;
+}
+button.mac-fq-btn {
+    background-color: @accent_bg_color;
+    color: @accent_fg_color;
+    font-weight: 600;
+    font-size: 13px;
+    padding: 6px 16px;
+    border-radius: 7px;
+    border: none;
+}
+button.mac-fq-btn:disabled {
+    background-color: alpha(currentColor, 0.14);
+    color: alpha(currentColor, 0.42);
+}
+"""
+
+
+def query_running_apps_dbus() -> list[dict] | None:
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        res = bus.call_sync(
+            "org.macw1y.WindowManager",
+            "/org/macw1y/WindowManager",
+            "org.macw1y.WindowManager",
+            "ListRunningApps",
+            None,
+            GLib.VariantType("(s)"),
+            Gio.DBusCallFlags.NONE,
+            1000,
+            None,
+        )
+        raw = res.unpack()[0]
+        data = json.loads(raw)
+        if isinstance(data, list):
+            return data
+    except Exception:
+        pass
+    return None
+
+
+def query_running_apps_fallback() -> list[dict]:
+    """Portable fallback using /proc and Gio.DesktopAppInfo when Shell D-Bus is unavailable."""
+    uid = os.getuid()
+    apps_by_exec: dict[str, Gio.DesktopAppInfo] = {}
+    for info in Gio.AppInfo.get_all():
+        if not isinstance(info, Gio.DesktopAppInfo) or not info.should_show():
+            continue
+        exe = (info.get_executable() or "").strip()
+        if exe:
+            base = os.path.basename(exe).lower()
+            apps_by_exec[base] = info
+            apps_by_exec[base[:15]] = info
+
+    found: dict[str, dict] = {}
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        pid = int(entry)
+        if pid == os.getpid():
+            continue
+        proc_dir = os.path.join("/proc", entry)
+        try:
+            if os.stat(proc_dir).st_uid != uid:
+                continue
+            with open(os.path.join(proc_dir, "comm"), "r", encoding="utf-8", errors="ignore") as f:
+                comm = f.read().strip().lower()
+            with open(os.path.join(proc_dir, "cmdline"), "rb") as f:
+                raw_cmd = f.read().split(b"\x00")
+            candidates = [comm]
+            for arg in raw_cmd[:2]:
+                if arg:
+                    candidates.append(os.path.basename(arg.decode("utf-8", "ignore")).lower())
+        except Exception:
+            continue
+        info = None
+        for cand in candidates:
+            if cand in apps_by_exec:
+                info = apps_by_exec[cand]
+                break
+        if not info:
+            continue
+        app_id = info.get_id() or comm
+        if app_id not in found:
+            icon = info.get_icon()
+            found[app_id] = {
+                "app_id": app_id,
+                "name": info.get_display_name() or info.get_name() or comm,
+                "icon_name": icon.to_string() if icon else "application-x-executable",
+                "pids": [pid],
+                "not_responding": False,
+            }
+        else:
+            found[app_id]["pids"].append(pid)
+    return sorted(found.values(), key=lambda a: a["name"].lower())
+
+
+def list_running_apps() -> list[dict]:
+    apps = query_running_apps_dbus()
+    if apps is not None:
+        return sorted(apps, key=lambda a: (a.get("name") or "").lower())
+    return query_running_apps_fallback()
+
+
+class ForceQuitWindow(Adw.ApplicationWindow):
+    def __init__(self, app: Adw.Application) -> None:
+        super().__init__(application=app)
+        self.set_title(tr("force_quit_title", "Force Quit Applications"))
+        self.set_default_size(390, 420)
+        self.set_resizable(False)
+        self.add_css_class("mac-force-quit-win")
+
+        self._apps: list[dict] = []
+        self._selected_app: dict | None = None
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.set_content(root)
+
+        header = Gtk.HeaderBar()
+        header.set_show_title_buttons(True)
+        title_lbl = Gtk.Label(label=tr("force_quit_title", "Force Quit Applications"))
+        title_lbl.add_css_class("mac-fq-title")
+        header.set_title_widget(title_lbl)
+        root.append(header)
+
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        body.set_margin_start(20)
+        body.set_margin_end(20)
+        body.set_margin_top(14)
+        body.set_margin_bottom(18)
+        body.set_vexpand(True)
+        root.append(body)
+
+        desc = Gtk.Label(
+            label=tr(
+                "force_quit_desc",
+                "If an app doesn't respond for a while, select its name and click Force Quit.",
+            )
+        )
+        desc.set_wrap(True)
+        desc.set_xalign(0.0)
+        desc.add_css_class("mac-fq-subtitle")
+        body.append(desc)
+
+        frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        frame.add_css_class("mac-fq-list-frame")
+        frame.set_vexpand(True)
+        body.append(frame)
+
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_vexpand(True)
+        frame.append(scrolled)
+
+        self.listbox = Gtk.ListBox()
+        self.listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
+        self.listbox.add_css_class("mac-fq-list")
+        self.listbox.connect("row-selected", self._on_row_selected)
+        self.listbox.connect("row-activated", self._on_row_activated)
+        scrolled.set_child(self.listbox)
+
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        footer.set_valign(Gtk.Align.CENTER)
+        body.append(footer)
+
+        hint = Gtk.Label(
+            label=tr(
+                "force_quit_hint",
+                "You can open this window by pressing\nSuper-Alt-Escape.",
+            )
+        )
+        hint.set_wrap(True)
+        hint.set_xalign(0.0)
+        hint.set_hexpand(True)
+        hint.add_css_class("mac-fq-hint")
+        footer.append(hint)
+
+        self.fq_button = Gtk.Button(label=tr("force_quit_button", "Force Quit"))
+        self.fq_button.add_css_class("mac-fq-btn")
+        self.fq_button.set_sensitive(False)
+        self.fq_button.set_valign(Gtk.Align.END)
+        self.fq_button.connect("clicked", self._on_force_quit_clicked)
+        footer.append(self.fq_button)
+
+        key_ctrl = Gtk.EventControllerKey()
+        key_ctrl.connect("key-pressed", self._on_key_pressed)
+        self.add_controller(key_ctrl)
+
+        self._refresh_apps()
+        GLib.timeout_add_seconds(2, self._on_timer_refresh)
+
+    def _on_key_pressed(self, _ctrl, keyval, _keycode, _state) -> bool:
+        if keyval == Gdk.KEY_Escape:
+            self.close()
+            return True
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and self._selected_app:
+            self._kill_selected()
+            return True
+        return False
+
+    def _on_timer_refresh(self) -> bool:
+        if not self.is_visible():
+            return False
+        self._refresh_apps()
+        return True
+
+    def _refresh_apps(self) -> None:
+        selected_id = self._selected_app.get("app_id") if self._selected_app else None
+        self._apps = list_running_apps()
+
+        while True:
+            row = self.listbox.get_row_at_index(0)
+            if row is None:
+                break
+            self.listbox.remove(row)
+
+        reselect_row = None
+        for app_data in self._apps:
+            row = Gtk.ListBoxRow()
+            row._app_data = app_data
+            box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            icon_str = app_data.get("icon_name") or "application-x-executable"
+            try:
+                gicon = Gio.Icon.new_for_string(icon_str)
+                img = Gtk.Image.new_from_gicon(gicon)
+            except Exception:
+                img = Gtk.Image.new_from_icon_name("application-x-executable")
+            img.set_pixel_size(24)
+            box.append(img)
+
+            lbl = Gtk.Label(label=app_data.get("name") or app_data.get("app_id"))
+            lbl.set_xalign(0.0)
+            lbl.set_hexpand(True)
+            lbl.add_css_class("mac-fq-row-name")
+            box.append(lbl)
+
+            if app_data.get("not_responding"):
+                hung = Gtk.Label(label=f"({tr('force_quit_not_responding', 'Not Responding')})")
+                hung.add_css_class("mac-fq-row-hung")
+                box.append(hung)
+
+            row.set_child(box)
+            self.listbox.append(row)
+            if selected_id and app_data.get("app_id") == selected_id:
+                reselect_row = row
+
+        if reselect_row is not None:
+            self.listbox.select_row(reselect_row)
+        else:
+            self._selected_app = None
+            self.fq_button.set_sensitive(False)
+
+    def _on_row_selected(self, _listbox, row) -> None:
+        if row is not None and hasattr(row, "_app_data"):
+            self._selected_app = row._app_data
+            self.fq_button.set_sensitive(True)
+        else:
+            self._selected_app = None
+            self.fq_button.set_sensitive(False)
+
+    def _on_row_activated(self, _listbox, row) -> None:
+        if row is not None and hasattr(row, "_app_data"):
+            self._selected_app = row._app_data
+            self._kill_selected()
+
+    def _on_force_quit_clicked(self, _btn) -> None:
+        self._kill_selected()
+
+    def _kill_selected(self) -> None:
+        if not self._selected_app:
+            return
+        pids = list(self._selected_app.get("pids") or [])
+        for pid in pids:
+            try:
+                os.kill(int(pid), signal.SIGTERM)
+            except Exception:
+                pass
+        GLib.timeout_add(350, self._ensure_sigkill, pids)
+        self._selected_app = None
+        GLib.timeout_add(450, lambda: (self._refresh_apps(), False)[1])
+
+    @staticmethod
+    def _ensure_sigkill(pids: list[int]) -> bool:
+        for pid in pids:
+            try:
+                os.kill(int(pid), 0)
+                os.kill(int(pid), signal.SIGKILL)
+            except Exception:
+                pass
+        return False
+
+
+class ForceQuitApp(Adw.Application):
+    def __init__(self) -> None:
+        super().__init__(
+            application_id="org.macw1y.ForceQuit",
+            flags=Gio.ApplicationFlags.FLAGS_NONE,
+        )
+
+    def do_activate(self) -> None:
+        provider = Gtk.CssProvider()
+        provider.load_from_data(APP_CSS.encode("utf-8"))
+        display = Gdk.Display.get_default()
+        if display:
+            Gtk.StyleContext.add_provider_for_display(
+                display,
+                provider,
+                Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+            )
+        win = self.get_active_window()
+        if not win:
+            win = ForceQuitWindow(self)
+        win.present()
+
+
+if __name__ == "__main__":
+    app = ForceQuitApp()
+    raise SystemExit(app.run(sys.argv))

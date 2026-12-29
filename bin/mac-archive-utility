@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+"""mac-archive-utility — Compact macOS-style Archive Utility for macW1Y."""
+
+import bz2
+import gzip
+import lzma
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import threading
+import zipfile
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+gi.require_version("Gio", "2.0")
+gi.require_version("GLib", "2.0")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+try:
+    import mac_i18n
+except ImportError:
+    mac_i18n = None
+
+
+def tr(key: str, default: str) -> str:
+    if mac_i18n and hasattr(mac_i18n, "t"):
+        val = mac_i18n.t(key)
+        if val and val != key:
+            return val
+    return default
+
+
+APP_CSS = """
+window.mac-archive-win {
+    border-radius: 12px;
+}
+window.mac-archive-win headerbar {
+    min-height: 36px;
+    padding-left: 10px;
+    padding-right: 10px;
+    border-bottom: 1px solid alpha(currentColor, 0.10);
+}
+.mac-arch-title {
+    font-weight: 700;
+    font-size: 13px;
+}
+.mac-arch-heading {
+    font-size: 13px;
+    font-weight: 600;
+}
+.mac-arch-sub {
+    font-size: 11.5px;
+    opacity: 0.72;
+}
+progressbar.mac-arch-bar trough {
+    min-height: 6px;
+    border-radius: 3px;
+}
+progressbar.mac-arch-bar progress {
+    min-height: 6px;
+    border-radius: 3px;
+    background-color: @accent_bg_color;
+}
+"""
+
+
+def unique_path(base: Path) -> Path:
+    if not base.exists():
+        return base
+    stem = base.stem if base.is_file() or base.suffix else base.name
+    suffix = base.suffix if (base.suffix and not base.is_dir()) else ""
+    parent = base.parent
+    idx = 2
+    while True:
+        cand = parent / f"{stem} {idx}{suffix}"
+        if not cand.exists():
+            return cand
+        idx += 1
+
+
+def strip_archive_suffix(p: Path) -> str:
+    name = p.name
+    for ext in (".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst", ".tgz", ".tbz2", ".txz", ".zip", ".7z", ".rar", ".tar", ".gz", ".bz2", ".xz"):
+        if name.lower().endswith(ext):
+            return name[: -len(ext)] or "Archive"
+    return p.stem or "Archive"
+
+
+def extract_archive(src: Path, progress_cb, cancel_ev: threading.Event) -> Path:
+    low = src.name.lower()
+    parent = src.parent
+    base_name = strip_archive_suffix(src)
+
+    if low.endswith(".zip"):
+        with zipfile.ZipFile(src, "r") as zf:
+            members = zf.infolist()
+            total = max(1, len(members))
+            roots = {m.filename.split("/")[0] for m in members if m.filename and not m.filename.startswith("__MACOSX")}
+            if len(roots) == 1:
+                root_name = next(iter(roots))
+                dest_root = unique_path(parent / root_name)
+                dest_dir = parent
+                rename_root = dest_root.name if dest_root.name != root_name else None
+            else:
+                dest_root = unique_path(parent / base_name)
+                dest_dir = dest_root
+                dest_dir.mkdir(parents=True, exist_ok=True)
+                rename_root = None
+
+            for idx, m in enumerate(members, 1):
+                if cancel_ev.is_set():
+                    raise RuntimeError("Cancelled")
+                if m.filename.startswith("__MACOSX"):
+                    continue
+                rel = Path(m.filename)
+                if rel.is_absolute() or ".." in rel.parts:
+                    continue
+                if rename_root:
+                    parts = (rename_root,) + rel.parts[1:]
+                    target = dest_dir.joinpath(*parts)
+                else:
+                    target = dest_dir / rel
+                if m.is_dir():
+                    target.mkdir(parents=True, exist_ok=True)
+                else:
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with zf.open(m, "r") as src_f, open(target, "wb") as out_f:
+                        shutil.copyfileobj(src_f, out_f)
+                progress_cb(idx / total, m.filename)
+            return dest_root
+
+    if any(low.endswith(ext) for ext in (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz")):
+        with tarfile.open(src, "r:*") as tf:
+            members = tf.getmembers()
+            total = max(1, len(members))
+            roots = {m.name.lstrip("./").split("/")[0] for m in members if m.name.lstrip("./")}
+            if len(roots) == 1:
+                root_name = next(iter(roots))
+                dest_root = unique_path(parent / root_name)
+                dest_dir = parent
+                rename_root = dest_root.name if dest_root.name != root_name else None
+            else:
+                dest_root = unique_path(parent / base_name)
+                dest_dir = dest_root
+                dest_dir.mkdir(parents=True, exist_ok=True)
+                rename_root = None
+
+            for idx, m in enumerate(members, 1):
+                if cancel_ev.is_set():
+                    raise RuntimeError("Cancelled")
+                clean = m.name.lstrip("./")
+                if not clean:
+                    continue
+                rel = Path(clean)
+                if rel.is_absolute() or ".." in rel.parts:
+                    continue
+                if rename_root:
+                    target = dest_dir.joinpath(rename_root, *rel.parts[1:])
+                else:
+                    target = dest_dir / rel
+                if m.isdir():
+                    target.mkdir(parents=True, exist_ok=True)
+                elif m.isreg():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    fobj = tf.extractfile(m)
+                    if fobj:
+                        with fobj, open(target, "wb") as out_f:
+                            shutil.copyfileobj(fobj, out_f)
+                progress_cb(idx / total, clean)
+            return dest_root
+
+    if low.endswith(".7z") and shutil.which("7z"):
+        dest_root = unique_path(parent / base_name)
+        dest_root.mkdir(parents=True, exist_ok=True)
+        progress_cb(-1.0, src.name)
+        subprocess.run(["7z", "x", "-y", f"-o{dest_root}", str(src)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return dest_root
+
+    if low.endswith(".rar") and (shutil.which("unrar") or shutil.which("unar")):
+        dest_root = unique_path(parent / base_name)
+        dest_root.mkdir(parents=True, exist_ok=True)
+        progress_cb(-1.0, src.name)
+        if shutil.which("unrar"):
+            subprocess.run(["unrar", "x", "-o+", str(src), str(dest_root) + "/"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            subprocess.run(["unar", "-o", str(dest_root), str(src)], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return dest_root
+
+    if low.endswith((".gz", ".bz2", ".xz")):
+        dest_file = unique_path(parent / base_name)
+        opener = gzip.open if low.endswith(".gz") else (bz2.open if low.endswith(".bz2") else lzma.open)
+        progress_cb(-1.0, src.name)
+        with opener(src, "rb") as fin, open(dest_file, "wb") as fout:
+            shutil.copyfileobj(fin, fout)
+        return dest_file
+
+    raise RuntimeError(f"Unsupported archive format: {src.suffix}")
+
+
+def compress_paths(paths: list[Path], progress_cb, cancel_ev: threading.Event) -> Path:
+    first = paths[0]
+    base_stem = first.stem if len(paths) == 1 else "Archive"
+    out_zip = unique_path(first.parent / f"{base_stem}.zip")
+
+    all_files: list[tuple[Path, Path]] = []
+    for p in paths:
+        if p.is_dir():
+            for root, _, files in os.walk(p):
+                for fn in files:
+                    fp = Path(root) / fn
+                    all_files.append((fp, fp.relative_to(p.parent)))
+        elif p.is_file():
+            all_files.append((p, Path(p.name)))
+
+    total = max(1, len(all_files))
+    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for idx, (fp, arcname) in enumerate(all_files, 1):
+            if cancel_ev.is_set():
+                out_zip.unlink(missing_ok=True)
+                raise RuntimeError("Cancelled")
+            zf.write(fp, arcname.as_posix())
+            progress_cb(idx / total, arcname.name)
+    return out_zip
+
+
+class ArchiveWindow(Adw.ApplicationWindow):
+    def __init__(self, app: Adw.Application, mode: str, targets: list[Path]) -> None:
+        super().__init__(application=app)
+        self.mode = mode
+        self.targets = targets
+        self.cancel_ev = threading.Event()
+
+        self.set_title(tr("archive_utility_title", "Archive Utility"))
+        self.set_default_size(370, 138)
+        self.set_resizable(False)
+        self.add_css_class("mac-archive-win")
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.set_content(root)
+
+        header = Gtk.HeaderBar()
+        header.set_show_title_buttons(True)
+        title_lbl = Gtk.Label(label=tr("archive_utility_title", "Archive Utility"))
+        title_lbl.add_css_class("mac-arch-title")
+        header.set_title_widget(title_lbl)
+        root.append(header)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+        content.set_margin_start(18)
+        content.set_margin_end(18)
+        content.set_margin_top(14)
+        content.set_margin_bottom(16)
+        root.append(content)
+
+        icon = Gtk.Image.new_from_icon_name("package-x-generic")
+        icon.set_pixel_size(44)
+        icon.set_valign(Gtk.Align.CENTER)
+        content.append(icon)
+
+        vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        vbox.set_hexpand(True)
+        vbox.set_valign(Gtk.Align.CENTER)
+        content.append(vbox)
+
+        first_name = targets[0].name if targets else "Archive"
+        action_word = tr("archive_compressing", "Compressing") if mode == "compress" else tr("archive_expanding", "Expanding")
+        self.heading = Gtk.Label(label=f'{action_word} "{first_name}"...')
+        self.heading.set_xalign(0.0)
+        self.heading.set_ellipsize(3)
+        self.heading.add_css_class("mac-arch-heading")
+        vbox.append(self.heading)
+
+        bar_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        vbox.append(bar_row)
+
+        self.progress = Gtk.ProgressBar()
+        self.progress.set_hexpand(True)
+        self.progress.set_valign(Gtk.Align.CENTER)
+        self.progress.add_css_class("mac-arch-bar")
+        bar_row.append(self.progress)
+
+        cancel_btn = Gtk.Button.new_from_icon_name("window-close-symbolic")
+        cancel_btn.add_css_class("flat")
+        cancel_btn.add_css_class("circular")
+        cancel_btn.connect("clicked", lambda *_: self.cancel_ev.set())
+        bar_row.append(cancel_btn)
+
+        self.sub = Gtk.Label(label=tr("archive_preparing", "Preparing..."))
+        self.sub.set_xalign(0.0)
+        self.sub.set_ellipsize(3)
+        self.sub.add_css_class("mac-arch-sub")
+        vbox.append(self.sub)
+
+        threading.Thread(target=self._worker, daemon=True).start()
+
+    def _update_progress(self, frac: float, item: str) -> None:
+        def _ui():
+            if frac < 0:
+                self.progress.pulse()
+            else:
+                self.progress.set_fraction(max(0.0, min(1.0, frac)))
+            self.sub.set_text(item)
+            return False
+
+        GLib.idle_add(_ui)
+
+    def _worker(self) -> None:
+        try:
+            if self.mode == "compress":
+                compress_paths(self.targets, self._update_progress, self.cancel_ev)
+            else:
+                for p in self.targets:
+                    extract_archive(p, self._update_progress, self.cancel_ev)
+            GLib.idle_add(lambda: (self.close(), False)[1])
+        except Exception as exc:
+            msg = str(exc)
+            if msg == "Cancelled":
+                GLib.idle_add(lambda: (self.close(), False)[1])
+            else:
+                GLib.idle_add(self._show_error, msg)
+
+    def _show_error(self, msg: str) -> bool:
+        self.heading.set_text(tr("archive_failed", "Archive operation failed"))
+        self.sub.set_text(msg)
+        return False
+
+
+class ArchiveUtilityApp(Adw.Application):
+    def __init__(self, mode: str, targets: list[Path]) -> None:
+        super().__init__(
+            application_id="org.macw1y.ArchiveUtility",
+            flags=Gio.ApplicationFlags.NON_UNIQUE,
+        )
+        self.mode = mode
+        self.targets = targets
+
+    def do_activate(self) -> None:
+        provider = Gtk.CssProvider()
+        provider.load_from_data(APP_CSS.encode("utf-8"))
+        display = Gdk.Display.get_default()
+        if display:
+            Gtk.StyleContext.add_provider_for_display(
+                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        win = ArchiveWindow(self, self.mode, self.targets)
+        win.present()
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    if not args:
+        print("Usage: mac-archive-utility [--compress] <path>...", file=sys.stderr)
+        return 1
+    mode = "extract"
+    if args[0] == "--compress":
+        mode = "compress"
+        args = args[1:]
+    targets = [Path(a).resolve() for a in args if a]
+    if not targets:
+        return 1
+    app = ArchiveUtilityApp(mode, targets)
+    return app.run([])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

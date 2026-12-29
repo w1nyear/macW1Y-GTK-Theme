@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Archive Utility
+Comment=Expand and compress archives seamlessly
+Exec=/usr/local/bin/mac-archive-utility %F
+Icon=package-x-generic
+Terminal=false
+NoDisplay=true
+MimeType=application/zip;application/x-tar;application/x-compressed-tar;application/x-bzip-compressed-tar;application/x-xz-compressed-tar;application/x-7z-compressed;application/vnd.rar;application/gzip;
+Categories=Utility;Archiving;
+StartupWMClass=org.macw1y.ArchiveUtility

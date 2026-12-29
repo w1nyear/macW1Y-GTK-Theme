@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Force Quit Applications
+Comment=Force quit unresponsive applications
+Exec=/usr/local/bin/mac-force-quit
+Icon=system-shutdown
+Terminal=false
+NoDisplay=true
+Categories=System;Utility;
+StartupWMClass=org.macw1y.ForceQuit

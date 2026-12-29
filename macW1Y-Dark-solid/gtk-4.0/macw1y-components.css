@@ -2640,6 +2640,66 @@ popover.menu button:active,
   border-radius: 8px;
 }
 
+popover.mac-sequoia-tile-popover > contents {
+  border-radius: 14px;
+  padding: 6px;
+  min-width: 196px;
+}
+
+popover.mac-sequoia-tile-popover .mac-tile-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.50);
+  padding: 4px 10px 3px 10px;
+}
+
+popover.mac-sequoia-tile-popover separator {
+  min-height: 1px;
+  margin: 5px 8px;
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+popover.mac-sequoia-tile-popover button.mac-tile-item {
+  min-height: 26px;
+  padding: 4px 10px;
+  margin: 1px 0;
+  border-radius: 8px;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  color: var(--mac-text-primary, rgba(255, 255, 255, 0.90));
+  font-size: 13px;
+  font-weight: 500;
+}
+
+popover.mac-sequoia-tile-popover button.mac-tile-item:hover,
+popover.mac-sequoia-tile-popover button.mac-tile-item:focus-visible {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: var(--mac-text-primary, rgba(255, 255, 255, 0.90));
+}
+
+popover.mac-sequoia-tile-popover button.mac-tile-item:active {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+}
+
+popover.mac-columns-menu > contents {
+  border-radius: 10px;
+  padding: 5px;
+}
+
+popover.mac-columns-menu button {
+  min-height: 24px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  color: var(--mac-text-primary, rgba(255, 255, 255, 0.90));
+}
+
+popover.mac-columns-menu button:hover {
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
 popover modelbutton:hover label,
 popover modelbutton:focus-visible label,
 popover.menu modelbutton:hover label,

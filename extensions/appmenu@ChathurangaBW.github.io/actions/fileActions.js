@@ -224,7 +224,15 @@ export const fileActions = {
     'system-settings': () => launch(['gnome-control-center']),
     'app-store': () => launch(['gnome-software']),
     'recent-items': () => openPath('recent:///'),
-    'force-quit': () => launch(['gnome-system-monitor']),
+    'force-quit': () => {
+        const candidates = [
+            '/usr/local/bin/mac-force-quit',
+            GLib.build_filenamev([HOME, '.local', 'bin', 'mac-force-quit']),
+            '/usr/bin/mac-force-quit',
+        ];
+        const binPath = candidates.find(p => GLib.file_test(p, GLib.FileTest.IS_EXECUTABLE));
+        launch([binPath || 'gnome-system-monitor']);
+    },
     'sleep': () => launch(['systemctl', 'suspend']),
     'restart': () => launch(['gnome-session-quit', '--reboot']),
     'shut-down': () => launch(['gnome-session-quit', '--power-off']),

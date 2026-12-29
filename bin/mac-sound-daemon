@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Event-driven macW1Y system sound daemon (Trash, Power, Screenshots)."""
+
+import os
+import shutil
+import signal
+import subprocess
+import time
+
+import gi
+
+gi.require_version("Gio", "2.0")
+gi.require_version("GLib", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+
+class SoundDaemon:
+    """Watches Trash, UPower AC state, and Screenshot folder with zero polling."""
+
+    def __init__(self) -> None:
+        self.loop = GLib.MainLoop()
+        self._last_played: dict[str, float] = {}
+        self._settings = Gio.Settings.new("org.gnome.desktop.sound")
+        self._monitors: list[Gio.FileMonitor] = []
+        self._trash_had_items = self._is_trash_nonempty()
+        self._on_battery: bool | None = None
+
+        self._setup_trash_monitor()
+        self._setup_screenshot_monitor()
+        self._setup_upower_monitor()
+
+    def _sound_enabled(self) -> bool:
+        try:
+            return bool(self._settings.get_boolean("event-sounds"))
+        except Exception:
+            return True
+
+    def _play(self, event_id: str, debounce_s: float = 0.6) -> None:
+        if not self._sound_enabled():
+            return
+        now = time.monotonic()
+        if now - self._last_played.get(event_id, 0.0) < debounce_s:
+            return
+        self._last_played[event_id] = now
+
+        helper = "/usr/local/bin/mac-sound-play"
+        if not os.path.isfile(helper):
+            helper = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mac-sound-play")
+        if os.path.isfile(helper):
+            try:
+                subprocess.Popen(
+                    [helper, event_id],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    start_new_session=True,
+                )
+                return
+            except Exception:
+                pass
+        if shutil.which("canberra-gtk-play"):
+            subprocess.Popen(
+                ["canberra-gtk-play", "-i", event_id],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+
+    @staticmethod
+    def _trash_files_dir() -> str:
+        data_home = os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share"))
+        return os.path.join(data_home, "Trash", "files")
+
+    def _is_trash_nonempty(self) -> bool:
+        trash_dir = self._trash_files_dir()
+        try:
+            return any(os.scandir(trash_dir))
+        except Exception:
+            return False
+
+    def _setup_trash_monitor(self) -> None:
+        trash_dir = self._trash_files_dir()
+        os.makedirs(trash_dir, exist_ok=True)
+        gfile = Gio.File.new_for_path(trash_dir)
+        mon = gfile.monitor_directory(Gio.FileMonitorFlags.NONE, None)
+        mon.connect("changed", self._on_trash_changed)
+        self._monitors.append(mon)
+
+    def _on_trash_changed(self, _mon, _file, _other, event_type) -> None:
+        if event_type in (
+            Gio.FileMonitorEvent.CREATED,
+            Gio.FileMonitorEvent.MOVED_IN,
+        ):
+            self._trash_had_items = True
+        elif event_type in (
+            Gio.FileMonitorEvent.DELETED,
+            Gio.FileMonitorEvent.MOVED_OUT,
+        ):
+            nonempty = self._is_trash_nonempty()
+            if self._trash_had_items and not nonempty:
+                self._play("trash-empty", debounce_s=0.8)
+            self._trash_had_items = nonempty
+
+    def _setup_screenshot_monitor(self) -> None:
+        pic_dir = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+        if not pic_dir:
+            pic_dir = os.path.expanduser("~/Pictures")
+        ss_dir = os.path.join(pic_dir, "Screenshots")
+        if not os.path.isdir(ss_dir):
+            return
+        gfile = Gio.File.new_for_path(ss_dir)
+        mon = gfile.monitor_directory(Gio.FileMonitorFlags.NONE, None)
+        mon.connect("changed", self._on_screenshot_changed)
+        self._monitors.append(mon)
+
+    def _on_screenshot_changed(self, _mon, gfile, _other, event_type) -> None:
+        if event_type != Gio.FileMonitorEvent.CREATED:
+            return
+        name = (gfile.get_basename() or "").lower()
+        if name.endswith((".png", ".jpg", ".jpeg", ".webp")):
+            self._play("screen-capture", debounce_s=1.0)
+
+    def _setup_upower_monitor(self) -> None:
+        try:
+            bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+            res = bus.call_sync(
+                "org.freedesktop.UPower",
+                "/org/freedesktop/UPower",
+                "org.freedesktop.DBus.Properties",
+                "Get",
+                GLib.Variant("(ss)", ("org.freedesktop.UPower", "OnBattery")),
+                GLib.VariantType("(v)"),
+                Gio.DBusCallFlags.NONE,
+                1000,
+                None,
+            )
+            self._on_battery = bool(res.unpack()[0])
+            bus.signal_subscribe(
+                "org.freedesktop.UPower",
+                "org.freedesktop.DBus.Properties",
+                "PropertiesChanged",
+                "/org/freedesktop/UPower",
+                None,
+                Gio.DBusSignalFlags.NONE,
+                self._on_upower_props,
+            )
+        except Exception:
+            self._on_battery = None
+
+    def _on_upower_props(self, _conn, _sender, _path, _iface, _signal, params) -> None:
+        try:
+            iface_name, changed, _ = params.unpack()
+            if iface_name != "org.freedesktop.UPower" or "OnBattery" not in changed:
+                return
+            new_val = bool(changed["OnBattery"])
+            if self._on_battery is not None and new_val != self._on_battery:
+                self._play("power-unplug" if new_val else "power-plug", debounce_s=1.0)
+            self._on_battery = new_val
+        except Exception:
+            pass
+
+    def run(self) -> None:
+        signal.signal(signal.SIGTERM, lambda *_: self.loop.quit())
+        signal.signal(signal.SIGINT, lambda *_: self.loop.quit())
+        self.loop.run()
+
+
+if __name__ == "__main__":
+    SoundDaemon().run()

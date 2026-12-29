@@ -16,8 +16,10 @@
 import Meta from 'gi://Meta';
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
+import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import GLib from 'gi://GLib';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -1362,6 +1364,121 @@ function _recomputeFullscreen() {
 
 
 
+let _wmDbusImpl = null;
+let _wmBusOwnerId = 0;
+
+const WM_DBUS_XML = `
+<node>
+  <interface name="org.macw1y.WindowManager">
+    <method name="ListRunningApps">
+      <arg type="s" direction="out" name="apps_json"/>
+    </method>
+    <method name="ListMonitors">
+      <arg type="s" direction="out" name="monitors_json"/>
+    </method>
+    <method name="TileFocusedWindow">
+      <arg type="s" direction="in" name="action"/>
+      <arg type="b" direction="out" name="ok"/>
+    </method>
+  </interface>
+</node>`;
+
+function _exportWmDbus() {
+    if (_wmDbusImpl) return;
+    try {
+        const iface = Gio.DBusNodeInfo.new_for_xml(WM_DBUS_XML).interfaces[0];
+        const service = {
+            ListRunningApps() {
+                const tracker = Shell.WindowTracker.get_default();
+                const appMap = new Map();
+                const windows = global.display?.get_tab_list?.(Meta.TabList.NORMAL, null) || [];
+                for (const win of windows) {
+                    if (!win || win.skip_taskbar) continue;
+                    const app = tracker.get_window_app(win);
+                    const id = app ? app.get_id() : (win.get_wm_class() || `pid-${win.get_pid()}`);
+                    if (!id || id.includes('mac-force-quit')) continue;
+                    const pid = win.get_pid();
+                    let entry = appMap.get(id);
+                    if (!entry) {
+                        const info = app?.get_app_info?.();
+                        const icon = info?.get_icon?.()?.to_string?.() || app?.get_icon?.()?.to_string?.() || 'application-x-executable';
+                        entry = {
+                            app_id: id,
+                            name: app?.get_name?.() || win.get_wm_class() || win.get_title() || id,
+                            icon_name: icon,
+                            pids: [],
+                            not_responding: false,
+                        };
+                        appMap.set(id, entry);
+                    }
+                    if (pid > 0 && !entry.pids.includes(pid))
+                        entry.pids.push(pid);
+                    if (win.is_client_decorated && typeof win.check_alive === 'function') {
+                        // check_alive is async; skip blocking
+                    }
+                }
+                return JSON.stringify(Array.from(appMap.values()));
+            },
+            ListMonitors() {
+                const mons = Main.layoutManager?.monitors || [];
+                const focusWin = global.display?.get_focus_window?.();
+                const curIdx = focusWin ? focusWin.get_monitor() : (Main.layoutManager?.primaryIndex ?? 0);
+                const out = mons.map((m, idx) => ({
+                    index: idx,
+                    name: m.connector || m.model || `Display ${idx + 1}`,
+                    is_current: idx === curIdx,
+                }));
+                return JSON.stringify(out);
+            },
+            TileFocusedWindow(action) {
+                const win = global.display?.get_focus_window?.();
+                if (!win || !action) return false;
+                if (action === 'fullscreen') {
+                    if (win.is_fullscreen()) win.unmake_fullscreen();
+                    else win.make_fullscreen();
+                    return true;
+                }
+                if (action === 'unfullscreen') {
+                    if (win.is_fullscreen()) win.unmake_fullscreen();
+                    return true;
+                }
+                if (action.startsWith('move-monitor:')) {
+                    const idx = parseInt(action.split(':')[1], 10);
+                    const count = Main.layoutManager?.monitors?.length ?? 0;
+                    if (!Number.isNaN(idx) && idx >= 0 && idx < count) {
+                        win.move_to_monitor(idx);
+                        return true;
+                    }
+                    return false;
+                }
+                return _applySequoiaTile(win, action);
+            },
+        };
+        _wmDbusImpl = Gio.DBusExportedObject.wrapJSObject(iface, service);
+        _wmDbusImpl.export(Gio.DBus.session, '/org/macw1y/WindowManager');
+        _wmBusOwnerId = Gio.bus_own_name_on_connection(
+            Gio.DBus.session,
+            'org.macw1y.WindowManager',
+            Gio.BusNameOwnerFlags.REPLACE | Gio.BusNameOwnerFlags.ALLOW_REPLACEMENT,
+            null,
+            null
+        );
+    } catch (e) {
+        console.warn(`[macW1Y] WM D-Bus export failed: ${e}`);
+    }
+}
+
+function _unexportWmDbus() {
+    if (_wmBusOwnerId) {
+        try { Gio.bus_unown_name(_wmBusOwnerId); } catch (_) {}
+        _wmBusOwnerId = 0;
+    }
+    if (_wmDbusImpl) {
+        try { _wmDbusImpl.unexport(); } catch (_) {}
+        _wmDbusImpl = null;
+    }
+}
+
 export function enable() {
     if (_enabled) return;
     _enabled = true;
@@ -1376,6 +1493,7 @@ export function enable() {
         const target = win || global.display?.get_focus_window?.();
         return _applySequoiaTile(target, zone);
     };
+    _exportWmDbus();
 
     globalThis._macWindowManagement = {
         animateEnterFullscreen,
@@ -1684,6 +1802,7 @@ export function disable() {
         _tilePreviewActor = null;
     }
     delete globalThis._macWindowTile;
+    _unexportWmDbus();
     _hasFullscreen = false;
     _isUnfullscreenAnimating = false;
     _panelRevealed = false;

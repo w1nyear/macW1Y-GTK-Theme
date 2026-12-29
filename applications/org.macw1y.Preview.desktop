@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Preview
+Comment=View and annotate images and PDF documents
+Exec=/usr/local/bin/mac-preview %F
+Icon=image-x-generic
+Terminal=false
+Categories=Graphics;Viewer;Office;
+MimeType=image/png;image/jpeg;image/webp;image/bmp;image/svg+xml;application/pdf;
+StartupWMClass=org.macw1y.Preview

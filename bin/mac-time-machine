@@ -1,0 +1,481 @@
+#!/usr/bin/env python3
+"""mac-time-machine — macOS-style Time Machine UI & incremental backup tool for macW1Y."""
+
+import json
+import math
+import os
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from datetime import datetime
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+gi.require_version("Gio", "2.0")
+gi.require_version("GLib", "2.0")
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+
+try:
+    import mac_i18n
+except ImportError:
+    mac_i18n = None
+
+
+def tr(key: str, default: str) -> str:
+    if mac_i18n and hasattr(mac_i18n, "t"):
+        val = mac_i18n.t(key)
+        if val and val != key:
+            return val
+    return default
+
+
+CONFIG_PATH = Path(os.path.expanduser("~/.config/macw1y/timemachine.json"))
+
+APP_CSS = """
+window.mac-tm-win {
+    border-radius: 12px;
+}
+window.mac-tm-win headerbar {
+    min-height: 44px;
+    border-bottom: 1px solid alpha(currentColor, 0.10);
+}
+.mac-tm-sidebar {
+    background-color: alpha(currentColor, 0.04);
+    border-right: 1px solid alpha(currentColor, 0.10);
+    padding: 24px 18px;
+}
+.mac-tm-title {
+    font-weight: 700;
+    font-size: 14px;
+}
+.mac-tm-disk-name {
+    font-weight: 700;
+    font-size: 14px;
+}
+.mac-tm-muted {
+    font-size: 12.5px;
+    opacity: 0.72;
+}
+.mac-tm-search:focus-within {
+    outline: 2px solid @accent_bg_color;
+}
+progressbar.mac-tm-bar trough {
+    min-height: 7px;
+    border-radius: 4px;
+}
+progressbar.mac-tm-bar progress {
+    min-height: 7px;
+    border-radius: 4px;
+    background-color: @accent_bg_color;
+}
+button.mac-tm-btn {
+    border-radius: 7px;
+    padding: 5px 14px;
+    font-size: 12.5px;
+    font-weight: 500;
+    border: 1px solid alpha(currentColor, 0.16);
+}
+button.mac-tm-primary {
+    background-color: @accent_bg_color;
+    color: @accent_fg_color;
+    border-radius: 7px;
+    padding: 5px 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    border: none;
+}
+"""
+
+
+def draw_tm_emblem(_area, cr, w: int, h: int) -> None:
+    cx, cy = w / 2.0, h / 2.0
+    r = min(w, h) * 0.45
+    # Teal radial-like gradient circle
+    cr.arc(cx, cy, r, 0, 2 * math.pi)
+    cr.set_source_rgb(0.05, 0.36, 0.39)
+    cr.fill_preserve()
+    cr.set_source_rgba(1.0, 1.0, 1.0, 0.25)
+    cr.set_line_width(1.5)
+    cr.stroke()
+
+    # Counter-clockwise arrow arc
+    cr.set_source_rgb(0.94, 0.98, 0.98)
+    cr.set_line_width(max(3.0, r * 0.13))
+    cr.set_line_cap(1)
+    cr.arc(cx, cy, r * 0.62, -math.pi * 0.65, math.pi * 0.95)
+    cr.stroke()
+
+    # Arrow head on left
+    ax = cx + r * 0.62 * math.cos(math.pi * 0.95)
+    ay = cy + r * 0.62 * math.sin(math.pi * 0.95)
+    cr.move_to(ax - r * 0.14, ay - r * 0.10)
+    cr.line_to(ax + r * 0.02, ay + r * 0.14)
+    cr.line_to(ax + r * 0.18, ay - r * 0.06)
+    cr.close_path()
+    cr.fill()
+
+    # Clock hands
+    cr.set_line_width(max(2.5, r * 0.11))
+    cr.move_to(cx, cy)
+    cr.line_to(cx, cy - r * 0.38)
+    cr.move_to(cx, cy)
+    cr.line_to(cx + r * 0.26, cy + r * 0.16)
+    cr.stroke()
+
+
+def load_config() -> dict:
+    try:
+        if CONFIG_PATH.is_file():
+            return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        pass
+    return {
+        "disk_path": "",
+        "auto_backup": False,
+        "show_menubar": True,
+        "excludes": [".cache", "node_modules", ".local/share/Trash", "Downloads"],
+        "last_backup": "",
+    }
+
+
+def save_config(cfg: dict) -> None:
+    CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    CONFIG_PATH.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+
+
+class TimeMachineWindow(Adw.ApplicationWindow):
+    def __init__(self, app: Adw.Application) -> None:
+        super().__init__(application=app)
+        self.cfg = load_config()
+        self.proc: subprocess.Popen | None = None
+        self.cancel_flag = False
+
+        self.set_title(tr("tm_title", "Time Machine"))
+        self.set_default_size(720, 470)
+        self.set_resizable(False)
+        self.add_css_class("mac-tm-win")
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.set_content(root)
+
+        # HeaderBar
+        header = Gtk.HeaderBar()
+        header.set_show_title_buttons(True)
+
+        nav_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
+        back_btn = Gtk.Button.new_from_icon_name("go-previous-symbolic")
+        back_btn.add_css_class("flat")
+        back_btn.set_sensitive(False)
+        fwd_btn = Gtk.Button.new_from_icon_name("go-next-symbolic")
+        fwd_btn.add_css_class("flat")
+        fwd_btn.set_sensitive(False)
+        grid_btn = Gtk.Button.new_from_icon_name("view-grid-symbolic")
+        grid_btn.add_css_class("flat")
+        grid_btn.connect("clicked", lambda *_: subprocess.Popen(["gnome-control-center"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        nav_box.append(back_btn)
+        nav_box.append(fwd_btn)
+        nav_box.append(grid_btn)
+        header.pack_start(nav_box)
+
+        title_lbl = Gtk.Label(label=tr("tm_title", "Time Machine"))
+        title_lbl.add_css_class("mac-tm-title")
+        header.set_title_widget(title_lbl)
+
+        search = Gtk.SearchEntry()
+        search.set_placeholder_text(tr("search", "Search"))
+        search.add_css_class("mac-tm-search")
+        search.set_size_request(180, -1)
+        header.pack_end(search)
+        root.append(header)
+
+        # Body 2 columns
+        cols = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        cols.set_vexpand(True)
+        root.append(cols)
+
+        # Left sidebar (~30%)
+        sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        sidebar.add_css_class("mac-tm-sidebar")
+        sidebar.set_size_request(215, -1)
+        cols.append(sidebar)
+
+        emblem = Gtk.DrawingArea()
+        emblem.set_content_width(120)
+        emblem.set_content_height(120)
+        emblem.set_halign(Gtk.Align.CENTER)
+        emblem.set_margin_top(18)
+        emblem.set_draw_func(draw_tm_emblem)
+        sidebar.append(emblem)
+
+        side_name = Gtk.Label(label=tr("tm_title", "Time Machine"))
+        side_name.add_css_class("mac-tm-title")
+        side_name.set_halign(Gtk.Align.CENTER)
+        sidebar.append(side_name)
+
+        self.auto_chk = Gtk.CheckButton(label=tr("tm_auto_backup", "Back Up Automatically"))
+        self.auto_chk.set_active(bool(self.cfg.get("auto_backup", False)))
+        self.auto_chk.set_halign(Gtk.Align.CENTER)
+        self.auto_chk.connect("toggled", self._on_auto_toggled)
+        sidebar.append(self.auto_chk)
+
+        # Right content (~70%)
+        right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        right.set_hexpand(True)
+        right.set_margin_start(28)
+        right.set_margin_end(26)
+        right.set_margin_top(26)
+        right.set_margin_bottom(20)
+        cols.append(right)
+
+        # Disk card
+        disk_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=20)
+        right.append(disk_row)
+
+        disk_left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        disk_left.set_valign(Gtk.Align.START)
+        disk_row.append(disk_left)
+
+        disk_icon = Gtk.Image.new_from_icon_name("drive-harddisk")
+        disk_icon.set_pixel_size(64)
+        disk_left.append(disk_icon)
+
+        select_btn = Gtk.Button(label=tr("tm_select_disk", "Select Disk..."))
+        select_btn.add_css_class("mac-tm-btn")
+        select_btn.connect("clicked", self._on_select_disk)
+        disk_left.append(select_btn)
+
+        disk_info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        disk_info.set_hexpand(True)
+        disk_row.append(disk_info)
+
+        self.disk_name_lbl = Gtk.Label()
+        self.disk_name_lbl.set_xalign(0.0)
+        self.disk_name_lbl.add_css_class("mac-tm-disk-name")
+        disk_info.append(self.disk_name_lbl)
+
+        self.disk_avail_lbl = Gtk.Label()
+        self.disk_avail_lbl.set_xalign(0.0)
+        self.disk_avail_lbl.add_css_class("mac-tm-muted")
+        disk_info.append(self.disk_avail_lbl)
+
+        bar_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        bar_box.set_margin_top(4)
+        disk_info.append(bar_box)
+
+        self.progress = Gtk.ProgressBar()
+        self.progress.set_hexpand(True)
+        self.progress.set_valign(Gtk.Align.CENTER)
+        self.progress.add_css_class("mac-tm-bar")
+        bar_box.append(self.progress)
+
+        self.cancel_btn = Gtk.Button.new_from_icon_name("window-close-symbolic")
+        self.cancel_btn.add_css_class("flat")
+        self.cancel_btn.add_css_class("circular")
+        self.cancel_btn.set_sensitive(False)
+        self.cancel_btn.connect("clicked", self._on_cancel_backup)
+        bar_box.append(self.cancel_btn)
+
+        self.status_lbl = Gtk.Label()
+        self.status_lbl.set_xalign(0.0)
+        self.status_lbl.add_css_class("mac-tm-muted")
+        disk_info.append(self.status_lbl)
+
+        self.eta_lbl = Gtk.Label()
+        self.eta_lbl.set_xalign(0.0)
+        self.eta_lbl.add_css_class("mac-tm-muted")
+        disk_info.append(self.eta_lbl)
+
+        right.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
+
+        # Policy description
+        policy = Gtk.Label(
+            label=tr(
+                "tm_keeps_policy",
+                "Time Machine keeps:\n"
+                "• Local snapshots as space permits\n"
+                "• Hourly backups for the past 24 hours\n"
+                "• Daily backups for the past month\n"
+                "• Weekly backups for all previous months\n\n"
+                "The oldest backups are deleted when your disk becomes full.",
+            )
+        )
+        policy.set_wrap(True)
+        policy.set_xalign(0.0)
+        policy.set_vexpand(True)
+        policy.set_valign(Gtk.Align.START)
+        policy.add_css_class("mac-tm-muted")
+        right.append(policy)
+
+        # Footer
+        footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        right.append(footer)
+
+        self.menubar_chk = Gtk.CheckButton(label=tr("tm_show_menubar", "Show Time Machine in menu bar"))
+        self.menubar_chk.set_active(bool(self.cfg.get("show_menubar", True)))
+        self.menubar_chk.set_hexpand(True)
+        self.menubar_chk.connect("toggled", self._on_menubar_toggled)
+        footer.append(self.menubar_chk)
+
+        self.backup_now_btn = Gtk.Button(label=tr("tm_backup_now", "Back Up Now"))
+        self.backup_now_btn.add_css_class("mac-tm-primary")
+        self.backup_now_btn.connect("clicked", self._on_backup_now)
+        footer.append(self.backup_now_btn)
+
+        opt_btn = Gtk.Button(label=tr("tm_options", "Options..."))
+        opt_btn.add_css_class("mac-tm-btn")
+        opt_btn.connect("clicked", self._on_options)
+        footer.append(opt_btn)
+
+        help_btn = Gtk.Button(label="?")
+        help_btn.add_css_class("mac-tm-btn")
+        help_btn.add_css_class("circular")
+        footer.append(help_btn)
+
+        self._refresh_disk_ui()
+
+    def _refresh_disk_ui(self) -> None:
+        dp = self.cfg.get("disk_path", "")
+        if dp and os.path.isdir(dp):
+            p = Path(dp)
+            self.disk_name_lbl.set_text(p.name or "BACKUP")
+            usage = shutil.disk_usage(dp)
+            free_gb = usage.free / (1024 ** 3)
+            self.disk_avail_lbl.set_text(f"{free_gb:.1f} GB {tr('tm_available', 'available')}")
+            self.backup_now_btn.set_sensitive(self.proc is None)
+        else:
+            self.disk_name_lbl.set_text(tr("tm_no_disk", "No Backup Disk Selected"))
+            self.disk_avail_lbl.set_text(tr("tm_choose_disk_hint", "Click Select Disk... to choose a backup destination"))
+            self.backup_now_btn.set_sensitive(False)
+
+        last_bk = self.cfg.get("last_backup", "")
+        if self.proc is None:
+            self.status_lbl.set_text(
+                f"{tr('tm_last_backup', 'Latest Backup')}: {last_bk}" if last_bk else tr("tm_never_backed_up", "Waiting for first backup")
+            )
+            self.eta_lbl.set_text("")
+
+    def _on_auto_toggled(self, chk: Gtk.CheckButton) -> None:
+        self.cfg["auto_backup"] = chk.get_active()
+        save_config(self.cfg)
+
+    def _on_menubar_toggled(self, chk: Gtk.CheckButton) -> None:
+        self.cfg["show_menubar"] = chk.get_active()
+        save_config(self.cfg)
+
+    def _on_select_disk(self, _btn) -> None:
+        dlg = Gtk.FileDialog()
+        dlg.set_title(tr("tm_select_disk_title", "Select Backup Destination Folder"))
+        dlg.select_folder(self, None, self._on_disk_chosen)
+
+    def _on_disk_chosen(self, dlg, res) -> None:
+        try:
+            gfile = dlg.select_folder_finish(res)
+            if gfile:
+                self.cfg["disk_path"] = gfile.get_path()
+                save_config(self.cfg)
+                self._refresh_disk_ui()
+        except Exception:
+            pass
+
+    def _on_options(self, _btn) -> None:
+        win = Adw.MessageDialog(
+            transient_for=self,
+            heading=tr("tm_options_title", "Time Machine Exclusions"),
+            body=tr("tm_excludes_body", "Currently excluded folders:\n") + "\n".join(f"• {e}" for e in self.cfg.get("excludes", [])),
+        )
+        win.add_response("close", tr("close", "Close"))
+        win.present()
+
+    def _on_cancel_backup(self, _btn) -> None:
+        self.cancel_flag = True
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+
+    def _on_backup_now(self, _btn) -> None:
+        dp = self.cfg.get("disk_path", "")
+        if not dp or not os.path.isdir(dp) or self.proc is not None:
+            return
+        self.cancel_flag = False
+        self.cancel_btn.set_sensitive(True)
+        self.backup_now_btn.set_sensitive(False)
+        self.status_lbl.set_text(tr("tm_preparing", "Preparing backup..."))
+        threading.Thread(target=self._run_rsync_backup, args=(Path(dp),), daemon=True).start()
+
+    def _run_rsync_backup(self, dest_root: Path) -> None:
+        home = Path.home()
+        tm_dir = dest_root / "Backups.macW1Y"
+        tm_dir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now().strftime("%Y-%m-%d-%H%M%S")
+        target = tm_dir / stamp
+        latest = tm_dir / "Latest"
+
+        cmd = ["rsync", "-a", "--info=progress2"]
+        for exc in self.cfg.get("excludes", []):
+            cmd.extend(["--exclude", exc])
+        if latest.exists():
+            cmd.extend(["--link-dest", str(latest.resolve())])
+        cmd.extend([str(home) + "/", str(target)])
+
+        try:
+            self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            if self.proc.stdout:
+                for line in self.proc.stdout:
+                    if "%" in line:
+                        parts = line.split()
+                        pct_str = next((p for p in parts if p.endswith("%")), None)
+                        if pct_str:
+                            pct = float(pct_str.rstrip("%")) / 100.0
+                            GLib.idle_add(self._update_backup_progress, pct, pct_str)
+            rc = self.proc.wait()
+            if rc == 0 and not self.cancel_flag:
+                if latest.is_symlink() or latest.exists():
+                    latest.unlink(missing_ok=True)
+                latest.symlink_to(target)
+                self.cfg["last_backup"] = datetime.now().strftime("%Y-%m-%d %H:%M")
+                save_config(self.cfg)
+        except Exception as exc:
+            GLib.idle_add(self.eta_lbl.set_text, str(exc))
+        finally:
+            self.proc = None
+            GLib.idle_add(self._finish_backup_ui)
+
+    def _update_backup_progress(self, frac: float, pct_str: str) -> bool:
+        self.progress.set_fraction(max(0.0, min(1.0, frac)))
+        self.status_lbl.set_text(f"{pct_str} {tr('tm_done', 'done')}")
+        return False
+
+    def _finish_backup_ui(self) -> bool:
+        self.cancel_btn.set_sensitive(False)
+        self.progress.set_fraction(0.0 if self.cancel_flag else 1.0)
+        self._refresh_disk_ui()
+        return False
+
+
+class TimeMachineApp(Adw.Application):
+    def __init__(self) -> None:
+        super().__init__(
+            application_id="org.macw1y.TimeMachine",
+            flags=Gio.ApplicationFlags.FLAGS_NONE,
+        )
+
+    def do_activate(self) -> None:
+        provider = Gtk.CssProvider()
+        provider.load_from_data(APP_CSS.encode("utf-8"))
+        display = Gdk.Display.get_default()
+        if display:
+            Gtk.StyleContext.add_provider_for_display(
+                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        win = self.get_active_window()
+        if not win:
+            win = TimeMachineWindow(self)
+        win.present()
+
+
+if __name__ == "__main__":
+    raise SystemExit(TimeMachineApp().run(sys.argv))

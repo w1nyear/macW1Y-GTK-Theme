@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=macW1Y Sound Events Daemon
+Comment=Plays macW1Y system sounds for Trash, Power, and Screenshots
+Exec=/usr/local/bin/mac-sound-daemon
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-Phase=Application
+X-GNOME-Autostart-enabled=true

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Finder (Columns)
+Comment=Browse folders in macOS Miller Columns view
+Exec=/usr/local/bin/mac-finder-columns %F
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileTools;FileManager;
+StartupWMClass=org.macw1y.FinderColumns

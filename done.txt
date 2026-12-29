@@ -1,3 +1,19 @@
+1015. 2026-12-29 — Системні звуки, Force Quit, меню зеленої кнопки Sequoia, Archive Utility, Preview, Time Machine та Miller Columns:
+   - Додано системний звуковий хелпер bin/mac-sound-play та event-driven демон bin/mac-sound-daemon (Trash, UPower AC plug/unplug, Screenshots) із автозапуском і systemd/user сервісом.
+   - Реалізовано Force Quit Applications (bin/mac-force-quit) із глобальним Titlebar, трафік-лайтами, списком GUI-програм через D-Bus org.macw1y.WindowManager (та fallback /proc) і прив'язкою в Apple Menu (appmenu).
+   - Реалізовано меню зеленої кнопки трафік-лайту як у macOS Sequoia (hover/ПКМ поповер у src/mac_popover.c + стилі .mac-sequoia-tile-popover у bin/mac-build-theme) із викликом _applySequoiaTile / ListMonitors через org.macw1y.WindowManager.
+   - Створено Archive Utility (bin/mac-archive-utility), Preview (bin/mac-preview), Time Machine UI + rsync інкрементальний бекенд (bin/mac-time-machine) та Finder Miller Columns (bin/mac-finder-columns + .mac-columns-menu).
+   - Змінені та нові файли:
+     - bin/mac-sound-play, bin/mac-sound-daemon, autostart/macw1y-sound-daemon.desktop, systemd/user/macw1y-sound-daemon.service
+     - bin/mac-force-quit, applications/org.macw1y.ForceQuit.desktop
+     - bin/mac-archive-utility, applications/org.macw1y.ArchiveUtility.desktop
+     - bin/mac-preview, applications/org.macw1y.Preview.desktop
+     - bin/mac-time-machine, applications/org.macw1y.TimeMachine.desktop
+     - bin/mac-finder-columns, applications/org.macw1y.FinderColumns.desktop
+     - src/mac_popover.c (рядки 1-11, 605-942), lib/libmacpopover.so
+     - extensions/kiwi@kemma/apps/macWindowManagement.js, extensions/appmenu@ChathurangaBW.github.io/actions/fileActions.js, config/extensions.lock.json
+     - bin/mac-build-theme (рядки 2780-2845), install.sh (рядки 1705-1735, 2155-2158)
+
 1014. 2026-12-14 — Частковий аудит 0.8.1, безпека, локалізація та Apple HIG:
    - Apple Design Skill встановлено поза проєктом у ~/.codex/skills/apple-design; додано правило його застосування.
    - Усунуто подвійне звільнення пам’яті локалізації C, гонку скасування кошика у трьох доках, shell-інтерполяцію сповіщень/GSettings і небезпечне читання PID-підказки.

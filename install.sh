@@ -1704,7 +1704,31 @@ install_sounds() {
     
     if [ -f "$SCRIPT_DIR/bin/mac-login-sound" ]; then
         sudo cp -f "$SCRIPT_DIR/bin/mac-login-sound" /usr/local/bin/mac-login-sound
+        sudo chown root:root /usr/local/bin/mac-login-sound
         sudo chmod 755 /usr/local/bin/mac-login-sound
+    fi
+
+    for snd_tool in mac-sound-play mac-sound-daemon; do
+        if [ -f "$SCRIPT_DIR/bin/$snd_tool" ]; then
+            sudo cp -f "$SCRIPT_DIR/bin/$snd_tool" "/usr/local/bin/$snd_tool"
+            sudo chown root:root "/usr/local/bin/$snd_tool"
+            sudo chmod 755 "/usr/local/bin/$snd_tool"
+        fi
+    done
+
+    if [ -f "$SCRIPT_DIR/systemd/user/macw1y-sound-daemon.service" ]; then
+        sudo mkdir -p /etc/systemd/user
+        sudo cp -f "$SCRIPT_DIR/systemd/user/macw1y-sound-daemon.service" /etc/systemd/user/macw1y-sound-daemon.service
+        sudo chown root:root /etc/systemd/user/macw1y-sound-daemon.service
+        sudo chmod 644 /etc/systemd/user/macw1y-sound-daemon.service
+        run_as_user systemctl --user daemon-reload 2>/dev/null || true
+        run_as_user systemctl --user enable --now macw1y-sound-daemon.service 2>/dev/null || true
+    fi
+
+    if [ -f "$SCRIPT_DIR/autostart/macw1y-sound-daemon.desktop" ]; then
+        mkdir -p "$TARGET_HOME/.config/autostart"
+        cp -f "$SCRIPT_DIR/autostart/macw1y-sound-daemon.desktop" "$TARGET_HOME/.config/autostart/"
+        chown -R "${TARGET_USER}:${TARGET_USER}" "$TARGET_HOME/.config/autostart"
     fi
     
     if [ -f "$SCRIPT_DIR/autostart/macw1y-login-sound.desktop" ]; then
@@ -2129,6 +2153,8 @@ install_mac_cli_and_overlays() {
         mac-gamemode mac-boot-config mac-audit-sync mac-build-theme
         mac-icon-normalizer mac-sync-applications mac-wine-runner
         mac-clipboard mac-widget-picker mac-login-sound
+        mac-sound-play mac-sound-daemon mac-force-quit
+        mac-archive-utility mac-preview mac-time-machine mac-finder-columns
         mac-generate-slider-glass.py update-mac-styling-css update-bms-menubar-blur
         mac-ensure-extensions.sh mac-sanitize-favorites.sh mac-generate-bookmarks.sh
         macW1Y mac_i18n.py mac_info.py mac-update-checker

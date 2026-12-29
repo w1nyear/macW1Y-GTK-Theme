@@ -1,0 +1,386 @@
+#!/usr/bin/env python3
+"""mac-preview — macOS-style Preview app (Images & PDF) for macW1Y."""
+
+import math
+import os
+import sys
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+gi.require_version("GdkPixbuf", "2.0")
+gi.require_version("Gio", "2.0")
+gi.require_version("GLib", "2.0")
+from gi.repository import Adw, Gdk, GdkPixbuf, Gio, GLib, Gtk  # noqa: E402
+
+try:
+    gi.require_version("Poppler", "0.18")
+    from gi.repository import Poppler
+except Exception:
+    Poppler = None
+
+try:
+    import mac_i18n
+except ImportError:
+    mac_i18n = None
+
+
+def tr(key: str, default: str) -> str:
+    if mac_i18n and hasattr(mac_i18n, "t"):
+        val = mac_i18n.t(key)
+        if val and val != key:
+            return val
+    return default
+
+
+APP_CSS = """
+.mac-preview-title {
+    font-weight: 700;
+    font-size: 13px;
+}
+.mac-preview-sub {
+    font-size: 11px;
+    opacity: 0.65;
+}
+.mac-preview-thumb-list row {
+    border-radius: 8px;
+    padding: 6px;
+    margin: 4px 8px;
+}
+.mac-preview-thumb-list row:selected {
+    background-color: alpha(@accent_bg_color, 0.22);
+    outline: 2px solid @accent_bg_color;
+}
+button.mac-preview-save {
+    background-color: @accent_bg_color;
+    color: @accent_fg_color;
+    font-weight: 600;
+    border-radius: 7px;
+}
+"""
+
+
+class PreviewWindow(Adw.ApplicationWindow):
+    def __init__(self, app: Adw.Application, file_path: Path | None) -> None:
+        super().__init__(application=app)
+        self.set_default_size(960, 680)
+        self.file_path = file_path
+        self.pixbuf: GdkPixbuf.Pixbuf | None = None
+        self.pdf_doc = None
+        self.page_index = 0
+        self.zoom = 1.0
+        self.fit_mode = True
+        self.rotation = 0
+        self.strokes: list[list[tuple[float, float]]] = []
+        self.markup_enabled = False
+        self._active_stroke: list[tuple[float, float]] | None = None
+
+        self.split = Adw.OverlaySplitView()
+        self.split.set_min_sidebar_width(170)
+        self.split.set_max_sidebar_width(220)
+        self.set_content(self.split)
+
+        # Sidebar (thumbnails)
+        side_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        side_header = Adw.HeaderBar()
+        side_header.set_show_end_title_buttons(False)
+        side_box.append(side_header)
+
+        side_scroll = Gtk.ScrolledWindow()
+        side_scroll.set_vexpand(True)
+        side_box.append(side_scroll)
+
+        self.thumb_list = Gtk.ListBox()
+        self.thumb_list.add_css_class("navigation-sidebar")
+        self.thumb_list.add_css_class("mac-preview-thumb-list")
+        self.thumb_list.connect("row-selected", self._on_thumb_selected)
+        side_scroll.set_child(self.thumb_list)
+        self.split.set_sidebar(side_box)
+
+        # Content pane
+        content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        header = Adw.HeaderBar()
+        header.set_show_start_title_buttons(False)
+
+        sidebar_btn = Gtk.ToggleButton()
+        sidebar_btn.set_icon_name("sidebar-show-symbolic")
+        sidebar_btn.set_active(True)
+        sidebar_btn.connect("toggled", lambda b: self.split.set_show_sidebar(b.get_active()))
+        header.pack_start(sidebar_btn)
+
+        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.title_lbl = Gtk.Label(label=file_path.name if file_path else tr("preview_title", "Preview"))
+        self.title_lbl.add_css_class("mac-preview-title")
+        self.sub_lbl = Gtk.Label(label="")
+        self.sub_lbl.add_css_class("mac-preview-sub")
+        title_box.append(self.title_lbl)
+        title_box.append(self.sub_lbl)
+        header.set_title_widget(title_box)
+
+        rot_left = Gtk.Button.new_from_icon_name("object-rotate-left-symbolic")
+        rot_left.set_tooltip_text(tr("preview_rotate_left", "Rotate Left"))
+        rot_left.connect("clicked", lambda *_: self._rotate(-90))
+        header.pack_end(rot_left)
+
+        rot_right = Gtk.Button.new_from_icon_name("object-rotate-right-symbolic")
+        rot_right.set_tooltip_text(tr("preview_rotate_right", "Rotate Right"))
+        rot_right.connect("clicked", lambda *_: self._rotate(90))
+        header.pack_end(rot_right)
+
+        zoom_in = Gtk.Button.new_from_icon_name("zoom-in-symbolic")
+        zoom_in.connect("clicked", lambda *_: self._set_zoom(self.zoom * 1.25))
+        header.pack_end(zoom_in)
+
+        zoom_fit = Gtk.Button.new_from_icon_name("zoom-fit-best-symbolic")
+        zoom_fit.connect("clicked", lambda *_: self._reset_fit())
+        header.pack_end(zoom_fit)
+
+        zoom_out = Gtk.Button.new_from_icon_name("zoom-out-symbolic")
+        zoom_out.connect("clicked", lambda *_: self._set_zoom(self.zoom / 1.25))
+        header.pack_end(zoom_out)
+
+        self.markup_btn = Gtk.ToggleButton()
+        self.markup_btn.set_icon_name("document-edit-symbolic")
+        self.markup_btn.set_tooltip_text(tr("preview_markup", "Markup"))
+        self.markup_btn.connect("toggled", lambda b: setattr(self, "markup_enabled", b.get_active()))
+        header.pack_end(self.markup_btn)
+
+        save_btn = Gtk.Button(label=tr("preview_save", "Save"))
+        save_btn.add_css_class("mac-preview-save")
+        save_btn.connect("clicked", self._on_save_clicked)
+        header.pack_end(save_btn)
+
+        content_box.append(header)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_vexpand(True)
+        scroll.set_hexpand(True)
+        content_box.append(scroll)
+
+        self.canvas = Gtk.DrawingArea()
+        self.canvas.set_vexpand(True)
+        self.canvas.set_hexpand(True)
+        self.canvas.set_draw_func(self._on_draw)
+        scroll.set_child(self.canvas)
+
+        drag = Gtk.GestureDrag()
+        drag.connect("drag-begin", self._on_drag_begin)
+        drag.connect("drag-update", self._on_drag_update)
+        drag.connect("drag-end", self._on_drag_end)
+        self.canvas.add_controller(drag)
+
+        self.split.set_content(content_box)
+
+        if file_path and file_path.is_file():
+            self._load_file(file_path)
+        else:
+            self.sub_lbl.set_text(tr("preview_no_file", "Open an image or PDF"))
+
+    def _load_file(self, path: Path) -> None:
+        self.file_path = path
+        self.title_lbl.set_text(path.name)
+        low = path.suffix.lower()
+        if low == ".pdf" and Poppler is not None:
+            uri = path.resolve().as_uri()
+            self.pdf_doc = Poppler.Document.new_from_file(uri, None)
+            n_pages = self.pdf_doc.get_n_pages()
+            self.sub_lbl.set_text(f"{n_pages} {tr('preview_pages', 'pages')}")
+            self._populate_pdf_thumbs(n_pages)
+            self.split.set_show_sidebar(n_pages > 1)
+        else:
+            self.pixbuf = GdkPixbuf.Pixbuf.new_from_file(str(path))
+            w, h = self.pixbuf.get_width(), self.pixbuf.get_height()
+            self.sub_lbl.set_text(f"{w} × {h}")
+            self._populate_image_thumb()
+            self.split.set_show_sidebar(False)
+        self.canvas.queue_draw()
+
+    def _populate_image_thumb(self) -> None:
+        if not self.pixbuf:
+            return
+        row = Gtk.ListBoxRow()
+        pb = self.pixbuf.scale_simple(110, max(40, int(110 * self.pixbuf.get_height() / max(1, self.pixbuf.get_width()))), GdkPixbuf.InterpType.BILINEAR)
+        tex = Gdk.Texture.new_for_pixbuf(pb)
+        pic = Gtk.Picture.new_for_paintable(tex)
+        pic.set_can_shrink(True)
+        row.set_child(pic)
+        self.thumb_list.append(row)
+        self.thumb_list.select_row(row)
+
+    def _populate_pdf_thumbs(self, n_pages: int) -> None:
+        for i in range(min(n_pages, 60)):
+            page = self.pdf_doc.get_page(i)
+            pw, ph = page.get_size()
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            da = Gtk.DrawingArea()
+            tw = 110
+            th = max(40, int(tw * ph / max(1.0, pw)))
+            da.set_content_width(tw)
+            da.set_content_height(th)
+
+            def _draw_thumb(_area, cr, w, h, p=page, orig_w=pw, orig_h=ph):
+                cr.set_source_rgb(1, 1, 1)
+                cr.rectangle(0, 0, w, h)
+                cr.fill()
+                cr.scale(w / orig_w, h / orig_h)
+                p.render(cr)
+
+            da.set_draw_func(_draw_thumb)
+            box.append(da)
+            lbl = Gtk.Label(label=str(i + 1))
+            lbl.add_css_class("mac-preview-sub")
+            box.append(lbl)
+            row = Gtk.ListBoxRow()
+            row._page_idx = i
+            row.set_child(box)
+            self.thumb_list.append(row)
+            if i == 0:
+                self.thumb_list.select_row(row)
+
+    def _on_thumb_selected(self, _lb, row) -> None:
+        if row is not None and hasattr(row, "_page_idx"):
+            self.page_index = row._page_idx
+            self.canvas.queue_draw()
+
+    def _rotate(self, delta: int) -> None:
+        self.rotation = (self.rotation + delta) % 360
+        self.canvas.queue_draw()
+
+    def _set_zoom(self, val: float) -> None:
+        self.fit_mode = False
+        self.zoom = max(0.15, min(6.0, val))
+        self.canvas.queue_draw()
+
+    def _reset_fit(self) -> None:
+        self.fit_mode = True
+        self.zoom = 1.0
+        self.canvas.queue_draw()
+
+    def _current_dims(self) -> tuple[float, float]:
+        if self.pdf_doc is not None:
+            pw, ph = self.pdf_doc.get_page(self.page_index).get_size()
+        elif self.pixbuf is not None:
+            pw, ph = float(self.pixbuf.get_width()), float(self.pixbuf.get_height())
+        else:
+            return (0.0, 0.0)
+        if self.rotation % 180 != 0:
+            return (ph, pw)
+        return (pw, ph)
+
+    def _on_draw(self, _area, cr, w: int, h: int) -> None:
+        iw, ih = self._current_dims()
+        if iw <= 0 or ih <= 0:
+            return
+        scale = min((w - 32) / iw, (h - 32) / ih) if self.fit_mode else self.zoom
+        scale = max(0.05, scale)
+        dw, dh = iw * scale, ih * scale
+        ox, oy = (w - dw) / 2.0, (h - dh) / 2.0
+
+        cr.save()
+        cr.translate(w / 2.0, h / 2.0)
+        cr.rotate(math.radians(self.rotation))
+        cr.scale(scale, scale)
+
+        if self.pdf_doc is not None:
+            page = self.pdf_doc.get_page(self.page_index)
+            pw, ph = page.get_size()
+            cr.translate(-pw / 2.0, -ph / 2.0)
+            cr.set_source_rgb(1, 1, 1)
+            cr.rectangle(0, 0, pw, ph)
+            cr.fill()
+            page.render(cr)
+        elif self.pixbuf is not None:
+            pw, ph = self.pixbuf.get_width(), self.pixbuf.get_height()
+            cr.translate(-pw / 2.0, -ph / 2.0)
+            Gdk.cairo_set_source_pixbuf(cr, self.pixbuf, 0, 0)
+            cr.paint()
+        cr.restore()
+
+        if self.strokes:
+            cr.save()
+            cr.set_source_rgba(0.95, 0.22, 0.22, 0.92)
+            cr.set_line_width(3.0)
+            cr.set_line_cap(1)
+            cr.set_line_join(1)
+            for stroke in self.strokes:
+                if len(stroke) < 2:
+                    continue
+                cr.move_to(ox + stroke[0][0] * dw, oy + stroke[0][1] * dh)
+                for px, py in stroke[1:]:
+                    cr.line_to(ox + px * dw, oy + py * dh)
+                cr.stroke()
+            cr.restore()
+
+    def _to_norm(self, x: float, y: float) -> tuple[float, float] | None:
+        w, h = self.canvas.get_width(), self.canvas.get_height()
+        iw, ih = self._current_dims()
+        if iw <= 0 or ih <= 0:
+            return None
+        scale = min((w - 32) / iw, (h - 32) / ih) if self.fit_mode else self.zoom
+        dw, dh = iw * scale, ih * scale
+        ox, oy = (w - dw) / 2.0, (h - dh) / 2.0
+        return ((x - ox) / max(1.0, dw), (y - oy) / max(1.0, dh))
+
+    def _on_drag_begin(self, _g, x: float, y: float) -> None:
+        if not self.markup_enabled:
+            return
+        self._drag_origin = (x, y)
+        pt = self._to_norm(x, y)
+        if pt:
+            self._active_stroke = [pt]
+            self.strokes.append(self._active_stroke)
+
+    def _on_drag_update(self, _g, dx: float, dy: float) -> None:
+        if not self.markup_enabled or self._active_stroke is None:
+            return
+        ox, oy = self._drag_origin
+        pt = self._to_norm(ox + dx, oy + dy)
+        if pt:
+            self._active_stroke.append(pt)
+            self.canvas.queue_draw()
+
+    def _on_drag_end(self, _g, _dx: float, _dy: float) -> None:
+        self._active_stroke = None
+
+    def _on_save_clicked(self, _btn) -> None:
+        if not self.pixbuf or not self.file_path:
+            return
+        out_pb = self.pixbuf
+        steps = (self.rotation // 90) % 4
+        if steps:
+            rot_map = {
+                1: GdkPixbuf.PixbufRotation.CLOCKWISE,
+                2: GdkPixbuf.PixbufRotation.UPSIDEDOWN,
+                3: GdkPixbuf.PixbufRotation.COUNTERCLOCKWISE,
+            }
+            out_pb = out_pb.rotate_simple(rot_map[steps])
+        ext = self.file_path.suffix.lower().lstrip(".")
+        fmt = "jpeg" if ext in ("jpg", "jpeg") else "png"
+        out_pb.savev(str(self.file_path), fmt, [], [])
+        self.sub_lbl.set_text(f"{out_pb.get_width()} × {out_pb.get_height()} • {tr('preview_saved', 'Saved')}")
+
+
+class PreviewApp(Adw.Application):
+    def __init__(self, target: Path | None) -> None:
+        super().__init__(
+            application_id="org.macw1y.Preview",
+            flags=Gio.ApplicationFlags.NON_UNIQUE,
+        )
+        self.target = target
+
+    def do_activate(self) -> None:
+        provider = Gtk.CssProvider()
+        provider.load_from_data(APP_CSS.encode("utf-8"))
+        display = Gdk.Display.get_default()
+        if display:
+            Gtk.StyleContext.add_provider_for_display(
+                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+        PreviewWindow(self, self.target).present()
+
+
+if __name__ == "__main__":
+    p = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else None
+    raise SystemExit(PreviewApp(p).run([]))
