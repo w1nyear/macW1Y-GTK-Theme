@@ -13275,7 +13275,7 @@ static const char *get_panel_icon_name(const char *id) {
 
 static const char *get_panel_title_fallback(const char *id) {
     if (!id) return mac_tr("cc_panel_general", "Основні");
-    if (g_strcmp0(id, "mac-update") == 0) return mac_tr("mac_update_title", "Оновлення macW1Y");
+    if (g_strcmp0(id, "mac-update") == 0) return mac_upd_tr("Оновлення macW1Y", "Обновление macW1Y", "macW1Y Update");
     if (g_strcmp0(id, "system") == 0) return mac_tr("cc_panel_general", "Основні");
     if (g_strcmp0(id, "wifi") == 0) return mac_tr("wifi", "Wi-Fi");
     if (g_strcmp0(id, "bluetooth") == 0) return mac_tr("bluetooth", "Bluetooth");
@@ -14089,7 +14089,7 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
             if (list_parent) {
                 GtkWidget *upd_row = adw_action_row_new();
                 gtk_widget_add_css_class(upd_row, "mac-update-sys-row");
-                adw_preferences_row_set_title(ADW_PREFERENCES_ROW(upd_row), "Оновлення macW1Y");
+                adw_preferences_row_set_title(ADW_PREFERENCES_ROW(upd_row), mac_upd_tr("Оновлення macW1Y", "Обновление macW1Y", "macW1Y Update"));
                 GtkWidget *upd_ico = gtk_image_new_from_icon_name("software-update-available-symbolic");
                 gtk_image_set_pixel_size(GTK_IMAGE(upd_ico), 16);
                 gtk_widget_add_css_class(upd_ico, "mac-update-sys-ico");
@@ -14623,7 +14623,7 @@ static gboolean mac_fix_settings_window(gpointer user_data)
             g_object_set_data(G_OBJECT(upd_srow), "is_mac_update_sidebar_row", GINT_TO_POINTER(1));
             GtkWidget *ugrid = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
             gtk_widget_set_hexpand(ugrid, TRUE);
-            GtkWidget *ulbl = gtk_label_new("Оновлення macW1Y");
+            GtkWidget *ulbl = gtk_label_new(mac_upd_tr("Оновлення macW1Y", "Обновление macW1Y", "macW1Y Update"));
             gtk_label_set_xalign(GTK_LABEL(ulbl), 0.0);
             gtk_widget_set_hexpand(ulbl, TRUE);
             gtk_widget_set_valign(ulbl, GTK_ALIGN_CENTER);

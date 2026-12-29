@@ -227,12 +227,32 @@ export class GlassClock {
         return now.format(twelve ? '%-I:%M' : '%H:%M') ?? '';
     }
 
+    _getDateLocale() {
+        try {
+            const p = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'mac-styling', 'locale']);
+            if (GLib.file_test(p, GLib.FileTest.EXISTS)) {
+                const [ok, bytes] = GLib.file_get_contents(p);
+                if (ok && bytes) {
+                    const code = new TextDecoder().decode(bytes).trim().toLowerCase();
+                    if (code) {
+                        const map = { uk: 'uk-UA', ru: 'ru-RU', en: 'en-US', pl: 'pl-PL', de: 'de-DE', fr: 'fr-FR', es: 'es-ES', it: 'it-IT' };
+                        return map[code] || code.replace('_', '-');
+                    }
+                }
+            }
+            const env = GLib.getenv('LC_TIME') || GLib.getenv('LC_ALL') || GLib.getenv('LANG') || '';
+            if (env)
+                return env.split('.')[0].replace('_', '-');
+        } catch (_) {}
+        return undefined;
+    }
+
     _tick() {
         if (this._timerId)
             GLib.Source.remove(this._timerId);
         const now = GLib.DateTime.new_now_local();
         this._date.visible = this._env.settings.get_boolean('glass-clock-show-date');
-        this._date.text = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+        this._date.text = new Date().toLocaleDateString(this._getDateLocale(), { weekday: 'long', month: 'long', day: 'numeric' });
         this._setText(this._timeText(now));
         this._sizeChanged = true;
         const wait = 60 - now.get_seconds() + 0.05;
