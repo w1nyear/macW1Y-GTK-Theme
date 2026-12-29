@@ -11131,3 +11131,10 @@ Task #938:
    - Додано `_magnetSnapPosition()` (`SNAP_THRESH = 18px`): під час перетягування та розміщення віджетів із галереї (`_beginDesktopWidgetDrag`, `addWidgetAt`) віджети плавно рухаються без прив'язки до сітки, але магнітно вирівнюються по краях сусідніх віджетів та екрану з однаковим відступом `gap` (`widget-gap`).
    - Гарантовано відсутність накладання: при перетині з іншим віджетом (`rectsOverlap(..., gap)`) позиція автоматично виштовхується до найближчого вільного краю з рівним відступом `gap`, а `_resolveLayout()` та `_findOpenPosition()` більше не пропускають `free`/`pinned` віджети й шукають вільні позиції відносно сусідніх віджетів без сітки.
    - Синхронізовано `desktop-widgets@r3nhick`, оновлено `config/extensions.lock.json` та `/etc/macw1y/extensions.lock.json`, пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1392. 2026-12-29 — Оновлено `macW1Y fakeUpdate`: реальне встановлення з локальної папки (`install.sh`), архіву або URL замість заглушки (`bin/macW1Y`, `bin/mac-update-checker`, `macW1Y 0.12`):
+   - **Без посилання/шляху (`macW1Y fakeUpdate` / `macW1Y fakeUpdate 0.13`)**: працює як одноразова демо-заглушка (імітація завантаження й 30-секундний екран без запуску `install.sh`).
+   - **З папкою (`install.sh`), локальним архівом (`.tar.gz`/`.zip`) або URL (`http://`/`https://`)**:
+     * `bin/macW1Y` зберігає `local_source` або `archive_url` і виставляє `local_apply: true`.
+     * `bin/mac-update-checker` у `fetch_details()`, `download_and_prepare()` та `reboot_and_install()` реально копіює/завантажує та розпаковує файли оновлення (виключаючи `.git`, `target`, `*.tar.gz`, `*.zip`) у `/var/lib/macw1y/staged`, а `boot_apply()` після перезавантаження виконує реальний `bash install.sh --mac-update`.
+   - Синхронізовано `/usr/local/bin/macW1Y` та `/usr/local/bin/mac-update-checker`, пройдено `py_compile`, `bash -n`, `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).

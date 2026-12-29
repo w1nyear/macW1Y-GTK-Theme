@@ -314,14 +314,30 @@ def fetch_full_details() -> dict:
 
     if is_fake:
         fake = read_fake_update() or {}
+        local_source = str(fake.get("local_source") or "").strip()
+        archive_url = str(fake.get("archive_url") or "").strip()
+        has_real_source = bool((local_source and Path(local_source, "install.sh").is_file()) or archive_url)
         details["archive_size"] = str(fake.get("size") or "148.4 МБ")
-        details["latest_body"] = (
-            f"### Що нового у macW1Y {latest} (Демо-оновлення)\n"
-            "- Покращено плавність анімацій інтерфейсу та Liquid Glass шейдерів.\n"
-            "- Оновлено системні компоненти, меню та іконки.\n"
-            "- Це **тестове (одноразове)** оновлення, запущене командою `macW1Y fakeUpdate`.\n"
-            "- Після перезавантаження система відобразить 30-секундний екран оновлення та повернеться до реальної версії."
-        )
+        if local_source:
+            details["local_source"] = local_source
+        if archive_url:
+            details["archive_url"] = archive_url
+        details["local_apply"] = has_real_source
+        if has_real_source:
+            src_label = local_source or archive_url
+            details["latest_body"] = (
+                f"### Встановлення macW1Y {latest} з локального/зовнішнього джерела\n"
+                f"- Джерело: `{src_label}`\n"
+                "- Після перезавантаження система виконає реальне встановлення через `install.sh`."
+            )
+        else:
+            details["latest_body"] = (
+                f"### Що нового у macW1Y {latest} (Демо-оновлення)\n"
+                "- Покращено плавність анімацій інтерфейсу та Liquid Glass шейдерів.\n"
+                "- Оновлено системні компоненти, меню та іконки.\n"
+                "- Це **тестове (одноразове)** оновлення, запущене командою `macW1Y fakeUpdate`.\n"
+                "- Після перезавантаження система відобразить 30-секундний екран оновлення та повернеться до реальної версії."
+            )
         DETAILS_FILE.write_text(json.dumps(details, ensure_ascii=False, indent=2), encoding="utf-8")
         return details
 
@@ -457,9 +473,32 @@ def download_and_prepare() -> int:
             pass
 
     latest = str(details.get("latest") or "0.12")
-    is_fake = bool(details.get("fake")) or (read_fake_update() is not None)
+    fake_data = read_fake_update() or {}
+    is_fake = bool(details.get("fake")) or bool(fake_data)
+    local_source = str(details.get("local_source") or fake_data.get("local_source") or "").strip()
+    url = str(details.get("archive_url") or fake_data.get("archive_url") or "").strip()
 
-    if is_fake:
+    if local_source and Path(local_source, "install.sh").is_file():
+        try:
+            if WORK_DIR.exists():
+                shutil.rmtree(WORK_DIR, ignore_errors=True)
+            extract_dir = WORK_DIR / "extracted"
+            extract_dir.mkdir(parents=True, exist_ok=True)
+            write_progress("extracting", 0.35, f"Підготовка macW1Y {latest}...", f"Копіювання файлів з {local_source}...")
+            cmd = [
+                "bash", "-c",
+                f"tar --exclude='.git' --exclude='target' --exclude='*.tar.gz' --exclude='*.zip' -cf - -C \"{local_source}\" . | tar -xf - -C \"{extract_dir}\""
+            ]
+            res = subprocess.run(cmd)
+            if res.returncode != 0 or not (extract_dir / "install.sh").is_file():
+                raise RuntimeError("Не вдалося підготувати файли з локальної папки")
+            write_progress("ready", 1.0, f"macW1Y {latest} готовий до встановлення", "Натисніть «Перезапустити», щоб почати реальне оновлення.")
+            return 0
+        except Exception as exc:
+            write_progress("error", 0.0, f"Помилка підготовки macW1Y {latest}", str(exc), error=str(exc))
+            return 1
+
+    if is_fake and not url:
         # 4/5 downloading (~4.0s), 1/5 extracting (~1.6s)
         total_dl = 40
         for i in range(1, total_dl + 1):
@@ -588,8 +627,9 @@ def reboot_and_install() -> int:
             pass
     is_fake = bool(details.get("fake")) or (read_fake_update() is not None)
     fake_data = read_fake_update() or {}
-    local_source = str(fake_data.get("local_source") or "").strip()
-    local_apply = bool(local_source and Path(local_source, "install.sh").is_file())
+    local_source = str(details.get("local_source") or fake_data.get("local_source") or "").strip()
+    archive_url = str(details.get("archive_url") or fake_data.get("archive_url") or "").strip()
+    local_apply = bool((local_source and Path(local_source, "install.sh").is_file()) or (archive_url and (WORK_DIR / "extracted").is_dir()))
     latest = str(details.get("latest") or "0.12")
     lang = get_lang()
     payload = {
@@ -597,13 +637,15 @@ def reboot_and_install() -> int:
         "local_apply": local_apply,
         "version": latest,
         "lang": lang,
-        "source_dir": local_source if local_apply else str(WORK_DIR / "extracted"),
+        "source_dir": local_source if (local_source and Path(local_source, "install.sh").is_file()) else str(WORK_DIR / "extracted"),
         "created_at": int(time.time()),
     }
-    if local_apply:
+    if (WORK_DIR / "extracted").is_dir() and local_apply:
+        stage_copy_cmd = f"rm -rf {STAGED_DIR} && cp -a \"{WORK_DIR / 'extracted'}\" {STAGED_DIR}"
+    elif local_source and Path(local_source, "install.sh").is_file():
         stage_copy_cmd = (
             f"rm -rf {STAGED_DIR} && mkdir -p {STAGED_DIR} && "
-            f"tar --exclude='.git' --exclude='target' -cf - -C \"{local_source}\" . | tar -xf - -C {STAGED_DIR}"
+            f"tar --exclude='.git' --exclude='target' --exclude='*.tar.gz' --exclude='*.zip' -cf - -C \"{local_source}\" . | tar -xf - -C {STAGED_DIR}"
         )
     elif not is_fake and (WORK_DIR / "extracted").is_dir():
         stage_copy_cmd = f"rm -rf {STAGED_DIR} && cp -a \"{WORK_DIR / 'extracted'}\" {STAGED_DIR}"

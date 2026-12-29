@@ -301,11 +301,18 @@ for vp in (
             break
 
 local_source = ""
+archive_url = ""
 if arg:
     cand = pathlib.Path(arg).expanduser()
     if cand.is_file() and cand.name == "install.sh":
         cand = cand.parent
-    if cand.is_dir() and (cand / "install.sh").is_file():
+    if re.match(r"^https?://", arg, re.I):
+        archive_url = arg
+        target_ver = installed
+    elif cand.is_file() and cand.suffix.lower() in (".zip", ".gz", ".tgz", ".xz"):
+        archive_url = cand.resolve().as_uri()
+        target_ver = installed
+    elif cand.is_dir() and (cand / "install.sh").is_file():
         local_source = str(cand.resolve())
         ver_file = cand / "version"
         info_file = cand / "info.json"
@@ -344,6 +351,10 @@ payload = {
 }
 if local_source:
     payload["local_source"] = local_source
+    payload["local_apply"] = True
+if archive_url:
+    payload["archive_url"] = archive_url
+    payload["local_apply"] = True
 user_fake.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 if progress_file.is_file():
     progress_file.unlink()
