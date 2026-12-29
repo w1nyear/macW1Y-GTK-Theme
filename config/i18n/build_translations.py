@@ -17,7 +17,7 @@ import sys
 # Define base translations for all 34 languages
 from translations_data import TRANSLATIONS, RTL_LANGUAGES
 from airpods_translations import add_airpods_translations
-from extra_translations import add_extra_translations
+from extra_translations import add_extra_translations, EXTRA_KEYS
 
 add_airpods_translations(TRANSLATIONS)
 add_extra_translations(TRANSLATIONS)
@@ -293,6 +293,9 @@ def tf(key, params=None, fallback=None, override_locale=None):
         "widget_pomodoro", "widget_lava", "widget_stopwatch", "widget_folder", "widget_timer",
         "widget_applauncher"
     ]
+    for _ek in EXTRA_KEYS:
+        if _ek not in c_keys:
+            c_keys.append(_ek)
     c_languages = sorted(TRANSLATIONS, key=lambda code: (-len(code), code))
 
     def c_string(value):
