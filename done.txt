@@ -11138,3 +11138,9 @@ Task #938:
      * `bin/macW1Y` зберігає `local_source` або `archive_url` і виставляє `local_apply: true`.
      * `bin/mac-update-checker` у `fetch_details()`, `download_and_prepare()` та `reboot_and_install()` реально копіює/завантажує та розпаковує файли оновлення (виключаючи `.git`, `target`, `*.tar.gz`, `*.zip`) у `/var/lib/macw1y/staged`, а `boot_apply()` після перезавантаження виконує реальний `bash install.sh --mac-update`.
    - Синхронізовано `/usr/local/bin/macW1Y` та `/usr/local/bin/mac-update-checker`, пройдено `py_compile`, `bash -n`, `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).
+
+1393. 2026-12-29 — Замінено захардкоджені синій та оранжевий акцентні кольори на реальний системний акцент (`config/macw1y-tokens.json`, `bin/mac-build-theme`, `gnome-control-center-overlay/libmac_settings.c`, `control-center/libmac_settings.c`, `macW1Y 0.12`):
+   - У `config/macw1y-tokens.json`: прибрано захардкоджений оранжевий `#ff6a00` та `rgba(255, 106, 0, 0.50)` (`input_focus_border` переведено на `alpha(@accent_bg_color, 0.50)`).
+   - У `bin/mac-build-theme`: додано `get_system_accent_hex()`, яка зчитує реальний системний акцент з `org.gnome.desktop.interface accent-color` для генерації GTK3-токенів (`@define-color accent_bg_color` і `theme_selected_bg_color`) замість фіксованого оранжевого, і перегенеровано всі теми.
+   - У `gnome-control-center-overlay/libmac_settings.c` та `control-center/libmac_settings.c`: замінено захардкоджений `#0a84ff` у `.mac-update-link-btn` на `@accent_bg_color`.
+   - Перезібрано `libmac_settings.so` (усі системні шляхи), пройдено `unittest` (`120/120 OK`), `mac-extension-guard verify` (`21/21 LOCKED`) та `mac-audit-sync check` (`100% PASS`).

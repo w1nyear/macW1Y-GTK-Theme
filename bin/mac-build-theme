@@ -3610,21 +3610,45 @@ window.background.chromium headerbar.header-bar.titlebar:backdrop {{
 """
     return css + accessibility_focus_css(is_dark, gtk4=True)
 
+def get_system_accent_hex(fallback="#3584e4"):
+    palette = {
+        "blue": "#3584e4",
+        "teal": "#2190a4",
+        "green": "#3a944a",
+        "yellow": "#c88800",
+        "orange": "#ed5b00",
+        "red": "#e62d42",
+        "pink": "#d56199",
+        "purple": "#9141ac",
+        "slate": "#6f8396",
+    }
+    try:
+        out = subprocess.check_output(
+            ["gsettings", "get", "org.gnome.desktop.interface", "accent-color"],
+            stderr=subprocess.DEVNULL, text=True, timeout=2
+        ).strip().strip("'\"")
+        if out in palette:
+            return palette[out]
+    except Exception:
+        pass
+    return fallback
+
 def generate_gtk3_tokens_css(tokens, is_dark=False):
     c = tokens.get("colors_dark" if is_dark else "colors_light", tokens["colors"])
     g = tokens["geometry"]
     d = tokens["dimensions"]
+    accent_hex = get_system_accent_hex(c.get("accent_bg", "#3584e4"))
     
     css = f"""/* macW1Y 0.12 — Master Design Tokens for GTK 3 */
 /* DO NOT EDIT DIRECTLY: Generated from config/macw1y-tokens.json */
 
-@define-color accent_bg_color {c["accent_bg"]};
+@define-color accent_bg_color {accent_hex};
 @define-color accent_fg_color {c["accent_fg"]};
 @define-color theme_base_color {c["window_bg"]};
 @define-color theme_text_color {c["window_fg"]};
 @define-color theme_bg_color {c["window_bg"]};
 @define-color theme_fg_color {c["window_fg"]};
-@define-color theme_selected_bg_color {c["accent_bg"]};
+@define-color theme_selected_bg_color {accent_hex};
 @define-color theme_selected_fg_color {c["accent_fg"]};
 """
     return css

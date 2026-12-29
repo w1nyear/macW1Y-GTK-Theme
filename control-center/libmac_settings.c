@@ -11335,7 +11335,7 @@ static void init_mac_settings_css(void) {
         "  border-radius: 9999px; "
         "  background-color: @accent_bg_color; "
         "} "
-        "window.mac-settings-window .mac-update-link-btn { color: #0a84ff; padding: 2px 0; font-size: 12.5px; } "
+        "window.mac-settings-window .mac-update-link-btn { color: @accent_bg_color; padding: 2px 0; font-size: 12.5px; } "
         "window.mac-settings-window .mac-update-md-h { font-size: 13px; margin-top: 4px; } "
         "window.mac-settings-window .mac-update-md-p { font-size: 12px; opacity: 0.9; } "
         "window.mac-settings-window .mac-settings-sidebar searchbar { "

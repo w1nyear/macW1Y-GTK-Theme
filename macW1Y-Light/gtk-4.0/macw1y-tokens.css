@@ -41,7 +41,7 @@
   --mac-input-bg: rgba(0, 0, 0, 0.04);
   --mac-input-border: rgba(0, 0, 0, 0.12);
   --mac-input-focus-bg: #ffffff;
-  --mac-input-focus-border: rgba(255, 106, 0, 0.50);
+  --mac-input-focus-border: alpha(@accent_bg_color, 0.50);
   --mac-popover-bg: rgba(255, 255, 255, 0.95);
   --mac-popover-border: rgba(0, 0, 0, 0.12);
 
