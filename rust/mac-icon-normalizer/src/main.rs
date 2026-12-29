@@ -132,7 +132,7 @@ fn is_already_squircle(im: &RgbaImage) -> bool {
     if img_w > 0 && img_h > 0 {
         let fill_w = bw as f64 / img_w as f64;
         let fill_h = bh as f64 / img_h as f64;
-        if !(0.81..=0.92).contains(&fill_w) || !(0.81..=0.92).contains(&fill_h) {
+        if !(0.81..=1.0).contains(&fill_w) || !(0.81..=1.0).contains(&fill_h) {
             return false;
         }
     }
@@ -289,9 +289,9 @@ fn generate_squircle_svg(src_im: &RgbaImage) -> Option<String> {
     let content = if is_full_bleed {
         let b64_data = encode_png_b64(&cropped)?;
         format!(
-            r##"<clipPath id="tile-clip"><rect width="56.002" height="56.002" x="4" y="3.969" rx="13.002" ry="13.002"/></clipPath>
-<rect width="56.002" height="56.002" x="4" y="3.969" rx="13.002" ry="13.002" fill="url(#bg)" stroke="#000000" stroke-width="0.5" stroke-opacity="0.08"/>
-<image xlink:href="data:image/png;base64,{b64_data}" width="56.002" height="56.002" x="4" y="3.969" preserveAspectRatio="xMidYMid slice" clip-path="url(#tile-clip)"/>"##
+            r##"<clipPath id="tile-clip"><rect width="63.5" height="63.5" x="0.25" y="0.25" rx="14.75" ry="14.75"/></clipPath>
+<rect width="63.5" height="63.5" x="0.25" y="0.25" rx="14.75" ry="14.75" fill="url(#bg)" stroke="#000000" stroke-width="0.5" stroke-opacity="0.08"/>
+<image xlink:href="data:image/png;base64,{b64_data}" width="63.5" height="63.5" x="0.25" y="0.25" preserveAspectRatio="xMidYMid slice" clip-path="url(#tile-clip)"/>"##
         )
     } else {
         // Invert pure-white monochrome glyphs for legibility on white tile
@@ -317,19 +317,19 @@ fn generate_squircle_svg(src_im: &RgbaImage) -> Option<String> {
         }
 
         let (cw, ch) = cropped.dimensions();
-        let target_size = 38.0f64;
+        let target_size = 42.0f64;
         let aspect = cw as f64 / ch.max(1) as f64;
         let (gw, gh) = if aspect >= 1.0 {
             (target_size, target_size / aspect)
         } else {
             (target_size * aspect, target_size)
         };
-        let gx = 4.0 + (56.002 - gw) / 2.0;
-        let gy = 3.969 + (56.002 - gh) / 2.0;
+        let gx = (64.0 - gw) / 2.0;
+        let gy = (64.0 - gh) / 2.0;
         let b64_data = encode_png_b64(&cropped)?;
 
         format!(
-            r##"<rect width="56.002" height="56.002" x="4" y="3.969" rx="13.002" ry="13.002" fill="url(#bg)" stroke="#000000" stroke-width="0.5" stroke-opacity="0.08"/>
+            r##"<rect width="63.5" height="63.5" x="0.25" y="0.25" rx="14.75" ry="14.75" fill="url(#bg)" stroke="#000000" stroke-width="0.5" stroke-opacity="0.08"/>
 <image xlink:href="data:image/png;base64,{b64_data}" width="{gw:.2}" height="{gh:.2}" x="{gx:.2}" y="{gy:.2}" preserveAspectRatio="xMidYMid meet"/>"##
         )
     };
@@ -343,7 +343,6 @@ fn generate_squircle_svg(src_im: &RgbaImage) -> Option<String> {
     <stop offset="100%" stop-color="#f4f4f6"/>
   </linearGradient>
 </defs>
-<image xlink:href="data:image/png;base64,{SHADOW_B64}" width="60.882" height="62.001" x="1.559" y="2" preserveAspectRatio="none"/>
 {content}
 </svg>"##
     ))
@@ -564,10 +563,157 @@ fn update_icon_caches(paths: &Paths) {
     }
 }
 
+fn solid_alpha_bbox(im: &RgbaImage, thresh: u8) -> Option<(u32, u32, u32, u32)> {
+    let (w, h) = im.dimensions();
+    let mut min_x = w;
+    let mut min_y = h;
+    let mut max_x = 0u32;
+    let mut max_y = 0u32;
+    let mut any = false;
+    for (x, y, p) in im.enumerate_pixels() {
+        if p[3] > thresh {
+            any = true;
+            if x < min_x { min_x = x; }
+            if y < min_y { min_y = y; }
+            if x + 1 > max_x { max_x = x + 1; }
+            if y + 1 > max_y { max_y = y + 1; }
+        }
+    }
+    if any { Some((min_x, min_y, max_x, max_y)) } else { None }
+}
+
+fn trim_svg_file(path: &Path) -> bool {
+    let Ok(svg_text) = fs::read_to_string(path) else { return false; };
+    let opt = usvg::Options::default();
+    let Ok(tree) = usvg::Tree::from_data(svg_text.as_bytes(), &opt) else { return false; };
+    let sz = tree.size();
+    let orig_w = sz.width() as f64;
+    let orig_h = sz.height() as f64;
+    if orig_w < 4.0 || orig_h < 4.0 { return false; }
+
+    let render_sz = 256u32;
+    let Some(im) = render_svg_bytes_to_rgba(svg_text.as_bytes(), render_sz) else { return false; };
+    let (rw, rh) = im.dimensions();
+    let Some((bx0, by0, bx1, by1)) = solid_alpha_bbox(&im, 80) else { return false; };
+    let bw = bx1 - bx0;
+    let bh = by1 - by0;
+    if bw < 16 || bh < 16 { return false; }
+    // Skip if already trimmed (fills >= 98% on at least one axis)
+    if (bw as f64 / rw as f64) >= 0.97 && (bh as f64 / rh as f64) >= 0.97 {
+        return false;
+    }
+
+    // Use a centered square crop around the solid icon so aspect ratio stays 1:1
+    let side = bw.max(bh) as f64;
+    let cx = (bx0 as f64 + bx1 as f64) * 0.5;
+    let cy = (by0 as f64 + by1 as f64) * 0.5;
+    let sx = orig_w / rw as f64;
+    let sy = orig_h / rh as f64;
+    let vb_side = (side * sx.max(sy)).min(orig_w.min(orig_h));
+    let mut vx = cx * sx - vb_side * 0.5;
+    let mut vy = cy * sy - vb_side * 0.5;
+    if vx < 0.0 { vx = 0.0; }
+    if vy < 0.0 { vy = 0.0; }
+    if vx + vb_side > orig_w { vx = (orig_w - vb_side).max(0.0); }
+    if vy + vb_side > orig_h { vy = (orig_h - vb_side).max(0.0); }
+
+    let new_vb = format!("viewBox=\"{:.3} {:.3} {:.3} {:.3}\"", vx, vy, vb_side, vb_side);
+    let Some(svg_start) = svg_text.find("<svg") else { return false; };
+    let Some(tag_rel_end) = svg_text[svg_start..].find('>') else { return false; };
+    let tag_end = svg_start + tag_rel_end;
+    let open_tag = &svg_text[svg_start..tag_end];
+
+    let updated_tag = if let Some(vb_idx) = open_tag.find("viewBox=") {
+        let after_eq = &open_tag[vb_idx + 8..];
+        let quote = after_eq.chars().next().unwrap_or('"');
+        if let Some(q_end) = after_eq[1..].find(quote) {
+            let mut s = String::new();
+            s.push_str(&open_tag[..vb_idx]);
+            s.push_str(&new_vb);
+            s.push_str(&after_eq[1 + q_end + 1..]);
+            s
+        } else {
+            return false;
+        }
+    } else {
+        format!("{open_tag} {new_vb}")
+    };
+
+    let mut out = String::with_capacity(svg_text.len() + 32);
+    out.push_str(&svg_text[..svg_start]);
+    out.push_str(&updated_tag);
+    out.push_str(&svg_text[tag_end..]);
+    fs::write(path, out).is_ok()
+}
+
+fn trim_png_file(path: &Path) -> bool {
+    let Ok(dyn_im) = image::open(path) else { return false; };
+    let im = dyn_im.to_rgba8();
+    let (w, h) = im.dimensions();
+    if w < 16 || h < 16 { return false; }
+    let Some((bx0, by0, bx1, by1)) = solid_alpha_bbox(&im, 80) else { return false; };
+    let bw = bx1 - bx0;
+    let bh = by1 - by0;
+    if bw < 8 || bh < 8 { return false; }
+    if (bw as f64 / w as f64) >= 0.97 && (bh as f64 / h as f64) >= 0.97 {
+        return false;
+    }
+    let side = bw.max(bh).min(w.min(h));
+    let cx = (bx0 as f64 + bx1 as f64) * 0.5;
+    let cy = (by0 as f64 + by1 as f64) * 0.5;
+    let mut x0 = (cx - side as f64 * 0.5).round().max(0.0) as u32;
+    let mut y0 = (cy - side as f64 * 0.5).round().max(0.0) as u32;
+    if x0 + side > w { x0 = w.saturating_sub(side); }
+    if y0 + side > h { y0 = h.saturating_sub(side); }
+    let cropped = imageops::crop_imm(&im, x0, y0, side, side).to_image();
+    let resized = imageops::resize(&cropped, w, h, imageops::FilterType::Lanczos3);
+    resized.save(path).is_ok()
+}
+
+fn trim_icon_dir(root: &Path) -> usize {
+    if !root.exists() { return 0; }
+    let mut files = Vec::new();
+    for sub in ["apps/scalable", "apps/256", "apps/128", "apps/64", "apps/48"] {
+        let d = root.join(sub);
+        if let Ok(rd) = fs::read_dir(&d) {
+            for ent in rd.flatten() {
+                let p = ent.path();
+                if p.is_file() {
+                    if let Ok(meta) = fs::symlink_metadata(&p) {
+                        if !meta.file_type().is_symlink() {
+                            files.push(p);
+                        }
+                    }
+                }
+            }
+        }
+    }
+    files.par_iter().filter(|p| {
+        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        if ext == "svg" { trim_svg_file(p) }
+        else if ext == "png" { trim_png_file(p) }
+        else { false }
+    }).count()
+}
+
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.iter().any(|a| a == "--version" || a == "-V") {
         println!("mac-icon-normalizer {} (rust)", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    let paths = Paths::new();
+    if args.iter().any(|a| a == "--trim-margins") {
+        let mut total = 0usize;
+        total += trim_icon_dir(&paths.mactahoe_dir);
+        total += trim_icon_dir(&paths.mactahoe_dark_dir);
+        for extra in args.windows(2) {
+            if extra[0] == "--dir" {
+                total += trim_icon_dir(Path::new(&extra[1]));
+            }
+        }
+        update_icon_caches(&paths);
+        println!("✓ Trimmed transparent margins on {total} icon(s).");
         return;
     }
     let verbose = args.iter().any(|a| a == "-v" || a == "--verbose");
