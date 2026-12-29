@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include "mac_tahoe_switch.h"
 #include "mac_tahoe_slider.h"
+#include "mac_i18n.h"
 #include <gtk/gtk.h>
 #include <gsk/gsk.h>
 #include <graphene.h>
@@ -755,17 +756,17 @@ static GtkWidget *make_tile_item(const char *label, MacTileIconKind icon_kind, c
 static void populate_tile_popover(MacSequoiaTileData *td) {
     GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 1);
 
-    GtkWidget *sec = gtk_label_new("Move & Resize");
+    GtkWidget *sec = gtk_label_new(mac_tr("tile_move_resize", "Move & Resize"));
     gtk_label_set_xalign(GTK_LABEL(sec), 0.0f);
     gtk_widget_add_css_class(sec, "mac-tile-section-label");
     gtk_box_append(GTK_BOX(root), sec);
 
-    gtk_box_append(GTK_BOX(root), make_tile_item("Left", TILE_ICON_LEFT, "left", FALSE, td));
-    gtk_box_append(GTK_BOX(root), make_tile_item("Right", TILE_ICON_RIGHT, "right", FALSE, td));
-    gtk_box_append(GTK_BOX(root), make_tile_item("Fill", TILE_ICON_FILL, "fill", FALSE, td));
+    gtk_box_append(GTK_BOX(root), make_tile_item(mac_tr("tile_left", "Left"), TILE_ICON_LEFT, "left", FALSE, td));
+    gtk_box_append(GTK_BOX(root), make_tile_item(mac_tr("tile_right", "Right"), TILE_ICON_RIGHT, "right", FALSE, td));
+    gtk_box_append(GTK_BOX(root), make_tile_item(mac_tr("tile_fill", "Fill"), TILE_ICON_FILL, "fill", FALSE, td));
 
     gtk_box_append(GTK_BOX(root), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
-    gtk_box_append(GTK_BOX(root), make_tile_item("Full Screen", TILE_ICON_FULLSCREEN, "fullscreen", TRUE, td));
+    gtk_box_append(GTK_BOX(root), make_tile_item(mac_tr("tile_full_screen", "Full Screen"), TILE_ICON_FULLSCREEN, "fullscreen", TRUE, td));
 
     /* Query monitors dynamically via org.macw1y.WindowManager.ListMonitors */
     GDBusConnection *bus = g_bus_get_sync(G_BUS_TYPE_SESSION, NULL, NULL);
@@ -799,7 +800,7 @@ static void populate_tile_popover(MacSequoiaTileData *td) {
                     gboolean is_cur = (strstr(q, "\"is_current\":true") != NULL &&
                                        (strstr(q, "}") == NULL || strstr(q, "\"is_current\":true") < strstr(q, "}")));
                     if (!is_cur) {
-                        char *mlabel = g_strdup_printf("Move to %s", mname);
+                        char *mlabel = g_strdup_printf("%s %s", mac_tr("tile_move_to", "Move to"), mname);
                         char *mact = g_strdup_printf("move-monitor:%d", mon_idx);
                         gtk_box_append(GTK_BOX(root), make_tile_item(mlabel, TILE_ICON_MONITOR, mact, FALSE, td));
                         g_free(mlabel);

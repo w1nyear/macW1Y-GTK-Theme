@@ -1,3 +1,9 @@
+1016. 2026-12-29 — Повна локалізація (i18n), синхрон .desktop і unit-тести нових утиліт macW1Y:
+   - Додано 45 нових ключів перекладу (Force Quit, Sequoia Window Tiling, Archive Utility, Preview, Time Machine, Finder Miller Columns) у config/i18n/extra_translations.py (всього 930 ключів) та перегенеровано mac_i18n.py, mac_i18n.h і mac_i18n.js у всіх 5 розширеннях.
+   - Підключено mac_i18n.h (mac_tr) у src/mac_popover.c для локалізації меню зеленої кнопки Sequoia та перекомпільовано lib/libmacpopover.so.
+   - Синхронізовано applications/org.macw1y.*.desktop у ~/.local/share/applications/ і оновлено хеші у config/extensions.lock.json.
+   - Додано unit-тести tests/test_new_mac_apps.py (125/125 тестів OK, mac-i18n-verify PASS, 21/21 LOCKED OK).
+
 1015. 2026-12-29 — Системні звуки, Force Quit, меню зеленої кнопки Sequoia, Archive Utility, Preview, Time Machine та Miller Columns:
    - Додано системний звуковий хелпер bin/mac-sound-play та event-driven демон bin/mac-sound-daemon (Trash, UPower AC plug/unplug, Screenshots) із автозапуском і systemd/user сервісом.
    - Реалізовано Force Quit Applications (bin/mac-force-quit) із глобальним Titlebar, трафік-лайтами, списком GUI-програм через D-Bus org.macw1y.WindowManager (та fallback /proc) і прив'язкою в Apple Menu (appmenu).
