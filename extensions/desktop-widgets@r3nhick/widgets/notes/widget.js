@@ -10,6 +10,7 @@ import GLib from 'gi://GLib';
 import St from 'gi://St';
 import Pango from 'gi://Pango';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
+import { trWidget } from '../../lib/modpackLocale.js';
 import { getDataDir, isActorDestroyed, loadJsonFromFileAsync, saveJsonToFile, saveJsonToFileSync, cssColorToRgba } from '../../utils/ported.js';
 import { bindHoverShrink } from '../../lib/buttonBounce.js';
 import { EXTENSION_PATH } from '../../paths.js';
@@ -58,8 +59,8 @@ function launchEditor(file, fontSize, focus) {
     if (openEditors.has(file))
         return; // already open
     try {
-        const titleHint = _('Title…');
-        const appName = _('Quick Notes');
+        const titleHint = trWidget('Title…', _);
+        const appName = trWidget('Quick Notes', _);
         const proc = Gio.Subprocess.new(['gjs', '-m', `${EXTENSION_PATH}/subprocess/notesEditor.js`, `${file}`, `${fontSize}`, `${focus}`, `${titleHint}`, `${appName}`],
             Gio.SubprocessFlags.NONE);
         openEditors.set(file, proc);
@@ -99,7 +100,7 @@ export function render({ body, widget, theme, settings }) {
     const textRgba = alpha => cssColorToRgba(textColor, alpha);
     const titleStyle = () => `color: ${textColor}; font-size: ${titleFontSize}px; font-weight: 600; opacity: ${SECONDARY_OPACITY};`;
 
-    let noteTitle = _('Quick Notes');
+    let noteTitle = trWidget('Quick Notes', _);
     let noteContent = _(NOTE_CONTENT_SAMPLE);
     let notesLoaded = false;
     const state = { settingsHandlers: [] };

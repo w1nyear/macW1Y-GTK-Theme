@@ -6,6 +6,7 @@ import PangoCairo from 'gi://PangoCairo';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
+import { trWidget } from '../../lib/modpackLocale.js';
 
 import { clamp } from '../../utils.js';
 import { isActorDestroyed } from '../../utils/ported.js';
@@ -383,7 +384,7 @@ function fitWeekdayFontSize(weekdays, cellWidth, desiredFont, minFont = 9) {
 };
 
 function noEventsToday() {
-	return _('No events today');
+	return trWidget('No events today', _);
 }
 
 function isAllDayEvent(event) {
@@ -689,7 +690,7 @@ function buildEventsView(options) {
 
 	// Header
 	const header = createLabel(
-		_('Events'),
+		trWidget('Events', _),
 		'widget-calendar-month',
 		`font-size: 13px; font-weight: 800; color: ${text};`
 	);
@@ -806,8 +807,8 @@ function fillEventsBox(container, {eventsClient, now, secondary, createLabel, se
 				: `${dayStr}, ${formatEventTime(event, settings, true)}`;
 		} else if (isAllDayEvent(event)) {
 			subtitleText = isTomorrowEvent(event, now)
-				? _('Tomorrow')
-				: _('All day');
+				? trWidget('Tomorrow', _)
+				: trWidget('All day', _);
 		} else {
 			// Show time for both today and tomorrow events (always with minutes and AM/PM)
 			const timeStr = formatEventTime(event, settings, true);
@@ -911,7 +912,7 @@ export function render({body, createLabel, events, sizeForWidget, widget, theme,
 		// date block steps aside. Same size/weight as the month header on
 		// the right ("NOVEMBER") so both titles sit on one line.
 		const eventsHeader = createLabel(
-			_('Events'),
+			trWidget('Events', _),
 			'widget-calendar-month',
 			`font-size: ${monthFontPx}px; font-weight: 800; color: ${text}; margin-bottom: 4px;`);
 		eventsHeader.x_expand = true;

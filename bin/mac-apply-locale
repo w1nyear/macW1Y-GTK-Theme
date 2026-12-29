@@ -343,6 +343,19 @@ def ensure_locale_generated(posix):
                 )
                 subprocess.run(["sudo", "locale-gen"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.run(["sudo", "locale-gen", posix], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if shutil.which("apt-get") and shutil.which("dpkg-query"):
+            base_lang = posix.split("_")[0].lower()
+            pkgs = [f"language-pack-{base_lang}", f"language-pack-gnome-{base_lang}"]
+            missing = []
+            for pkg in pkgs:
+                chk = subprocess.run(["dpkg-query", "-W", "-f=${Status}", pkg], capture_output=True, text=True)
+                if "install ok installed" not in chk.stdout:
+                    missing.append(pkg)
+            if missing:
+                print(f"[mac-apply-locale] Installing system language packs: {' '.join(missing)}...")
+                env = os.environ.copy()
+                env["DEBIAN_FRONTEND"] = "noninteractive"
+                subprocess.run(["sudo", "apt-get", "install", "-y", "-q", *missing], env=env, check=False)
     except Exception as e:
         print(f"[mac-apply-locale] Warning: error checking/generating locale: {e}", file=sys.stderr)
 

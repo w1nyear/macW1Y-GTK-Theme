@@ -11,6 +11,7 @@
 #include <sys/statvfs.h>
 #include "mac_tahoe_switch.h"
 #include "mac_tahoe_slider.h"
+#include "mac_i18n.h"
 
 static const char *du_get_lang(void) {
     static char cached[16] = {0};
@@ -97,11 +98,11 @@ typedef struct {
 static void format_size(guint64 bytes, char *buf, size_t len)
 {
     double b = (double)bytes;
-    if (b >= 1e12) snprintf(buf, len, "%.2f ТБ", b / 1e12);
-    else if (b >= 1e9) snprintf(buf, len, "%.2f ГБ", b / 1e9);
-    else if (b >= 1e6) snprintf(buf, len, "%.1f МБ", b / 1e6);
-    else if (b >= 1e3) snprintf(buf, len, "%.0f КБ", b / 1e3);
-    else snprintf(buf, len, "%llu Б", (unsigned long long)bytes);
+    if (b >= 1e12) snprintf(buf, len, "%.2f %s", b / 1e12, mac_tr("du_tb", "TB"));
+    else if (b >= 1e9) snprintf(buf, len, "%.2f %s", b / 1e9, mac_tr("du_gb", "GB"));
+    else if (b >= 1e6) snprintf(buf, len, "%.1f %s", b / 1e6, mac_tr("du_mb", "MB"));
+    else if (b >= 1e3) snprintf(buf, len, "%.0f %s", b / 1e3, mac_tr("du_kb", "KB"));
+    else snprintf(buf, len, "%llu %s", (unsigned long long)bytes, mac_tr("du_b", "B"));
     for (char *p = buf; *p; p++) {
         if (*p == '.') *p = ',';
     }
@@ -432,7 +433,7 @@ static void draw_partition_pie(GtkDrawingArea *area G_GNUC_UNUSED, cairo_t *cr,
             cairo_show_text(cr, s->name);
 
             char sz[32];
-            snprintf(sz, sizeof(sz), "%.0f ГБ", s->size_gb);
+            snprintf(sz, sizeof(sz), "%.0f %s", s->size_gb, mac_tr("du_gb", "GB"));
             cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
             cairo_set_font_size(cr, 9.5);
             cairo_text_extents(cr, sz, &ext);
@@ -667,7 +668,7 @@ static void refresh_details(MacDiskCtx *ctx)
         snprintf(sub, sizeof(sub), du_tr("Фізичний диск · %s", "Физический диск · %s", "Physical Disk · %s"), e->pttype[0] ? e->pttype : "GPT");
     } else {
         snprintf(sub, sizeof(sub), du_tr("Том %s · %s", "Том %s · %s", "Volume %s · %s"), e->fstype[0] ? e->fstype : "data",
-                 e->mountpoint[0] ? du_tr("Підключено", "Подключено", "Mounted") : du_tr("Не підключено", "Не подключено", "Not Mounted"));
+                 e->mountpoint[0] ? mac_tr("du_mounted", "Mounted") : mac_tr("du_not_mounted", "Not Mounted"));
     }
     gtk_label_set_text(GTK_LABEL(ctx->subtitle_lbl), sub);
     gtk_label_set_text(GTK_LABEL(ctx->os_lbl), e->path);
@@ -694,7 +695,7 @@ static void refresh_details(MacDiskCtx *ctx)
     gtk_label_set_text(GTK_LABEL(ctx->kv_uuid), e->uuid[0] ? e->uuid : "—");
 
     if (ctx->btn_mount_lbl) {
-        gtk_label_set_text(GTK_LABEL(ctx->btn_mount_lbl), e->mountpoint[0] ? du_tr("Відключити", "Отключить", "Unmount") : du_tr("Підключити", "Подключить", "Mount"));
+        gtk_label_set_text(GTK_LABEL(ctx->btn_mount_lbl), e->mountpoint[0] ? mac_tr("du_unmount", "Unmount") : mac_tr("du_mount", "Mount"));
     }
     gtk_widget_queue_draw(ctx->usage_bar);
 }
@@ -738,7 +739,7 @@ static void populate_sidebar(MacDiskCtx *ctx)
         DiskEntry *e = &ctx->entries[i];
         if (!e->is_external && !added_int) {
             added_int = TRUE;
-            GtkWidget *h = gtk_label_new(du_tr("Внутрішні", "Внутренние", "Internal"));
+            GtkWidget *h = gtk_label_new(mac_tr("du_internal", "Internal"));
             gtk_widget_set_halign(h, GTK_ALIGN_START);
             gtk_widget_add_css_class(h, "mac-du-sb-header");
             GtkWidget *hr = gtk_list_box_row_new();
@@ -748,7 +749,7 @@ static void populate_sidebar(MacDiskCtx *ctx)
             gtk_list_box_append(GTK_LIST_BOX(ctx->sidebar_list), hr);
         } else if (e->is_external && !added_ext) {
             added_ext = TRUE;
-            GtkWidget *h = gtk_label_new(du_tr("Зовнішні", "Внешние", "External"));
+            GtkWidget *h = gtk_label_new(mac_tr("du_external", "External"));
             gtk_widget_set_halign(h, GTK_ALIGN_START);
             gtk_widget_add_css_class(h, "mac-du-sb-header");
             GtkWidget *hr = gtk_list_box_row_new();
@@ -1324,7 +1325,7 @@ static void on_erase_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer user_data)
     GtkWidget *sp = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(sp, TRUE);
     GtkWidget *b_cancel = gtk_button_new_with_label(du_tr("Скасувати", "Отмена", "Cancel"));
-    GtkWidget *b_erase = gtk_button_new_with_label(du_tr("Стерти", "Стереть", "Erase"));
+    GtkWidget *b_erase = gtk_button_new_with_label(mac_tr("du_erase", "Erase"));
     gtk_widget_add_css_class(b_erase, "mac-du-btn-orange");
     g_signal_connect_swapped(b_cancel, "clicked", G_CALLBACK(gtk_window_destroy), dlg);
     g_signal_connect(b_erase, "clicked", G_CALLBACK(on_erase_confirm), dlg);
@@ -2101,7 +2102,7 @@ static void on_activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
     gtk_box_append(GTK_BOX(hb), ctx->right_wc);
 
     gtk_box_append(GTK_BOX(hb), make_view_toolbar_action(G_CALLBACK(on_toggle_sidebar), ctx));
-    GtkWidget *wtitle = gtk_label_new(du_tr("Дискова утиліта", "Дисковая утилита", "Disk Utility"));
+    GtkWidget *wtitle = gtk_label_new(mac_tr("du_disk_utility", "Disk Utility"));
     gtk_widget_add_css_class(wtitle, "mac-du-win-title");
     gtk_widget_set_valign(wtitle, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(hb), wtitle);
@@ -2138,11 +2139,11 @@ static void on_activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
     gtk_box_append(GTK_BOX(vol_box), vol_lbl);
     gtk_box_append(GTK_BOX(hb), vol_box);
 
-    gtk_box_append(GTK_BOX(hb), make_toolbar_action("emblem-ok-symbolic", du_tr("Перша допомога", "Первая помощь", "First Aid"), G_CALLBACK(on_first_aid_clicked), ctx, NULL));
-    gtk_box_append(GTK_BOX(hb), make_toolbar_action("mac-pie", du_tr("Розбити на розділи", "Разбить на разделы", "Partition"), G_CALLBACK(on_partition_clicked), ctx, NULL));
-    gtk_box_append(GTK_BOX(hb), make_toolbar_action("edit-clear-all-symbolic", du_tr("Стерти", "Стереть", "Erase"), G_CALLBACK(on_erase_clicked), ctx, NULL));
-    gtk_box_append(GTK_BOX(hb), make_toolbar_action("edit-undo-symbolic", du_tr("Відновити", "Восстановить", "Restore"), G_CALLBACK(on_restore_clicked), ctx, NULL));
-    gtk_box_append(GTK_BOX(hb), make_toolbar_action("media-eject-symbolic", du_tr("Відключити", "Отключить", "Unmount"), G_CALLBACK(on_mount_toggle_clicked), ctx, &ctx->btn_mount_lbl));
+    gtk_box_append(GTK_BOX(hb), make_toolbar_action("emblem-ok-symbolic", mac_tr("du_first_aid", "First Aid"), G_CALLBACK(on_first_aid_clicked), ctx, NULL));
+    gtk_box_append(GTK_BOX(hb), make_toolbar_action("mac-pie", mac_tr("du_partition", "Partition"), G_CALLBACK(on_partition_clicked), ctx, NULL));
+    gtk_box_append(GTK_BOX(hb), make_toolbar_action("edit-clear-all-symbolic", mac_tr("du_erase", "Erase"), G_CALLBACK(on_erase_clicked), ctx, NULL));
+    gtk_box_append(GTK_BOX(hb), make_toolbar_action("edit-undo-symbolic", mac_tr("du_restore", "Restore"), G_CALLBACK(on_restore_clicked), ctx, NULL));
+    gtk_box_append(GTK_BOX(hb), make_toolbar_action("media-eject-symbolic", mac_tr("du_unmount", "Unmount"), G_CALLBACK(on_mount_toggle_clicked), ctx, &ctx->btn_mount_lbl));
 
     GtkWidget *chev_col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
     gtk_widget_set_valign(chev_col, GTK_ALIGN_START);
@@ -2192,7 +2193,7 @@ static void on_activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
     GtkWidget *cap_col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
     ctx->cap_box_lbl = gtk_label_new("0 ГБ");
     gtk_widget_add_css_class(ctx->cap_box_lbl, "mac-du-cap-box");
-    ctx->cap_sub_lbl = gtk_label_new(du_tr("ВИКОРИСТОВУЄТЬСЯ СИСТЕМОЮ", "ИСПОЛЬЗУЕТСЯ СИСТЕМОЙ", "USED BY SYSTEM"));
+    ctx->cap_sub_lbl = gtk_label_new(mac_tr("du_used_by_system", "USED BY SYSTEM"));
     gtk_widget_add_css_class(ctx->cap_sub_lbl, "mac-du-cap-sub");
     gtk_box_append(GTK_BOX(cap_col), ctx->cap_box_lbl);
     gtk_box_append(GTK_BOX(cap_col), ctx->cap_sub_lbl);
@@ -2205,7 +2206,11 @@ static void on_activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
     gtk_box_append(GTK_BOX(content), ctx->usage_bar);
 
     GtkWidget *leg = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 24);
-    const char *leg_titles[3] = {du_tr("<span foreground='#248aff'>●</span> Зайнято", "<span foreground='#248aff'>●</span> Занято", "<span foreground='#248aff'>●</span> Used"), du_tr("<span foreground='#8e8e93'>●</span> Інші томи", "<span foreground='#8e8e93'>●</span> Другие тома", "<span foreground='#8e8e93'>●</span> Other Volumes"), "<span foreground='#8e8e93'>○</span> Вільно"};
+    char leg0[128], leg1[128], leg2[128];
+    snprintf(leg0, sizeof(leg0), "<span foreground='#248aff'>●</span> %s", mac_tr("du_used", "Used"));
+    snprintf(leg1, sizeof(leg1), "<span foreground='#8e8e93'>●</span> %s", mac_tr("du_other_volumes", "Other Volumes"));
+    snprintf(leg2, sizeof(leg2), "<span foreground='#8e8e93'>○</span> %s", mac_tr("du_free", "Free"));
+    const char *leg_titles[3] = {leg0, leg1, leg2};
     GtkWidget **leg_vals[3] = {&ctx->leg_used_val, &ctx->leg_other_val, &ctx->leg_free_val};
     for (int i = 0; i < 3; i++) {
         GtkWidget *col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
@@ -2230,17 +2235,17 @@ static void on_activate(GtkApplication *app, gpointer user_data G_GNUC_UNUSED)
     gtk_widget_add_css_class(kv_grid, "mac-du-kv-frame");
 
     GtkWidget *left_rows[5] = {
-        make_kv_row(du_tr("Точка підключення:", "Точка подключения:", "Mount Point:"), &ctx->kv_mount),
-        make_kv_row(du_tr("Ємність:", "Ёмкость:", "Capacity:"), &ctx->kv_cap),
-        make_kv_row(du_tr("Доступно:", "Доступно:", "Available:"), &ctx->kv_avail),
-        make_kv_row(du_tr("Зайнято:", "Занято:", "Used:"), &ctx->kv_used),
-        make_kv_row(du_tr("Назва:", "Название:", "Name:"), &ctx->kv_label),
+        make_kv_row(mac_tr("du_mount_point", "Mount Point:"), &ctx->kv_mount),
+        make_kv_row(mac_tr("du_capacity", "Capacity:"), &ctx->kv_cap),
+        make_kv_row(mac_tr("du_available", "Available:"), &ctx->kv_avail),
+        make_kv_row(mac_tr("du_used_colon", "Used:"), &ctx->kv_used),
+        make_kv_row(mac_tr("du_name_colon", "Name:"), &ctx->kv_label),
     };
     GtkWidget *right_rows[5] = {
-        make_kv_row(du_tr("Тип:", "Тип:", "Type:"), &ctx->kv_type),
-        make_kv_row(du_tr("Власники:", "Владельцы:", "Owners:"), &ctx->kv_owners),
-        make_kv_row(du_tr("Підключення:", "Подключение:", "Connection:"), &ctx->kv_conn),
-        make_kv_row(du_tr("Пристрій:", "Устройство:", "Device:"), &ctx->kv_dev),
+        make_kv_row(mac_tr("du_type_colon", "Type:"), &ctx->kv_type),
+        make_kv_row(mac_tr("du_owners_colon", "Owners:"), &ctx->kv_owners),
+        make_kv_row(mac_tr("du_connection_colon", "Connection:"), &ctx->kv_conn),
+        make_kv_row(mac_tr("du_device_colon", "Device:"), &ctx->kv_dev),
         make_kv_row("UUID:", &ctx->kv_uuid),
     };
     for (int r = 0; r < 5; r++) {

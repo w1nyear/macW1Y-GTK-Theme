@@ -9,6 +9,7 @@ import St from 'gi://St';
 import { warn } from '../../logger.js';
 import { widgetResourcePath } from '../../paths.js';
 import { gettext as _ } from 'resource:///org/gnome/shell/extensions/extension.js';
+import { trWidget } from '../../lib/modpackLocale.js';
 import { SeekBar } from '../../lib/seekBar.js';
 import { createMarquee } from '../../lib/marquee.js';
 import { bounceButton, bindHoverShrink } from '../../lib/buttonBounce.js';
@@ -846,7 +847,7 @@ function createCard(theme, createLabel, widgetWidth, widgetHeight) {
 
 		if (!hasLyrics) {
 			card._lyricsLines = null;
-			card._setLyricsHint(_('No lyrics found'));
+			card._setLyricsHint(trWidget('No lyrics found', _));
 			return;
 		};
 
@@ -1098,7 +1099,7 @@ function createCard(theme, createLabel, widgetWidth, widgetHeight) {
 		const meta = card._lyricsMeta;
 
 		if (!meta || !meta.title) {
-			card._setLyricsHint(_('Play something to get going'));
+			card._setLyricsHint(trWidget('Play something to get going', _));
 			return;
 		};
 
@@ -1550,7 +1551,7 @@ function createCard(theme, createLabel, widgetWidth, widgetHeight) {
 		if (hasTrack) {
 			card.title.text = title;
 			card.titlePaw.visible = false;
-			card.artist.text = artist || _('Unknown artist');
+			card.artist.text = artist || trWidget('Unknown artist', _);
 
 			stopEmptyGif(card);
 			card._gifPath = null;
@@ -1560,11 +1561,11 @@ function createCard(theme, createLabel, widgetWidth, widgetHeight) {
 			// The real 🐾 emoji when a color emoji font is installed; without
 			// one the shell draws a white box ("tofu"), so the emoji is then
 			// stripped and the bundled paw picture stands in for it.
-			const waiting = _("I'm waiting 🐾");
+			const waiting = trWidget("I'm waiting 🐾", _);
 			const emoji = hasColorEmojiFont();
 			card.title.text = emoji ? waiting : waiting.replace(/\s*\u{1F43E}\s*/gu, '');
 			card.titlePaw.visible = !emoji;
-			card.artist.text = _('Play something to get going');
+			card.artist.text = trWidget('Play something to get going', _);
 
 			if (gifPath) {
 				if (card._gifPath !== gifPath) {

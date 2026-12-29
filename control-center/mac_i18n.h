@@ -24,14 +24,6 @@ static inline const char *mac_normalize_locale(const char *value) {
     return NULL;
 }
 static inline const char *mac_get_locale(void) {
-    const gchar * const *languages = g_get_language_names();
-    if (languages) {
-        for (int i = 0; languages[i] != NULL; i++) {
-            if (!languages[i] || strcmp(languages[i], "C") == 0 || strcmp(languages[i], "POSIX") == 0) continue;
-            const char *locale = mac_normalize_locale(languages[i]);
-            if (locale) return locale;
-        }
-    }
     gchar *loc_path = g_build_filename(g_get_home_dir(), ".config", "mac-styling", "locale", NULL);
     if (g_file_test(loc_path, G_FILE_TEST_EXISTS)) {
         gchar *contents = NULL;
@@ -46,6 +38,14 @@ static inline const char *mac_get_locale(void) {
         }
     }
     g_free(loc_path);
+    const gchar * const *languages = g_get_language_names();
+    if (languages) {
+        for (int i = 0; languages[i] != NULL; i++) {
+            if (!languages[i] || strcmp(languages[i], "C") == 0 || strcmp(languages[i], "POSIX") == 0) continue;
+            const char *locale = mac_normalize_locale(languages[i]);
+            if (locale) return locale;
+        }
+    }
     return "en";
 }
 typedef struct { const char *key; const char *values[MAC_I18N_COUNT]; } MacCKeyEntry;
