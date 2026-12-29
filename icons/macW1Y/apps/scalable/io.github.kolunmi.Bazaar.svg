@@ -1,4 +1,4 @@
-<svg width="64" height="64" version="1.1" viewBox="4.000 4.000 56.000 56.000" xmlns="http://www.w3.org/2000/svg">
+<svg width="64" height="64" version="1.1" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
  <defs>
   <filter id="filter9" x="-.012" y="-.012" width="1.024" height="1.024" color-interpolation-filters="sRGB">
    <feGaussianBlur stdDeviation="0.074082"/>
