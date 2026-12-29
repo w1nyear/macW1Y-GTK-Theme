@@ -908,7 +908,7 @@ export const MacSpotlightDialog = GObject.registerClass({
         this._buttonsBox.add_child(gap1);
 
 
-        this._btnFiles = this._createCircleButton('mac-spotlight-files', t('files', 'Файли'), () => {
+        this._btnFiles = this._createCircleButton('mac-spotlight-files', t('category_file', 'Файли'), () => {
             this._setMode(this._mode === 'files' ? 'search' : 'files');
         });
         this._buttonsBox.add_child(this._btnFiles);
@@ -2713,7 +2713,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 this._searchIcon.set_gicon(new Gio.FileIcon({ file: f }));
                 this._searchIcon.icon_size = 20;
                 this._searchIcon.set_style('color: rgba(255, 255, 255, 0.85); margin-left: 0px; margin-right: 14px;');
-                this._entry.hint_text = t('files', 'Файли');
+                this._updateFilesHintText();
                 this._optionsBtn.visible = true;
                 this._loadFilesView();
                 this._expandToHeight(530);
@@ -2917,7 +2917,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
                 this._searchIcon.set_gicon(this._filesGIcon);
                 this._searchIcon.icon_size = 20;
                 this._searchIcon.set_style('color: rgba(255, 255, 255, 0.85); margin-left: 0px; margin-right: 14px;');
-                this._entry.hint_text = t('files', 'Файли');
+                this._updateFilesHintText();
                 this._loadFilesView();
             }
 
@@ -3992,6 +3992,15 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         return files;
     }
 
+    _updateFilesHintText(count = this._lastFilesCount) {
+        if (!this._entry) return;
+        if (typeof count === 'number') {
+            this._entry.hint_text = tf('files', { count }, `Файли (${count} шт.)`);
+        } else {
+            this._entry.hint_text = t('category_file', 'Файли');
+        }
+    }
+
     _loadFilesView(query = '') {
         this._filesContentBox.destroy_all_children();
 
@@ -4006,6 +4015,11 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
         if (query) {
             const q = query.toLowerCase();
             allFiles = allFiles.filter(f => f.name.toLowerCase().includes(q) || f.path.toLowerCase().includes(q));
+        }
+
+        this._lastFilesCount = allFiles.length;
+        if (this._mode === 'files') {
+            this._updateFilesHintText(allFiles.length);
         }
 
         if (allFiles.length === 0) {
@@ -4158,7 +4172,7 @@ function applyAppmenuHorizontalFade(actor, leftOffset = 26.0, rightOffset = 26.0
             } else if (this._mode === 'apps') {
                 this._entry.hint_text = t('applications', 'Програми');
             } else if (this._mode === 'files') {
-                this._entry.hint_text = t('files', 'Файли');
+                this._updateFilesHintText();
             } else if (this._mode === 'clipboard') {
                 this._entry.hint_text = t('search_clipboard', 'Пошук у буфері');
             }
