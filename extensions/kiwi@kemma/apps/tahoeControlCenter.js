@@ -4868,12 +4868,14 @@ function _invalidateCCGlass(p, rebuild = false) {
         return;
     for (const s of stacks) {
         s._structureDirty = true;
-        try { glassForceRefresh?.(s.bgActor, 250); } catch (_) {}
+        s._syncedOnce = false;
+        try { glassForceRefresh?.(s.bgActor, 0); } catch (_) {}
         if (rebuild) {
             try { s.wcm?.rebuildClones?.(); } catch (_) {}
             try { s.uiSampler?.rebindSelf?.(); } catch (_) {}
-            try { s.uiSampler?.refresh?.(); } catch (_) {}
         }
+        try { s.wcm?.sync?.(); } catch (_) {}
+        try { s.uiSampler?.refresh?.(); } catch (_) {}
         try { s.effect?.markBackdropDirty?.(); } catch (_) {}
         queueGlassRedraw(s.liquidBox, s.bgActor);
     }
@@ -5052,6 +5054,15 @@ function _startGlass(slideOffset = 0) {
                             });
                             s.effect?.markBackdropDirty?.();
                             s._syncedOnce = true;
+                        }
+                        if (_panelOpening) {
+                            try {
+                                if (glassForceRefresh)
+                                    glassForceRefresh(s.bgActor, 0);
+                                else if (glassMarkDirty)
+                                    glassMarkDirty(s.bgActor);
+                                s.effect?.markBackdropDirty?.();
+                            } catch (_) {}
                         }
                         queueGlassRedraw(s.liquidBox, s.bgActor);
                     } catch (_) {}
@@ -5603,13 +5614,22 @@ function _restorePanel(p) {
             _panelOpening = false;
             try { _privacySync(); } catch (_) {}
             p.box.translation_x = 0;
+            p.box.translation_y = 0;
+            p.box.scale_x = 1.0;
+            p.box.scale_y = 1.0;
             p.panelBg.translation_x = 0;
-            _invalidateCCGlass(p, false);
+            p.panelBg.translation_y = 0;
+            p.panelBg.scale_x = 1.0;
+            p.panelBg.scale_y = 1.0;
+            _invalidateCCGlass(p, true);
             for (const s of p.glass.stacks) {
                 try {
                     s.bgActor.show();
                     s.bgActor.remove_all_transitions();
                     s.bgActor.translation_x = slideOffset;
+                    s.bgActor.translation_y = 0;
+                    s.bgActor.scale_x = 1.0;
+                    s.bgActor.scale_y = 1.0;
                     s.bgActor.opacity = 0;
                     if (monitor) _syncStack(s, monitor);
                 } catch (_) {}
