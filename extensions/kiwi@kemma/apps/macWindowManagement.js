@@ -1458,6 +1458,12 @@ if (corner_r > 0.5 && frame_w > 1.0 && frame_h > 1.0) {
     bool in_corner_quad = (abs(p.x) > halfSize.x - r) && (abs(p.y) > halfSize.y - r);
     if (in_frame && in_corner_quad) {
         cogl_color_out *= alpha;
+    } else if (!in_frame && in_corner_quad) {
+        vec2 rectD = abs(p) - halfSize;
+        float rectDist = min(max(rectD.x, rectD.y), 0.0) + length(max(rectD, 0.0));
+        float extraDist = max(0.0, dist - rectDist);
+        float shadowFade = exp(-extraDist * 0.28);
+        cogl_color_out *= shadowFade;
     }
 }
 `;
