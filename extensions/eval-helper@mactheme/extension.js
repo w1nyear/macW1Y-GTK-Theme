@@ -7556,9 +7556,7 @@ void main() {
                     if ((forceRestack || !wasVisible) &&
                         ent.actor.get_parent() === global.window_group &&
                         ent.bgActor.get_parent() === global.window_group) {
-                        const wgChildren = global.window_group.get_children();
-                        const actIdx = wgChildren.indexOf(ent.actor);
-                        if (actIdx <= 0 || wgChildren[actIdx - 1] !== ent.bgActor) {
+                        if (ent.bgActor.get_next_sibling() !== ent.actor) {
                             global.window_group.set_child_below_sibling(ent.bgActor, ent.actor);
                         }
                         syncLbClones(ent);
@@ -7829,28 +7827,34 @@ void main() {
                     return '';
                 }
             };
-            const lbRestackId = global.display.connect('restacked', () => {
-                // Синхронно вирівнюємо Z-order bgActor під своїм вікном у тому ж кадрі (0 мс затримки),
-                // щоб bgActor ніколи не зависав поверх іншого вікна при перемиканні фокусу.
+            const restackAllLbActors = () => {
                 try {
                     const wg = global.window_group;
-                    if (wg) {
-                        const wgChildren = wg.get_children();
-                        for (const [_win, ent] of lbEntries) {
-                            if (!ent?.actor || !ent?.bgActor) continue;
-                            if (ent.actor.get_parent() !== wg || ent.bgActor.get_parent() !== wg) continue;
-                            const actIdx = wgChildren.indexOf(ent.actor);
-                            if (actIdx > 0 && wgChildren[actIdx - 1] !== ent.bgActor) {
-                                wg.set_child_below_sibling(ent.bgActor, ent.actor);
-                            }
+                    if (!wg) return;
+                    for (const [_win, ent] of lbEntries) {
+                        if (!ent?.actor || !ent?.bgActor) continue;
+                        if (ent.actor.get_parent() !== wg || ent.bgActor.get_parent() !== wg) continue;
+                        if (ent.bgActor.get_next_sibling() !== ent.actor) {
+                            wg.set_child_below_sibling(ent.bgActor, ent.actor);
                         }
                     }
                 } catch (_) {}
+            };
+            const lbRestackId = global.display.connect('restacked', () => {
+                restackAllLbActors();
                 const sig = getNormalOrderSig();
                 if (sig === lastNormalOrderSig)
                     return;
                 lastNormalOrderSig = sig;
                 for (const [win, ent] of lbEntries) {
+                    if (ent?.bgActor?.visible) {
+                        try { syncLbClones(ent); } catch (_) {}
+                    }
+                }
+            });
+            const lbFocusId = global.display.connect('notify::focus-window', () => {
+                restackAllLbActors();
+                for (const [_win, ent] of lbEntries) {
                     if (ent?.bgActor?.visible) {
                         try { syncLbClones(ent); } catch (_) {}
                     }
@@ -7993,6 +7997,7 @@ void main() {
                 }
                 try { global.window_manager.disconnect(lbMapId); } catch (_) {}
                 try { global.display.disconnect(lbRestackId); } catch (_) {}
+                try { global.display.disconnect(lbFocusId); } catch (_) {}
                 try { global.workspace_manager.disconnect(lbWsId); } catch (_) {}
                 if (lbRestackTimerId) {
                     try { GLib.source_remove(lbRestackTimerId); } catch (_) {}

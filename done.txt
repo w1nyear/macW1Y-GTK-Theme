@@ -11194,3 +11194,7 @@ Task #938:
    - У `constants.js`: `overrideLoc` (`~/.config/mac-styling/locale` / `/etc/macw1y/locale`) тепер має пріоритет над `explicitLocale` (`this._locale` у `wackClock.js`).
    - У `mainUtils.js`: `getAuthSubtitleText()` («TouchID або пароль») також перевіряє `/etc/macw1y/locale` як fallback для GDM.
    - Синхронізовано у `~/.local/share/gnome-shell/extensions/wack-lockscreen-clock@rinzler69-wastaken.github.com/`, оновлено `config/extensions.lock.json`, пройдено `unittest` (`120/120 OK`) та `mac-extension-guard verify` (`21/21 LOCKED`).
+1405. 2026-12-29 — Виправлено Z-order розмиття leftbar при перемиканні фокусу між вікнами (`extensions/eval-helper@mactheme/extension.js`, `macW1Y 0.12`):
+   - Замінено перевірку `actIdx > 0 && wgChildren[actIdx - 1] !== ent.bgActor` на точну `ent.bgActor.get_next_sibling() !== ent.actor`, бо при `actIdx === 0` `bgActor` не опускався під своє вікно і міг зависати поверх інших вікон.
+   - Винесено `restackAllLbActors()` і підключено також `global.display.connect('notify::focus-window', ...)` для миттєвого вирівнювання `bgActor` та оновлення клонів при зміні фокусу.
+   - Синхронізовано у `~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js`, оновлено `config/extensions.lock.json`, пройдено `unittest` (`120/120 OK`) та `mac-extension-guard verify` (`21/21 LOCKED`).
