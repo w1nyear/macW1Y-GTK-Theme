@@ -2232,13 +2232,32 @@ install_settings_overlay() {
     sudo rm -f "/usr/share/applications/mac-widgets-settings.desktop" 2>/dev/null || true
     
     # 1. Core macW1Y theme components (always installed)
-    for core_df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop; do
+    for core_df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop \
+        org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
+        org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.FinderColumns.desktop; do
         if [ -f "$SCRIPT_DIR/applications/$core_df" ]; then
             cp -f "$SCRIPT_DIR/applications/$core_df" "$APP_DIR/"
             sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$APP_DIR/$core_df" 2>/dev/null || true
             chmod +x "$APP_DIR/$core_df" 2>/dev/null || true
         fi
     done
+
+    # Register Super+Alt+Escape shortcut for mac-force-quit without clobbering existing custom keybindings
+    run_as_user python3 -c "
+import ast, subprocess
+schema = 'org.gnome.settings-daemon.plugins.media-keys'
+key = 'custom-keybindings'
+path = '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/macw1y-force-quit/'
+cur = subprocess.check_output(['gsettings', 'get', schema, key], text=True).strip()
+items = ast.literal_eval(cur.replace('@as ', '')) if cur and cur != '@as []' else []
+if path not in items:
+    items.append(path)
+    subprocess.run(['gsettings', 'set', schema, key, str(items)], check=False)
+kb_schema = f'{schema}.custom-keybinding:{path}'
+subprocess.run(['gsettings', 'set', kb_schema, 'name', 'macW1Y Force Quit'], check=False)
+subprocess.run(['gsettings', 'set', kb_schema, 'command', '/usr/local/bin/mac-force-quit'], check=False)
+subprocess.run(['gsettings', 'set', kb_schema, 'binding', '<Super><Alt>Escape'], check=False)
+" 2>/dev/null || true
 
     # 2. Third-party application overlays  only if applications are installed on the system
     # Steam
