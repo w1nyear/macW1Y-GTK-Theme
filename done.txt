@@ -1,3 +1,9 @@
+1022. 2026-12-30 — Виправлено передчасне відкриття файлів одним кліком у режимі Miller Columns (Nautilus):
+   - У src/mac_nautilus.c (mac_mc_append_dir) додано gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(lb), FALSE), бо GTK4 GtkListBox за замовчуванням має TRUE і при одному кліку одразу викликає row-selected + row-activated (відкриваючи файл як від подвійного кліку).
+   - Тепер один клік виділяє рядок і показує інспектор праворуч, а подвійний клік (або Enter) відкриває файл.
+   - Перекомпільовано lib/libmac_nautilus.so (-O3 -Werror=implicit-function-declaration -Wl,-z,defs), перевірено імпорт U gtk_list_box_set_activate_on_single_click (123/123 unittest OK, 21/21 LOCKED OK, mac-i18n-verify PASS).
+   - Потрібно оновити /usr/local/lib/libmac_nautilus.so через sudo install і перезапустити nautilus -q (наживо не перезапущено без sudo).
+
 1021. 2026-12-30 — Додано macOS squircle-іконки з фонами для всіх власних програм macW1Y:
    - Створено icons/macW1Y/apps/scalable/macw1y-time-machine.svg (бірюзовий squircle із циферблатом і стрілкою проти годинникової стрілки, bbox 14..242 = 228×228 як у Finder/Disk Utility, сумісний із mac-icon-normalizer) та симлінки на готові squircle-іконки теми: macw1y-preview.svg -> eog.svg (синій loupe PREVIEW 10x), macw1y-archive-utility.svg -> file-roller.svg (зелений squircle із блискавкою), macw1y-force-quit.svg -> shutdown.svg (червоний squircle із power), macw1y-about.svg -> dialog-information.svg (синій squircle i).
    - Оновлено Icon= у applications/org.macw1y.{Preview,TimeMachine,ArchiveUtility,ForceQuit,About}.desktop (замість голих image-x-generic / drive-harddisk / package-x-generic / system-shutdown / org.gnome.Settings-about-symbolic).

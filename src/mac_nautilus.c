@@ -3652,6 +3652,7 @@ static void mac_mc_append_dir(MacNautilusCtx *ctx, GFile *dir, int col_idx) {
 
     GtkWidget *lb = gtk_list_box_new();
     gtk_list_box_set_selection_mode(GTK_LIST_BOX(lb), GTK_SELECTION_SINGLE);
+    gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(lb), FALSE);
     gtk_widget_add_css_class(lb, "mac-col-list");
     g_signal_connect(lb, "row-selected", G_CALLBACK(mac_mc_on_row_selected), ctx);
     g_signal_connect(lb, "row-activated", G_CALLBACK(mac_mc_on_row_activated), ctx);
