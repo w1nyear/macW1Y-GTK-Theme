@@ -7463,7 +7463,8 @@ void main() {
             };
 
             const syncLbEntry = (win, ent, forceRestack = false) => {
-                if (!win || !ent || !ent.bgActor || !ent.actor) return;
+                if (!win || !ent || ent._destroyed || ent._syncing || !ent.bgActor || !ent.actor) return;
+                ent._syncing = true;
                 try {
                     if (Main.overview?.visible) {
                         if (ent.bgActor.visible) ent.bgActor.visible = false;
@@ -7628,6 +7629,9 @@ void main() {
                         syncLbClones(ent);
                     }
                 } catch (_) {}
+                finally {
+                    ent._syncing = false;
+                }
             };
 
             const rectIntersects = (ax, ay, aw, ah, bx, by, bw, bh) =>
@@ -7727,6 +7731,7 @@ void main() {
             const untrackLb = (win) => {
                 const ent = lbEntries.get(win);
                 if (!ent) return;
+                ent._destroyed = true;
                 lbEntries.delete(win);
                 for (const id of ent.winSigs) {
                     try { win.disconnect(id); } catch (_) {}
@@ -7734,10 +7739,16 @@ void main() {
                 for (const id of ent.actSigs) {
                     try { ent.actor?.disconnect(id); } catch (_) {}
                 }
+                ent.winSigs.length = 0;
+                ent.actSigs.length = 0;
                 try { ent.bgActor?.destroy(); } catch (_) {}
+                ent.bgActor = null;
+                ent.actor = null;
             };
 
             const attachLb = (win, passedActor = null) => {
+                let bgActor = null;
+                let ent = null;
                 try {
                 if (!win || lbEntries.has(win)) return;
                 if (isExcludedNonGtkWindow(win))
@@ -7747,7 +7758,7 @@ void main() {
                 const actor = passedActor || win.get_compositor_private?.();
                 if (!actor || !global.window_group || !this._cornerCleanups) return;
 
-                const bgActor = new St.Widget({
+                bgActor = new St.Widget({
                     name: 'mac-leftbar-blur',
                     reactive: false,
                     visible: false,
@@ -7824,9 +7835,9 @@ void main() {
                     global.window_group.insert_child_below(bgActor, actor);
                 }
 
-                const ent = {
+                ent = {
                     actor, bgActor, blurBox, blurSource, blurEffect, leftCornerEffect, hasRoundedBlur: false,
-                    winSigs: [], actSigs: [],
+                    winSigs: [], actSigs: [], _destroyed: false, _syncing: false,
                 };
                 applyLbStyleToEntry(ent);
                 ent.winSigs.push(win.connect('position-changed', () => syncLbEntry(win, ent)));
@@ -7849,8 +7860,9 @@ void main() {
                 ent.actSigs.push(actor.connect('notify::mapped', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('first-frame', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::opacity', () => syncLbEntry(win, ent)));
-                ent.actSigs.push(actor.connect('effects-changed', () => syncLbEntry(win, ent, true)));
-                ent.actSigs.push(actor.connect('transitions-completed', () => syncLbEntry(win, ent, true)));
+                try {
+                    ent.actSigs.push(actor.connect('transitions-completed', () => syncLbEntry(win, ent, true)));
+                } catch (_) {}
                 ent.actSigs.push(actor.connect('child-added', (_a, child) => {
                     if (child === ent.bgActor) return;
                     if (ent.bgActor.get_parent() === ent.actor && ent.actor.get_first_child() !== ent.bgActor) {
@@ -7866,6 +7878,16 @@ void main() {
                     return GLib.SOURCE_REMOVE;
                 });
                 } catch (e) {
+                    if (ent) {
+                        ent._destroyed = true;
+                        for (const id of ent.winSigs) {
+                            try { win.disconnect(id); } catch (_) {}
+                        }
+                        for (const id of ent.actSigs) {
+                            try { ent.actor?.disconnect(id); } catch (_) {}
+                        }
+                    }
+                    try { bgActor?.destroy(); } catch (_) {}
                     console.warn(`[mac-leftbar-blur] attachLb error: ${e}`);
                 }
             };
