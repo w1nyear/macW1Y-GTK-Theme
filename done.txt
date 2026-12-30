@@ -1,3 +1,8 @@
+1023. 2026-12-30 — Увімкнено живе розмиття (mac-leftbar-blur) для лівої панелі діалогів вибору файлу/папки (FileChooser):
+   - У src/mac_popover.c (mac_sync_window_leftbar, mac_win_unmap) прибрано сліпе відкидання is_dialog: тепер діалог із реальним .sidebar-pane / .navigation-sidebar-pane (розмір >=480×280, сайдбар >=110px, напр. NautilusFileChooser / GtkFileChooserDialog) отримує mac-has-leftbar і публікує ширину в macw1y-lb/<pid>-dlg окремо від головного вікна (<pid>), не зачіпаючи Alert/Confirm/Properties.
+   - У extensions/eval-helper@mactheme/extension.js додано isLeftbarWindowType (NORMAL/DIALOG/MODAL_DIALOG) та isLeftbarDialog: attachLb, lbMapId, syncLbClones і getNormalOrderSig більше не ігнорують діалоги вибору файлу; readLiveSidebarWidth/getSidebarWidth читають <pid>-dlg (з fallback 215..260px тільки для модального nautilus/xdg-desktop-portal >=640×420).
+   - Перекомпільовано lib/libmacpopover.so, синхронізовано ~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js, оновлено хеш у config/extensions.lock.json. Перевірено: gjs PARSED_OK, 123/123 unittest OK, 21/21 LOCKED OK, mac-i18n-verify PASS.
+
 1022. 2026-12-30 — Виправлено передчасне відкриття файлів одним кліком у режимі Miller Columns (Nautilus):
    - У src/mac_nautilus.c (mac_mc_append_dir) додано gtk_list_box_set_activate_on_single_click(GTK_LIST_BOX(lb), FALSE), бо GTK4 GtkListBox за замовчуванням має TRUE і при одному кліку одразу викликає row-selected + row-activated (відкриваючи файл як від подвійного кліку).
    - Тепер один клік виділяє рядок і показує інспектор праворуч, а подвійний клік (або Enter) відкриває файл.

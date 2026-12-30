@@ -1025,18 +1025,20 @@ static GtkWidget *mac_find_active_sidebar_widget(GtkWidget *node, GtkWidget *win
     return NULL;
 }
 
-static void mac_publish_pid_leftbar_width(int sb_width) {
-    static int s_last_published = -999;
-    if (s_last_published == sb_width) return;
-    s_last_published = sb_width;
+static void mac_publish_pid_leftbar_width_file(const char *suffix, int sb_width) {
+    static int s_last_main = -999;
+    static int s_last_dlg = -999;
+    int *last = (suffix && *suffix) ? &s_last_dlg : &s_last_main;
+    if (*last == sb_width) return;
+    *last = sb_width;
 
     const char *rt = g_get_user_runtime_dir();
     if (!rt || !*rt) return;
 
     char *dir = g_build_filename(rt, "macw1y-lb", NULL);
     g_mkdir_with_parents(dir, 0700);
-    char pid_buf[32];
-    snprintf(pid_buf, sizeof(pid_buf), "%d", (int)getpid());
+    char pid_buf[48];
+    snprintf(pid_buf, sizeof(pid_buf), "%d%s", (int)getpid(), (suffix && *suffix) ? suffix : "");
     char *fpath = g_build_filename(dir, pid_buf, NULL);
 
     char val_buf[32];
@@ -1047,11 +1049,11 @@ static void mac_publish_pid_leftbar_width(int sb_width) {
     g_free(dir);
 }
 
-static void mac_remove_pid_leftbar_file(void) {
+static void mac_remove_pid_leftbar_file_suffix(const char *suffix) {
     const char *rt = g_get_user_runtime_dir();
     if (!rt || !*rt) return;
-    char pid_buf[32];
-    snprintf(pid_buf, sizeof(pid_buf), "%d", (int)getpid());
+    char pid_buf[48];
+    snprintf(pid_buf, sizeof(pid_buf), "%d%s", (int)getpid(), (suffix && *suffix) ? suffix : "");
     char *fpath = g_build_filename(rt, "macw1y-lb", pid_buf, NULL);
     unlink(fpath);
     g_free(fpath);
@@ -1063,17 +1065,12 @@ static void mac_sync_window_leftbar(GtkWidget *win) {
 
     gboolean is_dialog = (gtk_window_get_transient_for(GTK_WINDOW(win)) != NULL) ||
                          gtk_window_get_modal(GTK_WINDOW(win));
-    if (is_dialog) {
-        if (gtk_widget_has_css_class(win, "mac-has-leftbar")) {
-            gtk_widget_remove_css_class(win, "mac-has-leftbar");
-        }
-        return;
-    }
 
     int win_w = gtk_widget_get_width(win);
+    int win_h = gtk_widget_get_height(win);
     int sb_w = 0;
 
-    if (gtk_widget_get_mapped(win) && win_w >= 320) {
+    if (gtk_widget_get_mapped(win) && win_w >= (is_dialog ? 480 : 320) && (!is_dialog || win_h >= 280)) {
         GtkWidget *sb = mac_find_active_sidebar_widget(win, win, 0);
         if (sb) {
             graphene_rect_t b;
@@ -1093,7 +1090,17 @@ static void mac_sync_window_leftbar(GtkWidget *win) {
         gtk_widget_remove_css_class(win, "mac-has-leftbar");
     }
 
-    mac_publish_pid_leftbar_width(sb_w);
+    if (is_dialog) {
+        if (sb_w > 0) {
+            g_object_set_data(G_OBJECT(win), "mac_lb_dlg", GINT_TO_POINTER(1));
+            mac_publish_pid_leftbar_width_file("-dlg", sb_w);
+        } else if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(win), "mac_lb_dlg"))) {
+            g_object_set_data(G_OBJECT(win), "mac_lb_dlg", GINT_TO_POINTER(0));
+            mac_publish_pid_leftbar_width_file("-dlg", 0);
+        }
+    } else {
+        mac_publish_pid_leftbar_width_file("", sb_w);
+    }
 }
 
 static gboolean mac_deferred_leftbar_sync(gpointer data) {
@@ -1160,8 +1167,14 @@ static void mac_win_map(GtkWidget *w) {
 }
 
 static void mac_win_unmap(GtkWidget *w) {
-    if (GTK_IS_WINDOW(w) && gtk_window_get_transient_for(GTK_WINDOW(w)) == NULL) {
-        mac_remove_pid_leftbar_file();
+    if (GTK_IS_WINDOW(w)) {
+        if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "mac_lb_dlg"))) {
+            g_object_set_data(G_OBJECT(w), "mac_lb_dlg", GINT_TO_POINTER(0));
+            mac_remove_pid_leftbar_file_suffix("-dlg");
+        } else if (gtk_window_get_transient_for(GTK_WINDOW(w)) == NULL &&
+                   !gtk_window_get_modal(GTK_WINDOW(w))) {
+            mac_remove_pid_leftbar_file_suffix("");
+        }
     }
     if (orig_win_unmap) orig_win_unmap(w);
 }

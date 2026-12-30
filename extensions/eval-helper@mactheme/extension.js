@@ -7397,11 +7397,24 @@ void main() {
                 );
             };
 
-            const readLiveSidebarWidth = (win) => {
+            const isLeftbarWindowType = (wt) =>
+                wt === Meta.WindowType.NORMAL ||
+                wt === Meta.WindowType.DIALOG ||
+                wt === Meta.WindowType.MODAL_DIALOG;
+
+            const isLeftbarDialog = (win) => {
+                const wt = win?.get_window_type?.();
+                return wt === Meta.WindowType.DIALOG ||
+                    wt === Meta.WindowType.MODAL_DIALOG ||
+                    Boolean(win?.get_transient_for?.() || win?.is_attached_dialog?.());
+            };
+
+            const readLiveSidebarWidth = (win, isDlg = false) => {
                 try {
                     const pid = win.get_pid?.();
                     if (pid && pid > 0) {
-                        const p = GLib.build_filenamev([lbRuntimeDir, String(pid)]);
+                        const name = isDlg ? `${pid}-dlg` : String(pid);
+                        const p = GLib.build_filenamev([lbRuntimeDir, name]);
                         if (GLib.file_test(p, GLib.FileTest.EXISTS)) {
                             const [ok, bytes] = GLib.file_get_contents(p);
                             if (ok && bytes) {
@@ -7415,16 +7428,29 @@ void main() {
                 return null;
             };
 
-            const getSidebarWidth = (win, w) => {
+            const getSidebarWidth = (win, w, h = 0) => {
                 if (!win || isExcludedNonGtkWindow(win))
                     return 0;
-                if (win.get_transient_for?.() || win.is_attached_dialog?.())
-                    return 0;
-                const liveW = readLiveSidebarWidth(win);
-                if (liveW !== null)
-                    return liveW > 0 ? Math.min(liveW, Math.max(0, w - 80)) : 0;
                 const appId = (win.get_gtk_application_id?.() || '').toLowerCase();
                 const wmCls = (win.get_wm_class?.() || '').toLowerCase();
+                if (isLeftbarDialog(win)) {
+                    const liveDlgW = readLiveSidebarWidth(win, true);
+                    if (liveDlgW !== null)
+                        return liveDlgW > 0 ? Math.min(liveDlgW, Math.max(0, w - 80)) : 0;
+                    /* Fallback for modal FileChooser dialogs (e.g. NautilusFileChooser via portal)
+                     * before an updated libmacpopover publishes <pid>-dlg. */
+                    const isChooserHost =
+                        appId.includes('nautilus') || wmCls.includes('nautilus') ||
+                        appId.includes('xdg-desktop-portal') || wmCls.includes('xdg-desktop-portal');
+                    if (isChooserHost && win.get_window_type?.() === Meta.WindowType.MODAL_DIALOG &&
+                        w >= 640 && h >= 420) {
+                        return Math.max(215, Math.min(260, Math.round(w * 0.23)));
+                    }
+                    return 0;
+                }
+                const liveW = readLiveSidebarWidth(win, false);
+                if (liveW !== null)
+                    return liveW > 0 ? Math.min(liveW, Math.max(0, w - 80)) : 0;
                 if (appId.includes('settings') || wmCls.includes('gnome-control-center'))
                     return 280;
                 if (appId.includes('nautilus') || wmCls.includes('nautilus'))
@@ -7478,7 +7504,7 @@ void main() {
                         if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
                     }
-                    const sw = isClosing ? (ent._lastSw || 0) : getSidebarWidth(win, fr.width);
+                    const sw = isClosing ? (ent._lastSw || 0) : getSidebarWidth(win, fr.width, fr.height);
                     if (sw <= 0) {
                         if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
@@ -7620,7 +7646,7 @@ void main() {
                             continue;
                         if (child.name === 'mac-leftbar-blur' || !child.visible || !child.meta_window)
                             continue;
-                        if (child.meta_window.get_window_type?.() !== Meta.WindowType.NORMAL)
+                        if (!isLeftbarWindowType(child.meta_window.get_window_type?.()))
                             continue;
                         const cw = (child.width || 0) * Math.max(0.01, child.scale_x ?? 1);
                         const ch = (child.height || 0) * Math.max(0.01, child.scale_y ?? 1);
@@ -7706,8 +7732,7 @@ void main() {
                 if (!win || lbEntries.has(win)) return;
                 if (isExcludedNonGtkWindow(win))
                     return;
-                if (win.get_window_type?.() !== Meta.WindowType.NORMAL) return;
-                if (win.get_transient_for?.() || win.is_attached_dialog?.()) return;
+                if (!isLeftbarWindowType(win.get_window_type?.())) return;
 
                 const actor = passedActor || win.get_compositor_private?.();
                 if (!actor || !global.window_group || !this._cornerCleanups) return;
@@ -7930,7 +7955,7 @@ void main() {
                 scheduleEnsureLbOrder();
                 if (!a?.meta_window) return;
                 const w = a.meta_window;
-                if (w.get_window_type?.() !== Meta.WindowType.NORMAL)
+                if (!isLeftbarWindowType(w.get_window_type?.()))
                     return;
                 globalThis.__macActiveMapUntil = Date.now() + 260;
                 attachLb(w, a);
@@ -7954,7 +7979,7 @@ void main() {
             const getNormalOrderSig = () => {
                 try {
                     return global.window_group.get_children()
-                        .filter(c => c?.meta_window && c.visible && c.meta_window.get_window_type?.() === Meta.WindowType.NORMAL)
+                        .filter(c => c?.meta_window && c.visible && isLeftbarWindowType(c.meta_window.get_window_type?.()))
                         .map(c => c.meta_window.get_stable_sequence?.() ?? 0)
                         .join(',');
                 } catch (_) {
