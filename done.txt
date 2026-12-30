@@ -1,3 +1,9 @@
+1021. 2026-12-30 — Додано macOS squircle-іконки з фонами для всіх власних програм macW1Y:
+   - Створено icons/macW1Y/apps/scalable/macw1y-time-machine.svg (бірюзовий squircle із циферблатом і стрілкою проти годинникової стрілки, bbox 14..242 = 228×228 як у Finder/Disk Utility, сумісний із mac-icon-normalizer) та симлінки на готові squircle-іконки теми: macw1y-preview.svg -> eog.svg (синій loupe PREVIEW 10x), macw1y-archive-utility.svg -> file-roller.svg (зелений squircle із блискавкою), macw1y-force-quit.svg -> shutdown.svg (червоний squircle із power), macw1y-about.svg -> dialog-information.svg (синій squircle i).
+   - Оновлено Icon= у applications/org.macw1y.{Preview,TimeMachine,ArchiveUtility,ForceQuit,About}.desktop (замість голих image-x-generic / drive-harddisk / package-x-generic / system-shutdown / org.gnome.Settings-about-symbolic).
+   - Синхронізовано список core_df в install.sh (обидві гілки: свіже встановлення і оновлення тепер ставлять усі 5 org.macw1y.*.desktop, 0 кирилиці).
+   - Скопійовано іконки та .desktop у ~/.local/share/, оновлено gtk-update-icon-cache (macW1Y і macW1Y-dark) та update-desktop-database. Перевірено: GTK has_icon=True в обох темах, mac-icon-normalizer не перепаковує Preview/Time Machine, 123/123 unittest OK, 21/21 LOCKED OK, mac-i18n-verify PASS, mac-audit-sync check 100% PASS.
+
 1020. 2026-12-30 — Переписано всі 6 нових утиліт/демонів macW1Y на нативний C (-O3):
    - Створено src/mac_sound_play.c (17 KB), src/mac_sound_daemon.c (27 KB), src/mac_force_quit.c (955 KB), src/mac_archive_utility.c (950 KB, нативний libarchive із захистом від path traversal), src/mac_preview.c (960 KB, runtime dlopen libpoppler-glib.so.8 без вимоги poppler-glib-dev), src/mac_time_machine.c (960 KB, Cairo емблема + json-glib + rsync --link-dest).
    - Усі 6 програм використовують спільний заголовок локалізації src/mac_i18n.h (mac_tr) і збираються в dependencies/build-native.sh із -O3 -Werror=implicit-function-declaration.

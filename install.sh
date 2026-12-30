@@ -2234,7 +2234,7 @@ install_settings_overlay() {
     # 1. Core macW1Y theme components (always installed)
     for core_df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop \
         org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
-        org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop; do
+        org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop; do
         if [ -f "$SCRIPT_DIR/applications/$core_df" ]; then
             cp -f "$SCRIPT_DIR/applications/$core_df" "$APP_DIR/"
             sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$APP_DIR/$core_df" 2>/dev/null || true
@@ -3656,7 +3656,9 @@ EOF_CUR_THEME_UP
     fi
 
     # Core macW1Y theme desktop files
-    for core_df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop; do
+    for core_df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop \
+        org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
+        org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop; do
         if [ -f "$SCRIPT_DIR/applications/$core_df" ]; then
             sync_or_update_file "$SCRIPT_DIR/applications/$core_df" "$APP_DIR/$core_df" false
             sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$APP_DIR/$core_df" 2>/dev/null || true
