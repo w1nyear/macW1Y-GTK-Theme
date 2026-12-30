@@ -36,13 +36,42 @@ def tr(key: str, default: str) -> str:
 
 
 APP_CSS = """
-window.mac-preview-win .content-pane {
+window.mac-preview-win,
+window.mac-preview-win.background {
+    background-color: @window_bg_color;
+    background-image: none;
+}
+window.mac-preview-win .content-pane,
+window.mac-preview-win .content-pane scrolledwindow,
+window.mac-preview-win .content-pane > box {
     background-color: @window_bg_color;
     background-image: none;
 }
 window.mac-preview-win .sidebar-pane {
-    background-color: alpha(@window_bg_color, 0.86);
+    background-color: alpha(@window_bg_color, 0.72);
     border-right: 1px solid alpha(currentColor, 0.10);
+}
+window.mac-preview-win headerbar button.circular,
+window.mac-preview-win headerbar togglebutton.circular {
+    min-width: 32px;
+    min-height: 32px;
+    border-radius: 9999px;
+    padding: 0;
+}
+window.mac-preview-win headerbar button.mac-preview-save {
+    background-color: @accent_bg_color;
+    background: @accent_bg_color;
+    color: @accent_fg_color;
+    font-weight: 600;
+    min-height: 32px;
+    padding: 0 16px;
+    border-radius: 9999px;
+    border: none;
+}
+window.mac-preview-win headerbar button.mac-preview-save:disabled {
+    background-color: alpha(currentColor, 0.12);
+    background: alpha(currentColor, 0.12);
+    color: alpha(currentColor, 0.42);
 }
 .mac-preview-title {
     font-weight: 700;
@@ -60,12 +89,6 @@ window.mac-preview-win .sidebar-pane {
 .mac-preview-thumb-list row:selected {
     background-color: alpha(@accent_bg_color, 0.22);
     outline: 2px solid @accent_bg_color;
-}
-button.mac-preview-save {
-    background-color: @accent_bg_color;
-    color: @accent_fg_color;
-    font-weight: 600;
-    border-radius: 7px;
 }
 """
 
@@ -94,9 +117,11 @@ class PreviewWindow(Adw.ApplicationWindow):
         # Sidebar (thumbnails)
         side_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         side_box.add_css_class("sidebar-pane")
-        side_header = Adw.HeaderBar()
-        side_header.set_show_end_title_buttons(False)
-        side_box.append(side_header)
+        self.side_header = Adw.HeaderBar()
+        self.side_header.set_decoration_layout("close,minimize,maximize:")
+        self.side_header.set_show_start_title_buttons(True)
+        self.side_header.set_show_end_title_buttons(False)
+        side_box.append(self.side_header)
 
         side_scroll = Gtk.ScrolledWindow()
         side_scroll.set_vexpand(True)
@@ -112,14 +137,23 @@ class PreviewWindow(Adw.ApplicationWindow):
         # Content pane
         content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         content_box.add_css_class("content-pane")
-        header = Adw.HeaderBar()
-        header.set_show_start_title_buttons(False)
+        self.header = Adw.HeaderBar()
+        self.header.set_decoration_layout("close,minimize,maximize:")
+        self.header.set_show_start_title_buttons(True)
+        self.header.set_show_end_title_buttons(False)
 
-        sidebar_btn = Gtk.ToggleButton()
-        sidebar_btn.set_icon_name("sidebar-show-symbolic")
-        sidebar_btn.set_active(True)
-        sidebar_btn.connect("toggled", lambda b: self.split.set_show_sidebar(b.get_active()))
-        header.pack_start(sidebar_btn)
+        self.sidebar_btn = Gtk.ToggleButton()
+        self.sidebar_btn.set_icon_name("sidebar-show-symbolic")
+        self.sidebar_btn.add_css_class("circular")
+        self.sidebar_btn.set_active(False)
+        self.sidebar_btn.connect("toggled", self._on_sidebar_btn_toggled)
+        self.header.pack_start(self.sidebar_btn)
+
+        open_btn = Gtk.Button.new_from_icon_name("document-open-symbolic")
+        open_btn.add_css_class("circular")
+        open_btn.set_tooltip_text(tr("action_open", "Open"))
+        open_btn.connect("clicked", self._on_open_clicked)
+        self.header.pack_start(open_btn)
 
         title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.title_lbl = Gtk.Label(label=file_path.name if file_path else tr("preview_title", "Preview"))
@@ -128,47 +162,73 @@ class PreviewWindow(Adw.ApplicationWindow):
         self.sub_lbl.add_css_class("mac-preview-sub")
         title_box.append(self.title_lbl)
         title_box.append(self.sub_lbl)
-        header.set_title_widget(title_box)
+        self.header.set_title_widget(title_box)
 
         rot_left = Gtk.Button.new_from_icon_name("object-rotate-left-symbolic")
+        rot_left.add_css_class("circular")
         rot_left.set_tooltip_text(tr("preview_rotate_left", "Rotate Left"))
         rot_left.connect("clicked", lambda *_: self._rotate(-90))
-        header.pack_end(rot_left)
+        self.header.pack_end(rot_left)
 
         rot_right = Gtk.Button.new_from_icon_name("object-rotate-right-symbolic")
+        rot_right.add_css_class("circular")
         rot_right.set_tooltip_text(tr("preview_rotate_right", "Rotate Right"))
         rot_right.connect("clicked", lambda *_: self._rotate(90))
-        header.pack_end(rot_right)
+        self.header.pack_end(rot_right)
 
         zoom_in = Gtk.Button.new_from_icon_name("zoom-in-symbolic")
+        zoom_in.add_css_class("circular")
         zoom_in.connect("clicked", lambda *_: self._set_zoom(self.zoom * 1.25))
-        header.pack_end(zoom_in)
+        self.header.pack_end(zoom_in)
 
         zoom_fit = Gtk.Button.new_from_icon_name("zoom-fit-best-symbolic")
+        zoom_fit.add_css_class("circular")
         zoom_fit.connect("clicked", lambda *_: self._reset_fit())
-        header.pack_end(zoom_fit)
+        self.header.pack_end(zoom_fit)
 
         zoom_out = Gtk.Button.new_from_icon_name("zoom-out-symbolic")
+        zoom_out.add_css_class("circular")
         zoom_out.connect("clicked", lambda *_: self._set_zoom(self.zoom / 1.25))
-        header.pack_end(zoom_out)
+        self.header.pack_end(zoom_out)
 
         self.markup_btn = Gtk.ToggleButton()
         self.markup_btn.set_icon_name("document-edit-symbolic")
+        self.markup_btn.add_css_class("circular")
         self.markup_btn.set_tooltip_text(tr("preview_markup", "Markup"))
         self.markup_btn.connect("toggled", lambda b: setattr(self, "markup_enabled", b.get_active()))
-        header.pack_end(self.markup_btn)
+        self.header.pack_end(self.markup_btn)
 
-        save_btn = Gtk.Button(label=tr("preview_save", "Save"))
-        save_btn.add_css_class("mac-preview-save")
-        save_btn.connect("clicked", self._on_save_clicked)
-        header.pack_end(save_btn)
+        self.save_btn = Gtk.Button(label=tr("preview_save", "Save"))
+        self.save_btn.add_css_class("suggested-action")
+        self.save_btn.add_css_class("pill")
+        self.save_btn.add_css_class("mac-preview-save")
+        self.save_btn.set_sensitive(False)
+        self.save_btn.connect("clicked", self._on_save_clicked)
+        self.header.pack_end(self.save_btn)
 
-        content_box.append(header)
+        content_box.append(self.header)
+
+        self.view_stack = Gtk.Stack()
+        self.view_stack.set_vexpand(True)
+        self.view_stack.set_hexpand(True)
+        content_box.append(self.view_stack)
+
+        empty_page = Adw.StatusPage()
+        empty_page.set_icon_name("image-x-generic-symbolic")
+        empty_page.set_title(tr("preview_title", "Preview"))
+        empty_page.set_description(tr("preview_no_file", "Open an image or PDF"))
+        empty_open = Gtk.Button(label=tr("action_open", "Open"))
+        empty_open.add_css_class("suggested-action")
+        empty_open.add_css_class("pill")
+        empty_open.set_halign(Gtk.Align.CENTER)
+        empty_open.connect("clicked", self._on_open_clicked)
+        empty_page.set_child(empty_open)
+        self.view_stack.add_named(empty_page, "empty")
 
         scroll = Gtk.ScrolledWindow()
         scroll.set_vexpand(True)
         scroll.set_hexpand(True)
-        content_box.append(scroll)
+        self.view_stack.add_named(scroll, "viewer")
 
         self.canvas = Gtk.DrawingArea()
         self.canvas.set_vexpand(True)
@@ -183,14 +243,66 @@ class PreviewWindow(Adw.ApplicationWindow):
         self.canvas.add_controller(drag)
 
         self.split.set_content(content_box)
+        self.split.connect("notify::show-sidebar", self._on_split_sidebar_changed)
+        self.split.set_show_sidebar(False)
+        self._sync_title_buttons()
 
         if file_path and file_path.is_file():
             self._load_file(file_path)
         else:
             self.sub_lbl.set_text(tr("preview_no_file", "Open an image or PDF"))
+            self.view_stack.set_visible_child_name("empty")
+
+    def _sync_title_buttons(self) -> None:
+        show_sb = self.split.get_show_sidebar()
+        self.side_header.set_show_start_title_buttons(show_sb)
+        self.header.set_show_start_title_buttons(not show_sb)
+        self.header.set_show_end_title_buttons(True)
+
+    def _on_split_sidebar_changed(self, _split, _pspec) -> None:
+        show_sb = self.split.get_show_sidebar()
+        if self.sidebar_btn.get_active() != show_sb:
+            self.sidebar_btn.set_active(show_sb)
+        self._sync_title_buttons()
+
+    def _on_sidebar_btn_toggled(self, btn: Gtk.ToggleButton) -> None:
+        self.split.set_show_sidebar(btn.get_active())
+        self._sync_title_buttons()
+
+    def _on_open_clicked(self, _btn) -> None:
+        dlg = Gtk.FileDialog()
+        dlg.set_title(tr("preview_title", "Preview"))
+        flt = Gtk.FileFilter()
+        flt.set_name("Images & PDF")
+        for mime in ("image/png", "image/jpeg", "image/webp", "image/bmp", "image/gif", "image/svg+xml", "application/pdf"):
+            flt.add_mime_type(mime)
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(flt)
+        dlg.set_filters(filters)
+        dlg.open(self, None, self._on_file_chosen)
+
+    def _on_file_chosen(self, dlg, res) -> None:
+        try:
+            gfile = dlg.open_finish(res)
+            if gfile and gfile.get_path():
+                self._load_file(Path(gfile.get_path()))
+        except Exception:
+            pass
 
     def _load_file(self, path: Path) -> None:
         self.file_path = path
+        self.pixbuf = None
+        self.pdf_doc = None
+        self.page_index = 0
+        self.rotation = 0
+        self.strokes = []
+        self.fit_mode = True
+        self.zoom = 1.0
+        while True:
+            row = self.thumb_list.get_row_at_index(0)
+            if row is None:
+                break
+            self.thumb_list.remove(row)
         self.title_lbl.set_text(path.name)
         low = path.suffix.lower()
         if low == ".pdf" and Poppler is not None:
@@ -200,12 +312,16 @@ class PreviewWindow(Adw.ApplicationWindow):
             self.sub_lbl.set_text(f"{n_pages} {tr('preview_pages', 'pages')}")
             self._populate_pdf_thumbs(n_pages)
             self.split.set_show_sidebar(n_pages > 1)
+            self.save_btn.set_sensitive(False)
         else:
             self.pixbuf = GdkPixbuf.Pixbuf.new_from_file(str(path))
             w, h = self.pixbuf.get_width(), self.pixbuf.get_height()
             self.sub_lbl.set_text(f"{w} × {h}")
             self._populate_image_thumb()
             self.split.set_show_sidebar(False)
+            self.save_btn.set_sensitive(True)
+        self.view_stack.set_visible_child_name("viewer")
+        self._sync_title_buttons()
         self.canvas.queue_draw()
 
     def _populate_image_thumb(self) -> None:

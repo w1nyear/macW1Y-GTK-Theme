@@ -2846,6 +2846,28 @@ popover.mac-columns-menu button:hover {{
   background-color: {"rgba(255, 255, 255, 0.14)" if is_dark else "rgba(0, 0, 0, 0.08)"};
 }}
 
+headerbar button.suggested-action,
+headerbar button.destructive-action,
+.titlebar button.suggested-action,
+.titlebar button.destructive-action {{
+  min-height: 32px;
+  border-radius: 9999px;
+  padding: 0 14px;
+  margin: 4px 2px;
+}}
+
+headerbar togglebutton.circular:checked,
+headerbar button.toggle.circular:checked,
+.nautilus-window headerbar button.mac-columns-btn,
+.nautilus-window headerbar button.mac-columns-btn:hover,
+.nautilus-window headerbar button.mac-columns-btn:active,
+.nautilus-window headerbar button.mac-columns-btn:checked {{
+  border-radius: 9999px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+}}
+
 .mac-miller-columns {{
   background-color: @window_bg_color;
 }}
@@ -2857,13 +2879,20 @@ popover.mac-columns-menu button:hover {{
 
 .mac-col-list {{
   background-color: transparent;
+  padding-top: 6px;
+  padding-bottom: 10px;
 }}
 
 .mac-col-list row {{
+  min-height: 28px;
   padding: 4px 10px;
-  border-radius: 6px;
-  margin: 1px 6px;
+  border-radius: 7px;
+  margin: 1px 7px;
   color: var(--mac-text-primary, {c["text_primary"]});
+}}
+
+.mac-col-list row:hover:not(:selected) {{
+  background-color: {"rgba(255, 255, 255, 0.06)" if is_dark else "rgba(0, 0, 0, 0.05)"};
 }}
 
 .mac-col-list row:selected {{
@@ -2875,9 +2904,33 @@ popover.mac-columns-menu button:hover {{
   color: @accent_fg_color;
 }}
 
+.mac-col-chevron {{
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.50;
+  margin-left: 4px;
+}}
+
 .mac-col-inspector {{
-  padding: 24px 20px;
+  padding: 20px 20px;
   background-color: @view_bg_color;
+}}
+
+.mac-col-preview-img {{
+  border-radius: 10px;
+  border: 1px solid {"rgba(255, 255, 255, 0.10)" if is_dark else "rgba(0, 0, 0, 0.08)"};
+}}
+
+.mac-col-insp-title {{
+  font-weight: 700;
+  font-size: 13.5px;
+}}
+
+.mac-col-pill-btn {{
+  border-radius: 9999px;
+  min-height: 30px;
+  padding: 0 14px;
+  font-size: 12.5px;
 }}
 
 .mac-col-meta-key {{

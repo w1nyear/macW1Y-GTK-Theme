@@ -250,6 +250,7 @@ class ArchiveWindow(Adw.ApplicationWindow):
 
         header = Gtk.HeaderBar()
         header.set_show_title_buttons(True)
+        header.set_decoration_layout("close,minimize,maximize:")
         title_lbl = Gtk.Label(label=tr("archive_utility_title", "Archive Utility"))
         title_lbl.add_css_class("mac-arch-title")
         header.set_title_widget(title_lbl)

@@ -162,7 +162,8 @@ class TimeMachineWindow(Adw.ApplicationWindow):
 
         self.set_title(tr("tm_title", "Time Machine"))
         self.set_default_size(720, 470)
-        self.set_resizable(False)
+        self.set_size_request(720, 470)
+        self.set_resizable(True)
         self.add_css_class("mac-tm-win")
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -171,16 +172,20 @@ class TimeMachineWindow(Adw.ApplicationWindow):
         # HeaderBar
         header = Gtk.HeaderBar()
         header.set_show_title_buttons(True)
+        header.set_decoration_layout("close,minimize,maximize:")
 
         nav_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         back_btn = Gtk.Button.new_from_icon_name("go-previous-symbolic")
         back_btn.add_css_class("flat")
+        back_btn.add_css_class("circular")
         back_btn.set_sensitive(False)
         fwd_btn = Gtk.Button.new_from_icon_name("go-next-symbolic")
         fwd_btn.add_css_class("flat")
+        fwd_btn.add_css_class("circular")
         fwd_btn.set_sensitive(False)
         grid_btn = Gtk.Button.new_from_icon_name("view-grid-symbolic")
         grid_btn.add_css_class("flat")
+        grid_btn.add_css_class("circular")
         grid_btn.connect("clicked", lambda *_: subprocess.Popen(["gnome-control-center"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         nav_box.append(back_btn)
         nav_box.append(fwd_btn)

@@ -938,6 +938,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "af": {
@@ -1870,6 +1871,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "ak": {
@@ -2802,6 +2804,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "am": {
@@ -3734,6 +3737,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "ar": {
@@ -4666,6 +4670,7 @@ TRANSLATIONS = {
         "col_right_size_this": "ضبط حجم هذا العمود",
         "col_right_size_all_ind": "ضبط حجم كل الأعمدة بشكل فردي",
         "col_right_size_all_eq": "ضبط حجم كل الأعمدة بالتساوي",
+        "view_columns": "الأعمدة",
         "open_in_finder": "فتح في Finder"
     },
     "as": {
@@ -5598,6 +5603,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "ast": {
@@ -6530,6 +6536,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "awa": {
@@ -7462,6 +7469,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "ay": {
@@ -8394,6 +8402,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "az": {
@@ -9326,6 +9335,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "ba": {
@@ -10258,6 +10268,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "be": {
@@ -11190,6 +11201,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Падагнаць шырыню гэтай калонкі",
         "col_right_size_all_ind": "Падагнаць усе калонкі паасобку",
         "col_right_size_all_eq": "Выраўняць шырыню ўсіх калонак",
+        "view_columns": "Калонкі",
         "open_in_finder": "Адкрыць у Finder"
     },
     "bg": {
@@ -12122,6 +12134,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Оразмери тази колона",
         "col_right_size_all_ind": "Оразмери всички колони поотделно",
         "col_right_size_all_eq": "Изравни ширината на всички колони",
+        "view_columns": "Колони",
         "open_in_finder": "Отвори във Finder"
     },
     "bho": {
@@ -13054,6 +13067,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "bn": {
@@ -13986,6 +14000,7 @@ TRANSLATIONS = {
         "col_right_size_this": "এই কলামের আকার ঠিক করুন",
         "col_right_size_all_ind": "সব কলাম আলাদাভাবে ঠিক করুন",
         "col_right_size_all_eq": "সব কলাম সমানভাবে ঠিক করুন",
+        "view_columns": "কলাম",
         "open_in_finder": "Finder-এ খুলুন"
     },
     "cjy": {
@@ -14918,6 +14933,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "cs": {
@@ -15850,6 +15866,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Přizpůsobit šířku tohoto sloupce",
         "col_right_size_all_ind": "Přizpůsobit všechny sloupce jednotlivě",
         "col_right_size_all_eq": "Přizpůsobit všechny sloupce stejně",
+        "view_columns": "Sloupce",
         "open_in_finder": "Otevřít ve Finderu"
     },
     "de": {
@@ -16782,6 +16799,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Diese Spalte optimal anpassen",
         "col_right_size_all_ind": "Alle Spalten einzeln anpassen",
         "col_right_size_all_eq": "Alle Spalten gleichmäßig anpassen",
+        "view_columns": "Spalten",
         "open_in_finder": "Im Finder öffnen"
     },
     "en": {
@@ -17714,6 +17732,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "es": {
@@ -18646,6 +18665,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Ajustar tamaño de esta columna",
         "col_right_size_all_ind": "Ajustar todas las columnas individualmente",
         "col_right_size_all_eq": "Ajustar todas las columnas por igual",
+        "view_columns": "Columnas",
         "open_in_finder": "Abrir en el Finder"
     },
     "et": {
@@ -19578,6 +19598,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Sobita selle veeru laius",
         "col_right_size_all_ind": "Sobita kõiki veerge eraldi",
         "col_right_size_all_eq": "Ühtlusta kõigi veergude laius",
+        "view_columns": "Veerud",
         "open_in_finder": "Ava Finderis"
     },
     "fa": {
@@ -20510,6 +20531,7 @@ TRANSLATIONS = {
         "col_right_size_this": "تنظیم اندازه این ستون",
         "col_right_size_all_ind": "تنظیم جداگانه همه ستون‌ها",
         "col_right_size_all_eq": "تنظیم یکسان همه ستون‌ها",
+        "view_columns": "ستون‌ها",
         "open_in_finder": "باز کردن در Finder"
     },
     "fr": {
@@ -21442,6 +21464,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Ajuster la largeur de cette colonne",
         "col_right_size_all_ind": "Ajuster toutes les colonnes individuellement",
         "col_right_size_all_eq": "Ajuster toutes les colonnes également",
+        "view_columns": "Colonnes",
         "open_in_finder": "Ouvrir dans le Finder"
     },
     "gan": {
@@ -22374,6 +22397,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "hak": {
@@ -23306,6 +23330,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "he": {
@@ -24238,6 +24263,7 @@ TRANSLATIONS = {
         "col_right_size_this": "התאם רוחב עמודה זו",
         "col_right_size_all_ind": "התאם כל עמודה בנפרד",
         "col_right_size_all_eq": "התאם את כל העמודות באופן שווה",
+        "view_columns": "עמודות",
         "open_in_finder": "פתח ב-Finder"
     },
     "hi": {
@@ -25170,6 +25196,7 @@ TRANSLATIONS = {
         "col_right_size_this": "इस कॉलम का आकार ठीक करें",
         "col_right_size_all_ind": "सभी कॉलम का आकार अलग-अलग ठीक करें",
         "col_right_size_all_eq": "सभी कॉलम का आकार समान करें",
+        "view_columns": "कॉलम",
         "open_in_finder": "Finder में खोलें"
     },
     "hne": {
@@ -26102,6 +26129,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "hr": {
@@ -27034,6 +27062,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Prilagodi širinu ovog stupca",
         "col_right_size_all_ind": "Prilagodi sve stupce pojedinačno",
         "col_right_size_all_eq": "Izjednači širinu svih stupaca",
+        "view_columns": "Stupci",
         "open_in_finder": "Otvori u Finderu"
     },
     "hsn": {
@@ -27966,6 +27995,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "hu": {
@@ -28898,6 +28928,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Oszlopszélesség igazítása",
         "col_right_size_all_ind": "Minden oszlop egyedi igazítása",
         "col_right_size_all_eq": "Minden oszlop egyforma igazítása",
+        "view_columns": "Oszlopok",
         "open_in_finder": "Megnyitás a Finderben"
     },
     "it": {
@@ -29830,6 +29861,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Adatta larghezza colonna",
         "col_right_size_all_ind": "Adatta tutte le colonne singolarmente",
         "col_right_size_all_eq": "Adatta tutte le colonne ugualmente",
+        "view_columns": "Colonne",
         "open_in_finder": "Apri nel Finder"
     },
     "ja": {
@@ -30762,6 +30794,7 @@ TRANSLATIONS = {
         "col_right_size_this": "この列のサイズを合わせる",
         "col_right_size_all_ind": "すべての列を個別に合わせる",
         "col_right_size_all_eq": "すべての列を均等に合わせる",
+        "view_columns": "カラム",
         "open_in_finder": "Finder で開く"
     },
     "ko": {
@@ -31694,6 +31727,7 @@ TRANSLATIONS = {
         "col_right_size_this": "이 열 크기 조절",
         "col_right_size_all_ind": "모든 열 개별 크기 조절",
         "col_right_size_all_eq": "모든 열 동일 크기 조절",
+        "view_columns": "계층",
         "open_in_finder": "Finder에서 열기"
     },
     "lt": {
@@ -32626,6 +32660,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Pritaikyti šio stulpelio plotį",
         "col_right_size_all_ind": "Pritaikyti visus stulpelius atskirai",
         "col_right_size_all_eq": "Suvienodinti visų stulpelių plotį",
+        "view_columns": "Stulpeliai",
         "open_in_finder": "Atidaryti per Finder"
     },
     "lv": {
@@ -33558,6 +33593,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Pielāgot šīs kolonnas platumu",
         "col_right_size_all_ind": "Pielāgot visas kolonnas atsevišķi",
         "col_right_size_all_eq": "Izlīdzināt visu kolonnu platumu",
+        "view_columns": "Kolonnas",
         "open_in_finder": "Atvērt lietotnē Finder"
     },
     "mag": {
@@ -34490,6 +34526,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "mwr": {
@@ -35422,6 +35459,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "nan": {
@@ -36354,6 +36392,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "nl": {
@@ -37286,6 +37325,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Pas breedte van deze kolom aan",
         "col_right_size_all_ind": "Pas alle kolommen afzonderlijk aan",
         "col_right_size_all_eq": "Pas alle kolommen gelijk aan",
+        "view_columns": "Kolommen",
         "open_in_finder": "Open in Finder"
     },
     "om": {
@@ -38218,6 +38258,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "pcm": {
@@ -39150,6 +39191,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "pl": {
@@ -40082,6 +40124,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Dopasuj szerokość tej kolumny",
         "col_right_size_all_ind": "Dopasuj wszystkie kolumny osobno",
         "col_right_size_all_eq": "Wyrównaj szerokość wszystkich kolumn",
+        "view_columns": "Kolumny",
         "open_in_finder": "Otwórz w Finderze"
     },
     "pt": {
@@ -41014,6 +41057,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Ajustar Esta Coluna",
         "col_right_size_all_ind": "Ajustar Todas as Colunas Individualmente",
         "col_right_size_all_eq": "Ajustar Todas as Colunas Igualmente",
+        "view_columns": "Colunas",
         "open_in_finder": "Abrir no Finder"
     },
     "ro": {
@@ -41946,6 +41990,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Ajustează această coloană",
         "col_right_size_all_ind": "Ajustează toate coloanele individual",
         "col_right_size_all_eq": "Ajustează toate coloanele egal",
+        "view_columns": "Coloane",
         "open_in_finder": "Deschide în Finder"
     },
     "ru": {
@@ -42878,6 +42923,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Подогнать ширину этой колонки",
         "col_right_size_all_ind": "Подогнать все колонки отдельно",
         "col_right_size_all_eq": "Выровнять ширину всех колонок",
+        "view_columns": "Колонки",
         "open_in_finder": "Открыть в Finder"
     },
     "sk": {
@@ -43810,6 +43856,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Prispôsobiť šírku tohto stĺpca",
         "col_right_size_all_ind": "Prispôsobiť všetky stĺpce jednotlivo",
         "col_right_size_all_eq": "Prispôsobiť všetky stĺpce rovnako",
+        "view_columns": "Stĺpce",
         "open_in_finder": "Otvoriť vo Finderi"
     },
     "skr": {
@@ -44742,6 +44789,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "sl": {
@@ -45674,6 +45722,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Prilagodi širino tega stolpca",
         "col_right_size_all_ind": "Prilagodi vse stolpce posamezno",
         "col_right_size_all_eq": "Izenači širino vseh stolpcev",
+        "view_columns": "Stolpci",
         "open_in_finder": "Odpri v Finderju"
     },
     "sr": {
@@ -46606,6 +46655,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Прилагоди ширину ове колоне",
         "col_right_size_all_ind": "Прилагоди све колоне појединачно",
         "col_right_size_all_eq": "Уједначи ширину свих колона",
+        "view_columns": "Колоне",
         "open_in_finder": "Отвори у Finder-у"
     },
     "th": {
@@ -47538,6 +47588,7 @@ TRANSLATIONS = {
         "col_right_size_this": "ปรับขนาดคอลัมน์นี้",
         "col_right_size_all_ind": "ปรับขนาดทุกคอลัมน์แยกกัน",
         "col_right_size_all_eq": "ปรับขนาดทุกคอลัมน์ให้เท่ากัน",
+        "view_columns": "คอลัมน์",
         "open_in_finder": "เปิดใน Finder"
     },
     "tr": {
@@ -48470,6 +48521,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Bu Sütunu Uygun Boyutlandır",
         "col_right_size_all_ind": "Tüm Sütunları Tek Tek Boyutlandır",
         "col_right_size_all_eq": "Tüm Sütunları Eşit Boyutlandır",
+        "view_columns": "Sütunlar",
         "open_in_finder": "Finder'da Aç"
     },
     "uk": {
@@ -49402,6 +49454,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Підігнати ширину цієї колонки",
         "col_right_size_all_ind": "Підігнати всі колонки окремо",
         "col_right_size_all_eq": "Вирівняти ширину всіх колонок",
+        "view_columns": "Колонки",
         "open_in_finder": "Відкрити у Finder"
     },
     "vi": {
@@ -50334,6 +50387,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Chỉnh kích cỡ cột này",
         "col_right_size_all_ind": "Chỉnh riêng từng cột",
         "col_right_size_all_eq": "Chỉnh đều tất cả các cột",
+        "view_columns": "Cột",
         "open_in_finder": "Mở trong Finder"
     },
     "wuu": {
@@ -51266,6 +51320,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "yue": {
@@ -52198,6 +52253,7 @@ TRANSLATIONS = {
         "col_right_size_this": "Right Size This Column",
         "col_right_size_all_ind": "Right Size All Columns Individually",
         "col_right_size_all_eq": "Right Size All Columns Equally",
+        "view_columns": "Columns",
         "open_in_finder": "Open in Finder"
     },
     "zh": {
@@ -53130,6 +53186,7 @@ TRANSLATIONS = {
         "col_right_size_this": "调整此列大小",
         "col_right_size_all_ind": "单独调整所有列大小",
         "col_right_size_all_eq": "平均调整所有列大小",
+        "view_columns": "分栏",
         "open_in_finder": "在访达中打开"
     },
     "zh_tw": {
@@ -54062,6 +54119,7 @@ TRANSLATIONS = {
         "col_right_size_this": "調整此欄寬度",
         "col_right_size_all_ind": "個別調整所有欄寬度",
         "col_right_size_all_eq": "均等調整所有欄寬度",
+        "view_columns": "直欄",
         "open_in_finder": "在 Finder 中打開"
     }
 }

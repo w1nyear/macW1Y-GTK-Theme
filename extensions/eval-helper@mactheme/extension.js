@@ -7444,6 +7444,7 @@ void main() {
                         return;
                     }
                     const isClosing = Boolean(ent._closing);
+                    const inActor = (ent.bgActor.get_parent() === ent.actor);
                     if (!isClosing) {
                         const activeWs = global.workspace_manager?.get_active_workspace?.();
                         const winWs = win.get_workspace?.();
@@ -7482,37 +7483,61 @@ void main() {
                         if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
                     }
-                    const sx = ent.actor.scale_x;
-                    const sy = ent.actor.scale_y;
-                    const tx = ent.actor.translation_x;
-                    const ty = ent.actor.translation_y;
-                    let targetX = fr.x + tx;
-                    let targetY = fr.y + ty;
-                    let targetW = sw;
-                    let targetH = fr.height;
-                    if (sx !== 1.0 || sy !== 1.0) {
-                        const ap = ent.actor.pivot_point;
-                        const cx = ent.actor.x + ent.actor.width * (ap ? ap.x : 0.5);
-                        const cy = ent.actor.y + ent.actor.height * (ap ? ap.y : 0.5);
-                        targetX = cx + (fr.x - cx) * sx + tx;
-                        targetY = cy + (fr.y - cy) * sy + ty;
-                        targetW = Math.max(1, sw * sx);
-                        targetH = Math.max(1, fr.height * sy);
+                    let rx, ry, rw, rh, srcX, srcY;
+                    if (inActor) {
+                        /* Attached directly inside MetaWindowActor: Mutter transforms, scales,
+                         * restacks, and clips it atomically with the window — it can NEVER rise
+                         * above its own window or any other window! */
+                        rx = Math.round(fr.x - ent.actor.x);
+                        ry = Math.round(fr.y - ent.actor.y);
+                        rw = Math.max(1, Math.round(sw));
+                        rh = Math.max(1, Math.round(fr.height));
+                        srcX = -Math.round(fr.x);
+                        srcY = -Math.round(fr.y);
+                        ent._lastScreenX = Math.round(fr.x);
+                        ent._lastScreenY = Math.round(fr.y);
+                    } else {
+                        const sx = ent.actor.scale_x;
+                        const sy = ent.actor.scale_y;
+                        const tx = ent.actor.translation_x;
+                        const ty = ent.actor.translation_y;
+                        let targetX = fr.x + tx;
+                        let targetY = fr.y + ty;
+                        let targetW = sw;
+                        let targetH = fr.height;
+                        if (sx !== 1.0 || sy !== 1.0) {
+                            const ap = ent.actor.pivot_point;
+                            const cx = ent.actor.x + ent.actor.width * (ap ? ap.x : 0.5);
+                            const cy = ent.actor.y + ent.actor.height * (ap ? ap.y : 0.5);
+                            targetX = cx + (fr.x - cx) * sx + tx;
+                            targetY = cy + (fr.y - cy) * sy + ty;
+                            targetW = Math.max(1, sw * sx);
+                            targetH = Math.max(1, fr.height * sy);
+                        }
+                        rx = Math.round(targetX);
+                        ry = Math.round(targetY);
+                        rw = Math.max(1, Math.round(targetW));
+                        rh = Math.max(1, Math.round(targetH));
+                        srcX = -rx;
+                        srcY = -ry;
+                        ent._lastScreenX = rx;
+                        ent._lastScreenY = ry;
                     }
-                    const rx = Math.round(targetX);
-                    const ry = Math.round(targetY);
-                    const rw = Math.max(1, Math.round(targetW));
-                    const rh = Math.max(1, Math.round(targetH));
                     if (ent._lastX !== rx || ent._lastY !== ry) {
                         ent.bgActor.set_position(rx, ry);
                         ent._lastX = rx;
                         ent._lastY = ry;
                     }
+                    if (ent._lastCloneX !== ent._lastScreenX || ent._lastCloneY !== ent._lastScreenY) {
+                        ent._lastCloneX = ent._lastScreenX;
+                        ent._lastCloneY = ent._lastScreenY;
+                        if (ent.bgActor.visible) syncLbClones(ent);
+                    }
                     if (ent.blurSource) {
-                        if (ent._lastSrcX !== -rx || ent._lastSrcY !== -ry) {
-                            ent.blurSource.set_position(-rx, -ry);
-                            ent._lastSrcX = -rx;
-                            ent._lastSrcY = -ry;
+                        if (ent._lastSrcX !== srcX || ent._lastSrcY !== srcY) {
+                            ent.blurSource.set_position(srcX, srcY);
+                            ent._lastSrcX = srcX;
+                            ent._lastSrcY = srcY;
                         }
                     }
                     if (ent.bgActor.translation_x !== 0 || ent.bgActor.translation_y !== 0) {
@@ -7530,7 +7555,7 @@ void main() {
                             ent.blurBox.set_clip(0, 0, rw, rh);
                         }
                         try { ent.blurEffect?.queue_repaint?.(); } catch (_) {}
-                        const scaledR = Math.max(4.0, 24.0 * Math.min(sx, sy));
+                        const scaledR = inActor ? 24.0 : Math.max(4.0, 24.0 * Math.min(ent.actor.scale_x, ent.actor.scale_y));
                         if (ent.leftCornerEffect) {
                             const setF = (n, v) => {
                                 const gv = new GObject.Value();
@@ -7547,13 +7572,21 @@ void main() {
                         ent._lastSw = rw;
                         ent._lastH = rh;
                     }
-                    if (ent._lastOp !== ent.actor.opacity) {
-                        ent.bgActor.opacity = ent.actor.opacity;
-                        ent._lastOp = ent.actor.opacity;
+                    const desiredOp = inActor ? 255 : ent.actor.opacity;
+                    if (ent._lastOp !== desiredOp) {
+                        ent.bgActor.opacity = desiredOp;
+                        ent._lastOp = desiredOp;
                     }
                     const wasVisible = ent.bgActor.visible;
                     if (!wasVisible) ent.bgActor.visible = true;
-                    if ((forceRestack || !wasVisible) &&
+                    if (inActor) {
+                        if (ent.actor.get_first_child() !== ent.bgActor) {
+                            try { ent.actor.set_child_below_sibling(ent.bgActor, null); } catch (_) {}
+                        }
+                        if (forceRestack || !wasVisible) {
+                            syncLbClones(ent);
+                        }
+                    } else if ((forceRestack || !wasVisible) &&
                         ent.actor.get_parent() === global.window_group &&
                         ent.bgActor.get_parent() === global.window_group) {
                         if (ent.bgActor.get_next_sibling() !== ent.actor) {
@@ -7570,8 +7603,8 @@ void main() {
             const syncLbClones = (ent) => {
                 if (!ent || !ent.blurSource || !ent.actor || !global.window_group) return;
                 try {
-                    const rx = ent._lastX ?? 0;
-                    const ry = ent._lastY ?? 0;
+                    const rx = ent._lastScreenX ?? ent._lastX ?? 0;
+                    const ry = ent._lastScreenY ?? ent._lastY ?? 0;
                     const rw = ent._lastSw ?? 0;
                     const rh = ent._lastH ?? 0;
                     if (rw <= 0 || rh <= 0) return;
@@ -7718,18 +7751,15 @@ void main() {
                             uniform float lb_r;
                             void main() {
                                 vec4 c = texture2D(tex, cogl_tex_coord_in[0].st);
-                                if (lb_w > 1.0 && lb_h > 1.0 && lb_r > 0.5) {
-                                    vec2 px = cogl_tex_coord_in[0].st * vec2(lb_w, lb_h);
-                                    float r = min(lb_r, min(lb_w * 0.5, lb_h * 0.5));
-                                    if (px.x < r && (px.y < r || px.y > lb_h - r)) {
-                                        float cy = (px.y < r) ? r : (lb_h - r);
-                                        float dist = length(px - vec2(r, cy)) - r;
-                                        float fw = max(fwidth(dist), 1.2);
-                                        float a = 1.0 - smoothstep(-fw, 0.25, dist);
-                                        c *= a;
-                                    }
-                                }
-                                cogl_color_out = c;
+                                vec2 px = cogl_tex_coord_in[0].st * vec2(max(lb_w, 1.0), max(lb_h, 1.0));
+                                float r = clamp(lb_r, 0.0, min(lb_w, lb_h) * 0.5);
+                                float corner_y = min(px.y, lb_h - px.y);
+                                vec2 dvec = max(vec2(r - px.x, r - corner_y), vec2(0.0));
+                                float dist = length(dvec) - r;
+                                float mask = 1.0 - smoothstep(-0.75, 0.75, dist);
+                                float in_left = step(0.5, r) * step(px.x, r - 0.01) * step(corner_y, r - 0.01);
+                                float a = mix(1.0, mask, in_left);
+                                cogl_color_out = c * a;
                             }
                         `;
                         globalThis.__macLeftbarCornerEffectClass = GObject.registerClass({
@@ -7747,7 +7777,17 @@ void main() {
                     }
                 } catch (_) {}
 
-                global.window_group.insert_child_below(bgActor, actor);
+                let attachedInActor = false;
+                try {
+                    actor.add_child(bgActor);
+                    actor.set_child_below_sibling(bgActor, null);
+                    attachedInActor = (bgActor.get_parent() === actor);
+                } catch (_) {
+                    attachedInActor = false;
+                }
+                if (!attachedInActor) {
+                    global.window_group.insert_child_below(bgActor, actor);
+                }
 
                 const ent = {
                     actor, bgActor, blurBox, blurSource, blurEffect, leftCornerEffect, hasRoundedBlur: false,
@@ -7776,6 +7816,12 @@ void main() {
                 ent.actSigs.push(actor.connect('notify::opacity', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('effects-changed', () => syncLbEntry(win, ent, true)));
                 ent.actSigs.push(actor.connect('transitions-completed', () => syncLbEntry(win, ent, true)));
+                ent.actSigs.push(actor.connect('child-added', (_a, child) => {
+                    if (child === ent.bgActor) return;
+                    if (ent.bgActor.get_parent() === ent.actor && ent.actor.get_first_child() !== ent.bgActor) {
+                        try { ent.actor.set_child_below_sibling(ent.bgActor, null); } catch (_) {}
+                    }
+                }));
                 ent.actSigs.push(actor.connect('destroy', () => untrackLb(win)));
 
                 lbEntries.set(win, ent);
@@ -7834,13 +7880,17 @@ void main() {
                     const wg = global.window_group;
                     if (!wg) return;
                     let moved = false;
-                    const children = wg.get_children();
                     for (const [_win, ent] of lbEntries) {
                         if (!ent?.actor || !ent?.bgActor) continue;
+                        if (ent.bgActor.get_parent() === ent.actor) {
+                            if (ent.actor.get_first_child() !== ent.bgActor) {
+                                ent.actor.set_child_below_sibling(ent.bgActor, null);
+                                moved = true;
+                            }
+                            continue;
+                        }
                         if (ent.actor.get_parent() !== wg || ent.bgActor.get_parent() !== wg) continue;
-                        const bgIdx = children.indexOf(ent.bgActor);
-                        const actIdx = children.indexOf(ent.actor);
-                        if (bgIdx !== -1 && actIdx !== -1 && bgIdx !== actIdx - 1) {
+                        if (ent.bgActor.get_next_sibling() !== ent.actor) {
                             wg.set_child_below_sibling(ent.bgActor, ent.actor);
                             moved = true;
                         }
