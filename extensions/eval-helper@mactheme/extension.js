@@ -7513,15 +7513,21 @@ void main() {
                     if (inActor) {
                         /* Attached directly inside MetaWindowActor: Mutter transforms, scales,
                          * restacks, and clips it atomically with the window — it can NEVER rise
-                         * above its own window or any other window! */
+                         * above its own window or any other window!
+                         * Account for actor translation_x/y so touchpad-dragged windows keep
+                         * the blurred backdrop locked to real screen coordinates. */
+                        const tx = ent.actor.translation_x || 0;
+                        const ty = ent.actor.translation_y || 0;
+                        const screenX = Math.round(fr.x + tx);
+                        const screenY = Math.round(fr.y + ty);
                         rx = Math.round(fr.x - ent.actor.x);
                         ry = Math.round(fr.y - ent.actor.y);
                         rw = Math.max(1, Math.round(sw));
                         rh = Math.max(1, Math.round(fr.height));
-                        srcX = -Math.round(fr.x);
-                        srcY = -Math.round(fr.y);
-                        ent._lastScreenX = Math.round(fr.x);
-                        ent._lastScreenY = Math.round(fr.y);
+                        srcX = -screenX;
+                        srcY = -screenY;
+                        ent._lastScreenX = screenX;
+                        ent._lastScreenY = screenY;
                     } else {
                         const sx = ent.actor.scale_x;
                         const sy = ent.actor.scale_y;
@@ -7564,6 +7570,7 @@ void main() {
                             ent.blurSource.set_position(srcX, srcY);
                             ent._lastSrcX = srcX;
                             ent._lastSrcY = srcY;
+                            try { ent.blurEffect?.queue_repaint?.(); } catch (_) {}
                         }
                     }
                     if (ent.bgActor.translation_x !== 0 || ent.bgActor.translation_y !== 0) {
@@ -7694,6 +7701,8 @@ void main() {
                                 try {
                                     src.bind_property('x', cl, 'x', GObject.BindingFlags.SYNC_CREATE);
                                     src.bind_property('y', cl, 'y', GObject.BindingFlags.SYNC_CREATE);
+                                    src.bind_property('translation-x', cl, 'translation-x', GObject.BindingFlags.SYNC_CREATE);
+                                    src.bind_property('translation-y', cl, 'translation-y', GObject.BindingFlags.SYNC_CREATE);
                                     src.bind_property('visible', cl, 'visible', GObject.BindingFlags.SYNC_CREATE);
                                     src.bind_property('opacity', cl, 'opacity', GObject.BindingFlags.SYNC_CREATE);
                                 } catch (_) {}
@@ -7711,6 +7720,7 @@ void main() {
                         }
                         prevClone = cl;
                     }
+                    try { ent.blurEffect?.queue_repaint?.(); } catch (_) {}
                 } catch (_) {}
             };
 

@@ -1,3 +1,8 @@
+1024. 2026-12-30 — Виправлено оновлення розмиття лефтбару під час переміщення вікна жестом тачпада:
+   - У extensions/eval-helper@mactheme/extension.js (syncLbEntry, гілка inActor === true) враховано ent.actor.translation_x / translation_y у srcX, srcY, _lastScreenX та _lastScreenY: gestureImpl.js під час 3-пальцевого перетягування рухає MetaWindowActor через translation_x/y без зміни get_frame_rect() до _handleDragEnd, через що фон у лефтбарі застигав на старій позиції.
+   - Додано ent.blurEffect?.queue_repaint?.() при зміні srcX/srcY та при перебудові клонів у syncLbClones, а також binding translation-x / translation-y для клонів фонових вікон у blurSource.
+   - Синхронізовано ~/.local/share/gnome-shell/extensions/eval-helper@mactheme/extension.js і оновлено config/extensions.lock.json. Перевірено: gjs PARSED_OK, 21/21 LOCKED OK, 123/123 unittest OK, mac-i18n-verify PASS.
+
 1023. 2026-12-30 — Увімкнено живе розмиття (mac-leftbar-blur) для лівої панелі діалогів вибору файлу/папки (FileChooser):
    - У src/mac_popover.c (mac_sync_window_leftbar, mac_win_unmap) прибрано сліпе відкидання is_dialog: тепер діалог із реальним .sidebar-pane / .navigation-sidebar-pane (розмір >=480×280, сайдбар >=110px, напр. NautilusFileChooser / GtkFileChooserDialog) отримує mac-has-leftbar і публікує ширину в macw1y-lb/<pid>-dlg окремо від головного вікна (<pid>), не зачіпаючи Alert/Confirm/Properties.
    - У extensions/eval-helper@mactheme/extension.js додано isLeftbarWindowType (NORMAL/DIALOG/MODAL_DIALOG) та isLeftbarDialog: attachLb, lbMapId, syncLbClones і getNormalOrderSig більше не ігнорують діалоги вибору файлу; readLiveSidebarWidth/getSidebarWidth читають <pid>-dlg (з fallback 215..260px тільки для модального nautilus/xdg-desktop-portal >=640×420).
