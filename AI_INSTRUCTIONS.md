@@ -17,25 +17,35 @@
    - Забезпечувати сумісність і підтримку всіх цільових систем: **Debian, Ubuntu, Fedora, Arch Linux, CachyOS** (без припущень під один дистрибутив).
    - Додавати або оновлювати **локалізацію під інші мови** для всіх нових або змінених текстів (`config/i18n/translations.json`, оновлення згенерованих модулів `mac_i18n.*`, перевірка `python3 bin/mac-i18n-verify`).
    - **Не хардкодити проект під один конкретний випуск ОС чи одну версію GNOME/GTK/пакунків** — код, сервіси, обгортки, UI-шаблони та скрипти мають адаптивно працювати на різних випусках (наприклад, GNOME 46–51+, різні релізи Debian/Ubuntu/Fedora/Arch/CachyOS), щоб не витрачати час на повторну міграцію в майбутньому.
-9. **ФОРМАТ СПИСКУ ЗМІН ДЛЯ РЕЛІЗУ (`What's new?`)**: Коли користувач просить сформувати список того, що нового зроблено (changelog / release notes), надсилати його **виключно** у наступному форматі — заголовок `What's new?`, порожній рядок, і далі короткі однорядкові пункти англійською без маркерів списку (у такому стилі, як приклад нижче):
-   ```text
-   What's new?
+9. **ФОРМАТ ТА ДОСТАВКА ЧЕНДЖЛОГУ (`ChangeLog.md`)**: Коли користувач просить сформувати ченджлог / список того, що нового (`changelog`, `ченджлог`, `що нового`, `release notes`), **завжди** створюй файл **`ChangeLog.md`** на робочому столі користувача (`$(xdg-user-dir DESKTOP)/ChangeLog.md`) і в чаті повертай клікабельне посилання `file://` на нього. Пиши **українською мовою** строго у наступному форматі та стилі (на основі реальних комітів `git log` / `git diff`, без вигадок, із чесним згадуванням відкочених експериментів):
+   ```markdown
+   # macW1Y <версія> — Що нового
 
-   added Fedora, Arch Linux, CachyOS, Debian support (GNOME 46–51)
-   updated macW1Y installer UI (frosted capsule menubar, no scrollbar)
-   added real-time installation speed & accurate ETA calculation (apt, dnf, pacman)
-   updated GDM lockscreen (removed extra arrow overlap, cross-distro sync)
-   updated Nautilus Finder UI (D-Bus service & full styling across all distros)
-   updated Settings UI (GNOME 51 compatibility & full sidebar panels)
-   updated Print Screen UI (GNOME 51 Clutter.Orientation & frosted glass toolbar)
-   updated Liquid Glass & Mac Styling defaults (chroma, rim light, specular, blur)
-   updated GRUB macw1y-boot theme & multi-distro bootloader/SELinux support
-   updated Desktop Widgets (synthetic AC/Desktop battery fallback)
-   updated terminal font (Default Mono / SF Mono alias across distros)
-   updated 209-language localization (i18n/l10n) & extension integrity lock
-   updated lookatme screenshots
-   Fixed 15+ cross-distro bugs and stability issues
+   Порівняно з `<попередній тег/коміт>` (`<N>` комітів, `<M>` файлів змінено):
+
+   ---
+
+   ### Нові програми та функції macOS
+   - **Коротка жирна назва**: стислий технічний опис того, що додано або переписано.
+     - `komponent-a` — деталізація, якщо змін багато.
+     - `komponent-b` — деталізація.
+
+   ---
+
+   ### Liquid Glass: ... / Виправлення UI, ...
+   - **Область**: конкретно, що виправлено та який результат для користувача.
+
+   ---
+
+   ### Локалізація (i18n)
+   - ...
+
+   ---
+
+   ### Інструменти, тести та документація
+   - ...
    ```
+   *(Уникати води; назви розділів адаптувати під реальний зміст змін, зберігаючи структуру `#`, рядок порівняння, `---`, `###` та `- **Назва**: опис`.)*
 10. **ЗАБОРОНА ХАРДКОДУ, ОБОВ'ЯЗКОВІ ТЕМИ, АКЦЕНТИ ТА ЛОКАЛІЗАЦІЯ**:
    - **Світла і темна теми + акцентні кольори**: будь-які зміни UI, стилів чи компонентів обов'язково повинні коректно працювати і у **світлій**, і в **темній** темі системи (`color-scheme`, `mac-theme-light` / `mac-theme-dark`), а також використовувати системний акцентний колір (`@accent_bg_color`, `-st-accent-color`, `org.gnome.desktop.interface accent-color`) замість зашитих кольорів.
    - **Ніколи не хардкодити**: заборонено зашивати в коді фіксовані кольори, розміри/відступи в обхід токенів, імена користувачів, персональні фото/іконки, локальні шляхи або параметри, що повинні читатися з `macw1y-tokens.json`, `styling.json` чи `GSettings`.

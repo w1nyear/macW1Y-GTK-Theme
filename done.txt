@@ -1,3 +1,7 @@
+1026. 2026-12-30 — Оновлено правило формату ченджлогу в AI_INSTRUCTIONS.md:
+   - Замінено пункт 1.9 у AI_INSTRUCTIONS.md (рядки 20-47): тепер ченджлог завжди видається файлом ChangeLog.md на робочий стіл ($(xdg-user-dir DESKTOP)/ChangeLog.md) із посиланням file:// у чаті, українською мовою у структурі macW1Y 0.12 (# macW1Y <версія> — Що нового, рядок порівняння за git, розділи ### через ---, маркований список - **Назва**: опис).
+   - Перевірено локальний коміт (без git push), без змін коду та системних компонентів.
+
 1025. 2026-12-30 — Відновлено запуск системних програм (xdg-desktop-portal) і виправлено збій attachLb в eval-helper:
    - Діагностовано, що після попереднього перелогіну xdg-desktop-portal.service впав із timeout (xdg-desktop-portal-gnome отримав dependency failure), через що nautilus, gnome-control-center, mac-preview і file-roller зависали в очікуванні org.freedesktop.host.portal.Registry / Settings / Inhibit. Перезапущено портали — усі 3 сервіси (portal, portal-gnome, portal-gtk) тепер active, nautilus/gnome-control-center/mac-force-quit запускаються без таймауту.
    - У extensions/eval-helper@mactheme/extension.js виправлено реальну помилку в живому журналі GNOME Shell: attachLb падав на неіснуючому сигналі effects-changed на MetaWindowActorWayland і лишав покинуті bgActor/StWidget без allocation (причина спаму Can't update stage views та високого CPU). Прибрано effects-changed, додано cleanup у catch, безпечний try/catch для transitions-completed та re-entrancy/destroyed guards (_syncing, _destroyed) у syncLbEntry і untrackLb.
