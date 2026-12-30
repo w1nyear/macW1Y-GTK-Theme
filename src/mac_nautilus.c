@@ -1387,6 +1387,10 @@ typedef struct {
     GtkWidget *trash_btn;
     GtkWidget *eject_btn;
     GtkWidget *view_controls;
+    GtkWidget *columns_btn;
+    GtkWidget *columns_hscroll;
+    GtkWidget *columns_box;
+    GPtrArray *columns_entries;
     GtkWidget *more_btn;
     GtkWidget *search_btn;
     GObject *bound_slot;
@@ -2384,6 +2388,8 @@ static void mac_on_selection_changed(GtkSelectionModel *model G_GNUC_UNUSED,
     mac_update_toolbar_button_states((MacNautilusCtx *)user_data);
 }
 
+static void mac_mc_load_root(MacNautilusCtx *ctx, GFile *dir);
+
 static void mac_on_slot_location_changed(GObject *obj G_GNUC_UNUSED,
                                          GParamSpec *pspec G_GNUC_UNUSED,
                                          gpointer user_data)
@@ -2391,6 +2397,12 @@ static void mac_on_slot_location_changed(GObject *obj G_GNUC_UNUSED,
     MacNautilusCtx *ctx = (MacNautilusCtx *)user_data;
     mac_ctx_schedule_rebind(ctx);
     mac_update_toolbar_button_states(ctx);
+    if (ctx && ctx->columns_btn && GTK_IS_TOGGLE_BUTTON(ctx->columns_btn) &&
+        gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(ctx->columns_btn))) {
+        GFile *loc = mac_get_active_slot_location(ctx);
+        mac_mc_load_root(ctx, loc);
+        if (loc) g_object_unref(loc);
+    }
 }
 
 static void mac_ctx_clear_slot(MacNautilusCtx *ctx)
@@ -3180,6 +3192,409 @@ static void mac_on_view_controls_popover_show(GtkWidget *pop, gpointer user_data
     if (child) mac_polish_popover_menu_tree(child);
     g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, mac_on_view_controls_popover_show_idle,
                     g_object_ref(pop), g_object_unref);
+}
+
+typedef struct {
+    GFile *dir;
+    GtkWidget *pane;
+    int col_idx;
+} MacMillerCol;
+
+static void mac_mc_free_col(gpointer p) {
+    MacMillerCol *c = (MacMillerCol *)p;
+    if (!c) return;
+    if (c->dir) g_object_unref(c->dir);
+    g_free(c);
+}
+
+static void mac_draw_columns_icon(GtkDrawingArea *area, cairo_t *cr, int w, int h, gpointer user_data G_GNUC_UNUSED) {
+    GdkRGBA fg;
+    gtk_widget_get_color(GTK_WIDGET(area), &fg);
+    cairo_set_antialias(cr, CAIRO_ANTIALIAS_BEST);
+    double pad = 2.0, rw = w - pad * 2.0, rh = h - pad * 2.0, r = 2.5;
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, pad + rw - r, pad + r, r, -G_PI / 2, 0);
+    cairo_arc(cr, pad + rw - r, pad + rh - r, r, 0, G_PI / 2);
+    cairo_arc(cr, pad + r, pad + rh - r, r, G_PI / 2, G_PI);
+    cairo_arc(cr, pad + r, pad + r, r, G_PI, 3 * G_PI / 2);
+    cairo_close_path(cr);
+    cairo_set_source_rgba(cr, fg.red, fg.green, fg.blue, 0.88);
+    cairo_set_line_width(cr, 1.3);
+    cairo_stroke(cr);
+    cairo_move_to(cr, pad + rw / 3.0, pad);
+    cairo_line_to(cr, pad + rw / 3.0, pad + rh);
+    cairo_move_to(cr, pad + 2.0 * rw / 3.0, pad);
+    cairo_line_to(cr, pad + 2.0 * rw / 3.0, pad + rh);
+    cairo_stroke(cr);
+}
+
+static void mac_mc_trim_after(MacNautilusCtx *ctx, int col_idx) {
+    if (!ctx || !ctx->columns_entries || !ctx->columns_box) return;
+    while ((int)ctx->columns_entries->len > col_idx + 1) {
+        guint last = ctx->columns_entries->len - 1;
+        MacMillerCol *col = (MacMillerCol *)g_ptr_array_index(ctx->columns_entries, last);
+        if (col && col->pane && gtk_widget_get_parent(col->pane) == ctx->columns_box) {
+            gtk_box_remove(GTK_BOX(ctx->columns_box), col->pane);
+        }
+        g_ptr_array_remove_index(ctx->columns_entries, last);
+    }
+}
+
+static int mac_mc_ideal_width(GFile *dir) {
+    int longest = 14;
+    if (dir) {
+        GFileEnumerator *en = g_file_enumerate_children(dir, "standard::name,standard::is-hidden", G_FILE_QUERY_INFO_NONE, NULL, NULL);
+        if (en) {
+            GFileInfo *info = NULL;
+            while ((info = g_file_enumerator_next_file(en, NULL, NULL)) != NULL) {
+                if (!g_file_info_get_is_hidden(info)) {
+                    const char *nm = g_file_info_get_name(info);
+                    if (nm) {
+                        int len = (int)g_utf8_strlen(nm, -1);
+                        if (len > longest) longest = len;
+                    }
+                }
+                g_object_unref(info);
+            }
+            g_object_unref(en);
+        }
+    }
+    int w = longest * 8 + 64;
+    return CLAMP(w, 190, 360);
+}
+
+static void mac_mc_resize_cols(MacNautilusCtx *ctx, int col_idx, const char *mode) {
+    if (!ctx || !ctx->columns_entries) return;
+    if (g_strcmp0(mode, "this") == 0 && col_idx >= 0 && col_idx < (int)ctx->columns_entries->len) {
+        MacMillerCol *col = (MacMillerCol *)g_ptr_array_index(ctx->columns_entries, col_idx);
+        if (col && col->dir && col->pane) {
+            gtk_widget_set_size_request(col->pane, mac_mc_ideal_width(col->dir), -1);
+        }
+    } else if (g_strcmp0(mode, "all_ind") == 0) {
+        for (guint i = 0; i < ctx->columns_entries->len; i++) {
+            MacMillerCol *col = (MacMillerCol *)g_ptr_array_index(ctx->columns_entries, i);
+            if (col && col->dir && col->pane) {
+                gtk_widget_set_size_request(col->pane, mac_mc_ideal_width(col->dir), -1);
+            }
+        }
+    } else if (g_strcmp0(mode, "all_eq") == 0) {
+        int max_w = 220;
+        for (guint i = 0; i < ctx->columns_entries->len; i++) {
+            MacMillerCol *col = (MacMillerCol *)g_ptr_array_index(ctx->columns_entries, i);
+            if (col && col->dir) {
+                int w = mac_mc_ideal_width(col->dir);
+                if (w > max_w) max_w = w;
+            }
+        }
+        for (guint i = 0; i < ctx->columns_entries->len; i++) {
+            MacMillerCol *col = (MacMillerCol *)g_ptr_array_index(ctx->columns_entries, i);
+            if (col && col->dir && col->pane) {
+                gtk_widget_set_size_request(col->pane, max_w, -1);
+            }
+        }
+    }
+}
+
+typedef struct {
+    MacNautilusCtx *ctx;
+    GtkWidget *popover;
+    int col_idx;
+    const char *mode;
+} MacMcMenuAction;
+
+static void mac_mc_on_menu_btn(GtkButton *btn G_GNUC_UNUSED, gpointer user_data) {
+    MacMcMenuAction *act = (MacMcMenuAction *)user_data;
+    mac_mc_resize_cols(act->ctx, act->col_idx, act->mode);
+    if (act->popover) gtk_popover_popdown(GTK_POPOVER(act->popover));
+}
+
+static void mac_mc_free_act(gpointer data, GClosure *closure G_GNUC_UNUSED) {
+    g_free(data);
+}
+
+static void mac_mc_unref_file(gpointer data, GClosure *closure G_GNUC_UNUSED) {
+    if (data) g_object_unref(data);
+}
+
+static void mac_mc_on_right_click(GtkGestureClick *gesture G_GNUC_UNUSED, int n_press G_GNUC_UNUSED, double x, double y, gpointer user_data) {
+    MacMillerCol *col = (MacMillerCol *)user_data;
+    MacNautilusCtx *ctx = col ? (MacNautilusCtx *)g_object_get_data(G_OBJECT(col->pane), "mac_mc_ctx") : NULL;
+    if (!col || !ctx || !col->pane) return;
+
+    GtkWidget *pop = gtk_popover_new();
+    gtk_popover_set_has_arrow(GTK_POPOVER(pop), FALSE);
+    gtk_widget_add_css_class(pop, "mac-columns-menu");
+    GdkRectangle rect = { (int)x, (int)y, 1, 1 };
+    gtk_popover_set_pointing_to(GTK_POPOVER(pop), &rect);
+    gtk_widget_set_parent(pop, col->pane);
+
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+    struct { const char *key; const char *fb; const char *mode; } items[] = {
+        { "col_right_size_this", "Right Size This Column", "this" },
+        { "col_right_size_all_ind", "Right Size All Columns Individually", "all_ind" },
+        { "col_right_size_all_eq", "Right Size All Columns Equally", "all_eq" },
+    };
+    for (int i = 0; i < 3; i++) {
+        GtkWidget *b = gtk_button_new_with_label(mac_tr(items[i].key, items[i].fb));
+        gtk_widget_add_css_class(b, "flat");
+        MacMcMenuAction *act = g_new0(MacMcMenuAction, 1);
+        act->ctx = ctx;
+        act->popover = pop;
+        act->col_idx = col->col_idx;
+        act->mode = items[i].mode;
+        g_signal_connect_data(b, "clicked", G_CALLBACK(mac_mc_on_menu_btn), act, mac_mc_free_act, 0);
+        gtk_box_append(GTK_BOX(box), b);
+    }
+    gtk_popover_set_child(GTK_POPOVER(pop), box);
+    gtk_popover_popup(GTK_POPOVER(pop));
+}
+
+static void mac_mc_open_file_cb(GtkButton *btn G_GNUC_UNUSED, gpointer user_data) {
+    GFile *f = G_FILE(user_data);
+    if (!f) return;
+    char *uri = g_file_get_uri(f);
+    if (uri) {
+        g_app_info_launch_default_for_uri(uri, NULL, NULL);
+        g_free(uri);
+    }
+}
+
+static void mac_mc_quicklook_cb(GtkButton *btn G_GNUC_UNUSED, gpointer user_data) {
+    GFile *f = G_FILE(user_data);
+    if (!f) return;
+    char *path = g_file_get_path(f);
+    if (path) {
+        const char *argv[] = { "mac-quicklook", path, NULL };
+        g_spawn_async(NULL, (char **)argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL);
+        g_free(path);
+    }
+}
+
+static void mac_mc_append_dir(MacNautilusCtx *ctx, GFile *dir, int col_idx);
+
+static void mac_mc_append_inspector(MacNautilusCtx *ctx, GFile *file, int col_idx) {
+    if (!ctx || !file || !ctx->columns_box || !ctx->columns_entries) return;
+
+    GtkWidget *pane = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+    gtk_widget_add_css_class(pane, "mac-col-inspector");
+    gtk_widget_set_size_request(pane, 260, -1);
+    gtk_widget_set_vexpand(pane, TRUE);
+
+    GFileInfo *info = g_file_query_info(file, "standard::display-name,standard::content-type,standard::size,standard::icon,time::modified", G_FILE_QUERY_INFO_NONE, NULL, NULL);
+    const char *dname = info ? g_file_info_get_display_name(info) : NULL;
+    const char *ctype = info ? g_file_info_get_content_type(info) : NULL;
+    goffset sz = info ? g_file_info_get_size(info) : 0;
+
+    GtkWidget *preview_widget = NULL;
+    if (ctype && g_str_has_prefix(ctype, "image/")) {
+        GdkTexture *tex = gdk_texture_new_from_file(file, NULL);
+        if (tex) {
+            preview_widget = gtk_picture_new_for_paintable(GDK_PAINTABLE(tex));
+            gtk_widget_set_size_request(preview_widget, 160, 120);
+            g_object_unref(tex);
+        }
+    }
+    if (!preview_widget) {
+        GIcon *gicon = info ? g_file_info_get_icon(info) : NULL;
+        preview_widget = gicon ? gtk_image_new_from_gicon(gicon) : gtk_image_new_from_icon_name("text-x-generic");
+        gtk_image_set_pixel_size(GTK_IMAGE(preview_widget), 72);
+    }
+    gtk_widget_set_halign(preview_widget, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(pane), preview_widget);
+
+    GtkWidget *title = gtk_label_new(dname ? dname : "");
+    gtk_label_set_wrap(GTK_LABEL(title), TRUE);
+    gtk_widget_set_halign(title, GTK_ALIGN_CENTER);
+    gtk_box_append(GTK_BOX(pane), title);
+
+    char *sz_str = g_format_size((guint64)MAX(0, sz));
+    GtkWidget *sz_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    GtkWidget *kl = gtk_label_new(mac_tr("size", "Size"));
+    gtk_widget_add_css_class(kl, "mac-col-meta-key");
+    gtk_widget_set_hexpand(kl, TRUE);
+    gtk_label_set_xalign(GTK_LABEL(kl), 0.0f);
+    GtkWidget *vl = gtk_label_new(sz_str);
+    gtk_widget_add_css_class(vl, "mac-col-meta-val");
+    gtk_box_append(GTK_BOX(sz_row), kl);
+    gtk_box_append(GTK_BOX(sz_row), vl);
+    gtk_box_append(GTK_BOX(pane), sz_row);
+    g_free(sz_str);
+
+    GtkWidget *btns = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_halign(btns, GTK_ALIGN_CENTER);
+    gtk_widget_set_margin_top(btns, 8);
+    GtkWidget *open_b = gtk_button_new_with_label(mac_tr("action_open", "Open"));
+    g_signal_connect_data(open_b, "clicked", G_CALLBACK(mac_mc_open_file_cb), g_object_ref(file), mac_mc_unref_file, 0);
+    GtkWidget *ql_b = gtk_button_new_with_label("Quick Look");
+    g_signal_connect_data(ql_b, "clicked", G_CALLBACK(mac_mc_quicklook_cb), g_object_ref(file), mac_mc_unref_file, 0);
+    gtk_box_append(GTK_BOX(btns), open_b);
+    gtk_box_append(GTK_BOX(btns), ql_b);
+    gtk_box_append(GTK_BOX(pane), btns);
+
+    if (info) g_object_unref(info);
+
+    MacMillerCol *col = g_new0(MacMillerCol, 1);
+    col->dir = NULL;
+    col->pane = pane;
+    col->col_idx = col_idx;
+    g_ptr_array_add(ctx->columns_entries, col);
+    gtk_box_append(GTK_BOX(ctx->columns_box), pane);
+}
+
+static void mac_mc_on_row_selected(GtkListBox *lb G_GNUC_UNUSED, GtkListBoxRow *row, gpointer user_data) {
+    MacNautilusCtx *ctx = (MacNautilusCtx *)user_data;
+    if (!ctx || !row) return;
+    GFile *target = G_FILE(g_object_get_data(G_OBJECT(row), "mac_mc_file"));
+    gboolean is_dir = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "mac_mc_is_dir"));
+    int col_idx = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "mac_mc_col_idx"));
+    if (!target) return;
+
+    mac_mc_trim_after(ctx, col_idx);
+    if (is_dir) {
+        mac_mc_append_dir(ctx, target, col_idx + 1);
+    } else {
+        mac_mc_append_inspector(ctx, target, col_idx + 1);
+    }
+}
+
+static void mac_mc_on_row_activated(GtkListBox *lb G_GNUC_UNUSED, GtkListBoxRow *row, gpointer user_data G_GNUC_UNUSED) {
+    if (!row) return;
+    GFile *target = G_FILE(g_object_get_data(G_OBJECT(row), "mac_mc_file"));
+    gboolean is_dir = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "mac_mc_is_dir"));
+    if (target && !is_dir) {
+        char *uri = g_file_get_uri(target);
+        if (uri) {
+            g_app_info_launch_default_for_uri(uri, NULL, NULL);
+            g_free(uri);
+        }
+    }
+}
+
+typedef struct {
+    char *name;
+    GFile *file;
+    GIcon *icon;
+    gboolean is_dir;
+} MacMcEntry;
+
+static gint mac_mc_cmp_entry(gconstpointer a, gconstpointer b) {
+    const MacMcEntry *ea = *(const MacMcEntry *const *)a;
+    const MacMcEntry *eb = *(const MacMcEntry *const *)b;
+    if (ea->is_dir != eb->is_dir) return ea->is_dir ? -1 : 1;
+    return g_ascii_strcasecmp(ea->name ? ea->name : "", eb->name ? eb->name : "");
+}
+
+static void mac_mc_append_dir(MacNautilusCtx *ctx, GFile *dir, int col_idx) {
+    if (!ctx || !dir || !ctx->columns_box || !ctx->columns_entries) return;
+
+    GtkWidget *pane = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_add_css_class(pane, "mac-col-pane");
+    gtk_widget_set_size_request(pane, 230, -1);
+    gtk_widget_set_vexpand(pane, TRUE);
+    g_object_set_data(G_OBJECT(pane), "mac_mc_ctx", ctx);
+
+    GtkWidget *scroll = gtk_scrolled_window_new();
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_widget_set_vexpand(scroll, TRUE);
+    gtk_box_append(GTK_BOX(pane), scroll);
+
+    GtkWidget *lb = gtk_list_box_new();
+    gtk_list_box_set_selection_mode(GTK_LIST_BOX(lb), GTK_SELECTION_SINGLE);
+    gtk_widget_add_css_class(lb, "mac-col-list");
+    g_signal_connect(lb, "row-selected", G_CALLBACK(mac_mc_on_row_selected), ctx);
+    g_signal_connect(lb, "row-activated", G_CALLBACK(mac_mc_on_row_activated), ctx);
+    gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(scroll), lb);
+
+    MacMillerCol *col = g_new0(MacMillerCol, 1);
+    col->dir = g_object_ref(dir);
+    col->pane = pane;
+    col->col_idx = col_idx;
+
+    GtkGesture *rclick = gtk_gesture_click_new();
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(rclick), 3);
+    g_signal_connect(rclick, "pressed", G_CALLBACK(mac_mc_on_right_click), col);
+    gtk_widget_add_controller(pane, GTK_EVENT_CONTROLLER(rclick));
+
+    GPtrArray *items = g_ptr_array_new();
+    GFileEnumerator *en = g_file_enumerate_children(dir, "standard::name,standard::display-name,standard::type,standard::icon,standard::is-hidden", G_FILE_QUERY_INFO_NONE, NULL, NULL);
+    if (en) {
+        GFileInfo *info = NULL;
+        while ((info = g_file_enumerator_next_file(en, NULL, NULL)) != NULL) {
+            if (!g_file_info_get_is_hidden(info)) {
+                const char *nm = g_file_info_get_name(info);
+                const char *dnm = g_file_info_get_display_name(info);
+                if (nm) {
+                    MacMcEntry *e = g_new0(MacMcEntry, 1);
+                    e->name = g_strdup(dnm ? dnm : nm);
+                    e->file = g_file_get_child(dir, nm);
+                    GIcon *ic = g_file_info_get_icon(info);
+                    e->icon = ic ? g_object_ref(ic) : NULL;
+                    e->is_dir = (g_file_info_get_file_type(info) == G_FILE_TYPE_DIRECTORY);
+                    g_ptr_array_add(items, e);
+                }
+            }
+            g_object_unref(info);
+        }
+        g_object_unref(en);
+    }
+    g_ptr_array_sort(items, mac_mc_cmp_entry);
+
+    for (guint i = 0; i < items->len; i++) {
+        MacMcEntry *e = (MacMcEntry *)g_ptr_array_index(items, i);
+        GtkWidget *row = gtk_list_box_row_new();
+        g_object_set_data_full(G_OBJECT(row), "mac_mc_file", e->file, g_object_unref);
+        g_object_set_data(G_OBJECT(row), "mac_mc_is_dir", GINT_TO_POINTER(e->is_dir ? 1 : 0));
+        g_object_set_data(G_OBJECT(row), "mac_mc_col_idx", GINT_TO_POINTER(col_idx));
+
+        GtkWidget *hb = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        GtkWidget *img = e->icon
+            ? gtk_image_new_from_gicon(e->icon)
+            : gtk_image_new_from_icon_name(e->is_dir ? "folder" : "text-x-generic");
+        gtk_image_set_pixel_size(GTK_IMAGE(img), 16);
+        gtk_box_append(GTK_BOX(hb), img);
+
+        GtkWidget *lbl = gtk_label_new(e->name);
+        gtk_label_set_xalign(GTK_LABEL(lbl), 0.0f);
+        gtk_widget_set_hexpand(lbl, TRUE);
+        gtk_label_set_ellipsize(GTK_LABEL(lbl), PANGO_ELLIPSIZE_END);
+        gtk_box_append(GTK_BOX(hb), lbl);
+
+        if (e->is_dir) {
+            GtkWidget *arr = gtk_label_new("\xe2\x80\xba");
+            gtk_widget_set_opacity(arr, 0.55);
+            gtk_box_append(GTK_BOX(hb), arr);
+        }
+        gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), hb);
+        gtk_list_box_append(GTK_LIST_BOX(lb), row);
+
+        if (e->icon) g_object_unref(e->icon);
+        g_free(e->name);
+        g_free(e);
+    }
+    g_ptr_array_free(items, TRUE);
+
+    g_ptr_array_add(ctx->columns_entries, col);
+    gtk_box_append(GTK_BOX(ctx->columns_box), pane);
+}
+
+static void mac_mc_load_root(MacNautilusCtx *ctx, GFile *dir) {
+    if (!ctx || !ctx->columns_box || !ctx->columns_entries) return;
+    mac_mc_trim_after(ctx, -1);
+    GFile *target = dir ? g_object_ref(dir) : g_file_new_for_path(g_get_home_dir());
+    mac_mc_append_dir(ctx, target, 0);
+    g_object_unref(target);
+}
+
+static void mac_on_columns_toggled(GtkToggleButton *btn, gpointer user_data) {
+    MacNautilusCtx *ctx = (MacNautilusCtx *)user_data;
+    if (!ctx || !ctx->columns_hscroll) return;
+    gboolean active = gtk_toggle_button_get_active(btn);
+    if (active) {
+        GFile *loc = mac_get_active_slot_location(ctx);
+        mac_mc_load_root(ctx, loc);
+        if (loc) g_object_unref(loc);
+    }
+    gtk_widget_set_visible(ctx->columns_hscroll, active);
 }
 
 static void mac_sync_view_split_icons(AdwSplitButton *split_btn)
@@ -4768,6 +5183,23 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
             }
         }
 
+        /* 6.5 [ ||| ] Embedded Miller Columns View Toggle inside Nautilus */
+        GtkWidget *col_btn = gtk_toggle_button_new();
+        GtkWidget *col_da = gtk_drawing_area_new();
+        gtk_drawing_area_set_content_width(GTK_DRAWING_AREA(col_da), 18);
+        gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(col_da), 18);
+        gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(col_da), mac_draw_columns_icon, NULL, NULL);
+        gtk_button_set_child(GTK_BUTTON(col_btn), col_da);
+        gtk_widget_set_tooltip_text(col_btn, "Columns");
+        gtk_widget_set_valign(col_btn, GTK_ALIGN_CENTER);
+        gtk_widget_set_halign(col_btn, GTK_ALIGN_CENTER);
+        gtk_widget_set_size_request(col_btn, 36, 36);
+        gtk_widget_set_focus_on_click(col_btn, FALSE);
+        gtk_widget_add_css_class(col_btn, "mac-circle-button");
+        g_signal_connect(col_btn, "toggled", G_CALLBACK(mac_on_columns_toggled), ctx);
+        gtk_box_append(GTK_BOX(end_bar), col_btn);
+        ctx->columns_btn = col_btn;
+
         /* 7. ( » ) Reparent native App Menu (menu_btn) */
         if (menu_btn) {
             reparent_widget_into(menu_btn, end_bar);
@@ -4892,6 +5324,23 @@ static gboolean mac_fix_nautilus_window(gpointer user_data)
                 gtk_box_append(GTK_BOX(info_row), info_meta);
 
                 gtk_box_append(GTK_BOX(bottom_bar), info_row);
+
+                GtkWidget *columns_hscroll = gtk_scrolled_window_new();
+                gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(columns_hscroll), GTK_POLICY_AUTOMATIC, GTK_POLICY_NEVER);
+                gtk_widget_set_hexpand(columns_hscroll, TRUE);
+                gtk_widget_set_vexpand(columns_hscroll, TRUE);
+                gtk_widget_add_css_class(columns_hscroll, "mac-miller-columns");
+                gtk_widget_set_visible(columns_hscroll, FALSE);
+
+                GtkWidget *columns_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+                gtk_widget_set_vexpand(columns_box, TRUE);
+                gtk_scrolled_window_set_child(GTK_SCROLLED_WINDOW(columns_hscroll), columns_box);
+
+                ctx->columns_hscroll = columns_hscroll;
+                ctx->columns_box = columns_box;
+                ctx->columns_entries = g_ptr_array_new_with_free_func(mac_mc_free_col);
+
+                gtk_overlay_add_overlay(GTK_OVERLAY(tab_overlay), columns_hscroll);
                 gtk_overlay_add_overlay(GTK_OVERLAY(tab_overlay), bottom_bar);
 
                 ctx->content_tv = content_tv;

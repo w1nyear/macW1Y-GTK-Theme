@@ -37,15 +37,20 @@ def tr(key: str, default: str) -> str:
 CONFIG_PATH = Path(os.path.expanduser("~/.config/macw1y/timemachine.json"))
 
 APP_CSS = """
-window.mac-tm-win {
-    border-radius: 12px;
+window.mac-tm-win,
+window.mac-tm-win.background,
+window.mac-tm-win > box {
+    border-radius: 14px;
+    background-color: @window_bg_color;
+    background-image: none;
 }
 window.mac-tm-win headerbar {
     min-height: 44px;
+    background-color: @window_bg_color;
     border-bottom: 1px solid alpha(currentColor, 0.10);
 }
 .mac-tm-sidebar {
-    background-color: alpha(currentColor, 0.04);
+    background-color: alpha(currentColor, 0.045);
     border-right: 1px solid alpha(currentColor, 0.10);
     padding: 24px 18px;
 }
@@ -469,7 +474,7 @@ class TimeMachineApp(Adw.Application):
         display = Gdk.Display.get_default()
         if display:
             Gtk.StyleContext.add_provider_for_display(
-                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 2
             )
         win = self.get_active_window()
         if not win:

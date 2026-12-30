@@ -64,11 +64,6 @@ class TestNewMacApps(unittest.TestCase):
         finally:
             shutil.rmtree(td, ignore_errors=True)
 
-    def test_finder_columns_human_size(self) -> None:
-        mod = _load_bin("mac-finder-columns")
-        self.assertEqual(mod.human_size(512), "512 B")
-        self.assertEqual(mod.human_size(2048), "2.0 KB")
-
 
 if __name__ == "__main__":
     unittest.main()

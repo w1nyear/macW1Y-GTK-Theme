@@ -2154,7 +2154,7 @@ install_mac_cli_and_overlays() {
         mac-icon-normalizer mac-sync-applications mac-wine-runner
         mac-clipboard mac-widget-picker mac-login-sound
         mac-sound-play mac-sound-daemon mac-force-quit
-        mac-archive-utility mac-preview mac-time-machine mac-finder-columns
+        mac-archive-utility mac-preview mac-time-machine
         mac-generate-slider-glass.py update-mac-styling-css update-bms-menubar-blur
         mac-ensure-extensions.sh mac-sanitize-favorites.sh mac-generate-bookmarks.sh
         macW1Y mac_i18n.py mac_info.py mac-update-checker
@@ -2234,7 +2234,7 @@ install_settings_overlay() {
     # 1. Core macW1Y theme components (always installed)
     for core_df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop \
         org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
-        org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.FinderColumns.desktop; do
+        org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop; do
         if [ -f "$SCRIPT_DIR/applications/$core_df" ]; then
             cp -f "$SCRIPT_DIR/applications/$core_df" "$APP_DIR/"
             sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$APP_DIR/$core_df" 2>/dev/null || true

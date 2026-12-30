@@ -2700,6 +2700,49 @@ popover.mac-columns-menu button:hover {
   background-color: rgba(255, 255, 255, 0.14);
 }
 
+.mac-miller-columns {
+  background-color: @window_bg_color;
+}
+
+.mac-col-pane {
+  border-right: 1px solid rgba(255, 255, 255, 0.10);
+  background-color: @view_bg_color;
+}
+
+.mac-col-list {
+  background-color: transparent;
+}
+
+.mac-col-list row {
+  padding: 4px 10px;
+  border-radius: 6px;
+  margin: 1px 6px;
+  color: var(--mac-text-primary, rgba(255, 255, 255, 0.90));
+}
+
+.mac-col-list row:selected {
+  background-color: @accent_bg_color;
+  color: @accent_fg_color;
+}
+
+.mac-col-list row:selected label {
+  color: @accent_fg_color;
+}
+
+.mac-col-inspector {
+  padding: 24px 20px;
+  background-color: @view_bg_color;
+}
+
+.mac-col-meta-key {
+  font-size: 11.5px;
+  opacity: 0.62;
+}
+
+.mac-col-meta-val {
+  font-size: 11.5px;
+}
+
 popover modelbutton:hover label,
 popover modelbutton:focus-visible label,
 popover.menu modelbutton:hover label,

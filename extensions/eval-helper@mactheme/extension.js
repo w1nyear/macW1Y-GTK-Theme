@@ -7808,15 +7808,39 @@ void main() {
             };
 
             let lbOrderIdleId = 0;
+            let lbOrderTimerId = 0;
+            const _addBeforeRedraw = (fn) => {
+                try {
+                    const laters = global.compositor?.get_laters?.();
+                    if (laters && typeof laters.add === 'function') {
+                        return laters.add(Meta.LaterType.BEFORE_REDRAW, fn);
+                    }
+                } catch (_) {}
+                return GLib.idle_add(GLib.PRIORITY_HIGH, fn);
+            };
+            const _removeBeforeRedraw = (id) => {
+                if (!id) return;
+                try {
+                    const laters = global.compositor?.get_laters?.();
+                    if (laters && typeof laters.remove === 'function') {
+                        laters.remove(id);
+                        return;
+                    }
+                } catch (_) {}
+                try { GLib.source_remove(id); } catch (_) {}
+            };
             const restackAllLbActors = () => {
                 try {
                     const wg = global.window_group;
                     if (!wg) return;
                     let moved = false;
+                    const children = wg.get_children();
                     for (const [_win, ent] of lbEntries) {
                         if (!ent?.actor || !ent?.bgActor) continue;
                         if (ent.actor.get_parent() !== wg || ent.bgActor.get_parent() !== wg) continue;
-                        if (ent.bgActor.get_next_sibling() !== ent.actor) {
+                        const bgIdx = children.indexOf(ent.bgActor);
+                        const actIdx = children.indexOf(ent.actor);
+                        if (bgIdx !== -1 && actIdx !== -1 && bgIdx !== actIdx - 1) {
                             wg.set_child_below_sibling(ent.bgActor, ent.actor);
                             moved = true;
                         }
@@ -7831,9 +7855,20 @@ void main() {
                 } catch (_) {}
             };
             const scheduleEnsureLbOrder = () => {
-                if (lbOrderIdleId) return;
-                lbOrderIdleId = GLib.idle_add(GLib.PRIORITY_HIGH_IDLE, () => {
-                    lbOrderIdleId = 0;
+                if (!lbOrderIdleId) {
+                    lbOrderIdleId = _addBeforeRedraw(() => {
+                        lbOrderIdleId = 0;
+                        if (!this._cornerCleanups) return GLib.SOURCE_REMOVE;
+                        restackAllLbActors();
+                        return GLib.SOURCE_REMOVE;
+                    });
+                }
+                if (lbOrderTimerId) {
+                    try { GLib.source_remove(lbOrderTimerId); } catch (_) {}
+                    lbOrderTimerId = 0;
+                }
+                lbOrderTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 60, () => {
+                    lbOrderTimerId = 0;
                     if (!this._cornerCleanups) return GLib.SOURCE_REMOVE;
                     restackAllLbActors();
                     return GLib.SOURCE_REMOVE;
@@ -8041,8 +8076,12 @@ void main() {
                 try { global.display.disconnect(lbFocusId); } catch (_) {}
                 try { global.workspace_manager.disconnect(lbWsId); } catch (_) {}
                 if (lbOrderIdleId) {
-                    try { GLib.source_remove(lbOrderIdleId); } catch (_) {}
+                    _removeBeforeRedraw(lbOrderIdleId);
                     lbOrderIdleId = 0;
+                }
+                if (lbOrderTimerId) {
+                    try { GLib.source_remove(lbOrderTimerId); } catch (_) {}
+                    lbOrderTimerId = 0;
                 }
                 if (lbRestackTimerId) {
                     try { GLib.source_remove(lbRestackTimerId); } catch (_) {}

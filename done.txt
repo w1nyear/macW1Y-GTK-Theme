@@ -1,3 +1,10 @@
+1018. 2026-12-30 — Виправлено прозорість нових програм, z-order leftbar, Force Quit UI та вбудовано Miller Columns у Nautilus:
+   - У extensions/eval-helper@mactheme/extension.js додано Meta.LaterType.BEFORE_REDRAW (через global.compositor.get_laters()) + таймер перевірки індексів у global.window_group, щоб mac-leftbar-blur ніколи не спливав вище за вікна при розфокусуванні/перемиканні.
+   - У bin/mac-preview, bin/mac-time-machine, bin/mac-archive-utility додано непрозорий @window_bg_color на вікна та .content-pane / .sidebar-pane із пріоритетом PRIORITY_USER + 2, прибрано наскрізну прозорість.
+   - У bin/mac-force-quit повернуто всі 3 трафік-лайти (decoration_layout="close,minimize,maximize:"), непрозорий фон та шапку з розділювачем, фільтрацію самого себе зі списку, автовибір 1-го рядка та акцент @accent_bg_color на виділенні й кнопці Force Quit.
+   - Видалено окремий bin/mac-finder-columns та org.macw1y.FinderColumns.desktop; натомість вбудовано Miller Columns (кнопка 3-х колонок у тулбарі, навігація GFile, інспектор прев'ю файлів, меню ширини колонок .mac-columns-menu) безпосередньо в src/mac_nautilus.c і lib/libmac_nautilus.so, стилі перенесено в bin/mac-build-theme.
+   - Перезібрано всі теми, синхронізовано розширення та lock-хеші (21/21 LOCKED OK, 124/124 unittest OK, mac-i18n-verify PASS).
+
 1017. 2026-12-29 — Виправлено перекриття вікон розмиттям leftbar при відкритті меню в Nautilus:
    - Причина: при відкритті popup/меню (Meta.WindowType.POPUP_MENU/DROPDOWN_MENU/MENU) Mutter перебудовує порядок акторів у global.window_group, через що актор розмиття mac-leftbar-blur опинявся вище самого вікна, а map-хук ігнорував не-NORMAL вікна.
    - У extensions/eval-helper@mactheme/extension.js (рядки 7815-7890, 8000-8015) додано відстеження child-added/child-removed у global.window_group, map/destroy усіх вікон (включно з меню/поповерами) та високопріоритетний idle-restack scheduleEnsureLbOrder(), який гарантовано тримає mac-leftbar-blur строго під своїм вікном.

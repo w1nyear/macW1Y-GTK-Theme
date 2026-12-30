@@ -36,13 +36,18 @@ def tr(key: str, default: str) -> str:
 
 
 APP_CSS = """
-window.mac-archive-win {
+window.mac-archive-win,
+window.mac-archive-win.background,
+window.mac-archive-win > box {
     border-radius: 12px;
+    background-color: @window_bg_color;
+    background-image: none;
 }
 window.mac-archive-win headerbar {
     min-height: 36px;
     padding-left: 10px;
     padding-right: 10px;
+    background-color: @window_bg_color;
     border-bottom: 1px solid alpha(currentColor, 0.10);
 }
 .mac-arch-title {
@@ -345,7 +350,7 @@ class ArchiveUtilityApp(Adw.Application):
         display = Gdk.Display.get_default()
         if display:
             Gtk.StyleContext.add_provider_for_display(
-                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 2
             )
         win = ArchiveWindow(self, self.mode, self.targets)
         win.present()

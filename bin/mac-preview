@@ -36,6 +36,14 @@ def tr(key: str, default: str) -> str:
 
 
 APP_CSS = """
+window.mac-preview-win .content-pane {
+    background-color: @window_bg_color;
+    background-image: none;
+}
+window.mac-preview-win .sidebar-pane {
+    background-color: alpha(@window_bg_color, 0.86);
+    border-right: 1px solid alpha(currentColor, 0.10);
+}
 .mac-preview-title {
     font-weight: 700;
     font-size: 13px;
@@ -66,6 +74,7 @@ class PreviewWindow(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application, file_path: Path | None) -> None:
         super().__init__(application=app)
         self.set_default_size(960, 680)
+        self.add_css_class("mac-preview-win")
         self.file_path = file_path
         self.pixbuf: GdkPixbuf.Pixbuf | None = None
         self.pdf_doc = None
@@ -84,6 +93,7 @@ class PreviewWindow(Adw.ApplicationWindow):
 
         # Sidebar (thumbnails)
         side_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        side_box.add_css_class("sidebar-pane")
         side_header = Adw.HeaderBar()
         side_header.set_show_end_title_buttons(False)
         side_box.append(side_header)
@@ -101,6 +111,7 @@ class PreviewWindow(Adw.ApplicationWindow):
 
         # Content pane
         content_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        content_box.add_css_class("content-pane")
         header = Adw.HeaderBar()
         header.set_show_start_title_buttons(False)
 
@@ -376,7 +387,7 @@ class PreviewApp(Adw.Application):
         display = Gdk.Display.get_default()
         if display:
             Gtk.StyleContext.add_provider_for_display(
-                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+                display, provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 2
             )
         PreviewWindow(self, self.target).present()
 
