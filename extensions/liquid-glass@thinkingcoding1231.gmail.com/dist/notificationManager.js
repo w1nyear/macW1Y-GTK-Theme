@@ -6,7 +6,7 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import { LiquidEffect } from './liquidEffect.js?v=fix3';
 import { StageContrastSampler, AdaptiveContrastConfig } from './contrastSampler.js';
-import { UnpickableActor, UILayerSampler, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, getTransformedRect, resolveMonitorGeometry, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, resolveCrossFade, adaptiveColorTweener, addGlassWakeListener, removeGlassWakeListener, isActorNearGlass, glassForceRefresh, glassRefreshDue, glassRefreshDone, queueGlassRedraw } from './utils.js?v=fix4';
+import { UnpickableActor, UILayerSampler, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, getTransformedRect, resolveMonitorGeometry, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, resolveCrossFade, adaptiveColorTweener, addGlassWakeListener, removeGlassWakeListener, isActorNearGlass, glassForceRefresh, glassRefreshDue, glassRefreshDone, queueGlassRedraw, addFrameTick, removeFrameTick, frameTickAgain } from './utils.js?v=fix4';
 
 const SHADER_PADDING = 20;
 export class NotificationManager {
@@ -339,20 +339,22 @@ export class NotificationManager {
             catch (e) {
                 reportFrameLoopError('NotificationManager', e);
             }
-            if (didRefresh) {
-                this._idleCount = 0;
-            } else {
-                this._idleCount = (this._idleCount || 0) + 1;
-            }
-            if (this._idleCount < 8) {
-                this._frameSyncId = this._laterAdd(frameLaterType, frameTick);
+            const again = frameTickAgain(this, this.bgActor, didRefresh, !!(false));
+            if (again >= 0) {
+                this._frameSyncId = this._laterAdd(frameLaterType, frameTick, again);
             } else {
                 this._frameSyncId = 0;
             }
             return GLib.SOURCE_REMOVE;
         };
-        this.wakeFrameSync = () => {
-            this._idleCount = 0;
+        this.wakeFrameSync = (light = false) => {
+            if (!light) {
+                this._lightWake = false;
+                this._idleCount = 0;
+            } else if (this._frameSyncId === 0) {
+                this._lightWake = true;
+                this._idleCount = 6;
+            }
             if (this._idleTimeoutId) {
                 GLib.source_remove(this._idleTimeoutId);
                 this._idleTimeoutId = 0;
@@ -372,7 +374,7 @@ export class NotificationManager {
             }
             if (!damagedActor || isActorNearGlass(damagedActor, this.bgActor)) {
                 this.effect?.markBackdropDirty?.();
-                this.wakeFrameSync?.();
+                this.wakeFrameSync?.(reason === 'window-damaged');
             }
         };
         addGlassWakeListener(this._wakeUnsub);
@@ -516,7 +518,7 @@ export class NotificationManager {
         }
         if (this._frameSyncId !== 0) {
             if (global.compositor?.get_laters)
-                global.compositor.get_laters().remove(this._frameSyncId);
+                removeFrameTick(this._frameSyncId);
             this._frameSyncId = 0;
         }
 
@@ -595,7 +597,7 @@ export class NotificationManager {
         }
         if (this._frameSyncId !== 0) {
                 if (global.compositor?.get_laters)
-                    global.compositor.get_laters().remove(this._frameSyncId);
+                    removeFrameTick(this._frameSyncId);
                 this._frameSyncId = 0;
             }
         });
@@ -768,7 +770,7 @@ export class NotificationManager {
         return typeof actor?.has_style_class_name === 'function' &&
             actor.has_style_class_name(className);
     }
-    _laterAdd(laterType, callback) {
-        return global.compositor?.get_laters?.().add(laterType, callback);
+    _laterAdd(laterType, callback, delayMs = 0) {
+        return addFrameTick(laterType, callback, delayMs);
     }
 }

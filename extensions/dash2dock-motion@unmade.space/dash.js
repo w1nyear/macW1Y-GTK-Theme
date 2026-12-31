@@ -328,8 +328,18 @@ export const DockDash = GObject.registerClass({
                 } else if (app) {
                     this._startingApps.delete(app);
                 }
+                if (app?.get_state() === Shell.AppState.STOPPED)
+                    this._rememberRecentApp(app);
                 this._queueRedisplay();
             },
+        ], [
+            global.window_manager,
+            'minimize',
+            () => this._minimizedChanged(),
+        ], [
+            global.window_manager,
+            'unminimize',
+            () => this._minimizedChanged(),
         ], [
             Main.overview,
             'item-drag-begin',
@@ -1380,6 +1390,23 @@ export const DockDash = GObject.registerClass({
                 if (!showFavorites || !(app.get_id() in favorites))
                     newApps.push(app);
             });
+        } else if (!globalThis._macMinimizedStrip) {
+            running.forEach(app => {
+                if (!newApps.includes(app) && app.get_windows().some(w => w.minimized))
+                    newApps.push(app);
+            });
+        }
+
+        if (settings.showRecentApps) {
+            let left = 3;
+            for (const id of settings.get_strv('recent-apps')) {
+                const app = this._appSystem.lookup_app(id);
+                if (!app || newApps.includes(app) || id in favorites)
+                    continue;
+                newApps.push(app);
+                if (--left === 0)
+                    break;
+            }
         }
 
         this._signalsHandler.removeWithLabel(Labels.SHOW_MOUNTS);
@@ -1660,6 +1687,23 @@ export const DockDash = GObject.registerClass({
 
 
 
+
+    // A window minimized into its app's icon needs that icon to be there.
+    _minimizedChanged() {
+        if (!Docking.DockManager.settings.showRunning && !globalThis._macMinimizedStrip)
+            this._queueRedisplay();
+    }
+
+    _rememberRecentApp(app) {
+        const id = app.get_id();
+        if (!id || app.is_window_backed() || !app.get_app_info()?.should_show())
+            return;
+        const {settings} = Docking.DockManager;
+        const old = settings.get_strv('recent-apps');
+        const list = [id, ...old.filter(other => other !== id)].slice(0, 12);
+        if (list.join() !== old.join())
+            settings.set_strv('recent-apps', list);
+    }
 
     resetAppIcons() {
         const children = this._box.get_children().filter(actor => {

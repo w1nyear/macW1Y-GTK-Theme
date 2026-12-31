@@ -127,9 +127,17 @@ vec2 stabilizedUV(vec2 candidate, vec2 fallback) {
     return mix(fallback, clamped, keep);
 }
 
+// Continuous corner as on macOS: starts earlier than a circle of radius r and
+// bends evenly. Falls back to the circle for capsules, where there is no room.
 float sdRoundRect(vec2 p, vec2 b, float r) {
-    vec2 d = abs(p) - b + vec2(r);
-    return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - r;
+    float R = clamp(min(b.x, b.y), r, r * 1.24);
+    vec2 d = abs(p) - b + vec2(R);
+    if (d.x <= 0.0 || d.y <= 0.0)
+        return max(d.x, d.y) - R;
+    float n = 2.0 + 2.5 * (R / max(r, 0.001) - 1.0);
+    vec2 e = pow(d, vec2(n - 1.0));
+    float len = pow(e.x * d.x + e.y * d.y, 1.0 / n);
+    return (len - R) * pow(len, n - 1.0) / max(length(e), 0.0001);
 }
 
 vec2 sdRoundRectDir(vec2 p, vec2 b, float r) {

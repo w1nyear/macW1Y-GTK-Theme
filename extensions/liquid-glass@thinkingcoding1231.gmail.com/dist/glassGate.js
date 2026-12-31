@@ -33,6 +33,8 @@ export let GLASS_REFRESH_BACKGROUND_INTERVAL_US = 16667;
 export let GLASS_REFRESH_60FPS_INTERVAL_US = 16667;
 export let GLASS_REFRESH_PIXEL_INTERVAL_US = 16667;
 export const GLASS_REFRESH_HEARTBEAT_US = 1500000;
+const GLASS_CONTENT_INTERVAL_US = 66000;
+const DAMAGE_WAKE_INTERVAL_US = 70000;
 
 function _detectDisplayRefreshHz() {
     let maxHz = 0;
@@ -476,7 +478,29 @@ function _hookWindowDamage(actor) {
             notifyGlassWake(actor, reason);
         };
 
-        actor.connect('damaged', () => onMotionOrDamage('window-damaged'));
+        // A window repaints up to 60 times a second (video, spinner, caret), but its
+        // glass follows at the content rate, so waking it more often is wasted work.
+        let damageWakeId = 0;
+        let lastDamageWakeUs = 0;
+        actor.connect('damaged', () => {
+            const nowUs = GLib.get_monotonic_time();
+            actor._lastDamageUs = nowUs;
+            noteWindowContentDamaged();
+            if (damageWakeId)
+                return;
+            const waitUs = DAMAGE_WAKE_INTERVAL_US - (nowUs - lastDamageWakeUs);
+            if (waitUs <= 0) {
+                lastDamageWakeUs = nowUs;
+                notifyGlassWake(actor, 'window-damaged');
+                return;
+            }
+            damageWakeId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.ceil(waitUs / 1000), () => {
+                damageWakeId = 0;
+                lastDamageWakeUs = GLib.get_monotonic_time();
+                notifyGlassWake(actor, 'window-damaged');
+                return GLib.SOURCE_REMOVE;
+            });
+        });
         actor.connect('notify::position', () => onMotionOrDamage('window-moved'));
         actor.connect('notify::size', () => onMotionOrDamage('window-moved'));
         actor.connect('notify::translation-x', () => onMotionOrDamage('window-moved'));
@@ -496,6 +520,10 @@ function _hookWindowDamage(actor) {
 
         actor.connect('destroy', () => {
             _backdropDamageHooked.delete(actor);
+            if (damageWakeId) {
+                GLib.source_remove(damageWakeId);
+                damageWakeId = 0;
+            }
             for (let id of mwSigs) {
                 try { mw?.disconnect(id); } catch (_) {}
             }
@@ -689,20 +717,18 @@ export function glassRefreshDue(glassActor, extraHash) {
         const sinceFull = nowUs - st.lastFull;
 
         if (st.dirty || overviewAnimating) {
-            const targetUs = _glassFpsIntervalUs;
-            let dueInterval;
-            if (ownChanged)
-                dueInterval = Math.min(targetUs, _glassFpsIntervalUs);
-            else if (scanChanged || sceneChanged || isSettling || st.forceStructural || overviewAnimating)
-                dueInterval = targetUs;
-            else
-                dueInterval = targetUs;
-            return sinceFull >= dueInterval;
+            // Only what a window shows under the glass changed (video, spinner):
+            // the blur hides the lower rate, and each refresh costs CPU time.
+            const contentOnly = !(scanChanged || ownChanged || isSettling || sceneChanged ||
+                nonWinDmgChanged || st.forceStructural || overviewAnimating || st.lastRefreshStructural);
+            st.contentOnly = contentOnly;
+            return sinceFull >= (contentOnly ? GLASS_CONTENT_INTERVAL_US : _glassFpsIntervalUs);
         }
 
 
         if (sinceFull >= GLASS_REFRESH_HEARTBEAT_US) {
             st.lastRefreshStructural = true;
+            st.contentOnly = true;
             return true;
         }
 
@@ -857,3 +883,50 @@ export function isBackdropDirtyOrChanged(glassActor) {
 
 if (typeof globalThis._macGlassStats !== 'function')
     globalThis._macGlassStats = _macGlassStats;
+
+// Was the last refresh only about what a window shows under the glass? Such a
+// refresh needs no frame loop after it: the next damage wakes the glass again.
+export function glassRefreshWasContent(glassActor) {
+    return !!_backdropPolls.get(glassActor)?.contentOnly;
+}
+
+// A later added while nothing was painted runs again at once, some 250 times a
+// second. The frame loops go through here: a tick that comes too soon after its
+// last one waits on the clock instead, so a loop makes one pass per frame at most.
+const TICK_MIN_GAP_US = 6000;
+const TICK_PACE_MS = 8;
+const _tickRanAt = new WeakMap();
+export function addFrameTick(laterType, tick, delayMs = 0) {
+    const run = () => {
+        _tickRanAt.set(tick, GLib.get_monotonic_time());
+        tick();
+        return GLib.SOURCE_REMOVE;
+    };
+    const soon = GLib.get_monotonic_time() - (_tickRanAt.get(tick) ?? 0) < TICK_MIN_GAP_US;
+    if (delayMs || soon)
+        return -GLib.timeout_add(GLib.PRIORITY_DEFAULT, delayMs || TICK_PACE_MS, run);
+    return global.compositor?.get_laters?.().add(laterType, run);
+}
+export function removeFrameTick(id) {
+    if (!id)
+        return;
+    if (id < 0)
+        GLib.source_remove(-id);
+    else
+        global.compositor?.get_laters?.().remove(id);
+}
+
+// What a frame loop does after a tick: the delay before its next one in ms, or
+// -1 to rest. A wake for changed window content needs one refresh and no loop.
+export function frameTickAgain(owner, glassActor, didRefresh, busy = false) {
+    if (busy) {
+        owner._idleCount = 0;
+        return 0;
+    }
+    if (owner._lightWake) {
+        owner._idleCount = (owner._idleCount || 0) + 1;
+        return didRefresh || owner._idleCount > 10 ? -1 : 20;
+    }
+    owner._idleCount = didRefresh && !glassRefreshWasContent(glassActor) ? 0 : (owner._idleCount || 0) + 1;
+    return owner._idleCount < 8 ? 0 : -1;
+}

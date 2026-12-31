@@ -541,7 +541,7 @@ def show_notification(info):
 def main():
     if len(sys.argv) < 2 or sys.argv[1] in ["-h", "--help", "help"]:
         loc_file = os.path.expanduser("~/.config/mac-styling/locale")
-        cur = "uk"
+        cur = "en"
         if os.path.exists(loc_file):
             try:
                 cur = open(loc_file).read().strip()

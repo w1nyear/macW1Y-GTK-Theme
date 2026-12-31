@@ -15,9 +15,19 @@ import cairo from 'cairo';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as MacSetupWizard from './macSetupWizard.js';
 import * as MacScreenshotUI from './macScreenshotUI.js';
+import * as EndSessionLook from './endSessionLook.js';
 import { t } from './mac_i18n.js';
 import { MacAnimationCache } from './macAnimationCache.js';
 import { installAirPods } from './macAirPods.js';
+
+// GNOME 51 keeps input controllers in these fields; older shells keep booleans.
+function setMenuMuted(boxPointer, key, muted) {
+    const current = boxPointer[key];
+    if (current && typeof current === 'object')
+        current.enabled = muted;
+    else
+        boxPointer[key] = muted;
+}
 
 let Blur = null;
 try {
@@ -127,15 +137,15 @@ const EvalIface = `
 </node>`;
 
 const ACCENT_COLOR_MAP = {
-    'blue':   '#007aff',
+    'blue':   '#3579f7',
     'teal':   '#30b0c7',
-    'green':  '#34c759',
-    'yellow': '#ffcc00',
-    'orange': '#ff6a00',
-    'red':    '#ff3b30',
-    'pink':   '#ff2d55',
-    'purple': '#af52de',
-    'slate':  '#8e8e93',
+    'green':  '#78b956',
+    'yellow': '#f6c844',
+    'orange': '#e9893a',
+    'red':    '#ec5f5d',
+    'pink':   '#e45c9c',
+    'purple': '#9a54a3',
+    'slate':  '#8c8b8c',
     'brown':  '#a27447',
 };
 
@@ -183,6 +193,11 @@ class OverviewWallpaperManager {
 
         Main.overview.connectObject(
             'showing', () => {
+                // Blur my Shell paints an opaque backdrop over this one; blurring both is wasted work
+                if (this._bgGroup) {
+                    const bms = Main.extensionManager?.lookup('blur-my-shell@aunetx')?.stateObj;
+                    this._bgGroup.visible = !bms?._overview_blur?.enabled;
+                }
                 if (this._bgGroup && this._bgGroup.get_parent() === Main.layoutManager.overviewGroup) {
                     Main.layoutManager.overviewGroup.set_child_below_sibling(this._bgGroup, null);
                 }
@@ -421,7 +436,7 @@ class MacMenuHoverGlide {
     }
 
     _ensurePill() {
-        const pillStyle = 'background-color: rgba(255, 255, 255, 0.16) !important; border-radius: 8px !important; box-shadow: none !important;';
+        const pillStyle = 'background-color: rgba(255, 255, 255, 0.16) !important; border-radius: 6px !important; box-shadow: none !important;';
         if (this._pill && this._pill.get_parent()) {
             this._pill.style = pillStyle;
             return;
@@ -543,7 +558,7 @@ class MacMenuHoverGlide {
 
             this._activeItem = child;
             this._pill.remove_all_transitions();
-            this._pill.style = 'background-color: rgba(255, 255, 255, 0.14) !important; border-radius: 8px !important; box-shadow: none !important;';
+            this._pill.style = 'background-color: rgba(255, 255, 255, 0.14) !important; border-radius: 6px !important; box-shadow: none !important;';
 
             if (this._pill.opacity === 0) {
                 this._pill.translation_x = tx;
@@ -631,8 +646,21 @@ class MacMenuHoverGlide {
 
 export default class EvalHelper extends Extension {
     enable() {
+        // Log in to the desktop, as macOS does, not to the overview
+        if (Main.layoutManager._startingUp && !Main.sessionMode.isGreeter) {
+            const hadOverview = Main.sessionMode.hasOverview;
+            Main.sessionMode.hasOverview = false;
+            const id = Main.layoutManager.connect('startup-complete', () => {
+                Main.layoutManager.disconnect(id);
+                Main.sessionMode.hasOverview = hadOverview;
+                if (Main.overview.visible)
+                    Main.overview.hide();
+            });
+        }
         try {
-            this._removeAirPods = installAirPods(this.path);
+            // AirPods Native has its own panel button, so skip the built-in duplicate
+            if (!global.settings.get_strv('enabled-extensions').includes('airpods-native@local.fedora'))
+                this._removeAirPods = installAirPods(this.path);
         } catch (error) {
             console.error('macW1Y AirPods:', error);
         }
@@ -1367,6 +1395,8 @@ export default class EvalHelper extends Extension {
                     mag.constructor.prototype._isPointerOverDock = function() {
                         if (!this._hoverBox || !this._hoverBox.has_allocation())
                             return false;
+                        if (this._debugPointer == null && this._hoverBox.hover)
+                            return true;
                         try {
                             const [x, y] = this._debugPointer ?? global.get_pointer();
                             const [boxX, boxY] = this._hoverBox.get_transformed_position();
@@ -1386,7 +1416,8 @@ export default class EvalHelper extends Extension {
                 const resetMag = () => {
                     try {
                         const m = getMag();
-                        if (m) {
+                        // Nothing magnified: clearing would still restyle every icon.
+                        if (m && (m._timeline || m._envelope || m._target || m._transformed?.size)) {
                             m._stopTimeline?.();
                             m._target = 0;
                             m._envelope = 0;
@@ -1707,7 +1738,7 @@ export default class EvalHelper extends Extension {
                     iconSize: 67,
                     padding: 5,
                     spacing: 7,
-                    radius: 26,
+                    radius: 34,
                     blur: 20,
                     tint: 15,
                     shadow: 25,
@@ -2453,6 +2484,10 @@ export default class EvalHelper extends Extension {
             return GLib.SOURCE_REMOVE;
         });
 
+        // macOS has no "window is ready" banner: the dock icon asks for attention
+        try { global.display.disconnectObject(Main.windowAttentionHandler); } catch (e) { console.error('[EvalHelper] attention: ' + e); }
+        try { EndSessionLook.install(); } catch (e) { console.error('[EvalHelper] end-session look: ' + e); }
+
         const loadAlertStyling = () => {
             let alertTint = 20;
             let alertBlur = 15;
@@ -2506,11 +2541,28 @@ export default class EvalHelper extends Extension {
                     return ext?.path || `${GLib.get_user_data_dir()}/gnome-shell/extensions/liquid-glass@thinkingcoding1231.gmail.com`;
                 };
 
-                const createDialogGlassSync = (dialogActor, BackdropGlass, path, lgExt) => {
+                // Solid while the glass is not there yet, see-through above it
+                const alertStyle = (dialogActor, isPrompt) => {
+                    const glazed = Boolean(dialogActor._macDlgGlassState?.shaderShown);
+                    const shadow = Math.max(0.0, Math.min(1.0, loadAlertStyling().alertShadow / 100.0)).toFixed(2);
+                    return `background-color: ${glazed ? 'rgba(72, 72, 76, 0.46)' : 'rgba(62, 62, 64, 0.96)'} !important; ` +
+                        `border: 1px solid rgba(255, 255, 255, ${isPrompt ? 0.16 : 0.14}) !important; ` + (isPrompt
+                        ? `border-radius: 30px !important; box-shadow: 0 18px 48px rgba(0, 0, 0, ${shadow}) !important; min-width: 360px !important; max-width: 440px !important; padding: 18px 20px 16px 20px !important;`
+                        : `border-radius: 26px !important; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.24) !important; width: 296px !important; min-width: 280px !important; max-width: 340px !important; padding: 20px 18px 14px 18px !important;`);
+                };
+                globalThis._macAlertStyle = alertStyle;
+
+                const createDialogGlass = async (dialogActor) => {
+                    const lgExt = Main.extensionManager.lookup('liquid-glass@thinkingcoding1231.gmail.com');
+                    if (!lgExt || lgExt.state !== 1) return null;
+                    const path = getLiquidGlassPath();
+                    const glassMod = await import(`file://${path}/dist/rendering/backdropGlass.js`);
+                    const BackdropGlass = glassMod.BackdropGlass;
+
                     const stack = dialogActor.backgroundStack;
                     const dialogLayout = dialogActor.dialogLayout;
                     const dialogBox = dialogLayout?._dialog;
-                    if (!stack || !dialogBox || !BackdropGlass) return null;
+                    if (!stack || !dialogBox) return null;
 
 
                     for (const child of stack.get_children()) {
@@ -2559,6 +2611,7 @@ export default class EvalHelper extends Extension {
                         dialogActor, dialogLayout, dialogBox, glass,
                         lastX: null, lastY: null, lastW: null, lastH: null,
                         stylesApplied: false, shaderShown: false, syncPending: false,
+                        needsSourceSync: true,
                     };
                     const cleanUpState = () => {
                         if (checkShaderTimerId) {
@@ -2588,7 +2641,10 @@ export default class EvalHelper extends Extension {
                     dialogActor.connectObject(
                         'opened', () => {
                             glass._backdropLocked = false;
+                            state.needsSourceSync = true;
                             syncDialogGlass(state);
+                            try { glass.syncSources?.(); } catch (_) {}
+                            try { glass.wakeFrameSync?.(); } catch (_) {}
                         },
                         'closed', () => {
                             glass._backdropLocked = true;
@@ -2622,17 +2678,6 @@ export default class EvalHelper extends Extension {
                     return state;
                 };
 
-                const createDialogGlass = async (dialogActor) => {
-                    const lgExt = Main.extensionManager.lookup('liquid-glass@thinkingcoding1231.gmail.com');
-                    if (!lgExt || lgExt.state !== 1) return null;
-                    const path = getLiquidGlassPath();
-                    const glassMod = await import(`file://${path}/dist/rendering/backdropGlass.js`);
-                    const BackdropGlass = glassMod.BackdropGlass;
-                    if (BackdropGlass)
-                        globalThis.__macBackdropGlassClass = BackdropGlass;
-                    return createDialogGlassSync(dialogActor, BackdropGlass, path, lgExt);
-                };
-
                 const syncDialogGlass = (state) => {
                     const { dialogActor, dialogBox, glass } = state;
 
@@ -2648,17 +2693,10 @@ export default class EvalHelper extends Extension {
 
                     if (!state.stylesApplied) {
                         state.stylesApplied = true;
-                        const styling = loadAlertStyling();
-                        const tintStrength = Math.max(0.0, Math.min(1.0, styling.alertTint / 100.0));
-                        const shadowIntensity = Math.max(0.0, Math.min(1.0, styling.alertShadow / 100.0));
-                        const fallbackBg = shadersReady
-                            ? 'transparent'
-                            : `rgba(32, 34, 42, ${(0.72 + tintStrength * 0.16).toFixed(2)})`;
-                        if (isPromptDialog) {
-                            dialogBox.set_style(`background-color: ${fallbackBg} !important; border-radius: 30px !important; border: 1px solid rgba(255, 255, 255, 0.16) !important; box-shadow: 0 18px 48px rgba(0, 0, 0, ${shadowIntensity.toFixed(2)}) !important; min-width: 360px !important; max-width: 440px !important; padding: 18px 20px 16px 20px !important;`);
-                        } else {
-                            dialogBox.set_style(`background-color: ${fallbackBg} !important; border-radius: 34px !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; box-shadow: 0 16px 45px rgba(0, 0, 0, ${shadowIntensity.toFixed(2)}) !important; width: 260px !important; min-width: 260px !important; max-width: 260px !important; padding: 15px 18px 14px 18px !important;`);
-                            try {
+                        dialogBox.set_style(alertStyle(dialogActor, isPromptDialog));
+                        if (!isPromptDialog) {
+                            // endSessionLook.js lays the log out alert out itself
+                            if (dialogActor !== Main.endSessionDialog) try {
                                 for (const btnBox of dialogBox.get_children().filter(c => c.has_style_class_name?.('modal-dialog-button-box') || c.get_children?.().some(b => b.has_style_class_name?.('modal-dialog-button')))) {
                                     btnBox.set_style('padding-top: 3px !important; spacing: 8px !important;');
                                 }
@@ -2699,13 +2737,8 @@ export default class EvalHelper extends Extension {
 
                     if (!state.shaderShown) {
                         state.shaderShown = true;
-                        const styling = loadAlertStyling();
-                        const shadowIntensity = Math.max(0.0, Math.min(1.0, styling.alertShadow / 100.0));
-                        if (isPromptDialog) {
-                            dialogBox.set_style(`background-color: transparent !important; border-radius: 30px !important; border: 1px solid rgba(255, 255, 255, 0.16) !important; box-shadow: 0 18px 48px rgba(0, 0, 0, ${shadowIntensity.toFixed(2)}) !important; min-width: 360px !important; max-width: 440px !important; padding: 18px 20px 16px 20px !important;`);
-                        } else {
-                            dialogBox.set_style(`background-color: transparent !important; border-radius: 34px !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; box-shadow: 0 16px 45px rgba(0, 0, 0, ${shadowIntensity.toFixed(2)}) !important; width: 260px !important; min-width: 260px !important; max-width: 260px !important; padding: 15px 18px 14px 18px !important;`);
-                        }
+                        dialogActor._macDlgGlassState = state;
+                        dialogBox.set_style(alertStyle(dialogActor, isPromptDialog));
                     }
 
                     let monitorIndex = -1;
@@ -2717,6 +2750,13 @@ export default class EvalHelper extends Extension {
                     let monitor = Main.layoutManager.monitors[monitorIndex] || Main.layoutManager.primaryMonitor;
                     const screenW = Math.max(1, monitor?.width ?? 1);
                     const screenH = Math.max(1, monitor?.height ?? 1);
+                    // The dialog already stands on its monitor, so the glass starts at its corner
+                    if (state.monitor !== monitor) {
+                        state.monitor = monitor;
+                        state.forceResync = true;
+                        glass.setMonitor(monitor);
+                        glass.set_position(0, 0);
+                    }
 
                     const box = dialogBox.get_allocation_box();
                     let bgW = Math.round(box.x2 - box.x1);
@@ -2749,7 +2789,7 @@ export default class EvalHelper extends Extension {
                         const tintStrength = Math.max(0.0, Math.min(1.0, styling.alertTint / 100.0));
                         const blurRadius = Math.max(0.0, Math.min(30.0, styling.alertBlur));
                         const shadowIntensity = Math.max(0.0, Math.min(1.0, styling.alertShadow / 100.0));
-                        const radius = isPromptDialog ? 30.0 : 34.0;
+                        const radius = isPromptDialog ? 30.0 : 26.0;
 
                         glass.setResolution(screenW, screenH);
                         glass.setCornerRadius(radius);
@@ -2760,11 +2800,9 @@ export default class EvalHelper extends Extension {
                         glass.setGlassGeometry(localBgX, localBgY, bgW, bgH);
 
                         try {
-                            glass._effect?._setFloat?.('shadow_intensity', shadowIntensity);
-                            glass._effect?._setFloat?.('shadow_radius', shadowIntensity * 25.0);
-                            glass._effect?._setFloat?.('shadow_max_radius', Math.max(25.0, shadowIntensity * 50.0));
-                            glass._effect?._setFloat?.('ao_intensity', shadowIntensity * 0.35);
-                            glass._effect?._setFloat?.('ao_radius', shadowIntensity * 15.0);
+                            // the alert box draws the shadow, one of the glass would end at its clip
+                            for (const name of ['shadow_intensity', 'shadow_radius', 'shadow_max_radius', 'ao_intensity', 'ao_radius'])
+                                glass._effect?._setFloat?.(name, 0.0);
                         } catch (_) {}
 
                         const CLIP_PAD = 40;
@@ -2786,6 +2824,12 @@ export default class EvalHelper extends Extension {
                     }
 
                     if (geometryChanged && isOpeningOrOpen && !glass._backdropLocked && typeof glass.syncSources === 'function') {
+                        state.needsSourceSync = false;
+                        glass.syncSources();
+                    } else if (geometryChanged && glass._backdropLocked) {
+                        state.needsSourceSync = true;
+                    } else if (state.needsSourceSync && isOpeningOrOpen && !glass._backdropLocked && typeof glass.syncSources === 'function') {
+                        state.needsSourceSync = false;
                         glass.syncSources();
                     }
                 };
@@ -2822,27 +2866,14 @@ export default class EvalHelper extends Extension {
                         const dialogLayout = dialogActor.dialogLayout;
                         if (!stack || !dialogLayout?._dialog) return;
                         dialogActor._macDlgGlassState = 'pending';
-                        const lgExt = Main.extensionManager.lookup('liquid-glass@thinkingcoding1231.gmail.com');
-                        if (lgExt && lgExt.state === 1 && globalThis.__macBackdropGlassClass) {
-                            const state = createDialogGlassSync(
-                                dialogActor,
-                                globalThis.__macBackdropGlassClass,
-                                getLiquidGlassPath(),
-                                lgExt,
-                            );
-                            if (state) {
-                                globalThis._macDlgStates.add(state);
-                                dialogActor._macDlgGlassState = state;
-                            } else {
-                                delete dialogActor._macDlgGlassState;
-                            }
-                            return;
-                        }
                         createDialogGlass(dialogActor).then((state) => {
                             if (!state) { delete dialogActor._macDlgGlassState; return; }
                             globalThis._macDlgStates.add(state);
                             dialogActor._macDlgGlassState = state;
-                        }).catch(() => { delete dialogActor._macDlgGlassState; });
+                        }).catch((e) => {
+                            console.warn('[EvalHelper] createDialogGlass error:', e);
+                            delete dialogActor._macDlgGlassState;
+                        });
                     } catch (_) {}
                 };
 
@@ -2882,14 +2913,10 @@ export default class EvalHelper extends Extension {
                 globalThis._macPrewarmModalDialog = async () => {
                     try {
                         const path = getLiquidGlassPath();
-                        const glassMod = await import(`file://${path}/dist/rendering/backdropGlass.js`);
-                        if (glassMod?.BackdropGlass)
-                            globalThis.__macBackdropGlassClass = glassMod.BackdropGlass;
-                        await getBackdropGlassClass();
+                        await import(`file://${path}/dist/rendering/backdropGlass.js`);
                         if (Main.endSessionDialog) attachIfSystemDialog(Main.endSessionDialog);
                     } catch (_) {}
                 };
-                globalThis._macPrewarmModalDialog();
                 if (!ModalDialog.prototype._macRecoveryAlertPatchedV2) {
                     ModalDialog.prototype._macRecoveryAlertPatchedV2 = true;
                     if (!ModalDialog.prototype._macOrigOpen)
@@ -2908,9 +2935,7 @@ export default class EvalHelper extends Extension {
                             preDialogBox?.has_style_class_name?.('prompt-dialog');
                         if (preDialogBox) {
                             try {
-                                preDialogBox.set_style(preIsPrompt
-                                    ? 'min-width: 360px !important; max-width: 440px !important; padding: 18px 20px 16px 20px !important;'
-                                    : 'width: 260px !important; min-width: 260px !important; max-width: 260px !important; padding: 15px 18px 14px 18px !important;');
+                                preDialogBox.set_style(alertStyle(this, preIsPrompt));
                                 preDialogBox.queue_relayout();
                             } catch (_) {}
                         }
@@ -2922,7 +2947,6 @@ export default class EvalHelper extends Extension {
                             preContent.opacity = 0;
                         }
                         const result = ModalDialog.prototype._macOrigFadeOpen.call(this, ...args);
-                        try { globalThis._macAttachDialogGlass?.(this); } catch (_) {}
                         const content = this.dialogLayout;
                         const glass = this.backgroundStack?.get_children?.().find(c => c.name === 'liquid-glass-dialog-actor');
                         const START_SCALE = 1.12;
@@ -2930,13 +2954,15 @@ export default class EvalHelper extends Extension {
                         const ANIM_MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
 
                         if (glass) {
-                            glass._backdropLocked = true;
+                            glass._backdropLocked = false;
                             try {
                                 if (this._macDlgGlassState && typeof this._macDlgGlassState === 'object') {
+                                    this._macDlgGlassState.needsSourceSync = true;
                                     syncDialogGlass(this._macDlgGlassState);
                                 }
                             } catch (_) {}
                             glass.show();
+                            try { glass.syncSources?.(); } catch (_) {}
                             glass.remove_all_transitions();
                             glass.set_pivot_point(0.5, 0.5);
                             glass.scale_x = START_SCALE;
@@ -2974,8 +3000,13 @@ export default class EvalHelper extends Extension {
                                     duration: ANIM_DURATION,
                                     mode: ANIM_MODE,
                                     onComplete: () => {
-                                        if (glass) glass._backdropLocked = false;
+                                        if (glass) {
+                                            glass._backdropLocked = false;
+                                            try { glass.syncSources?.(); } catch (_) {}
+                                            try { glass.wakeFrameSync?.(); } catch (_) {}
+                                        }
                                         if (this._macDlgGlassState && typeof this._macDlgGlassState === 'object') {
+                                            this._macDlgGlassState.needsSourceSync = true;
                                             syncDialogGlass(this._macDlgGlassState);
                                         }
                                     },
@@ -4169,16 +4200,29 @@ void main() {
 
                 const extraEdge = Math.max(0, edgeDistance - 8);
                 d2d._macExtraEdge = extraEdge;
+                const dockPos = d2d.position ?? d2d._dock?.position ?? St.Side.BOTTOM;
                 const dockHeight = d2d.height > 0 ? d2d.height : (d2d._box?.height > 0 ? d2d._box.height : 80);
-                d2d.translation_y = -(dockHeight + extraEdge);
+                if (dockPos === St.Side.BOTTOM) {
+                    d2d.translation_y = -(dockHeight + extraEdge);
+                }
 
                 if (!d2d._macEdgeHeightConnected) {
                     d2d._macEdgeHeightConnected = true;
-                    d2d.connect('notify::height', () => {
+                    const pinDockEdge = () => {
+                        const pos = d2d.position ?? d2d._dock?.position ?? St.Side.BOTTOM;
+                        if (pos !== St.Side.BOTTOM) return;
                         const extra = d2d._macExtraEdge || 0;
-                        if (d2d.height > 0) {
-                            d2d.translation_y = -(d2d.height + extra);
+                        const h = d2d.height > 0 ? d2d.height : (d2d._box?.height > 0 ? d2d._box.height : 0);
+                        if (h > 0) {
+                            const targetY = -(h + extra);
+                            if (Math.abs(d2d.translation_y - targetY) > 0.5)
+                                d2d.translation_y = targetY;
                         }
+                    };
+                    d2d.connect('notify::height', pinDockEdge);
+                    d2d.connect('notify::translation-y', () => {
+                        if (d2d.translation_y > -1 && !d2d.get_transition?.('translation-y'))
+                            pinDockEdge();
                     });
                 }
 
@@ -4257,12 +4301,14 @@ void main() {
                                 enumerable: true,
                                 get() {
                                     const mon = Main.layoutManager.monitors[this._monitorIndex] || Main.layoutManager.primaryMonitor;
-                                    if (!this._macMonWorkarea || this._macMonWidth !== mon.width || this._macMonHeight !== mon.height) {
+                                    // stage coordinates: windows are placed relative to this rectangle
+                                    if (!this._macMonWorkarea || this._macMonWorkarea.x !== mon.x || this._macMonWorkarea.y !== mon.y ||
+                                        this._macMonWidth !== mon.width || this._macMonHeight !== mon.height) {
                                         this._macMonWidth = mon.width;
                                         this._macMonHeight = mon.height;
                                         this._macMonWorkarea = new Mtk.Rectangle({
-                                            x: 0,
-                                            y: 0,
+                                            x: mon.x,
+                                            y: mon.y,
                                             width: mon.width,
                                             height: mon.height,
                                         });
@@ -4279,12 +4325,14 @@ void main() {
                                 enumerable: true,
                                 get() {
                                     const mon = Main.layoutManager.monitors[this._monitorIndex] || Main.layoutManager.primaryMonitor;
-                                    if (!this._macMonWorkarea || this._macMonWidth !== mon.width || this._macMonHeight !== mon.height) {
+                                    // stage coordinates: windows are placed relative to this rectangle
+                                    if (!this._macMonWorkarea || this._macMonWorkarea.x !== mon.x || this._macMonWorkarea.y !== mon.y ||
+                                        this._macMonWidth !== mon.width || this._macMonHeight !== mon.height) {
                                         this._macMonWidth = mon.width;
                                         this._macMonHeight = mon.height;
                                         this._macMonWorkarea = new Mtk.Rectangle({
-                                            x: 0,
-                                            y: 0,
+                                            x: mon.x,
+                                            y: mon.y,
                                             width: mon.width,
                                             height: mon.height,
                                         });
@@ -4297,8 +4345,8 @@ void main() {
                             WorkspaceLayout.prototype._getAdjustedWorkarea = function(container) {
                                 const mon = Main.layoutManager.monitors[this._monitorIndex] || Main.layoutManager.primaryMonitor;
                                 return new Mtk.Rectangle({
-                                    x: 0,
-                                    y: 0,
+                                    x: mon.x,
+                                    y: mon.y,
                                     width: mon.width,
                                     height: mon.height,
                                 });
@@ -4651,15 +4699,7 @@ void main() {
                         }
                     }
 
-                    if (Main.panel) {
-                        Main.panel.set_style(
-                            `background-color: transparent !important; ` +
-                            `background: transparent !important; ` +
-                            `box-shadow: none !important; ` +
-                            `border-bottom: none !important; ` +
-                            `transition-duration: 220ms !important;`
-                        );
-                    }
+
                 };
 
                 proto.animate_overview_transition = function(isOverview, durationMs = 300) {
@@ -4676,16 +4716,7 @@ void main() {
                         });
 
 
-                        if (Main.panel) {
-                            Main.panel.opacity = 255;
-                            Main.panel.set_style(
-                                `background-color: transparent !important; ` +
-                                `background: transparent !important; ` +
-                                `box-shadow: none !important; ` +
-                                `border-bottom: none !important; ` +
-                                `transition-duration: ${duration}ms !important;`
-                            );
-                        }
+
                     } catch (e) {
                         console.error(`[PanelOverview] error: ${e}`);
                     }
@@ -4738,15 +4769,15 @@ void main() {
 
 
         const ACCENT_COLOR_MAP = {
-            'blue': '#007aff',
+            'blue': '#3579f7',
             'teal': '#00a294',
-            'green': '#2ec27e',
-            'yellow': '#e5a50a',
-            'orange': '#ff6a00',
-            'red': '#e01b24',
-            'pink': '#d56199',
-            'purple': '#9141ac',
-            'slate': '#6e7a85',
+            'green': '#78b956',
+            'yellow': '#f6c844',
+            'orange': '#e9893a',
+            'red': '#ec5f5d',
+            'pink': '#e45c9c',
+            'purple': '#9a54a3',
+            'slate': '#8c8b8c',
         };
 
         const syncAccentColor = () => {
@@ -4832,7 +4863,8 @@ void main() {
                         if (uri && uri !== '') bgUri = uri;
                     } catch (_) {}
 
-                    const coverStyle = `background-color: #000000; background-image: url("${bgUri}"); background-size: cover; background-position: center;`;
+                    const coverStyle = 'background-color: #000000;';
+                    const wallpaperStyle = `background-color: #000000; background-image: url("${bgUri}"); background-size: cover; background-position: center;`;
                     if (!lm._coverPane) {
                         lm._coverPane = new St.Widget({
                             name: 'macStartupCoverPane',
@@ -4854,6 +4886,14 @@ void main() {
                         lm._coverPane.set_size?.(screenW, screenH);
                         lm._coverPane.opacity = 255;
                         lm._coverPane.show?.();
+                    }
+                    // One wallpaper per monitor, as on the desktop behind it.
+                    for (const c of lm._coverPane.get_children().filter(c => c.name === 'macCoverMonitor')) c.destroy();
+                    for (const m of lm.monitors) {
+                        lm._coverPane.add_child(new St.Widget({
+                            name: 'macCoverMonitor', style: wallpaperStyle,
+                            x: m.x, y: m.y, width: m.width, height: m.height,
+                        }));
                     }
                     lm.uiGroup.set_child_above_sibling(lm._coverPane, null);
 
@@ -5107,9 +5147,11 @@ void main() {
                                 try { dock._initialize(); } catch (_) {}
                             }
                             const dockH = dc.height > 0 ? dc.height : 92;
+                            const dockPos = dock.position ?? dc.position ?? St.Side.BOTTOM;
+                            const extraEdge = dc._macExtraEdge || 0;
                             dc.remove_all_transitions();
-                            dc.translation_x = dock.position === St.Side.RIGHT ? -dc.width : 0;
-                            dc.translation_y = dock.position === St.Side.BOTTOM ? -dc.height : 0;
+                            dc.translation_x = dockPos === St.Side.RIGHT ? -(dc.width > 0 ? dc.width : 0) : 0;
+                            dc.translation_y = dockPos === St.Side.BOTTOM ? -(dockH + extraEdge) : 0;
                             dc.opacity = 255;
                             dc.show();
                             for (const child of dc.get_children()) {
@@ -5238,6 +5280,9 @@ void main() {
                             try {
                                 actor?.remove_all_transitions();
                                 if (actor) actor.opacity = 255;
+                                // A slide-in cut short must not leave the Dock off screen.
+                                if (actor && dockContainers.some(dc => (dc._dock || dc).dash === actor))
+                                    actor.set({translation_x: 0, translation_y: 0});
                             } catch (_) {}
                         }
                         if (lm.panelBox) lm.panelBox.translation_y = 0;
@@ -5246,6 +5291,9 @@ void main() {
                         try { global._liquidGlassDockSync?.(); } catch (_) {}
                         lm._macRevealStarted = false;
                         lm._startingUp = false;
+                        // Shell's _startupAnimationComplete is bypassed: undo its primary-monitor clip.
+                        try { lm._showSecondaryBackgrounds?.(); } catch (_) {}
+                        try { global.window_group.remove_clip(); } catch (_) {}
                         try { lm.emit?.('startup-complete'); } catch (_) {}
                     })();
                     return this._macSessionRevealPromise;
@@ -5298,7 +5346,7 @@ void main() {
                     };
                 }
 
-                if (!pmm._macOrigOnCapturedEvent) {
+                if (!pmm._macOrigOnCapturedEvent && typeof pmm._onCapturedEvent === 'function') {
                     pmm._macOrigOnCapturedEvent = pmm._onCapturedEvent;
                     pmm._onCapturedEvent = function(actor, event) {
                         const menu = actor?._delegate;
@@ -5407,14 +5455,29 @@ void main() {
         } catch (_) {}
 
 
-        this._gcIntervalId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 180, () => {
+        // A collection stops the shell for 25 to 80 ms. The engine starts one when enough
+        // has piled up, which is mostly during an animation. So it is done in advance, in
+        // the first quiet moment after the user did something, and never over a video.
+        this._gcIntervalId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 2, () => {
             try {
-                if (typeof imports.system.gc === 'function') {
-                    imports.system.gc();
-                }
+                const now = GLib.get_monotonic_time();
+                const idleUs = global.backend.get_core_idle_monitor().get_idletime() * 1000;
+                const last = this._lastGcAt ?? 0;
+                if (idleUs < 1200000 || now - last < 40000000 || now - idleUs < last)
+                    return GLib.SOURCE_CONTINUE;
+                if (Main.overview.animationInProgress || this._gcSession?.InhibitedActions & 8 ||
+                    Main.layoutManager.monitors.some(m => m.inFullscreen))
+                    return GLib.SOURCE_CONTINUE;
+                this._lastGcAt = now;
+                imports.system.gc();
             } catch (_) {}
             return GLib.SOURCE_CONTINUE;
         });
+        try {
+            this._gcSession = new Gio.DBusProxy.makeProxyWrapper(
+                '<node><interface name="org.gnome.SessionManager"><property name="InhibitedActions" type="u" access="read"/></interface></node>')(
+                Gio.DBus.session, 'org.gnome.SessionManager', '/org/gnome/SessionManager', () => {});
+        } catch (_) {}
 
 
 
@@ -5575,8 +5638,8 @@ void main() {
                     }
                     this._isClosingAnimation = false;
                     this.remove_all_transitions();
-                    this._muteKeys = false;
-                    this._muteInput = false;
+                    setMenuMuted(this, '_muteKeys', false);
+                    setMenuMuted(this, '_muteInput', false);
                     this.show();
 
                     const pivotY = (this.arrowSide === St.Side.BOTTOM) ? 1.0 : 0.0;
@@ -5615,7 +5678,7 @@ void main() {
 
                     this.scale_x = 1.0;
                     this.scale_y = 1.0;
-                    this._muteInput = false;
+                    setMenuMuted(this, '_muteInput', false);
                     if (onComplete) onComplete();
                     return;
                 };
@@ -5631,8 +5694,8 @@ void main() {
                     }
                     this._isClosingAnimation = true;
                     this.remove_all_transitions();
-                    this._muteInput = true;
-                    this._muteKeys = true;
+                    setMenuMuted(this, '_muteInput', true);
+                    setMenuMuted(this, '_muteKeys', true);
 
                     const getMenuUIM = (boxPointer) => {
                         return boxPointer?._delegate?._liquidGlassUIManager ||
@@ -6360,6 +6423,14 @@ void main() {
     }
 
     disable() {
+        try {
+            const attention = Main.windowAttentionHandler;
+            global.display.disconnectObject(attention);
+            global.display.connectObject(
+                'window-demands-attention', attention._onWindowDemandsAttention.bind(attention),
+                'window-marked-urgent', attention._onWindowDemandsAttention.bind(attention),
+                attention);
+        } catch (e) { console.error('[EvalHelper] attention: ' + e); }
         try { this._removeAirPods?.(); } catch (error) { console.error('macW1Y AirPods:', error); }
         this._removeAirPods = null;
         this._teardownExtensionUpdateGuard();
@@ -6420,6 +6491,7 @@ void main() {
         }
         if (Main.screenshotUI) {
             try { MacScreenshotUI.destroyMacScreenshotUI(); } catch (_) {}
+            try { EndSessionLook.uninstall(); } catch (_) {}
             if (this._screenshotTakenSignalId) {
                 try { Main.screenshotUI.disconnect(this._screenshotTakenSignalId); } catch (_) {}
                 this._screenshotTakenSignalId = 0;
@@ -6624,6 +6696,7 @@ void main() {
         if (this._gcIntervalId) {
             GLib.source_remove(this._gcIntervalId);
             this._gcIntervalId = null;
+            this._gcSession = null;
         }
 
         if (this._favChangedId) {
@@ -6856,6 +6929,7 @@ void main() {
 
         const captureWindowSnapshot = (actor) => {
             if (!actor || !actor.mapped || !actor.meta_window) return null;
+            if (actor.meta_window.get_client_type?.() === Meta.WindowClientType.WAYLAND) return null;
             try {
                 const snap = actor.paint_to_content(null);
                 if (snap) {
@@ -6870,6 +6944,9 @@ void main() {
             if (!actor || !actor.meta_window) return;
             if (globalThis._stageManagerEnabled || actor.meta_window._stageSwitching) return;
 
+            // Wayland windows keep their last picture while minimized. A copy on top
+            // shows twice through a see-through sidebar, slightly displaced
+            if (actor.meta_window.get_client_type?.() === Meta.WindowClientType.WAYLAND) return;
 
             if (hasMagicLampTransition(actor)) return;
             const snap = actor.meta_window._macCachedSnapshot;
@@ -7055,17 +7132,17 @@ void main() {
                 const lgSettings = new Gio.Settings({ schema_id: 'org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com' });
                 if (lgSettings.settings_schema?.has_key?.('application-corner-radius')) {
                     const rad = lgSettings.get_double('application-corner-radius');
-                    if (rad > 0) return rad;
+                    if (rad > 0) return Math.min(rad, 14.0);
                 }
             } catch (_) {}
             try {
                 const bmsSettings = new Gio.Settings({ schema_id: 'org.gnome.shell.extensions.blur-my-shell.applications' });
                 if (bmsSettings.settings_schema?.has_key?.('corner-radius')) {
                     const rad = bmsSettings.get_int('corner-radius');
-                    if (rad > 0) return rad;
+                    if (rad > 0) return Math.min(rad, 14.0);
                 }
             } catch (_) {}
-            return 24.0;
+            return 14.0;
         };
 
         let currentRadius = getApplicationCornerRadius();
@@ -7331,6 +7408,13 @@ void main() {
         try {
             const GbBlur = Blur;
             const lbEntries = new Map();
+            const lbInterface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+            const isDarkTheme = () => lbInterface.get_string('color-scheme') === 'prefer-dark';
+            const lbSchemeId = lbInterface.connect('changed::color-scheme', () => {
+                for (const ent of lbEntries.values())
+                    applyLbStyleToEntry(ent);
+            });
+            this._cornerCleanups.push(() => lbInterface.disconnect(lbSchemeId));
             let lbBlur = 65;
             let lbTint = 56;
             const stylingPath = GLib.build_filenamev([GLib.get_home_dir(), '.config', 'mac-styling', 'styling.json']);
@@ -7347,33 +7431,65 @@ void main() {
                 } catch (_) {}
             };
             readLbConfig();
-            const isDarkTheme = () => {
-                try {
-                    return new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' }).get_string('color-scheme') !== 'prefer-light';
-                } catch (_) {
-                    return true;
-                }
-            };
             const applyLbStyleToEntry = (ent) => {
                 if (!ent) return;
                 const r = Math.max(1, Math.round(lbBlur * 0.7));
-                const dark = isDarkTheme();
                 try {
                     if (ent.blurEffect) {
                         ent.blurEffect.enabled = lbBlur > 0;
                         ent.blurEffect.radius = r;
-                        ent.blurEffect.brightness = dark ? 0.78 : 0.96;
                     }
                 } catch (_) {}
                 try {
                     if (ent.bgActor) {
-                        ent.bgActor.set_style('background-color: transparent;');
+                        const dark = isDarkTheme();
+                        const alpha = lbAlpha(dark);
+                        ent.bgActor.set_style(dark
+                            ? `background-color: rgba(24, 24, 28, ${alpha}); border-radius: 21px 0 0 21px;`
+                            : `background-color: rgba(245, 245, 248, ${alpha}); border-radius: 21px 0 0 21px;`);
                     }
                 } catch (_) {}
             };
 
+            const SETTINGS_SIDEBAR = 260;
+            // Dark material stays dark over a white page too, or white labels are lost
+            const lbAlpha = dark => {
+                const t = Math.max(0, Math.min(1, lbTint / 100.0));
+                return (dark && t > 0 ? 1 - (1 - t) * 0.45 : t).toFixed(2);
+            };
+            const isLeftbarWindowType = (wt) =>
+                wt === Meta.WindowType.NORMAL ||
+                wt === Meta.WindowType.DIALOG ||
+                wt === Meta.WindowType.MODAL_DIALOG;
+
+            const isLeftbarDialog = (win) => {
+                const wt = win?.get_window_type?.();
+                return wt === Meta.WindowType.DIALOG ||
+                    wt === Meta.WindowType.MODAL_DIALOG ||
+                    Boolean(win?.get_transient_for?.() || win?.is_attached_dialog?.());
+            };
+
             const lbRuntimeDir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'macw1y-lb']);
             try { GLib.mkdir_with_parents(lbRuntimeDir, 0o700); } catch (_) {}
+
+            const readLiveSidebarWidth = (win, isDlg = false) => {
+                try {
+                    const pid = win.get_pid?.();
+                    if (pid && pid > 0) {
+                        const name = isDlg ? `${pid}-dlg` : String(pid);
+                        const p = GLib.build_filenamev([lbRuntimeDir, name]);
+                        if (GLib.file_test(p, GLib.FileTest.EXISTS)) {
+                            const [ok, bytes] = GLib.file_get_contents(p);
+                            if (ok && bytes) {
+                                const val = parseInt(new TextDecoder().decode(bytes).trim(), 10);
+                                if (!Number.isNaN(val))
+                                    return Math.max(0, val);
+                            }
+                        }
+                    }
+                } catch (_) {}
+                return null;
+            };
 
             const isExcludedNonGtkWindow = (win) => {
                 const appId = (win.get_gtk_application_id?.() || '').toLowerCase();
@@ -7397,37 +7513,6 @@ void main() {
                 );
             };
 
-            const isLeftbarWindowType = (wt) =>
-                wt === Meta.WindowType.NORMAL ||
-                wt === Meta.WindowType.DIALOG ||
-                wt === Meta.WindowType.MODAL_DIALOG;
-
-            const isLeftbarDialog = (win) => {
-                const wt = win?.get_window_type?.();
-                return wt === Meta.WindowType.DIALOG ||
-                    wt === Meta.WindowType.MODAL_DIALOG ||
-                    Boolean(win?.get_transient_for?.() || win?.is_attached_dialog?.());
-            };
-
-            const readLiveSidebarWidth = (win, isDlg = false) => {
-                try {
-                    const pid = win.get_pid?.();
-                    if (pid && pid > 0) {
-                        const name = isDlg ? `${pid}-dlg` : String(pid);
-                        const p = GLib.build_filenamev([lbRuntimeDir, name]);
-                        if (GLib.file_test(p, GLib.FileTest.EXISTS)) {
-                            const [ok, bytes] = GLib.file_get_contents(p);
-                            if (ok && bytes) {
-                                const val = parseInt(new TextDecoder().decode(bytes).trim(), 10);
-                                if (!Number.isNaN(val))
-                                    return Math.max(0, val);
-                            }
-                        }
-                    }
-                } catch (_) {}
-                return null;
-            };
-
             const getSidebarWidth = (win, w, h = 0) => {
                 if (!win || isExcludedNonGtkWindow(win))
                     return 0;
@@ -7437,8 +7522,6 @@ void main() {
                     const liveDlgW = readLiveSidebarWidth(win, true);
                     if (liveDlgW !== null)
                         return liveDlgW > 0 ? Math.min(liveDlgW, Math.max(0, w - 80)) : 0;
-                    /* Fallback for modal FileChooser dialogs (e.g. NautilusFileChooser via portal)
-                     * before an updated libmacpopover publishes <pid>-dlg. */
                     const isChooserHost =
                         appId.includes('nautilus') || wmCls.includes('nautilus') ||
                         appId.includes('xdg-desktop-portal') || wmCls.includes('xdg-desktop-portal');
@@ -7451,8 +7534,9 @@ void main() {
                 const liveW = readLiveSidebarWidth(win, false);
                 if (liveW !== null)
                     return liveW > 0 ? Math.min(liveW, Math.max(0, w - 80)) : 0;
-                if (appId.includes('settings') || wmCls.includes('gnome-control-center'))
-                    return 280;
+                // Wider than the sidebar (227 or so, by language): the rest lies under the opaque content
+                if (appId.includes('settings') || wmCls.includes('gnome-control-center') || wmCls === 'org.gnome.settings')
+                    return SETTINGS_SIDEBAR;
                 if (appId.includes('nautilus') || wmCls.includes('nautilus'))
                     return Math.max(215, Math.min(260, Math.round(w * 0.23)));
                 if (appId.includes('resources') || wmCls.includes('resources'))
@@ -7460,6 +7544,29 @@ void main() {
                 if (appId.includes('diskutility') || wmCls.includes('diskutility') || appId.includes('disks'))
                     return 208;
                 return 0;
+            };
+
+            // The live blur cannot bend with the window, nor be seen in its thumbnails:
+            // meanwhile a plate inside the window keeps the sidebar readable
+            const showPlate = (win, ent, shown) => {
+                if (!shown) {
+                    ent.plate?.hide();
+                    return;
+                }
+                const fr = win.get_frame_rect();
+                const br = win.get_buffer_rect();
+                const sw = getSidebarWidth(win, fr.width, fr.height);
+                if (sw <= 0)
+                    return;
+                if (!ent.plate) {
+                    ent.plate = new St.Widget({name: 'mac-leftbar-plate', reactive: false});
+                    ent.actor.insert_child_at_index(ent.plate, 0);
+                }
+                ent.plate.set_style(`border-radius: 21px 0 0 21px; background-color: ${
+                    isDarkTheme() ? 'rgba(36, 36, 40, 0.94)' : 'rgba(240, 240, 243, 0.94)'};`);
+                ent.plate.set_position(fr.x - br.x, fr.y - br.y);
+                ent.plate.set_size(sw, fr.height);
+                ent.plate.show();
             };
 
             const syncLbEntry = (win, ent, forceRestack = false) => {
@@ -7480,6 +7587,7 @@ void main() {
                             ent.actor.get_parent() !== global.window_group ||
                             !ent.actor.visible || !ent.actor.mapped || win.minimized || win.is_fullscreen?.()) {
                             if (ent.bgActor.visible) ent.bgActor.visible = false;
+                            if (win.minimized) showPlate(win, ent, true);
                             return;
                         }
                     } else if (ent.actor.get_parent() !== global.window_group || !ent.actor.visible) {
@@ -7492,8 +7600,10 @@ void main() {
                     });
                     if (hasDeform) {
                         if (ent.bgActor.visible) ent.bgActor.visible = false;
+                        showPlate(win, ent, true);
                         return;
                     }
+                    showPlate(win, ent, false);
                     let fr = null;
                     try { fr = !isClosing ? win.get_frame_rect?.() : null; } catch (_) {}
                     if (fr && fr.width >= 540 && fr.height >= 200) {
@@ -7510,30 +7620,17 @@ void main() {
                         if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
                     }
-                    let rx, ry, rw, rh, srcX, srcY;
+                    const sx = ent.actor.scale_x;
+                    const sy = ent.actor.scale_y;
+                    const tx = ent.actor.translation_x || 0;
+                    const ty = ent.actor.translation_y || 0;
+                    let rx, ry, rw, rh;
                     if (inActor) {
-                        /* Attached directly inside MetaWindowActor: Mutter transforms, scales,
-                         * restacks, and clips it atomically with the window — it can NEVER rise
-                         * above its own window or any other window!
-                         * Account for actor translation_x/y so touchpad-dragged windows keep
-                         * the blurred backdrop locked to real screen coordinates. */
-                        const tx = ent.actor.translation_x || 0;
-                        const ty = ent.actor.translation_y || 0;
-                        const screenX = Math.round(fr.x + tx);
-                        const screenY = Math.round(fr.y + ty);
                         rx = Math.round(fr.x - ent.actor.x);
                         ry = Math.round(fr.y - ent.actor.y);
                         rw = Math.max(1, Math.round(sw));
                         rh = Math.max(1, Math.round(fr.height));
-                        srcX = -screenX;
-                        srcY = -screenY;
-                        ent._lastScreenX = screenX;
-                        ent._lastScreenY = screenY;
                     } else {
-                        const sx = ent.actor.scale_x;
-                        const sy = ent.actor.scale_y;
-                        const tx = ent.actor.translation_x;
-                        const ty = ent.actor.translation_y;
                         let targetX = fr.x + tx;
                         let targetY = fr.y + ty;
                         let targetW = sw;
@@ -7551,28 +7648,18 @@ void main() {
                         ry = Math.round(targetY);
                         rw = Math.max(1, Math.round(targetW));
                         rh = Math.max(1, Math.round(targetH));
-                        srcX = -rx;
-                        srcY = -ry;
-                        ent._lastScreenX = rx;
-                        ent._lastScreenY = ry;
                     }
+                    const screenX = Math.round(fr.x + tx);
+                    const screenY = Math.round(fr.y + ty);
                     if (ent._lastX !== rx || ent._lastY !== ry) {
                         ent.bgActor.set_position(rx, ry);
                         ent._lastX = rx;
                         ent._lastY = ry;
                     }
-                    if (ent._lastCloneX !== ent._lastScreenX || ent._lastCloneY !== ent._lastScreenY) {
-                        ent._lastCloneX = ent._lastScreenX;
-                        ent._lastCloneY = ent._lastScreenY;
-                        if (ent.bgActor.visible) syncLbClones(ent);
-                    }
-                    if (ent.blurSource) {
-                        if (ent._lastSrcX !== srcX || ent._lastSrcY !== srcY) {
-                            ent.blurSource.set_position(srcX, srcY);
-                            ent._lastSrcX = srcX;
-                            ent._lastSrcY = srcY;
-                            try { ent.blurEffect?.queue_repaint?.(); } catch (_) {}
-                        }
+                    if (ent._lastScreenX !== screenX || ent._lastScreenY !== screenY) {
+                        ent._lastScreenX = screenX;
+                        ent._lastScreenY = screenY;
+                        try { ent.blurEffect?.queue_repaint?.(); } catch (_) {}
                     }
                     if (ent.bgActor.translation_x !== 0 || ent.bgActor.translation_y !== 0) {
                         ent.bgActor.translation_x = 0;
@@ -7582,27 +7669,20 @@ void main() {
                         ent.bgActor.set_scale(1.0, 1.0);
                     }
                     if (ent._lastSw !== rw || ent._lastH !== rh) {
-                        ent.bgActor.set_size(rw, rh);
+                        ent.bgActor.set_size(ent.hasRoundedBlur ? rw + 24 : rw, rh);
                         ent.bgActor.set_clip(0, 0, rw, rh);
-                        if (ent.blurBox) {
-                            ent.blurBox.set_size(rw, rh);
-                            ent.blurBox.set_clip(0, 0, rw, rh);
+                        const scaledR = inActor ? 21.0 : Math.max(4.0, 21.0 * Math.min(sx, sy));
+                        if (ent.hasRoundedBlur && ent.blurEffect && 'corner_radius' in ent.blurEffect) {
+                            ent.blurEffect.corner_radius = scaledR;
+                        }
+                        if (ent.cornerEffect) {
+                            ent.cornerEffect.enabled = true;
+                            ent.cornerEffect.radius = scaledR;
+                            ent.cornerEffect.width = rw;
+                            ent.cornerEffect.height = rh;
+                            ent.cornerEffect.clip = [0, 0, rw, rh];
                         }
                         try { ent.blurEffect?.queue_repaint?.(); } catch (_) {}
-                        const scaledR = inActor ? 24.0 : Math.max(4.0, 24.0 * Math.min(ent.actor.scale_x, ent.actor.scale_y));
-                        if (ent.leftCornerEffect) {
-                            const setF = (n, v) => {
-                                const gv = new GObject.Value();
-                                gv.init(GObject.TYPE_FLOAT);
-                                gv.set_float(v);
-                                ent.leftCornerEffect.set_uniform_value(n, gv);
-                            };
-                            try {
-                                setF('lb_w', rw);
-                                setF('lb_h', rh);
-                                setF('lb_r', scaledR);
-                            } catch (_) {}
-                        }
                         ent._lastSw = rw;
                         ent._lastH = rh;
                     }
@@ -7617,16 +7697,10 @@ void main() {
                         if (ent.actor.get_first_child() !== ent.bgActor) {
                             try { ent.actor.set_child_below_sibling(ent.bgActor, null); } catch (_) {}
                         }
-                        if (forceRestack || !wasVisible) {
-                            syncLbClones(ent);
-                        }
-                    } else if ((forceRestack || !wasVisible) &&
+                    } else if ((forceRestack || !wasVisible || ent.bgActor.get_next_sibling() !== ent.actor) &&
                         ent.actor.get_parent() === global.window_group &&
                         ent.bgActor.get_parent() === global.window_group) {
-                        if (ent.bgActor.get_next_sibling() !== ent.actor) {
-                            global.window_group.set_child_below_sibling(ent.bgActor, ent.actor);
-                        }
-                        syncLbClones(ent);
+                        global.window_group.set_child_below_sibling(ent.bgActor, ent.actor);
                     }
                 } catch (_) {}
                 finally {
@@ -7634,98 +7708,24 @@ void main() {
                 }
             };
 
-            const rectIntersects = (ax, ay, aw, ah, bx, by, bw, bh) =>
-                ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
-
-            const syncLbClones = (ent) => {
-                if (!ent || !ent.blurSource || !ent.actor || !global.window_group) return;
-                try {
-                    const rx = ent._lastScreenX ?? ent._lastX ?? 0;
-                    const ry = ent._lastScreenY ?? ent._lastY ?? 0;
-                    const rw = ent._lastSw ?? 0;
-                    const rh = ent._lastH ?? 0;
-                    if (rw <= 0 || rh <= 0) return;
-
-                    const targetSources = [];
-                    if (Main.layoutManager?._backgroundGroup)
-                        targetSources.push(Main.layoutManager._backgroundGroup);
-                    const children = global.window_group.get_children();
-                    for (const child of children) {
-                        if (child === ent.actor || child === ent.bgActor)
-                            break;
-                        if (!child || child === Main.layoutManager?._backgroundGroup)
-                            continue;
-                        if (child.name === 'mac-leftbar-blur' || !child.visible || !child.meta_window)
-                            continue;
-                        if (!isLeftbarWindowType(child.meta_window.get_window_type?.()))
-                            continue;
-                        const cw = (child.width || 0) * Math.max(0.01, child.scale_x ?? 1);
-                        const ch = (child.height || 0) * Math.max(0.01, child.scale_y ?? 1);
-                        if (cw <= 0 || ch <= 0) continue;
-                        const cx = child.x + (child.translation_x || 0);
-                        const cy = child.y + (child.translation_y || 0);
-                        if (!rectIntersects(cx, cy, cw, ch, rx, ry, rw, rh))
-                            continue;
-                        targetSources.push(child);
-                    }
-
-                    const existing = ent.blurSource.get_children();
-                    if (existing.length === targetSources.length &&
-                        existing.every((cl, idx) => cl.source === targetSources[idx])) {
-                        return;
-                    }
-
-                    const targetSet = new Set(targetSources);
-                    const cloneBySource = new Map();
-                    for (const cl of existing) {
-                        if (!targetSet.has(cl.source)) {
-                            try { ent.blurSource.remove_child(cl); cl.destroy(); } catch (_) {}
-                        } else {
-                            cloneBySource.set(cl.source, cl);
-                        }
-                    }
-
-                    let prevClone = null;
-                    for (const src of targetSources) {
-                        let cl = cloneBySource.get(src);
-                        if (!cl) {
-                            if (src === Main.layoutManager?._backgroundGroup) {
-                                cl = new Clutter.Clone({ source: src });
-                            } else {
-                                cl = new Clutter.Clone({
-                                    source: src,
-                                    x: src.x,
-                                    y: src.y,
-                                    translation_x: src.translation_x,
-                                    translation_y: src.translation_y,
-                                    scale_x: src.scale_x,
-                                    scale_y: src.scale_y,
-                                    opacity: src.opacity,
-                                });
-                                try {
-                                    src.bind_property('x', cl, 'x', GObject.BindingFlags.SYNC_CREATE);
-                                    src.bind_property('y', cl, 'y', GObject.BindingFlags.SYNC_CREATE);
-                                    src.bind_property('translation-x', cl, 'translation-x', GObject.BindingFlags.SYNC_CREATE);
-                                    src.bind_property('translation-y', cl, 'translation-y', GObject.BindingFlags.SYNC_CREATE);
-                                    src.bind_property('visible', cl, 'visible', GObject.BindingFlags.SYNC_CREATE);
-                                    src.bind_property('opacity', cl, 'opacity', GObject.BindingFlags.SYNC_CREATE);
-                                } catch (_) {}
-                            }
-                            ent.blurSource.add_child(cl);
-                        }
-                        if (prevClone) {
-                            const curIdx = ent.blurSource.get_children().indexOf(cl);
-                            const prevIdx = ent.blurSource.get_children().indexOf(prevClone);
-                            if (curIdx !== prevIdx + 1) {
-                                try { ent.blurSource.set_child_above_sibling(cl, prevClone); } catch (_) {}
-                            }
-                        } else if (ent.blurSource.get_first_child() !== cl) {
-                            try { ent.blurSource.set_child_below_sibling(cl, null); } catch (_) {}
-                        }
-                        prevClone = cl;
-                    }
-                    try { ent.blurEffect?.queue_repaint?.(); } catch (_) {}
-                } catch (_) {}
+            // The glass lies behind its window, so a copy of the window has none:
+            // the slide between desktops asks for one to put behind the copy.
+            globalThis._macSidebarGlass = win => {
+                const ent = lbEntries.get(win);
+                const fr = win.get_frame_rect();
+                const sw = ent && !win.is_fullscreen() && fr.width >= 540 && fr.height >= 200 ? getSidebarWidth(win, fr.width, fr.height) : 0;
+                if (!sw || !ent.blurEffect)
+                    return null;
+                const glass = new St.Widget({name: 'mac-leftbar-copy', reactive: false, style: ent.bgActor.get_style()});
+                const {mode, radius} = ent.blurEffect;
+                if (ent.hasRoundedBlur)
+                    glass.add_effect(new GbBlur.BlurEffect({mode, radius, corner_radius: 21.0, brightness: 1.0}));
+                else
+                    glass.add_effect(new Shell.BlurEffect({mode, radius}));
+                glass.set_size(ent.hasRoundedBlur ? sw + 24 : sw, fr.height);
+                glass.set_clip(0, 0, sw, fr.height);
+                glass._macOrigin = [fr.x, fr.y];
+                return glass;
             };
 
             const untrackLb = (win) => {
@@ -7741,12 +7741,14 @@ void main() {
                 }
                 ent.winSigs.length = 0;
                 ent.actSigs.length = 0;
+                try { ent.plate?.destroy(); } catch (_) {}
                 try { ent.bgActor?.destroy(); } catch (_) {}
+                ent.plate = null;
                 ent.bgActor = null;
                 ent.actor = null;
             };
 
-            const attachLb = (win, passedActor = null) => {
+            const attachLb = async (win, passedActor = null) => {
                 let bgActor = null;
                 let ent = null;
                 try {
@@ -7756,87 +7758,53 @@ void main() {
                 if (!isLeftbarWindowType(win.get_window_type?.())) return;
 
                 const actor = passedActor || win.get_compositor_private?.();
-                if (!actor || !global.window_group || !this._cornerCleanups) return;
+                if (!actor || !global.window_group) return;
+
+                const Clazz = await loadCornerEffect();
+                if (!this._cornerCleanups || lbEntries.has(win)) return;
 
                 bgActor = new St.Widget({
                     name: 'mac-leftbar-blur',
                     reactive: false,
                     visible: false,
                     clip_to_allocation: true,
-                    style: 'background-color: transparent;',
                 });
-                const blurBox = new St.Widget({
-                    reactive: false,
-                    clip_to_allocation: true,
-                    style: 'background-color: transparent;',
-                });
-                bgActor.add_child(blurBox);
-
-                const blurSource = new Clutter.Actor({
-                    reactive: false,
-                    width: Math.max(1, global.stage.width || 1920),
-                    height: Math.max(1, global.stage.height || 1080),
-                });
-                blurBox.add_child(blurSource);
-
                 const blurRadius = Math.max(1, Math.round(lbBlur * 0.7));
-                const blurEffect = new Shell.BlurEffect({
-                    mode: Shell.BlurMode.ACTOR,
-                    radius: blurRadius,
-                    brightness: isDarkTheme() ? 0.78 : 0.96,
-                });
-                blurBox.add_effect(blurEffect);
-
-                let leftCornerEffect = null;
-                try {
-                    if (!globalThis.__macLeftbarCornerEffectClass && Clutter.ShaderEffect.prototype.set_shader_source) {
-                        const lbShaderSrc = `
-                            uniform sampler2D tex;
-                            uniform float lb_w;
-                            uniform float lb_h;
-                            uniform float lb_r;
-                            void main() {
-                                vec4 c = texture2D(tex, cogl_tex_coord_in[0].st);
-                                vec2 px = cogl_tex_coord_in[0].st * vec2(max(lb_w, 1.0), max(lb_h, 1.0));
-                                float r = clamp(lb_r, 0.0, min(lb_w, lb_h) * 0.5);
-                                float corner_y = min(px.y, lb_h - px.y);
-                                vec2 dvec = max(vec2(r - px.x, r - corner_y), vec2(0.0));
-                                float dist = length(dvec) - r;
-                                float mask = 1.0 - smoothstep(-0.75, 0.75, dist);
-                                float in_left = step(0.5, r) * step(px.x, r - 0.01) * step(corner_y, r - 0.01);
-                                float a = mix(1.0, mask, in_left);
-                                cogl_color_out = c * a;
-                            }
-                        `;
-                        globalThis.__macLeftbarCornerEffectClass = GObject.registerClass({
-                            GTypeName: `MacLeftbarCornerEffect_${Date.now()}`,
-                        }, class extends Clutter.ShaderEffect {
-                            constructor() {
-                                super();
-                                this.set_shader_source(lbShaderSrc);
-                            }
+                let blurEffect = null;
+                let cornerEffect = null;
+                const hasRoundedBlur = Boolean(GbBlur?.BlurEffect);
+                if (hasRoundedBlur) {
+                    blurEffect = new GbBlur.BlurEffect({
+                        mode: GbBlur.BlurMode.BACKGROUND,
+                        radius: blurRadius,
+                        corner_radius: 21.0,
+                        brightness: 1.0,
+                    });
+                    bgActor.add_effect(blurEffect);
+                } else {
+                    blurEffect = new Shell.BlurEffect({
+                        mode: Shell.BlurMode.BACKGROUND,
+                        radius: blurRadius,
+                    });
+                    bgActor.add_effect(blurEffect);
+                    if (Clazz) {
+                        cornerEffect = new Clazz({
+                            radius: 21.0,
+                            corners_top: true,
+                            corners_bottom: true,
+                            straight_corners: false,
                         });
+                        const src = getCornerShaderSource();
+                        if (src && typeof cornerEffect.set_shader_source === 'function')
+                            cornerEffect.set_shader_source(src);
+                        bgActor.add_effect(cornerEffect);
                     }
-                    if (globalThis.__macLeftbarCornerEffectClass) {
-                        leftCornerEffect = new globalThis.__macLeftbarCornerEffectClass();
-                        bgActor.add_effect(leftCornerEffect);
-                    }
-                } catch (_) {}
+                }
 
-                let attachedInActor = false;
-                try {
-                    actor.add_child(bgActor);
-                    actor.set_child_below_sibling(bgActor, null);
-                    attachedInActor = (bgActor.get_parent() === actor);
-                } catch (_) {
-                    attachedInActor = false;
-                }
-                if (!attachedInActor) {
-                    global.window_group.insert_child_below(bgActor, actor);
-                }
+                global.window_group.insert_child_below(bgActor, actor);
 
                 ent = {
-                    actor, bgActor, blurBox, blurSource, blurEffect, leftCornerEffect, hasRoundedBlur: false,
+                    actor, bgActor, blurEffect, cornerEffect, hasRoundedBlur,
                     winSigs: [], actSigs: [], _destroyed: false, _syncing: false,
                 };
                 applyLbStyleToEntry(ent);
@@ -7850,7 +7818,6 @@ void main() {
                 }));
 
                 ent.actSigs.push(actor.connect('notify::position', () => syncLbEntry(win, ent)));
-                ent.actSigs.push(actor.connect('notify::allocation', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::translation-x', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::translation-y', () => syncLbEntry(win, ent)));
                 ent.actSigs.push(actor.connect('notify::scale-x', () => syncLbEntry(win, ent)));
@@ -7863,9 +7830,12 @@ void main() {
                 try {
                     ent.actSigs.push(actor.connect('transitions-completed', () => syncLbEntry(win, ent, true)));
                 } catch (_) {}
+                try {
+                    ent.actSigs.push(actor.connect('effects-completed', () => syncLbEntry(win, ent)));
+                } catch (_) {}
                 ent.actSigs.push(actor.connect('child-added', (_a, child) => {
                     if (child === ent.bgActor) return;
-                    if (ent.bgActor.get_parent() === ent.actor && ent.actor.get_first_child() !== ent.bgActor) {
+                    if (ent.bgActor?.get_parent?.() === ent.actor && ent.actor.get_first_child() !== ent.bgActor) {
                         try { ent.actor.set_child_below_sibling(ent.bgActor, null); } catch (_) {}
                     }
                 }));
@@ -7892,153 +7862,21 @@ void main() {
                 }
             };
 
-            let lbRestackTimerId = 0;
-            const scheduleLbRestack = (delayMs = 48) => {
-                if (lbRestackTimerId) {
-                    try { GLib.source_remove(lbRestackTimerId); } catch (_) {}
-                    lbRestackTimerId = 0;
-                }
-                const now = Date.now();
-                const mapWait = (globalThis.__macActiveMapUntil && globalThis.__macActiveMapUntil > now)
-                    ? (globalThis.__macActiveMapUntil - now + 16) : 0;
-                const waitMs = Math.max(delayMs, mapWait);
-                lbRestackTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, waitMs, () => {
-                    lbRestackTimerId = 0;
-                    if (!this._cornerCleanups) return GLib.SOURCE_REMOVE;
-                    for (const [win, ent] of lbEntries) syncLbEntry(win, ent, true);
-                    return GLib.SOURCE_REMOVE;
-                });
-            };
-
-            let lbOrderIdleId = 0;
-            let lbOrderTimerId = 0;
-            const _addBeforeRedraw = (fn) => {
-                try {
-                    const laters = global.compositor?.get_laters?.();
-                    if (laters && typeof laters.add === 'function') {
-                        return laters.add(Meta.LaterType.BEFORE_REDRAW, fn);
-                    }
-                } catch (_) {}
-                return GLib.idle_add(GLib.PRIORITY_HIGH, fn);
-            };
-            const _removeBeforeRedraw = (id) => {
-                if (!id) return;
-                try {
-                    const laters = global.compositor?.get_laters?.();
-                    if (laters && typeof laters.remove === 'function') {
-                        laters.remove(id);
-                        return;
-                    }
-                } catch (_) {}
-                try { GLib.source_remove(id); } catch (_) {}
-            };
-            const restackAllLbActors = () => {
-                try {
-                    const wg = global.window_group;
-                    if (!wg) return;
-                    let moved = false;
-                    for (const [_win, ent] of lbEntries) {
-                        if (!ent?.actor || !ent?.bgActor) continue;
-                        if (ent.bgActor.get_parent() === ent.actor) {
-                            if (ent.actor.get_first_child() !== ent.bgActor) {
-                                ent.actor.set_child_below_sibling(ent.bgActor, null);
-                                moved = true;
-                            }
-                            continue;
-                        }
-                        if (ent.actor.get_parent() !== wg || ent.bgActor.get_parent() !== wg) continue;
-                        if (ent.bgActor.get_next_sibling() !== ent.actor) {
-                            wg.set_child_below_sibling(ent.bgActor, ent.actor);
-                            moved = true;
-                        }
-                    }
-                    if (moved) {
-                        for (const [_win, ent] of lbEntries) {
-                            if (ent?.bgActor?.visible) {
-                                try { syncLbClones(ent); } catch (_) {}
-                            }
-                        }
-                    }
-                } catch (_) {}
-            };
-            const scheduleEnsureLbOrder = () => {
-                if (!lbOrderIdleId) {
-                    lbOrderIdleId = _addBeforeRedraw(() => {
-                        lbOrderIdleId = 0;
-                        if (!this._cornerCleanups) return GLib.SOURCE_REMOVE;
-                        restackAllLbActors();
-                        return GLib.SOURCE_REMOVE;
-                    });
-                }
-                if (lbOrderTimerId) {
-                    try { GLib.source_remove(lbOrderTimerId); } catch (_) {}
-                    lbOrderTimerId = 0;
-                }
-                lbOrderTimerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 60, () => {
-                    lbOrderTimerId = 0;
-                    if (!this._cornerCleanups) return GLib.SOURCE_REMOVE;
-                    restackAllLbActors();
-                    return GLib.SOURCE_REMOVE;
-                });
-            };
-
             const lbMapId = global.window_manager.connect('map', (_wm, a) => {
-                restackAllLbActors();
-                scheduleEnsureLbOrder();
                 if (!a?.meta_window) return;
                 const w = a.meta_window;
-                if (!isLeftbarWindowType(w.get_window_type?.()))
-                    return;
-                globalThis.__macActiveMapUntil = Date.now() + 260;
                 attachLb(w, a);
-                scheduleLbRestack(260);
+                GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                    if (this._cornerCleanups && !w.is_destroyed?.()) {
+                        attachLb(w, a);
+                        const ent = lbEntries.get(w);
+                        if (ent) syncLbEntry(w, ent, true);
+                    }
+                    return GLib.SOURCE_REMOVE;
+                });
             });
-            const lbDestroyId = global.window_manager.connect('destroy', () => {
-                restackAllLbActors();
-                scheduleEnsureLbOrder();
-            });
-            const lbWgAddId = global.window_group.connect('child-added', (_wg, child) => {
-                if (child?.name === 'mac-leftbar-blur') return;
-                restackAllLbActors();
-                scheduleEnsureLbOrder();
-            });
-            const lbWgRemId = global.window_group.connect('child-removed', (_wg, child) => {
-                if (child?.name === 'mac-leftbar-blur') return;
-                restackAllLbActors();
-                scheduleEnsureLbOrder();
-            });
-            let lastNormalOrderSig = '';
-            const getNormalOrderSig = () => {
-                try {
-                    return global.window_group.get_children()
-                        .filter(c => c?.meta_window && c.visible && isLeftbarWindowType(c.meta_window.get_window_type?.()))
-                        .map(c => c.meta_window.get_stable_sequence?.() ?? 0)
-                        .join(',');
-                } catch (_) {
-                    return '';
-                }
-            };
             const lbRestackId = global.display.connect('restacked', () => {
-                restackAllLbActors();
-                scheduleEnsureLbOrder();
-                const sig = getNormalOrderSig();
-                if (sig === lastNormalOrderSig)
-                    return;
-                lastNormalOrderSig = sig;
-                for (const [win, ent] of lbEntries) {
-                    if (ent?.bgActor?.visible) {
-                        try { syncLbClones(ent); } catch (_) {}
-                    }
-                }
-            });
-            const lbFocusId = global.display.connect('notify::focus-window', () => {
-                restackAllLbActors();
-                scheduleEnsureLbOrder();
-                for (const [_win, ent] of lbEntries) {
-                    if (ent?.bgActor?.visible) {
-                        try { syncLbClones(ent); } catch (_) {}
-                    }
-                }
+                for (const [win, ent] of lbEntries) syncLbEntry(win, ent, true);
             });
             const lbWsId = global.workspace_manager.connect('active-workspace-changed', () => {
                 for (const [win, ent] of lbEntries) syncLbEntry(win, ent);
@@ -8049,8 +7887,6 @@ void main() {
 
             let lbMon = null;
             let lbMonId = 0;
-            let lbRtMon = null;
-            let lbRtMonId = 0;
             try {
                 lbMon = Gio.File.new_for_path(stylingPath).monitor_file(Gio.FileMonitorFlags.NONE, null);
                 lbMonId = lbMon.connect('changed', (_m, _f, _o, ev) => {
@@ -8058,21 +7894,6 @@ void main() {
                         readLbConfig();
                         for (const [_w, ent] of lbEntries)
                             applyLbStyleToEntry(ent);
-                    }
-                });
-            } catch (_) {}
-            try {
-                lbRtMon = Gio.File.new_for_path(lbRuntimeDir).monitor_directory(Gio.FileMonitorFlags.NONE, null);
-                lbRtMonId = lbRtMon.connect('changed', (_m, f, _o, ev) => {
-                    if (ev === Gio.FileMonitorEvent.CHANGES_DONE_HINT ||
-                        ev === Gio.FileMonitorEvent.CREATED ||
-                        ev === Gio.FileMonitorEvent.DELETED ||
-                        ev === Gio.FileMonitorEvent.CHANGED) {
-                        const changedPid = parseInt(f?.get_basename?.() || '', 10);
-                        for (const [win, ent] of lbEntries) {
-                            if (!changedPid || win.get_pid?.() === changedPid)
-                                syncLbEntry(win, ent, true);
-                        }
                     }
                 });
             } catch (_) {}
@@ -8089,8 +7910,6 @@ void main() {
                 WPClass.prototype._addWindow = function (metaWindow) {
                     origWpAddWindow.call(this, metaWindow);
                     try {
-                        if (this._macOvLbWrap)
-                            return;
                         if (!metaWindow || metaWindow.get_window_type?.() !== Meta.WindowType.NORMAL)
                             return;
                         const fr0 = metaWindow.get_frame_rect?.();
@@ -8107,18 +7926,39 @@ void main() {
                             name: 'mac-leftbar-overview-wrap',
                             reactive: false,
                         });
-                        this._macOvLbWrap = ovWrap;
                         const ovBg = new St.Widget({
                             name: 'mac-leftbar-overview-blur',
                             reactive: false,
-                            clip_to_allocation: true,
                         });
                         const dark = isDarkTheme();
-                        const alpha = Math.max(0, Math.min(1, lbTint / 100.0)).toFixed(2);
-                        const bgRgba = dark
-                            ? `rgba(24, 24, 28, ${alpha})`
-                            : `rgba(245, 245, 248, ${alpha})`;
-                        let lastOvRad = -1;
+                        const alpha = lbAlpha(dark);
+                        ovBg.set_style(dark
+                            ? `background-color: rgba(24, 24, 28, ${alpha}); border-radius: 21px 0 0 21px;`
+                            : `background-color: rgba(245, 245, 248, ${alpha}); border-radius: 21px 0 0 21px;`);
+                        const r = Math.max(1, Math.round(lbBlur * 0.7));
+                        const bEff = new Shell.BlurEffect({
+                            mode: Shell.BlurMode.BACKGROUND,
+                            radius: r,
+                            enabled: lbBlur > 0,
+                        });
+                        ovBg.add_effect(bEff);
+                        let ovCorner = null;
+                        loadCornerEffect().then(Clazz => {
+                            try {
+                                if (!Clazz || !ovBg.get_stage?.()) return;
+                                ovCorner = new Clazz({
+                                    radius: 16.0,
+                                    corners_top: true,
+                                    corners_bottom: true,
+                                    straight_corners: false,
+                                });
+                                const cSrc = getCornerShaderSource();
+                                if (cSrc && typeof ovCorner.set_shader_source === 'function')
+                                    ovCorner.set_shader_source(cSrc);
+                                ovBg.add_effect(ovCorner);
+                                syncOvBg();
+                            } catch (_) {}
+                        }).catch(() => {});
                         ovWrap.add_child(ovBg);
                         this.insert_child_below(ovWrap, wc);
                         const syncOvBg = () => {
@@ -8143,10 +7983,12 @@ void main() {
                                 ovBg.set_position(Math.round(lx), Math.round(ly));
                                 ovBg.set_size(lw, lh);
                                 ovBg.set_clip(0, 0, lw, lh);
-                                const rad = Math.max(4, Math.round(24 * sx));
-                                if (rad !== lastOvRad) {
-                                    lastOvRad = rad;
-                                    ovBg.set_style(`background-color: ${bgRgba}; border-radius: ${rad}px 0 0 ${rad}px;`);
+                                if (ovCorner) {
+                                    ovCorner.enabled = true;
+                                    ovCorner.radius = Math.max(4.0, 21.0 * sx);
+                                    ovCorner.width = lw;
+                                    ovCorner.height = lh;
+                                    ovCorner.clip = [0, 0, lw, lh];
                                 }
                             } catch (_) {}
                         };
@@ -8172,35 +8014,16 @@ void main() {
             }).catch(() => {});
 
             this._cornerCleanups.push(() => {
+                delete globalThis._macSidebarGlass;
                 if (WPClass && WPClass.prototype._macOrigAddWindowLb) {
                     WPClass.prototype._addWindow = WPClass.prototype._macOrigAddWindowLb;
                 }
                 try { global.window_manager.disconnect(lbMapId); } catch (_) {}
-                try { global.window_manager.disconnect(lbDestroyId); } catch (_) {}
-                try { global.window_group.disconnect(lbWgAddId); } catch (_) {}
-                try { global.window_group.disconnect(lbWgRemId); } catch (_) {}
                 try { global.display.disconnect(lbRestackId); } catch (_) {}
-                try { global.display.disconnect(lbFocusId); } catch (_) {}
                 try { global.workspace_manager.disconnect(lbWsId); } catch (_) {}
-                if (lbOrderIdleId) {
-                    _removeBeforeRedraw(lbOrderIdleId);
-                    lbOrderIdleId = 0;
-                }
-                if (lbOrderTimerId) {
-                    try { GLib.source_remove(lbOrderTimerId); } catch (_) {}
-                    lbOrderTimerId = 0;
-                }
-                if (lbRestackTimerId) {
-                    try { GLib.source_remove(lbRestackTimerId); } catch (_) {}
-                    lbRestackTimerId = 0;
-                }
                 if (lbMon && lbMonId) {
                     try { lbMon.disconnect(lbMonId); } catch (_) {}
                     try { lbMon.cancel(); } catch (_) {}
-                }
-                if (lbRtMon && lbRtMonId) {
-                    try { lbRtMon.disconnect(lbRtMonId); } catch (_) {}
-                    try { lbRtMon.cancel(); } catch (_) {}
                 }
                 for (const win of Array.from(lbEntries.keys())) untrackLb(win);
             });

@@ -174,8 +174,14 @@ function ensureWidgetStylesLoaded() {
         const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
         if (!theme)
             return;
+        // The extension normally has these loaded already; loading them again
+        // restyles the whole shell once per file.
+        const loaded = new Set(theme.get_custom_stylesheets().map(f => f.get_path()));
+        const merged = GLib.build_filenamev([GLib.get_user_cache_dir(), 'desktop-widgets-merged.css']);
         const loadCss = (rel) => {
             const p = GLib.build_filenamev([extPath, rel]);
+            if (loaded.has(p) || (rel !== 'stylesheet.css' && loaded.has(merged)))
+                return;
             if (GLib.file_test(p, GLib.FileTest.EXISTS)) {
                 try { theme.load_stylesheet(Gio.File.new_for_path(p)); } catch (_) {}
             }

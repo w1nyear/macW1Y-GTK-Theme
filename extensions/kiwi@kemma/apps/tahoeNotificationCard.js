@@ -233,7 +233,7 @@ export function buildNotificationCard(source, notification, options = {}) {
         layout_manager: new Clutter.BinLayout(),
     });
     banner.set_style(isScreenshot
-        ? (CARD_BASE_STYLE + ' min-height: 54px !important;')
+        ? (CARD_BASE_STYLE + ' min-height: 60px !important;')
         : CARD_BASE_STYLE);
     if (width) {
         try { banner.set_width(width); } catch (_) {}
@@ -251,8 +251,8 @@ export function buildNotificationCard(source, notification, options = {}) {
         y_expand: true,
         clip_to_allocation: true,
         style: isScreenshot
-            ? 'padding: 10px 10px !important; border-radius: 18px !important;'
-            : 'padding: 14px 10px 16px 14px !important; border-radius: 18px !important;',
+            ? 'padding: 12px 12px !important; border-radius: 18px !important;'
+            : 'padding: 12px 12px 12px 12px !important; border-radius: 18px !important;',
     });
     binWrapper.add_child(mainBox);
 
@@ -289,12 +289,11 @@ export function buildNotificationCard(source, notification, options = {}) {
     if (!gicon) {
         try { gicon = source?.createIcon?.(44) ?? null; } catch (_) {}
     }
-    const iconSize = isScreenshot ? 38 : 44;
+    const iconSize = 36;
     const bannerWidth = width || 440;
-    const padH = 28;
-    const iconW = iconSize + 12;
-    const railW = 76;
-    const contentW = Math.max(120, bannerWidth - padH - iconW - railW);
+    const padH = 24;
+    const iconW = iconSize + 10;
+    const contentW = Math.max(120, bannerWidth - padH - iconW);
 
     const iconTile = new St.Widget({
         width: iconSize,
@@ -312,7 +311,7 @@ export function buildNotificationCard(source, notification, options = {}) {
             icon_size: Math.round(iconSize * 0.55),
             style: 'color: #ffffff !important;',
         }));
-    try { iconTile.style += 'margin-right: 12px;'; } catch (_) {}
+    try { iconTile.style += 'margin-right: 10px;'; } catch (_) {}
     mainBox.add_child(iconTile);
 
 
@@ -320,7 +319,7 @@ export function buildNotificationCard(source, notification, options = {}) {
         orientation: Clutter.Orientation.VERTICAL,
         x_expand: false,
         y_align: Clutter.ActorAlign.CENTER,
-        style: isScreenshot ? 'spacing: 2px !important;' : 'spacing: 4px !important;',
+        style: 'spacing: 1px !important;',
     });
     contentBox.set_width(contentW);
     contentBox.min_width = contentW;
@@ -352,7 +351,7 @@ export function buildNotificationCard(source, notification, options = {}) {
         const shotTitle = rawTitle || t('screenshot_taken', 'Screenshot Captured');
         titleLabel = new St.Label({
             x_expand: true,
-            style: 'font-family: "Default", "Default Display", default, system-ui, sans-serif, sans-serif !important; color: rgba(255, 255, 255, 0.95) !important; font-size: 13.5px !important; font-weight: 400 !important;',
+            style: 'font-family: "Default", "Default Display", default, system-ui, sans-serif, sans-serif !important; color: #ffffff !important; font-size: 13px !important; font-weight: 700 !important;',
         });
         setLabelMarkup(titleLabel, shotTitle);
         try { titleLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END; } catch (_) {}
@@ -375,7 +374,9 @@ export function buildNotificationCard(source, notification, options = {}) {
         const isDuplicateTitle = rawTitle.toLowerCase() === appName.toLowerCase();
         const hasBody = !!bodyText;
 
-        if (appName && (!isDuplicateTitle || hasBody || isCritical)) {
+        // As on macOS: the icon names the app, the first line is the title
+        const appFirst = appName && (isCritical || !rawTitle);
+        if (appFirst && (!isDuplicateTitle || hasBody || isCritical)) {
             appLabel = new St.Label({
                 text: isCritical ? `⚠ ${t('urgent', 'URGENT')}` : appName,
                 y_align: Clutter.ActorAlign.CENTER,
@@ -390,10 +391,10 @@ export function buildNotificationCard(source, notification, options = {}) {
 
 
         const displayTitle = rawTitle || (!hasBody ? (appName || t('notification', 'Notification')) : '');
-        if (displayTitle && (!isDuplicateTitle || !hasBody)) {
+        if (displayTitle && (!isDuplicateTitle || !hasBody || !appFirst)) {
             titleLabel = new St.Label({
                 x_expand: true,
-                style: 'font-family: "Default", "Default Display", default, system-ui, sans-serif, sans-serif !important; color: rgba(255, 255, 255, 0.95) !important; font-size: 13.5px !important; font-weight: 400 !important;',
+                style: 'font-family: "Default", "Default Display", default, system-ui, sans-serif, sans-serif !important; color: #ffffff !important; font-size: 13px !important; font-weight: 700 !important;',
             });
             setLabelMarkup(titleLabel, displayTitle);
             try { titleLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END; } catch (_) {}
@@ -403,7 +404,7 @@ export function buildNotificationCard(source, notification, options = {}) {
         if (hasBody) {
             bodyLabel = new St.Label({
                 x_expand: true,
-                style: 'font-family: "Default", "Default Display", default, system-ui, sans-serif, sans-serif !important; color: rgba(255, 255, 255, 0.85) !important; font-size: 12.5px !important; font-weight: 400 !important;',
+                style: 'font-family: "Default", "Default Display", default, system-ui, sans-serif, sans-serif !important; color: rgba(255, 255, 255, 0.90) !important; font-size: 13px !important; font-weight: 400 !important;',
             });
             setLabelMarkup(bodyLabel, bodyText);
             bodyLabel.clutter_text.single_line_mode = false;
@@ -463,7 +464,7 @@ export function buildNotificationCard(source, notification, options = {}) {
         text: formatToastAge(notification.datetime),
         x_align: Clutter.ActorAlign.END,
         y_align: Clutter.ActorAlign.START,
-        style: 'font-family: "Default", "Default Display", default, system-ui, sans-serif, sans-serif !important; color: rgba(255, 255, 255, 0.55) !important; font-size: 12px !important; font-weight: 500 !important; margin-top: 5px !important; margin-right: 0px !important;',
+        style: 'font-family: "Default", "Default Display", default, system-ui, sans-serif, sans-serif !important; color: rgba(255, 255, 255, 0.55) !important; font-size: 11px !important; font-weight: 400 !important; margin-left: 8px !important; margin-right: 0px !important;',
     });
     try { timeLabel.clutter_text.ellipsize = Pango.EllipsizeMode.END; } catch (_) {}
 
@@ -494,18 +495,17 @@ export function buildNotificationCard(source, notification, options = {}) {
         try { closeBtn.set_style(closeBtn.hover ? CLOSE_HOVER : CLOSE_BASE); } catch (_) {}
     });
 
-    const rightRail = new St.Widget({
-        layout_manager: new Clutter.BinLayout(),
-        y_align: Clutter.ActorAlign.START,
-        x_align: Clutter.ActorAlign.END,
-        style: 'margin-top: -5px !important; margin-right: -2px !important;',
-    });
-    rightRail.set_width(railW);
-    rightRail.min_width = railW;
-    rightRail.max_width = railW;
-    rightRail.x_expand = false;
-    rightRail.add_child(timeLabel);
-    mainBox.add_child(rightRail);
+    // The time shares the first line only, so the text below gets the full width
+    const headRow = new St.BoxLayout({x_expand: true});
+    const firstLabel = appLabel ?? titleLabel;
+    contentBox.insert_child_at_index(headRow, 0);
+    if (firstLabel) {
+        contentBox.remove_child(firstLabel);
+        headRow.add_child(firstLabel);
+    } else {
+        headRow.add_child(new St.Widget({x_expand: true}));
+    }
+    headRow.add_child(timeLabel);
     binWrapper.add_child(closeBtn);
 
 
@@ -665,29 +665,27 @@ export function buildNotificationCard(source, notification, options = {}) {
 
 
     const computeCardTargetHeight = (isHover = false) => {
-        const colW = Math.max(80, Math.round((width ?? 484)) - 28 - (isScreenshot ? 38 : 44) - 12 - 76);
-        let total = isScreenshot ? 20 : 30;
+        let total = 24;
         let count = 0;
         for (const l of [appLabel, titleLabel, bodyLabel]) {
             if (!l)
                 continue;
             try { l.ensure_style?.(); } catch (_) {}
             try { l.clutter_text?.layout?.set_text(l.clutter_text.get_text()); } catch (_) {}
-            const [, hh] = l.get_preferred_height(colW);
+            const [, hh] = l.get_preferred_height(l === firstLabel ? -1 : contentW);
             if (isFinite(hh) && hh > 0) {
                 total += hh;
                 count++;
             }
         }
         if (!count)
-            return isScreenshot ? 54 : 72;
+            return iconSize + 24;
 
         if (actionsBox && isHover) {
-            total += isScreenshot ? 18 : 20;
+            total += 24;
         }
-        total += (isScreenshot ? 2 : 4) * Math.max(0, count - 1);
-        const minH = isScreenshot ? (isHover && actionsBox ? 72 : 54) : (isHover && actionsBox ? 80 : 72);
-        return Math.max(minH, Math.ceil(total));
+        total += Math.max(0, count - 1);
+        return Math.max(iconSize + 24, Math.ceil(total));
     };
 
     const measureCard = (hovered = null, animate = false) => {

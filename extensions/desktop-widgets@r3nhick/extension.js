@@ -1402,17 +1402,12 @@ class WidgetController {
       styleStr += ` background-gradient-end: ${theme.tile[1]};`;
     }
 
-    if (theme.shadow) {
-      styleStr += ` box-shadow: ${theme.shadow};`;
-    } else if (tintTile) {
+    if (tintTile) {
       styleStr += ' box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);';
-    } else if (theme.isGlass) {
-      // Glass carries no shadow: the blur is the whole effect, and a shadow
-      // only reads as a halo spilling past the widget's own edges. This also
-      // cancels the drop shadow stylesheet.css puts on every widget.
-      // It must cover widgets that skip the glass backdrop too (a photo):
-      // the wrapper clips to its RECTANGLE, so the stylesheet shadow showed
-      // up exactly in the rounded corners and the card looked square.
+    } else {
+      // Never draw an outer drop shadow on the inner .widget actor: its
+      // wrapper has clip_to_allocation=true, which cuts rounded shadows into
+      // square dark corners. Custom theme.shadow is applied on the wrapper.
       styleStr += ' box-shadow: none;';
     }
 
@@ -2432,7 +2427,10 @@ class WidgetController {
     const radius = theme.radius;
     if (radius > 0) {
       const wrapperBg = theme.isSolid && !this._widgetUsesBackdrop(widget) ? theme.background : 'rgba(0,0,0,0)';
-      wrapper.set_style(`border-radius: ${radius}px; overflow: hidden; background-color: ${wrapperBg};`);
+      const wrapperShadow = theme.shadow ? ` box-shadow: ${theme.shadow};` : '';
+      wrapper.set_style(`border-radius: ${radius}px; overflow: hidden; background-color: ${wrapperBg};${wrapperShadow}`);
+    } else if (theme.shadow) {
+      wrapper.set_style(`box-shadow: ${theme.shadow};`);
     }
 
     // Add glass as first child (backdrop) if widget uses glass effect
@@ -3154,6 +3152,8 @@ export default class DesktopWidgetsExtension extends Extension {
     const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
     this._widgetStylesheets = [];
 
+    // Every load restyles the whole shell, so join the sheets into one.
+    const css = [];
     for (const widgetModule of WIDGET_MODULES) {
       if (!widgetModule.stylesheet) {
         continue;
@@ -3165,9 +3165,13 @@ export default class DesktopWidgetsExtension extends Extension {
         continue;
       };
 
-      theme.load_stylesheet(file);
-      this._widgetStylesheets.push(file);
+      css.push(new TextDecoder().decode(file.load_contents(null)[1]));
     };
+    const merged = GLib.build_filenamev([GLib.get_user_cache_dir(), 'desktop-widgets-merged.css']);
+    GLib.file_set_contents(merged, css.join('\n'));
+    const mergedFile = Gio.File.new_for_path(merged);
+    theme.load_stylesheet(mergedFile);
+    this._widgetStylesheets.push(mergedFile);
   };
 
   _unloadWidgetStylesheets() {

@@ -22,6 +22,15 @@ import { buildNotificationCard, MacNotificationGroup } from './notifications_v4.
 import { MacInputSwitcher } from './mac_input_switcher_v11.js';
 import { MacFeatheredBackdropBlur } from './mac_feathered_backdrop_blur.js';
 import { t, tf } from './mac_i18n.js';
+
+// GNOME 51 keeps input controllers in these fields; older shells keep booleans.
+function setMenuMuted(boxPointer, key, muted) {
+    const current = boxPointer[key];
+    if (current && typeof current === 'object')
+        current.enabled = muted;
+    else
+        boxPointer[key] = muted;
+}
 import {
     populateUniversalWifiContent,
     populateUniversalBluetoothContent,
@@ -48,15 +57,15 @@ const CC_PNG_PATH = resolveCCIcon();
 const _UID = Math.floor(Math.random() * 100000000);
 
 const ACCENT_COLOR_MAP = {
-    'blue': '#007aff',
+    'blue': '#3579f7',
     'teal': '#30b0c7',
-    'green': '#34c759',
-    'yellow': '#ffcc00',
-    'orange': '#ff6a00',
-    'red': '#ff3b30',
-    'pink': '#ff2d55',
-    'purple': '#af52de',
-    'slate': '#8e8e93',
+    'green': '#78b956',
+    'yellow': '#f6c844',
+    'orange': '#e9893a',
+    'red': '#ec5f5d',
+    'pink': '#e45c9c',
+    'purple': '#9a54a3',
+    'slate': '#8c8b8c',
     'brown': '#a27447',
 };
 
@@ -2791,12 +2800,7 @@ export const MenuBarController = class MenuBarController {
                 }
             });
 
-            if (Main.overview) {
-                Main.overview.connectObject('hidden', () => {
-                    this._applyStylingRealtime();
-                }, this);
-            }
-        } catch (e) {
+                    } catch (e) {
             console.error('[MenuBarController] Error setting up styling monitor:', e);
         }
     }
@@ -3896,8 +3900,8 @@ export const MenuBarController = class MenuBarController {
                     bp.y = monitor.y + 36;
                 }
 
-                bp._muteKeys = false;
-                bp._muteInput = false;
+                setMenuMuted(bp, '_muteKeys', false);
+                setMenuMuted(bp, '_muteInput', false);
                 bp.show();
                 if (quickSettings.menu?.actor) quickSettings.menu.actor.show();
                 if (quickSettings.menu?.box) quickSettings.menu.box.show();
@@ -3956,8 +3960,8 @@ export const MenuBarController = class MenuBarController {
                 const isAnimated = (animate !== false && animate !== 0);
                 self._cleanupActiveEffects();
 
-                bp._muteInput = true;
-                bp._muteKeys = true;
+                setMenuMuted(bp, '_muteInput', true);
+                setMenuMuted(bp, '_muteKeys', true);
 
                 const surface = self._getCcBlurSurface();
                 const surfaceActor = surface?.actor || self._getCcBlurActor();
@@ -4124,7 +4128,7 @@ export const MenuBarController = class MenuBarController {
                 };
             }
 
-            if (!pmm._macOrigOnCapturedEvent) {
+            if (!pmm._macOrigOnCapturedEvent && typeof pmm._onCapturedEvent === 'function') {
                 pmm._macOrigOnCapturedEvent = pmm._onCapturedEvent;
                 pmm._onCapturedEvent = function(actor, event) {
                     const menu = actor?._delegate;
@@ -5815,20 +5819,21 @@ export const MenuBarController = class MenuBarController {
         }
 
 
-        if (this._wifiButton?.container) {
-            this._wifiButton.container.visible = false;
-            this._wifiButton.container.hide();
+        // Which of these show is chosen in System Settings › Menu Bar.
+        for (const [key, button] of [
+            ['menubar-bluetooth', this._bluetoothButton],
+            ['menubar-wifi', this._wifiButton],
+            ['menubar-sound', this._volumeButton],
+        ]) {
+            const box = button?.container;
+            if (!box)
+                continue;
+            const on = Boolean(globalThis._macTahoeSettings?.get_boolean(key));
+            box.visible = on;
+            button.visible = on;
+            if (on && ensureInRightBox(box))
+                desiredOrder.push(box);
         }
-        if (this._bluetoothButton?.container) {
-            this._bluetoothButton.container.visible = false;
-            this._bluetoothButton.container.hide();
-        }
-        if (this._volumeButton?.container) {
-            this._volumeButton.container.visible = false;
-            this._volumeButton.container.hide();
-        }
-
-
 
         if (ensureInRightBox(Main.panel.statusArea?.keyboard?.container)) {
             desiredOrder.push(Main.panel.statusArea.keyboard.container);

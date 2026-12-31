@@ -1422,8 +1422,13 @@ install_themes() {
         run_as_user python3 "$SCRIPT_DIR/bin/mac-generate-slider-glass.py" "orange" 2>/dev/null || true
     fi
     (cd "$TARGET_HOME/.config/gtk-4.0" && ln -sfn gtk-Dark.css gtk-dark.css 2>/dev/null || true)
+    if [ ! -f "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" ] && [ -f "$SCRIPT_DIR/config/gtk-4.0/macw1y-leftbar.css" ]; then
+        cp -f "$SCRIPT_DIR/config/gtk-4.0/macw1y-leftbar.css" "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" 2>/dev/null || true
+    fi
     for _tdir in "$TARGET_HOME/.themes"/macW1Y*/gtk-4.0; do
-        [ -d "$_tdir" ] && [ -f "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" ] && ln -sfn "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" "$_tdir/macw1y-leftbar.css" 2>/dev/null || true
+        if [ -d "$_tdir" ] && [ -f "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" ]; then
+            cp -f "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" "$_tdir/macw1y-leftbar.css" 2>/dev/null || true
+        fi
     done
     sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$TARGET_HOME/.config/gtk-3.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css" "$TARGET_HOME/.themes"/macW1Y*/gtk-3.0/gtk.css "$TARGET_HOME/.themes"/macW1Y*/gtk-4.0/macw1y-components.css 2>/dev/null || true
     chown -R "${TARGET_USER}:${TARGET_USER}" "$TARGET_HOME/.config/gtk-3.0" "$TARGET_HOME/.config/gtk-4.0"
@@ -1489,7 +1494,7 @@ install_themes() {
         sudo cp -f "$SCRIPT_DIR/bin/mac-icon-normalizer" /usr/local/bin/mac-icon-normalizer
         sudo chmod 755 /usr/local/bin/mac-icon-normalizer
     fi
-    for extra_bin in mac-fast-hash mac-theme-watch mac-lq-blick; do
+    for extra_bin in mac-fast-hash mac-theme-watch mac-lq-blick mac-tahoe-look mac-icon-style; do
         if [ -f "$SCRIPT_DIR/bin/$extra_bin" ]; then
             sudo cp -f "$SCRIPT_DIR/bin/$extra_bin" "/usr/local/bin/$extra_bin"
             sudo chmod 755 "/usr/local/bin/$extra_bin"
@@ -1640,7 +1645,12 @@ EOF_CUR_THEME
     fi
     
     # System Control Center and Spotlight icons (user-independent and protected from removal)
-    sudo mkdir -p /usr/share/mactheme/icons /usr/share/icons/hicolor/scalable/status
+    sudo mkdir -p /usr/share/mactheme/icons /usr/share/icons/hicolor/scalable/status /usr/share/icons/hicolor/scalable/actions
+    mkdir -p "$ICONS_DIR/hicolor/scalable/actions"
+    if [ -d "$SCRIPT_DIR/icons/hicolor/scalable/actions" ]; then
+        cp -f "$SCRIPT_DIR/icons/hicolor/scalable/actions/"*.svg "$ICONS_DIR/hicolor/scalable/actions/" 2>/dev/null || true
+        sudo cp -f "$SCRIPT_DIR/icons/hicolor/scalable/actions/"*.svg /usr/share/icons/hicolor/scalable/actions/ 2>/dev/null || true
+    fi
     sudo cp -f "$SCRIPT_DIR/icons"/*.svg "$SCRIPT_DIR/icons"/*.png /usr/share/mactheme/icons/ 2>/dev/null || true
     if [ -d "$SCRIPT_DIR/assets/icons" ]; then
         sudo cp -f "$SCRIPT_DIR/assets/icons"/* /usr/share/mactheme/icons/ 2>/dev/null || true
@@ -1919,6 +1929,9 @@ install_extensions() {
         "eval-helper@mactheme"
         "blur-my-shell@aunetx"
         "liquid-glass@thinkingcoding1231.gmail.com"
+        "macw1y-traffic-lights@local"
+        "macw1y-hot-corners@local"
+        "macw1y-tahoe@local"
         "appmenu@ChathurangaBW.github.io"
         "kiwi@kemma"
         "desktop-widgets@r3nhick"
@@ -2028,6 +2041,7 @@ install_extensions() {
     run_as_user gsettings set org.gnome.shell.keybindings toggle-message-tray "['<Super>m']" 2>/dev/null || true
     run_as_user gsettings set org.gnome.shell.extensions.appmenu clipboard-shortcut "['<Super>v']" 2>/dev/null || true
     run_as_user gsettings set org.gnome.mutter overlay-key 'Super_L' 2>/dev/null || true
+    run_as_user gsettings set org.gnome.mutter edge-tiling false 2>/dev/null || true
 
     if [ "$APPLY_LOW_SPEC" = "true" ]; then
         log_info "Configuring pure blur mode for Intel HD / Low-Spec hardware..."
@@ -2080,6 +2094,18 @@ apply_mac_extensions_gsettings() {
             run_as_user gnome-extensions disable "$arg" 2>/dev/null || true
         fi
     done
+
+    # AirPods Native needs its own services and a compatible GNOME Shell version.
+    arg="airpods-native@local.fedora"
+    local _ap_ext="$TARGET_HOME/.local/share/gnome-shell/extensions/$arg"
+    if [ -f "$TARGET_HOME/.config/systemd/user/airpods-native-observer.service" ] && [ -f "$_ap_ext/metadata.json" ]; then
+        local _gs_major
+        _gs_major="$(gnome-shell --version 2>/dev/null | grep -oE '[0-9]+' | head -n1 || true)"
+        if [ -n "$_gs_major" ] && python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if sys.argv[2] in [str(v) for v in d.get("shell-version",[])] else 1)' "$_ap_ext/metadata.json" "$_gs_major" 2>/dev/null; then
+            enabled+=("$arg")
+            run_as_user gnome-extensions enable "$arg" 2>/dev/null || true
+        fi
+    fi
 
     # Persist gsettings arrays directly so headless/pre-login VM installs apply on first graphical login
     local en_gvariant dis_gvariant
@@ -2233,6 +2259,7 @@ install_settings_overlay() {
     
     # 1. Core macW1Y theme components (always installed)
     for core_df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop \
+        org.gnome.tweaks.desktop \
         org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
         org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop; do
         if [ -f "$SCRIPT_DIR/applications/$core_df" ]; then
@@ -2369,7 +2396,20 @@ subprocess.run(['gsettings', 'set', kb_schema, 'binding', '<Super><Alt>Escape'],
     pkill -x nautilus 2>/dev/null || true
     
     if [ -d "$SCRIPT_DIR/config/mac-styling" ]; then
+        local _prev_locale=""
+        [ -f "$CFG_DIR/locale" ] && _prev_locale="$(cat "$CFG_DIR/locale" 2>/dev/null | tr -d ' \n\r')"
         cp -r "$SCRIPT_DIR/config/mac-styling/"* "$CFG_DIR/"
+        if [ -n "$_prev_locale" ]; then
+            echo "$_prev_locale" > "$CFG_DIR/locale"
+        else
+            local _sys_loc="${LANGUAGE:-${LANG:-}}"
+            [ -z "$_sys_loc" ] && [ -f /etc/locale.conf ] && _sys_loc="$(grep -E '^LANG=' /etc/locale.conf 2>/dev/null | head -n1 | cut -d= -f2 | tr -d '\"')"
+            [ -z "$_sys_loc" ] && [ -f /etc/default/locale ] && _sys_loc="$(grep -E '^LANG=' /etc/default/locale 2>/dev/null | head -n1 | cut -d= -f2 | tr -d '\"')"
+            _sys_loc="${_sys_loc%%:*}"; _sys_loc="${_sys_loc%%.*}"; _sys_loc="${_sys_loc%%_*}"
+            _sys_loc="$(echo "$_sys_loc" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z')"
+            [ -z "$_sys_loc" ] || [ "$_sys_loc" = "c" ] || [ "$_sys_loc" = "posix" ] && _sys_loc="en"
+            echo "$_sys_loc" > "$CFG_DIR/locale"
+        fi
     fi
 
     install_mac_firefox_theme
@@ -2847,21 +2887,35 @@ install_gdm_transition() {
 
     # 9. Preserve the user's real AccountsService avatar.
     # Do not install a project placeholder into the user's home or GDM.
-    if [ -f "$TARGET_HOME/.face" ]; then
-        sudo mkdir -p /var/lib/AccountsService/icons /var/lib/AccountsService/users
-        sudo cp "$TARGET_HOME/.face" "/var/lib/AccountsService/icons/$TARGET_USER"
-        sudo chmod 644 "/var/lib/AccountsService/icons/$TARGET_USER"
-        local AS_USER="/var/lib/AccountsService/users/$TARGET_USER"
-        if [ -f "$AS_USER" ]; then
-            if grep -q '^Icon=' "$AS_USER"; then
-                sudo sed -i "s|^Icon=.*|Icon=/var/lib/AccountsService/icons/$TARGET_USER|" "$AS_USER"
-            else
-                echo "Icon=/var/lib/AccountsService/icons/$TARGET_USER" | sudo tee -a "$AS_USER" >/dev/null
-            fi
-        else
-            printf '[User]\nSession=\nIcon=/var/lib/AccountsService/icons/%s\nSystemAccount=false\n' "$TARGET_USER" | sudo tee "$AS_USER" >/dev/null
+    # A picture chosen in Settings lives only in AccountsService, ~/.face may be
+    # an older one: it is used only when the account has no picture at all.
+    # The users directory is readable by root alone, so every test goes through sudo.
+    local AS_USER="/var/lib/AccountsService/users/$TARGET_USER"
+    local AS_ICON="/var/lib/AccountsService/icons/$TARGET_USER"
+    local CURRENT_ICON
+    CURRENT_ICON="$(sudo sed -n 's/^Icon=//p' "$AS_USER" 2>/dev/null | head -1)"
+    if [ -n "$CURRENT_ICON" ] && sudo test -s "$CURRENT_ICON"; then
+        log_info "Keeping the current account picture"
+    else
+        local NEW_ICON=""
+        if sudo test -s "$AS_ICON"; then
+            NEW_ICON="$AS_ICON"
+        elif [ -s "$TARGET_HOME/.face" ]; then
+            sudo mkdir -p /var/lib/AccountsService/icons /var/lib/AccountsService/users
+            sudo cp "$TARGET_HOME/.face" "$AS_ICON"
+            sudo chmod 644 "$AS_ICON"
+            NEW_ICON="$AS_ICON"
         fi
-        sudo chmod 644 "$AS_USER" 2>/dev/null || true
+        if [ -n "$NEW_ICON" ]; then
+            if ! sudo test -f "$AS_USER"; then
+                printf '[User]\nSession=\nIcon=%s\nSystemAccount=false\n' "$NEW_ICON" | sudo tee "$AS_USER" >/dev/null
+                sudo chmod 600 "$AS_USER" 2>/dev/null || true
+            elif sudo grep -q '^Icon=' "$AS_USER"; then
+                sudo sed -i "s|^Icon=.*|Icon=$NEW_ICON|" "$AS_USER"
+            else
+                sudo sed -i "/^\[User\]/a Icon=$NEW_ICON" "$AS_USER"
+            fi
+        fi
     fi
 
     # Login methods are the user's choice: they change only when a flag asks for it.
@@ -3376,8 +3430,13 @@ run_incremental_update() {
         cp -f "$TARGET_HOME/.config/gtk-4.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css"
     fi
     [ -f "$SCRIPT_DIR/bin/mac-generate-slider-glass.py" ] && run_as_user python3 "$SCRIPT_DIR/bin/mac-generate-slider-glass.py" "orange" 2>/dev/null || true
+    if [ ! -f "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" ] && [ -f "$SCRIPT_DIR/config/gtk-4.0/macw1y-leftbar.css" ]; then
+        cp -f "$SCRIPT_DIR/config/gtk-4.0/macw1y-leftbar.css" "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" 2>/dev/null || true
+    fi
     for _tdir in "$TARGET_HOME/.themes"/macW1Y*/gtk-4.0; do
-        [ -d "$_tdir" ] && [ -f "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" ] && ln -sfn "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" "$_tdir/macw1y-leftbar.css" 2>/dev/null || true
+        if [ -d "$_tdir" ] && [ -f "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" ]; then
+            cp -f "$TARGET_HOME/.config/gtk-4.0/macw1y-leftbar.css" "$_tdir/macw1y-leftbar.css" 2>/dev/null || true
+        fi
     done
     sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$TARGET_HOME/.config/gtk-3.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk.css" "$TARGET_HOME/.config/gtk-4.0/gtk-Dark.css" "$TARGET_HOME/.themes"/macW1Y*/gtk-3.0/gtk.css "$TARGET_HOME/.themes"/macW1Y*/gtk-4.0/macw1y-components.css 2>/dev/null || true
     run_as_user gsettings set org.gnome.desktop.wm.preferences button-layout "close,minimize,maximize:" 2>/dev/null || true
@@ -3468,6 +3527,14 @@ EOF_CUR_THEME_UP
     fi
     sync_or_update_file "$SCRIPT_DIR/icons/control-center.png" "$TARGET_HOME/.local/share/icons/hicolor/scalable/apps/control-center.png" false
     sync_or_update_file "$SCRIPT_DIR/icons/control-center-symbolic.svg" "$TARGET_HOME/.local/share/icons/hicolor/scalable/apps/control-center-symbolic.svg" false
+    if [ -d "$SCRIPT_DIR/icons/hicolor/scalable/actions" ]; then
+        mkdir -p "$TARGET_HOME/.local/share/icons/hicolor/scalable/actions"
+        cp -f "$SCRIPT_DIR/icons/hicolor/scalable/actions/"*.svg "$TARGET_HOME/.local/share/icons/hicolor/scalable/actions/" 2>/dev/null || true
+        sudo mkdir -p /usr/share/icons/hicolor/scalable/actions 2>/dev/null || true
+        sudo cp -f "$SCRIPT_DIR/icons/hicolor/scalable/actions/"*.svg /usr/share/icons/hicolor/scalable/actions/ 2>/dev/null || true
+        gtk-update-icon-cache -f -t "$TARGET_HOME/.local/share/icons/hicolor" 2>/dev/null || true
+        sudo gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
+    fi
     if [ -d "$SCRIPT_DIR/assets/icons" ]; then
         mkdir -p "$TARGET_HOME/.local/share/macW1Y/icons"
         sync_directory_tree "$SCRIPT_DIR/assets/icons" "$TARGET_HOME/.local/share/macW1Y/icons" false
@@ -3479,6 +3546,11 @@ EOF_CUR_THEME_UP
         fi
     fi
     run_as_user gsettings set org.gnome.desktop.interface icon-theme "macW1Y-dark" 2>/dev/null || true
+    for _icd in "$TARGET_HOME/.local/share/icons/macW1Y" "$TARGET_HOME/.local/share/icons/macW1Y-dark" "$TARGET_HOME/.local/share/icons/macW1Y-light" "$TARGET_HOME/.local/share/icons/hicolor"; do
+        [ -d "$_icd" ] && timeout 30 gtk-update-icon-cache -f -t "$_icd" 2>/dev/null || true
+    done
+    [ -x "/usr/local/bin/mac-sync-applications" ] && run_as_user timeout 30 /usr/local/bin/mac-sync-applications 2>/dev/null || true
+    chown -R "${TARGET_USER}:${TARGET_USER}" "$TARGET_HOME/.local/share/icons" 2>/dev/null || true
     fi
 
     log_info "4/10 Checking macW1Y sound theme..."
@@ -3560,6 +3632,9 @@ EOF_CUR_THEME_UP
             "eval-helper@mactheme"
             "blur-my-shell@aunetx"
             "liquid-glass@thinkingcoding1231.gmail.com"
+            "macw1y-traffic-lights@local"
+            "macw1y-hot-corners@local"
+            "macw1y-tahoe@local"
             "appmenu@ChathurangaBW.github.io"
             "kiwi@kemma"
             "desktop-widgets@r3nhick"
@@ -3657,6 +3732,7 @@ EOF_CUR_THEME_UP
 
     # Core macW1Y theme desktop files
     for core_df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop \
+        org.gnome.tweaks.desktop \
         org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
         org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop; do
         if [ -f "$SCRIPT_DIR/applications/$core_df" ]; then
@@ -3739,7 +3815,20 @@ EOF_CUR_THEME_UP
     [ -f "$SCRIPT_DIR/bin/gnome-disks" ] && sync_or_update_file "$SCRIPT_DIR/bin/gnome-disks" "/usr/local/bin/gnome-disks" true && sudo chmod +x /usr/local/bin/gnome-disks 2>/dev/null || true
     pkill -x nautilus 2>/dev/null || true
     if [ -d "$SCRIPT_DIR/config/mac-styling" ]; then
+        local _prev_locale=""
+        [ -f "$CFG_DIR/locale" ] && _prev_locale="$(cat "$CFG_DIR/locale" 2>/dev/null | tr -d ' \n\r')"
         sync_directory_tree "$SCRIPT_DIR/config/mac-styling" "$CFG_DIR" false
+        if [ -n "$_prev_locale" ]; then
+            echo "$_prev_locale" > "$CFG_DIR/locale"
+        elif [ ! -f "$CFG_DIR/locale" ]; then
+            local _sys_loc="${LANGUAGE:-${LANG:-}}"
+            [ -z "$_sys_loc" ] && [ -f /etc/locale.conf ] && _sys_loc="$(grep -E '^LANG=' /etc/locale.conf 2>/dev/null | head -n1 | cut -d= -f2 | tr -d '\"')"
+            [ -z "$_sys_loc" ] && [ -f /etc/default/locale ] && _sys_loc="$(grep -E '^LANG=' /etc/default/locale 2>/dev/null | head -n1 | cut -d= -f2 | tr -d '\"')"
+            _sys_loc="${_sys_loc%%:*}"; _sys_loc="${_sys_loc%%.*}"; _sys_loc="${_sys_loc%%_*}"
+            _sys_loc="$(echo "$_sys_loc" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z')"
+            [ -z "$_sys_loc" ] || [ "$_sys_loc" = "c" ] || [ "$_sys_loc" = "posix" ] && _sys_loc="en"
+            echo "$_sys_loc" > "$CFG_DIR/locale"
+        fi
     fi
     install_mac_firefox_theme
 

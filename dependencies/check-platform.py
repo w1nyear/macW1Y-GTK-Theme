@@ -8,6 +8,10 @@ import subprocess
 import sys
 
 
+# Enabled only when its own services are installed, so it never blocks the installation.
+OPTIONAL_EXTENSIONS = {'airpods-native@local.fedora'}
+
+
 def incompatible_extensions(root, major):
     result = []
     metadata = sorted((pathlib.Path(root) / 'extensions').glob('*/metadata.json'))
@@ -17,7 +21,7 @@ def incompatible_extensions(root, major):
         if not (path.parent / 'extension.js').is_file():
             raise ValueError(f'Incomplete extension {path.parent.name}: missing extension.js')
         data = json.loads(path.read_text(encoding='utf-8'))
-        if str(major) not in data.get('shell-version', []):
+        if path.parent.name not in OPTIONAL_EXTENSIONS and str(major) not in data.get('shell-version', []):
             result.append(path.parent.name)
     return result
 

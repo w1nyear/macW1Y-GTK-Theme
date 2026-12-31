@@ -1,20 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-
-
-
-
-
-
-
-
-
-
-
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import Gio from 'gi://Gio';
-import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as Transition from './fullscreenTransition.js';
+import * as Overlay from './overlayWindows.js';
 
 
 const MIN_WORKSPACES = 2;
@@ -25,25 +16,12 @@ const KEEP_EMPTY_WORKSPACE_AT_END = true;
 
 const FULLSCREEN_ISOLATION_DELAY = 600;
 
-
-
 const FULLSCREEN_RESTORE_DELAY = 600;
 
 
 const WORKSPACE_CLEANUP_DELAY = 600;
 
-
-
 const MAX_WORKSPACES = 36;
-
-
-
-const FULLSCREEN_ANIMATION_SLOWDOWN = 3;
-
-
-
-const SLOWDOWN_RESET_DELAY = 700;
-
 
 class FullscreenWorkspaceManager {
     constructor() {
@@ -84,47 +62,9 @@ class FullscreenWorkspaceManager {
         this._wmPreferences = null;
 
 
-        this._slowdownResetId = 0;
-        this._originalSlowDownFactor = 1;
     }
-
-
-
-
-
-
-    _raiseSlowdown(resetDelay) {
-        const settings = St.Settings.get();
-
-
-        if (this._slowdownResetId === 0) {
-            this._originalSlowDownFactor = settings.slow_down_factor;
-        } else {
-            GLib.Source.remove(this._slowdownResetId);
-            this._slowdownResetId = 0;
-        }
-
-        settings.slow_down_factor = FULLSCREEN_ANIMATION_SLOWDOWN;
-
-        this._slowdownResetId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, resetDelay, () => {
-            St.Settings.get().slow_down_factor = this._originalSlowDownFactor;
-            this._slowdownResetId = 0;
-            return GLib.SOURCE_REMOVE;
-        });
-    }
-
-
-
-
-
-
-
-
-
 
     _activateWorkspaceWithSlowAnimation(targetWs, movingWindow) {
-        this._raiseSlowdown(SLOWDOWN_RESET_DELAY);
-
         const animation = Main.wm?._workspaceAnimation;
         if (movingWindow && animation) {
 
@@ -133,22 +73,12 @@ class FullscreenWorkspaceManager {
         } else {
             targetWs.activate(global.get_current_time());
         }
+        Transition.tuneWorkspaceSlide();
     }
-
-
-
-
-
-
-
 
     _getWorkspaceManager() {
         return global.workspace_manager;
     }
-
-
-
-
 
     _isDynamicWorkspaceMode() {
         if (!this._mutterSettings) {
@@ -157,22 +87,12 @@ class FullscreenWorkspaceManager {
         return this._mutterSettings.get_boolean('dynamic-workspaces');
     }
 
-
-
-
-
     _isWorkspacesOnlyOnPrimary() {
         if (!this._mutterSettings) {
             return false;
         }
         return this._mutterSettings.get_boolean('workspaces-only-on-primary');
     }
-
-
-
-
-
-
 
     _filterWorkspaceRelevantWindows(windows) {
         if (!this._isWorkspacesOnlyOnPrimary()) {
@@ -181,10 +101,6 @@ class FullscreenWorkspaceManager {
 
         return windows.filter(w => w.is_on_primary_monitor());
     }
-
-
-
-
 
     _getMaxAllowedWorkspaces() {
         const wm = this._getWorkspaceManager();
@@ -209,13 +125,6 @@ class FullscreenWorkspaceManager {
         return Math.min(wm.n_workspaces, MAX_WORKSPACES);
     }
 
-
-
-
-
-
-
-
     _canAppendWorkspace(bypassNumWorkspacesLimit = false) {
         const wm = this._getWorkspaceManager();
         if (!wm)
@@ -239,9 +148,6 @@ class FullscreenWorkspaceManager {
         return true;
     }
 
-
-
-
     _getMainWorkspace() {
         const wm = this._getWorkspaceManager();
         if (!wm || wm.n_workspaces < 1)
@@ -249,23 +155,13 @@ class FullscreenWorkspaceManager {
         return wm.get_workspace_by_index(0);
     }
 
-
-
-
     _isFullscreenWorkspace(workspaceIndex) {
         return this._fullscreenWorkspaces.has(workspaceIndex);
     }
 
-
-
-
     _getFullscreenWindowOnWorkspace(workspaceIndex) {
         return this._fullscreenWorkspaces.get(workspaceIndex) || null;
     }
-
-
-
-
 
     _findFirstEmptyWorkspaceAfter(startIndex) {
         const wm = this._getWorkspaceManager();
@@ -286,10 +182,6 @@ class FullscreenWorkspaceManager {
         return null;
     }
 
-
-
-
-
     _findLastOccupiedWorkspaceIndex() {
         const wm = this._getWorkspaceManager();
         if (!wm)
@@ -308,12 +200,6 @@ class FullscreenWorkspaceManager {
         }
         return -1;
     }
-
-
-
-
-
-
 
     _ensureEmptyWorkspaceAtEnd() {
         const wm = this._getWorkspaceManager();
@@ -336,18 +222,12 @@ class FullscreenWorkspaceManager {
 
         const lastOccupied = this._findLastOccupiedWorkspaceIndex();
 
-
-
-
         if (lastOccupied >= 0 && wm.n_workspaces <= lastOccupied + 1 && this._canAppendWorkspace(true)) {
             this._isCreatingWorkspace = true;
             wm.append_new_workspace(false, global.get_current_time());
             this._isCreatingWorkspace = false;
         }
     }
-
-
-
 
     _queueCheckWorkspaces() {
         if (this._checkWorkspacesId !== 0)
@@ -360,19 +240,10 @@ class FullscreenWorkspaceManager {
         });
     }
 
-
-
-
-
-
     _checkWorkspaces() {
 
         this._ensureEmptyWorkspaceAtEnd();
     }
-
-
-
-
 
     _onWorkspaceSwitched(wm, from, to, _direction) {
 
@@ -391,10 +262,6 @@ class FullscreenWorkspaceManager {
         }
     }
 
-
-
-
-
     _scheduleWorkspaceCleanup(workspaceIndex) {
 
         this._cancelWorkspaceCleanup(workspaceIndex);
@@ -407,10 +274,6 @@ class FullscreenWorkspaceManager {
 
         this._pendingCleanup.set(workspaceIndex, sourceId);
     }
-
-
-
-
 
     _cleanupWorkspaceIfEmpty(workspaceIndex) {
         const wm = this._getWorkspaceManager();
@@ -459,9 +322,6 @@ class FullscreenWorkspaceManager {
         this._ensureEmptyWorkspaceAtEnd();
     }
 
-
-
-
     _cancelWorkspaceCleanup(workspaceIndex) {
         const sourceId = this._pendingCleanup.get(workspaceIndex);
         if (sourceId) {
@@ -469,9 +329,6 @@ class FullscreenWorkspaceManager {
             this._pendingCleanup.delete(workspaceIndex);
         }
     }
-
-
-
 
     _scheduleCleanupAllEmptyWorkspaces() {
 
@@ -488,10 +345,6 @@ class FullscreenWorkspaceManager {
 
         this._pendingCleanup.set(CLEANUP_ALL_ID, sourceId);
     }
-
-
-
-
 
     _cleanupAllEmptyWorkspaces() {
         const wm = this._getWorkspaceManager();
@@ -562,17 +415,9 @@ class FullscreenWorkspaceManager {
         this._ensureEmptyWorkspaceAtEnd();
     }
 
-
-
-
-
-
-
-
     _onWindowCreated(display, window) {
+        Overlay.noteCreated(window);
         this._connectWindowSignals(window);
-
-
 
         const sourceId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
             this._pendingWindowCreated.delete(window);
@@ -583,9 +428,6 @@ class FullscreenWorkspaceManager {
         });
         this._pendingWindowCreated.set(window, sourceId);
     }
-
-
-
 
     _connectWindowSignals(window) {
         if (this._windowSignals.has(window))
@@ -603,7 +445,12 @@ class FullscreenWorkspaceManager {
             this._onWindowUnmanaged(window);
         });
 
+        // macOS: the green button gives the window its own full-screen desktop
+        const maximizeIds = ['notify::maximized-horizontally', 'notify::maximized-vertically'].map(
+            name => window.connect(name, () => this._fullscreenIfMaximized(window)));
+
         this._windowSignals.set(window, {
+            maximize: maximizeIds,
             fullscreen: fullscreenId,
             unmanaged: unmanagedId,
         });
@@ -617,20 +464,15 @@ class FullscreenWorkspaceManager {
         }
     }
 
-
-
-
     _disconnectWindowSignals(window) {
         const signals = this._windowSignals.get(window);
         if (signals) {
             window.disconnect(signals.fullscreen);
             window.disconnect(signals.unmanaged);
+            signals.maximize.forEach(id => window.disconnect(id));
             this._windowSignals.delete(window);
         }
     }
-
-
-
 
     _captureOriginalWorkspace(window) {
         if (window._kiwi_originalWorkspaceIndex === undefined) {
@@ -643,24 +485,60 @@ class FullscreenWorkspaceManager {
         }
     }
 
+    // The desktop icons window maximizes itself before it is typed as desktop;
+    // full screen would paint it black over the wallpaper
+    _isDesktopWindow(window) {
+        return window.get_window_type() === Meta.WindowType.DESKTOP ||
+            !!window.get_title()?.startsWith('Desktop Icons');
+    }
 
+    _goesFullscreenWhenMaximized(window) {
+        return this._windowSignals.has(window) && !this._isDesktopWindow(window) &&
+            window.get_window_type() === Meta.WindowType.NORMAL && !window.get_transient_for();
+    }
 
+    // The slide starts together with the window's own movement
+    isolateNow(window) {
+        if (Overlay.isOverlay(window))
+            return;
+        this._cancelPendingIsolation(window);
+        this._captureOriginalWorkspace(window);
+        this._isolateFullscreenWindow(window);
+    }
 
+    restoreNow(window) {
+        this._pendingRestore.get(window)?.run();
+    }
 
-
-
+    _fullscreenIfMaximized(window) {
+        if (!window.is_maximized() || window.is_fullscreen() || window._kiwi_greenFullscreen ||
+            !this._goesFullscreenWhenMaximized(window))
+            return;
+        window._kiwi_greenFullscreen = true;
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            if (window.get_compositor_private() && window.is_maximized() && !this._isDesktopWindow(window))
+                window.make_fullscreen();
+            else
+                delete window._kiwi_greenFullscreen;
+            return GLib.SOURCE_REMOVE;
+        });
+    }
 
     _onWindowFullscreenChanged(window) {
+        // Leaving full screen puts the window back to its own size, not maximized
+        if (!window.is_fullscreen() && window._kiwi_greenFullscreen) {
+            window.unmaximize();
+            delete window._kiwi_greenFullscreen;
+        }
         if (window.is_fullscreen()) {
-            this._scheduleIsolation(window);
+            if (!Overlay.isOverlay(window))
+                this._scheduleIsolation(window);
         } else {
+            Overlay.forget(window);
             this._cancelPendingIsolation(window);
             this._restoreWindowFromFullscreen(window);
         }
     }
-
-
-
 
     _scheduleIsolation(window) {
         if (window._kiwi_isolated || this._pendingIsolation.has(window))
@@ -683,9 +561,6 @@ class FullscreenWorkspaceManager {
         this._pendingIsolation.set(window, sourceId);
     }
 
-
-
-
     _cancelPendingIsolation(window) {
         const sourceId = this._pendingIsolation.get(window);
         if (sourceId) {
@@ -693,16 +568,6 @@ class FullscreenWorkspaceManager {
             this._pendingIsolation.delete(window);
         }
     }
-
-
-
-
-
-
-
-
-
-
 
     _isolateFullscreenWindow(window) {
         const wm = this._getWorkspaceManager();
@@ -725,10 +590,6 @@ class FullscreenWorkspaceManager {
             currentWs?.list_windows?.().filter(w => !w.skip_taskbar) || []
         );
         otherWindowsOnCurrent = allWindows.filter(w => w !== window).length;
-
-
-
-
 
         const shouldMove = (currentIndex === 0) || (otherWindowsOnCurrent > 0);
 
@@ -757,9 +618,6 @@ class FullscreenWorkspaceManager {
                     targetWs = existingWs;
                 } else {
 
-
-
-
                     const lastOccupiedIndex = this._findLastOccupiedWorkspaceIndex();
                     let shiftDestinationWs = null;
 
@@ -785,8 +643,6 @@ class FullscreenWorkspaceManager {
                         console.warn('Kiwi: Failed to create destination workspace for shifting');
                         return;
                     }
-
-
 
                     const newLastOccupiedIndex = this._findLastOccupiedWorkspaceIndex();
                     for (let i = newLastOccupiedIndex; i >= desiredTargetIndex; i--) {
@@ -849,8 +705,6 @@ class FullscreenWorkspaceManager {
 
         window.change_workspace(targetWs);
 
-
-
         this._activateWorkspaceWithSlowAnimation(targetWs, window);
 
 
@@ -869,9 +723,6 @@ class FullscreenWorkspaceManager {
 
         this._ensureEmptyWorkspaceAtEnd();
     }
-
-
-
 
     _shiftFullscreenIndicesAfterRemove(removedIndex) {
         const newMap = new Map();
@@ -899,9 +750,6 @@ class FullscreenWorkspaceManager {
         }
     }
 
-
-
-
     _restoreWindowFromFullscreen(window) {
         if (!window._kiwi_isolated)
             return;
@@ -922,28 +770,31 @@ class FullscreenWorkspaceManager {
         }
 
 
-        const sourceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FULLSCREEN_RESTORE_DELAY, () => {
+        const restore = () => {
             this._pendingRestore.delete(window);
             this._executeWindowRestore(window, originalIndex, fullscreenWsIndex);
+        };
+        const sourceId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FULLSCREEN_RESTORE_DELAY, () => {
+            restore();
             return GLib.SOURCE_REMOVE;
         });
 
-        this._pendingRestore.set(window, sourceId);
+        this._pendingRestore.set(window, {
+            sourceId,
+            run: () => {
+                GLib.Source.remove(sourceId);
+                restore();
+            },
+        });
     }
 
-
-
-
     _cancelPendingRestore(window) {
-        const sourceId = this._pendingRestore.get(window);
-        if (sourceId) {
-            GLib.Source.remove(sourceId);
+        const pending = this._pendingRestore.get(window);
+        if (pending) {
+            GLib.Source.remove(pending.sourceId);
             this._pendingRestore.delete(window);
         }
     }
-
-
-
 
     _executeWindowRestore(window, originalIndex, fullscreenWsIndex) {
         const wm = this._getWorkspaceManager();
@@ -974,9 +825,6 @@ class FullscreenWorkspaceManager {
         }
     }
 
-
-
-
     _onWindowUnmanaged(window) {
 
         this._cancelPendingIsolation(window);
@@ -1005,9 +853,6 @@ class FullscreenWorkspaceManager {
             if (!wm)
                 return GLib.SOURCE_REMOVE;
 
-
-
-
             if (fullscreenWsIndex !== undefined &&
                 originalIndex !== undefined && originalIndex >= 0 && originalIndex < wm.n_workspaces) {
                 const ws = wm.get_workspace_by_index(originalIndex);
@@ -1031,9 +876,6 @@ class FullscreenWorkspaceManager {
         });
         this._pendingWindowUnmanaged.set(window, sourceId);
     }
-
-
-
 
     _redirectWindowFromFullscreenWorkspace(window) {
         if (!window || window.is_fullscreen() || window.skip_taskbar ||
@@ -1062,13 +904,6 @@ class FullscreenWorkspaceManager {
             }
         }
     }
-
-
-
-
-
-
-
 
     enable() {
         const wm = this._getWorkspaceManager();
@@ -1110,9 +945,6 @@ class FullscreenWorkspaceManager {
         });
     }
 
-
-
-
     disable() {
         // Disconnect global signals
         if (this._windowCreatedId) {
@@ -1138,21 +970,13 @@ class FullscreenWorkspaceManager {
             this._checkWorkspacesId = 0;
         }
 
-
-        if (this._slowdownResetId !== 0) {
-            GLib.Source.remove(this._slowdownResetId);
-            this._slowdownResetId = 0;
-            St.Settings.get().slow_down_factor = this._originalSlowDownFactor;
-        }
-
-
         for (const [, sourceId] of this._pendingIsolation) {
             GLib.Source.remove(sourceId);
         }
         this._pendingIsolation.clear();
 
 
-        for (const [, sourceId] of this._pendingRestore) {
+        for (const [, { sourceId }] of this._pendingRestore) {
             GLib.Source.remove(sourceId);
         }
         this._pendingRestore.clear();
@@ -1204,11 +1028,17 @@ export function enable() {
     if (!_instance) {
         _instance = new FullscreenWorkspaceManager();
         _instance.enable();
+        Transition.enable({
+            goesFullscreen: window => _instance._goesFullscreenWhenMaximized(window),
+            enter: window => _instance.isolateNow(window),
+            leave: window => _instance.restoreNow(window),
+        });
     }
 }
 
 export function disable() {
     if (_instance) {
+        Transition.disable();
         _instance.disable();
         _instance = null;
     }

@@ -33,6 +33,9 @@ try {
                         try { GLib.source_remove(id); } catch (_) {}
                     }
                 };
+            },
+            _removeWatch(watch) {
+                watch?.remove?.();
             }
         })
     };

@@ -16,15 +16,15 @@ const LOCALE_CONFIG_FILE = `${GLib.get_home_dir()}/.config/mac-styling/locale`;
 const ICON_PATH = `${GLib.get_home_dir()}/.local/share/icons/macW1Y-dark/apps/scalable/preferences-desktop-theme.svg`;
 
 const ACCENT_COLOR_MAP = {
-    'blue':   '#007aff',
+    'blue':   '#3579f7',
     'teal':   '#30b0c7',
-    'green':  '#34c759',
-    'yellow': '#ffcc00',
-    'orange': '#ff6a00',
-    'red':    '#ff3b30',
-    'pink':   '#ff2d55',
-    'purple': '#af52de',
-    'slate':  '#8e8e93',
+    'green':  '#78b956',
+    'yellow': '#f6c844',
+    'orange': '#e9893a',
+    'red':    '#ec5f5d',
+    'pink':   '#e45c9c',
+    'purple': '#9a54a3',
+    'slate':  '#8c8b8c',
     'brown':  '#a27447',
 };
 
@@ -673,13 +673,16 @@ export class MacSetupWizard {
     }
 
     _buildOverlay() {
-        const stageW = global.stage.width;
-        const stageH = global.stage.height;
+        // Lay out on the primary monitor, not across all monitors.
+        const mon = Main.layoutManager.primaryMonitor;
+        const stageW = mon.width;
+        const stageH = mon.height;
 
         this._overlay = new St.Widget({
             name: 'macSetupWizardOverlay',
-            x: 0,
-            y: 0,
+            x: mon.x,
+            y: mon.y,
+            clip_to_allocation: true,
             width: stageW,
             height: stageH,
             reactive: true,
@@ -692,8 +695,10 @@ export class MacSetupWizard {
             if (bgGroup) {
                 this._blurClone = new Clutter.Clone({
                     source: bgGroup,
-                    width: stageW,
-                    height: stageH
+                    x: -mon.x,
+                    y: -mon.y,
+                    width: global.stage.width,
+                    height: global.stage.height
                 });
                 const blurEffect = new Shell.BlurEffect({
                     mode: Shell.BlurMode.ACTOR,
@@ -725,8 +730,10 @@ export class MacSetupWizard {
     }
 
     _buildScreen1() {
-        const stageW = global.stage.width;
-        const stageH = global.stage.height;
+        // Lay out on the primary monitor, not across all monitors.
+        const mon = Main.layoutManager.primaryMonitor;
+        const stageW = mon.width;
+        const stageH = mon.height;
 
 
         const textH = 120;
@@ -885,8 +892,10 @@ export class MacSetupWizard {
     }
 
     _buildCard() {
-        const stageW = global.stage.width;
-        const stageH = global.stage.height;
+        // Lay out on the primary monitor, not across all monitors.
+        const mon = Main.layoutManager.primaryMonitor;
+        const stageW = mon.width;
+        const stageH = mon.height;
         this._cardW = 760;
         this._cardH = 550;
         const cardW = this._cardW;
@@ -1040,7 +1049,7 @@ export class MacSetupWizard {
         for (const [code, row] of this._langRowButtons.entries()) {
             const isSelected = (code === langCode);
             row.btn.style = isSelected
-                ? 'background-color: #007aff; border-radius: 6px; padding: 6px 14px; margin: 2px 4px;'
+                ? `background-color: ${getAccentColor()}; border-radius: 6px; padding: 6px 14px; margin: 2px 4px;`
                 : 'background-color: transparent; border-radius: 6px; padding: 6px 14px; margin: 2px 4px;';
             row.label.style = isSelected
                 ? 'font-size: 13px; font-weight: 600; color: #ffffff;'
@@ -1066,8 +1075,10 @@ export class MacSetupWizard {
             this._langPillBox = null;
         }
 
-        const stageW = global.stage.width;
-        const stageH = global.stage.height;
+        // Lay out on the primary monitor, not across all monitors.
+        const mon = Main.layoutManager.primaryMonitor;
+        const stageW = mon.width;
+        const stageH = mon.height;
 
         const container = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
@@ -1095,7 +1106,7 @@ export class MacSetupWizard {
         const icon = new St.Icon({
             icon_name: 'preferences-desktop-locale-symbolic',
             icon_size: 22,
-            style: `color: ${this._accentColor || '#007aff'};`
+            style: `color: ${this._accentColor || '#3579f7'};`
         });
         icon.set_pivot_point(0.5, 0.5);
 
@@ -1219,7 +1230,7 @@ export class MacSetupWizard {
             this._headerIcon.gicon = null;
             this._headerIcon.icon_name = 'preferences-desktop-locale-symbolic';
             this._headerIcon.icon_size = 56;
-            this._headerIcon.style = 'color: #007aff; margin-bottom: 10px;';
+            this._headerIcon.style = `color: ${getAccentColor()}; margin-bottom: 10px;`;
 
             this._titleLabel.text = t('select_language', 'Виберіть мову', curLang);
             this._subtitleLabel.text = t('select_language_sub', 'Виберіть основну мову для інтерфейсу системи.', curLang);
@@ -1242,7 +1253,7 @@ export class MacSetupWizard {
             const listW = 380;
             const listH = 260;
             const boxBg = this._isDark ? 'rgba(0, 0, 0, 0.22)' : 'rgba(255, 255, 255, 0.9)';
-            const boxBorder = this._isDark ? 'rgba(0, 122, 255, 0.45)' : 'rgba(0, 122, 255, 0.55)';
+            const boxBorder = this._isDark ? 'st-transparentize(-st-accent-color, 0.55)' : 'st-transparentize(-st-accent-color, 0.45)';
 
             const listBox = new St.Widget({
                 width: listW,
@@ -1273,7 +1284,7 @@ export class MacSetupWizard {
                     reactive: true,
                     x_align: Clutter.ActorAlign.FILL,
                     style: isSelected
-                        ? 'background-color: #007aff; border-radius: 6px; padding: 6px 14px; margin: 2px 4px;'
+                        ? `background-color: ${getAccentColor()}; border-radius: 6px; padding: 6px 14px; margin: 2px 4px;`
                         : 'background-color: transparent; border-radius: 6px; padding: 6px 14px; margin: 2px 4px;'
                 });
 

@@ -461,35 +461,12 @@
 }
 
 /* ── Power Buttons ── */
-.wack-gdm-power-buttons {
-    spacing: 28px !important;
-}
 
-.wack-gdm-power-button {
-    padding: 4px 6px !important;
-    background-color: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-}
 
-.wack-gdm-power-icon {
-    icon-size: 24px !important;
-    padding: 8px !important;
-    border-radius: 999px !important;
-    background-color: rgba(236, 236, 236, 0.175);
-    color: rgba(255, 255, 255, 0.95) !important;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25) !important;
-    icon-shadow: 0 1px 4px rgba(0, 0, 0, 0.35) !important;
-}
 
-.wack-gdm-power-label {
-    font-family: 'Default', default, system-ui, sans-serif, sans-serif !important;
-    font-size: 12px !important;
-    font-weight: 500 !important;
-    padding-top: 6px !important;
-    color: rgba(255, 255, 255, 0.90) !important;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45) !important;
-}
+
+
+
 
 /* Base transparent border to match box models between prompt and list */
 .wack-cupertino-rest .user-widget.vertical .user-icon {
@@ -908,7 +885,7 @@
    single title line, no subtitle) */
 .tahoe-qs-pill.tahoe-qs-pill-focus { }
 .tahoe-qs-pill.tahoe-qs-on .tahoe-qs-pill-circle {
-    background-color: #007aff !important;
+    background-color: -st-accent-color !important;
 }
 .tahoe-qs-pill.tahoe-qs-on .tahoe-qs-pill-glyph { color: #ffffff !important; }
 .tahoe-qs-title { font-size: 0.95em; font-weight: 700; color: #1d1d1f; }
@@ -916,7 +893,7 @@
 /* privacy pill dot: camera green, mic orange, share blue (macW1Y) */
 .tahoe-qs-priv-green { background-color: #30d158; }
 .tahoe-qs-priv-orange { background-color: #ff9f0a; }
-.tahoe-qs-priv-blue { background-color: #0a84ff; }
+.tahoe-qs-priv-blue { background-color: -st-accent-color; }
 /* privacy pill is slim (lower than regular pills) */
 .tahoe-qs-pill.tahoe-qs-pill-priv {
     background-color: transparent !important;
@@ -980,7 +957,7 @@
 .tahoe-qs-circle-logout .tahoe-qs-circle-icon { icon-size: 32px; }
 /* lock glyph: bump it too */
 .tahoe-qs-circle-lock .tahoe-qs-circle-icon { icon-size: 30px; }
-.tahoe-qs-circle.tahoe-qs-on .tahoe-qs-circle-icon { color: #0a84ff; }
+.tahoe-qs-circle.tahoe-qs-on .tahoe-qs-circle-icon { color: -st-accent-color; }
 /* ON state: white wash OVER the dark glass (not instead of it) */
 /* ON state: white wash is painted in-shader (region mask), not here -
    a CSS background would end at the actor rect and read smaller than glass */
@@ -1206,7 +1183,7 @@
   padding: 0;
   margin-left: 6px;
 }
-.tahoe-qse-search-entry StEntry:cursor { background-color: #0a84ff; }
+.tahoe-qse-search-entry StEntry:cursor { background-color: -st-accent-color; }
 .tahoe-qse-cat-row {
   padding: 5px 10px 5px 12px;
   border-radius: 7px;
@@ -1251,7 +1228,7 @@
 }
 .tahoe-qse-hint { color: #6e6e73; font-size: 12px; }
 .tahoe-qse-done {
-  background-color: #0a84ff;
+  background-color: -st-accent-color;
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
@@ -1284,7 +1261,7 @@
 }
 .tahoe-qs-editbadge:hover { background-color: #ffffff; }
 .tahoe-qs-editbadge:active { background-color: #e5e5ea; }
-.tahoe-qs-editbadge-resize { color: #0a84ff; font-size: 15px; }
+.tahoe-qs-editbadge-resize { color: -st-accent-color; font-size: 15px; }
 
 /* =========================================================================
    macW1Y Screen Recording & Screen Sharing Menubar Indicator & Menu
@@ -1297,36 +1274,12 @@
   min-width: 150px;
   padding: 4px 6px;
 }
-.mac-screencast-header {
-  spacing: 8px;
-  padding: 4px 2px 8px 2px;
-}
-.mac-screencast-title-row {
-  spacing: 8px;
-}
-.mac-screencast-red-dot {
-  color: #ff3b30;
-}
-.mac-screencast-head-title {
-  font-family: "Default Display", default, system-ui, sans-serif, system-ui, sans-serif;
-  font-size: 1.05em;
-  font-weight: 700;
-  color: #ffffff;
-}
-.mac-screencast-head-timer {
-  font-family: "Default", default, system-ui, sans-serif, system-ui, sans-serif;
-  font-size: 0.9em;
-  color: #ff453a;
-  font-weight: 600;
-}
-.mac-screencast-card {
-  background-color: rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 10px 12px;
-  spacing: 6px;
-  margin: 4px 0 8px 0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
+
+
+
+
+
+
 .mac-screencast-info-row {
   spacing: 12px;
 }
@@ -1339,36 +1292,13 @@
   color: #ffffff;
   font-weight: 500;
 }
-.mac-screencast-stop-menu-item {
-  padding: 4px 0;
-}
-.mac-screencast-stop-btn {
-  background-color: #ff3b30;
-  color: #ffffff;
-  border-radius: 999px;
-  padding: 8px 16px;
-  spacing: 8px;
-  font-weight: 600;
-  font-size: 0.9em;
-  margin: 2px 0;
-  box-shadow: 0 2px 6px rgba(255, 59, 48, 0.35);
-}
-.mac-screencast-stop-btn:hover {
-  background-color: #ff453a;
-}
-.mac-screencast-stop-btn:active {
-  background-color: #d7281f;
-}
-.mac-screencast-stop-row {
-  spacing: 8px;
-}
-.mac-screencast-stop-row StIcon {
-  color: #ffffff;
-}
-.mac-screencast-stop-row StLabel {
-  color: #ffffff;
-  font-weight: 600;
-}
+
+
+
+
+
+
+
 
 /* Tahoe Control Center Glass Submenus (macW1Y Sequoia / Tahoe style) */
 .tahoe-submenu-glass-popup,

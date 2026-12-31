@@ -47,42 +47,32 @@
       margin-left: 0px !important; }
     #dashtodockContainer.bottom #dash .dash-item-container:ltr:last-child, #dashtodockContainer.bottom #dash .dash-item-container:rtl:first-child {
       margin-right: 0px !important; }
-    #dashtodockContainer.bottom #dash .dash-item-container .app-well-app,
     #dashtodockContainer.bottom #dash .dash-item-container .show-apps,
     #dashtodockContainer.bottom #dash .dash-item-container .overview-tile {
       padding: 0px 0px !important;
       padding-top: 11px !important;
       padding-bottom: 11px !important; }
-      #dashtodockContainer.bottom #dash .dash-item-container .app-well-app:ltr:first-child, #dashtodockContainer.bottom #dash .dash-item-container .app-well-app:rtl:last-child,
       #dashtodockContainer.bottom #dash .dash-item-container .show-apps:ltr:first-child,
       #dashtodockContainer.bottom #dash .dash-item-container .show-apps:rtl:last-child,
       #dashtodockContainer.bottom #dash .dash-item-container .overview-tile:ltr:first-child,
       #dashtodockContainer.bottom #dash .dash-item-container .overview-tile:rtl:last-child {
         padding-left: 0px; }
-      #dashtodockContainer.bottom #dash .dash-item-container .app-well-app:ltr:last-child, #dashtodockContainer.bottom #dash .dash-item-container .app-well-app:rtl:first-child,
       #dashtodockContainer.bottom #dash .dash-item-container .show-apps:ltr:last-child,
       #dashtodockContainer.bottom #dash .dash-item-container .show-apps:rtl:first-child,
       #dashtodockContainer.bottom #dash .dash-item-container .overview-tile:ltr:last-child,
       #dashtodockContainer.bottom #dash .dash-item-container .overview-tile:rtl:first-child {
         padding-right: 0px; }
-      #dashtodockContainer.bottom #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.bottom #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.bottom #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.bottom #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.bottom #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.bottom #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.bottom #dash .dash-item-container .overview-tile.focused .overview-icon,
-    #dashtodockContainer.bottom #dash .dash-item-container .app-well-app:hover .overview-icon,
     #dashtodockContainer.bottom #dash .dash-item-container .overview-tile:hover .overview-icon {
       background-color: transparent !important;
       background: transparent !important;
       box-shadow: none !important;
       border: none !important; }
-    #dashtodockContainer.bottom #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.bottom #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.bottom #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.bottom #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 4px; }
     #dashtodockContainer.bottom #dash .dash-item-container > StButton {
@@ -92,7 +82,6 @@
 #dashtodockContainer.bottom.fixed #dash .dash-background {
   margin-top: 4px; }
 
-#dashtodockContainer.bottom.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.bottom.fixed #dash .dash-item-container .show-apps {
   padding-top: 14px; }
 
@@ -129,37 +118,28 @@
       margin-left: 0; }
     #dashtodockContainer.bottom.shrink #dash .dash-item-container:ltr:last-child, #dashtodockContainer.bottom.shrink #dash .dash-item-container:rtl:first-child {
       margin-right: 0; }
-    #dashtodockContainer.bottom.shrink #dash .dash-item-container .app-well-app,
     #dashtodockContainer.bottom.shrink #dash .dash-item-container .show-apps,
     #dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-tile {
       padding: 1px 1px;
       padding-bottom: 7px;
       padding-top: 3px; }
-      #dashtodockContainer.bottom.shrink #dash .dash-item-container .app-well-app:ltr:first-child, #dashtodockContainer.bottom.shrink #dash .dash-item-container .app-well-app:rtl:last-child,
       #dashtodockContainer.bottom.shrink #dash .dash-item-container .show-apps:ltr:first-child,
       #dashtodockContainer.bottom.shrink #dash .dash-item-container .show-apps:rtl:last-child,
       #dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-tile:ltr:first-child,
       #dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-tile:rtl:last-child {
         padding-left: 0; }
-      #dashtodockContainer.bottom.shrink #dash .dash-item-container .app-well-app:ltr:last-child, #dashtodockContainer.bottom.shrink #dash .dash-item-container .app-well-app:rtl:first-child,
       #dashtodockContainer.bottom.shrink #dash .dash-item-container .show-apps:ltr:last-child,
       #dashtodockContainer.bottom.shrink #dash .dash-item-container .show-apps:rtl:first-child,
       #dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-tile:ltr:last-child,
       #dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-tile:rtl:first-child {
         padding-right: 0; }
-      #dashtodockContainer.bottom.shrink #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.bottom.shrink #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.bottom.shrink #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.bottom.shrink #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.bottom.shrink #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.bottom.shrink #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.bottom.shrink #dash .dash-item-container > StButton {
@@ -169,7 +149,6 @@
 #dashtodockContainer.bottom.shrink.fixed #dash .dash-background {
   margin-top: 1px; }
 
-#dashtodockContainer.bottom.shrink.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.bottom.shrink.fixed #dash .dash-item-container .show-apps {
   padding-top: 4px; }
 
@@ -214,37 +193,28 @@
       margin-left: 0; }
     #dashtodockContainer.bottom.extended #dash .dash-item-container:ltr:last-child, #dashtodockContainer.bottom.extended #dash .dash-item-container:rtl:first-child {
       margin-right: 0; }
-    #dashtodockContainer.bottom.extended #dash .dash-item-container .app-well-app,
     #dashtodockContainer.bottom.extended #dash .dash-item-container .show-apps,
     #dashtodockContainer.bottom.extended #dash .dash-item-container .overview-tile {
       padding: 2px 2px;
       padding-bottom: 10px;
       padding-top: 10px; }
-      #dashtodockContainer.bottom.extended #dash .dash-item-container .app-well-app:ltr:first-child, #dashtodockContainer.bottom.extended #dash .dash-item-container .app-well-app:rtl:last-child,
       #dashtodockContainer.bottom.extended #dash .dash-item-container .show-apps:ltr:first-child,
       #dashtodockContainer.bottom.extended #dash .dash-item-container .show-apps:rtl:last-child,
       #dashtodockContainer.bottom.extended #dash .dash-item-container .overview-tile:ltr:first-child,
       #dashtodockContainer.bottom.extended #dash .dash-item-container .overview-tile:rtl:last-child {
         padding-left: 0; }
-      #dashtodockContainer.bottom.extended #dash .dash-item-container .app-well-app:ltr:last-child, #dashtodockContainer.bottom.extended #dash .dash-item-container .app-well-app:rtl:first-child,
       #dashtodockContainer.bottom.extended #dash .dash-item-container .show-apps:ltr:last-child,
       #dashtodockContainer.bottom.extended #dash .dash-item-container .show-apps:rtl:first-child,
       #dashtodockContainer.bottom.extended #dash .dash-item-container .overview-tile:ltr:last-child,
       #dashtodockContainer.bottom.extended #dash .dash-item-container .overview-tile:rtl:first-child {
         padding-right: 0; }
-      #dashtodockContainer.bottom.extended #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.bottom.extended #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.bottom.extended #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.bottom.extended #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.bottom.extended #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.bottom.extended #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.bottom.extended #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.bottom.extended #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.bottom.extended #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.bottom.extended #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.bottom.extended #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.bottom.extended #dash .dash-item-container > StButton {
@@ -254,7 +224,6 @@
 #dashtodockContainer.bottom.extended.fixed #dash .dash-background {
   margin-top: 0; }
 
-#dashtodockContainer.bottom.extended.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.bottom.extended.fixed #dash .dash-item-container .show-apps {
   padding-top: 10px; }
 
@@ -299,37 +268,28 @@
       margin-left: 0; }
     #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container:ltr:last-child, #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container:rtl:first-child {
       margin-right: 0; }
-    #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .app-well-app,
     #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .show-apps,
     #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .overview-tile {
       padding: 1px 1px;
       padding-bottom: 3px;
       padding-top: 3px; }
-      #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .app-well-app:ltr:first-child, #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .app-well-app:rtl:last-child,
       #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .show-apps:ltr:first-child,
       #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .show-apps:rtl:last-child,
       #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .overview-tile:ltr:first-child,
       #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .overview-tile:rtl:last-child {
         padding-left: 0; }
-      #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .app-well-app:ltr:last-child, #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .app-well-app:rtl:first-child,
       #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .show-apps:ltr:last-child,
       #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .show-apps:rtl:first-child,
       #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .overview-tile:ltr:last-child,
       #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .overview-tile:rtl:first-child {
         padding-right: 0; }
-      #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.bottom.extended.shrink #dash .dash-item-container > StButton {
@@ -339,7 +299,6 @@
 #dashtodockContainer.bottom.extended.shrink.fixed #dash .dash-background {
   margin-top: 0; }
 
-#dashtodockContainer.bottom.extended.shrink.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.bottom.extended.shrink.fixed #dash .dash-item-container .show-apps {
   padding-top: 3px; }
 
@@ -383,37 +342,28 @@
       margin-left: 0; }
     #dashtodockContainer.top #dash .dash-item-container:ltr:last-child, #dashtodockContainer.top #dash .dash-item-container:rtl:first-child {
       margin-right: 0; }
-    #dashtodockContainer.top #dash .dash-item-container .app-well-app,
     #dashtodockContainer.top #dash .dash-item-container .show-apps,
     #dashtodockContainer.top #dash .dash-item-container .overview-tile {
       padding: 2px 2px;
       padding-top: 14px;
       padding-bottom: 10px; }
-      #dashtodockContainer.top #dash .dash-item-container .app-well-app:ltr:first-child, #dashtodockContainer.top #dash .dash-item-container .app-well-app:rtl:last-child,
       #dashtodockContainer.top #dash .dash-item-container .show-apps:ltr:first-child,
       #dashtodockContainer.top #dash .dash-item-container .show-apps:rtl:last-child,
       #dashtodockContainer.top #dash .dash-item-container .overview-tile:ltr:first-child,
       #dashtodockContainer.top #dash .dash-item-container .overview-tile:rtl:last-child {
         padding-left: 0; }
-      #dashtodockContainer.top #dash .dash-item-container .app-well-app:ltr:last-child, #dashtodockContainer.top #dash .dash-item-container .app-well-app:rtl:first-child,
       #dashtodockContainer.top #dash .dash-item-container .show-apps:ltr:last-child,
       #dashtodockContainer.top #dash .dash-item-container .show-apps:rtl:first-child,
       #dashtodockContainer.top #dash .dash-item-container .overview-tile:ltr:last-child,
       #dashtodockContainer.top #dash .dash-item-container .overview-tile:rtl:first-child {
         padding-right: 0; }
-      #dashtodockContainer.top #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.top #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.top #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.top #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.top #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.top #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.top #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.top #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.top #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.top #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.top #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.top #dash .dash-item-container > StButton {
@@ -423,7 +373,6 @@
 #dashtodockContainer.top.fixed #dash .dash-background {
   margin-bottom: 4px; }
 
-#dashtodockContainer.top.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.top.fixed #dash .dash-item-container .show-apps {
   padding-bottom: 14px; }
 
@@ -461,37 +410,28 @@
       margin-left: 0; }
     #dashtodockContainer.top.shrink #dash .dash-item-container:ltr:last-child, #dashtodockContainer.top.shrink #dash .dash-item-container:rtl:first-child {
       margin-right: 0; }
-    #dashtodockContainer.top.shrink #dash .dash-item-container .app-well-app,
     #dashtodockContainer.top.shrink #dash .dash-item-container .show-apps,
     #dashtodockContainer.top.shrink #dash .dash-item-container .overview-tile {
       padding: 1px 1px;
       padding-top: 7px;
       padding-bottom: 3px; }
-      #dashtodockContainer.top.shrink #dash .dash-item-container .app-well-app:ltr:first-child, #dashtodockContainer.top.shrink #dash .dash-item-container .app-well-app:rtl:last-child,
       #dashtodockContainer.top.shrink #dash .dash-item-container .show-apps:ltr:first-child,
       #dashtodockContainer.top.shrink #dash .dash-item-container .show-apps:rtl:last-child,
       #dashtodockContainer.top.shrink #dash .dash-item-container .overview-tile:ltr:first-child,
       #dashtodockContainer.top.shrink #dash .dash-item-container .overview-tile:rtl:last-child {
         padding-left: 0; }
-      #dashtodockContainer.top.shrink #dash .dash-item-container .app-well-app:ltr:last-child, #dashtodockContainer.top.shrink #dash .dash-item-container .app-well-app:rtl:first-child,
       #dashtodockContainer.top.shrink #dash .dash-item-container .show-apps:ltr:last-child,
       #dashtodockContainer.top.shrink #dash .dash-item-container .show-apps:rtl:first-child,
       #dashtodockContainer.top.shrink #dash .dash-item-container .overview-tile:ltr:last-child,
       #dashtodockContainer.top.shrink #dash .dash-item-container .overview-tile:rtl:first-child {
         padding-right: 0; }
-      #dashtodockContainer.top.shrink #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.top.shrink #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.top.shrink #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.top.shrink #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.top.shrink #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.top.shrink #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.top.shrink #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.top.shrink #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.top.shrink #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.top.shrink #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.top.shrink #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.top.shrink #dash .dash-item-container > StButton {
@@ -501,7 +441,6 @@
 #dashtodockContainer.top.shrink.fixed #dash .dash-background {
   margin-bottom: 1px; }
 
-#dashtodockContainer.top.shrink.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.top.shrink.fixed #dash .dash-item-container .show-apps {
   padding-bottom: 4px; }
 
@@ -546,37 +485,28 @@
       margin-left: 0; }
     #dashtodockContainer.top.extended #dash .dash-item-container:ltr:last-child, #dashtodockContainer.top.extended #dash .dash-item-container:rtl:first-child {
       margin-right: 0; }
-    #dashtodockContainer.top.extended #dash .dash-item-container .app-well-app,
     #dashtodockContainer.top.extended #dash .dash-item-container .show-apps,
     #dashtodockContainer.top.extended #dash .dash-item-container .overview-tile {
       padding: 2px 2px;
       padding-top: 10px;
       padding-bottom: 10px; }
-      #dashtodockContainer.top.extended #dash .dash-item-container .app-well-app:ltr:first-child, #dashtodockContainer.top.extended #dash .dash-item-container .app-well-app:rtl:last-child,
       #dashtodockContainer.top.extended #dash .dash-item-container .show-apps:ltr:first-child,
       #dashtodockContainer.top.extended #dash .dash-item-container .show-apps:rtl:last-child,
       #dashtodockContainer.top.extended #dash .dash-item-container .overview-tile:ltr:first-child,
       #dashtodockContainer.top.extended #dash .dash-item-container .overview-tile:rtl:last-child {
         padding-left: 0; }
-      #dashtodockContainer.top.extended #dash .dash-item-container .app-well-app:ltr:last-child, #dashtodockContainer.top.extended #dash .dash-item-container .app-well-app:rtl:first-child,
       #dashtodockContainer.top.extended #dash .dash-item-container .show-apps:ltr:last-child,
       #dashtodockContainer.top.extended #dash .dash-item-container .show-apps:rtl:first-child,
       #dashtodockContainer.top.extended #dash .dash-item-container .overview-tile:ltr:last-child,
       #dashtodockContainer.top.extended #dash .dash-item-container .overview-tile:rtl:first-child {
         padding-right: 0; }
-      #dashtodockContainer.top.extended #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.top.extended #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.top.extended #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.top.extended #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.top.extended #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.top.extended #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.top.extended #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.top.extended #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.top.extended #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.top.extended #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.top.extended #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.top.extended #dash .dash-item-container > StButton {
@@ -586,7 +516,6 @@
 #dashtodockContainer.top.extended.fixed #dash .dash-background {
   margin-bottom: 0; }
 
-#dashtodockContainer.top.extended.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.top.extended.fixed #dash .dash-item-container .show-apps {
   padding-bottom: 10px; }
 
@@ -632,37 +561,28 @@
       margin-left: 0; }
     #dashtodockContainer.top.extended.shrink #dash .dash-item-container:ltr:last-child, #dashtodockContainer.top.extended.shrink #dash .dash-item-container:rtl:first-child {
       margin-right: 0; }
-    #dashtodockContainer.top.extended.shrink #dash .dash-item-container .app-well-app,
     #dashtodockContainer.top.extended.shrink #dash .dash-item-container .show-apps,
     #dashtodockContainer.top.extended.shrink #dash .dash-item-container .overview-tile {
       padding: 1px 1px;
       padding-top: 3px;
       padding-bottom: 3px; }
-      #dashtodockContainer.top.extended.shrink #dash .dash-item-container .app-well-app:ltr:first-child, #dashtodockContainer.top.extended.shrink #dash .dash-item-container .app-well-app:rtl:last-child,
       #dashtodockContainer.top.extended.shrink #dash .dash-item-container .show-apps:ltr:first-child,
       #dashtodockContainer.top.extended.shrink #dash .dash-item-container .show-apps:rtl:last-child,
       #dashtodockContainer.top.extended.shrink #dash .dash-item-container .overview-tile:ltr:first-child,
       #dashtodockContainer.top.extended.shrink #dash .dash-item-container .overview-tile:rtl:last-child {
         padding-left: 0; }
-      #dashtodockContainer.top.extended.shrink #dash .dash-item-container .app-well-app:ltr:last-child, #dashtodockContainer.top.extended.shrink #dash .dash-item-container .app-well-app:rtl:first-child,
       #dashtodockContainer.top.extended.shrink #dash .dash-item-container .show-apps:ltr:last-child,
       #dashtodockContainer.top.extended.shrink #dash .dash-item-container .show-apps:rtl:first-child,
       #dashtodockContainer.top.extended.shrink #dash .dash-item-container .overview-tile:ltr:last-child,
       #dashtodockContainer.top.extended.shrink #dash .dash-item-container .overview-tile:rtl:first-child {
         padding-right: 0; }
-      #dashtodockContainer.top.extended.shrink #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.top.extended.shrink #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.top.extended.shrink #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.top.extended.shrink #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.top.extended.shrink #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.top.extended.shrink #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.top.extended.shrink #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.top.extended.shrink #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.top.extended.shrink #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.top.extended.shrink #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.top.extended.shrink #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.top.extended.shrink #dash .dash-item-container > StButton {
@@ -672,7 +592,6 @@
 #dashtodockContainer.top.extended.shrink.fixed #dash .dash-background {
   margin-bottom: 0; }
 
-#dashtodockContainer.top.extended.shrink.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.top.extended.shrink.fixed #dash .dash-item-container .show-apps {
   padding-bottom: 3px; }
 
@@ -716,33 +635,24 @@
       margin-top: 0; }
     #dashtodockContainer.left #dash .dash-item-container:last-child {
       margin-bottom: 0; }
-    #dashtodockContainer.left #dash .dash-item-container .app-well-app,
     #dashtodockContainer.left #dash .dash-item-container .show-apps,
     #dashtodockContainer.left #dash .dash-item-container .overview-tile {
       padding: 2px 2px;
       padding-left: 14px;
       padding-right: 10px; }
-      #dashtodockContainer.left #dash .dash-item-container .app-well-app:first-child,
       #dashtodockContainer.left #dash .dash-item-container .show-apps:first-child,
       #dashtodockContainer.left #dash .dash-item-container .overview-tile:first-child {
         padding-top: 0; }
-      #dashtodockContainer.left #dash .dash-item-container .app-well-app:last-child,
       #dashtodockContainer.left #dash .dash-item-container .show-apps:last-child,
       #dashtodockContainer.left #dash .dash-item-container .overview-tile:last-child {
         padding-bottom: 0; }
-      #dashtodockContainer.left #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.left #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.left #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.left #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.left #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.left #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.left #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.left #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.left #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.left #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.left #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.left #dash .dash-item-container > StButton {
@@ -752,7 +662,6 @@
 #dashtodockContainer.left.fixed #dash .dash-background {
   margin-right: 4px; }
 
-#dashtodockContainer.left.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.left.fixed #dash .dash-item-container .show-apps {
   padding-right: 14px; }
 
@@ -789,33 +698,24 @@
       margin-top: 0; }
     #dashtodockContainer.left.shrink #dash .dash-item-container:last-child {
       margin-bottom: 0; }
-    #dashtodockContainer.left.shrink #dash .dash-item-container .app-well-app,
     #dashtodockContainer.left.shrink #dash .dash-item-container .show-apps,
     #dashtodockContainer.left.shrink #dash .dash-item-container .overview-tile {
       padding: 1px 1px;
       padding-left: 7px;
       padding-right: 3px; }
-      #dashtodockContainer.left.shrink #dash .dash-item-container .app-well-app:first-child,
       #dashtodockContainer.left.shrink #dash .dash-item-container .show-apps:first-child,
       #dashtodockContainer.left.shrink #dash .dash-item-container .overview-tile:first-child {
         padding-top: 0; }
-      #dashtodockContainer.left.shrink #dash .dash-item-container .app-well-app:last-child,
       #dashtodockContainer.left.shrink #dash .dash-item-container .show-apps:last-child,
       #dashtodockContainer.left.shrink #dash .dash-item-container .overview-tile:last-child {
         padding-bottom: 0; }
-      #dashtodockContainer.left.shrink #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.left.shrink #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.left.shrink #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.left.shrink #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.left.shrink #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.left.shrink #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.left.shrink #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.left.shrink #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.left.shrink #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.left.shrink #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.left.shrink #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.left.shrink #dash .dash-item-container > StButton {
@@ -825,7 +725,6 @@
 #dashtodockContainer.left.shrink.fixed #dash .dash-background {
   margin-right: 1px; }
 
-#dashtodockContainer.left.shrink.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.left.shrink.fixed #dash .dash-item-container .show-apps {
   padding-right: 4px; }
 
@@ -870,33 +769,24 @@
       margin-top: 0; }
     #dashtodockContainer.left.extended #dash .dash-item-container:last-child {
       margin-bottom: 0; }
-    #dashtodockContainer.left.extended #dash .dash-item-container .app-well-app,
     #dashtodockContainer.left.extended #dash .dash-item-container .show-apps,
     #dashtodockContainer.left.extended #dash .dash-item-container .overview-tile {
       padding: 2px 2px;
       padding-left: 10px;
       padding-right: 10px; }
-      #dashtodockContainer.left.extended #dash .dash-item-container .app-well-app:first-child,
       #dashtodockContainer.left.extended #dash .dash-item-container .show-apps:first-child,
       #dashtodockContainer.left.extended #dash .dash-item-container .overview-tile:first-child {
         padding-top: 0; }
-      #dashtodockContainer.left.extended #dash .dash-item-container .app-well-app:last-child,
       #dashtodockContainer.left.extended #dash .dash-item-container .show-apps:last-child,
       #dashtodockContainer.left.extended #dash .dash-item-container .overview-tile:last-child {
         padding-bottom: 0; }
-      #dashtodockContainer.left.extended #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.left.extended #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.left.extended #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.left.extended #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.left.extended #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.left.extended #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.left.extended #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.left.extended #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.left.extended #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.left.extended #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.left.extended #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.left.extended #dash .dash-item-container > StButton {
@@ -906,7 +796,6 @@
 #dashtodockContainer.left.extended.fixed #dash .dash-background {
   margin-right: 0; }
 
-#dashtodockContainer.left.extended.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.left.extended.fixed #dash .dash-item-container .show-apps {
   padding-right: 10px; }
 
@@ -951,33 +840,24 @@
       margin-top: 0; }
     #dashtodockContainer.left.extended.shrink #dash .dash-item-container:last-child {
       margin-bottom: 0; }
-    #dashtodockContainer.left.extended.shrink #dash .dash-item-container .app-well-app,
     #dashtodockContainer.left.extended.shrink #dash .dash-item-container .show-apps,
     #dashtodockContainer.left.extended.shrink #dash .dash-item-container .overview-tile {
       padding: 1px 1px;
       padding-left: 3px;
       padding-right: 3px; }
-      #dashtodockContainer.left.extended.shrink #dash .dash-item-container .app-well-app:first-child,
       #dashtodockContainer.left.extended.shrink #dash .dash-item-container .show-apps:first-child,
       #dashtodockContainer.left.extended.shrink #dash .dash-item-container .overview-tile:first-child {
         padding-top: 0; }
-      #dashtodockContainer.left.extended.shrink #dash .dash-item-container .app-well-app:last-child,
       #dashtodockContainer.left.extended.shrink #dash .dash-item-container .show-apps:last-child,
       #dashtodockContainer.left.extended.shrink #dash .dash-item-container .overview-tile:last-child {
         padding-bottom: 0; }
-      #dashtodockContainer.left.extended.shrink #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.left.extended.shrink #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.left.extended.shrink #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.left.extended.shrink #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.left.extended.shrink #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.left.extended.shrink #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.left.extended.shrink #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.left.extended.shrink #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.left.extended.shrink #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.left.extended.shrink #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.left.extended.shrink #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.left.extended.shrink #dash .dash-item-container > StButton {
@@ -987,7 +867,6 @@
 #dashtodockContainer.left.extended.shrink.fixed #dash .dash-background {
   margin-right: 0; }
 
-#dashtodockContainer.left.extended.shrink.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.left.extended.shrink.fixed #dash .dash-item-container .show-apps {
   padding-right: 3px; }
 
@@ -1031,33 +910,24 @@
       margin-top: 0; }
     #dashtodockContainer.right #dash .dash-item-container:last-child {
       margin-bottom: 0; }
-    #dashtodockContainer.right #dash .dash-item-container .app-well-app,
     #dashtodockContainer.right #dash .dash-item-container .show-apps,
     #dashtodockContainer.right #dash .dash-item-container .overview-tile {
       padding: 2px 2px;
       padding-right: 14px;
       padding-left: 10px; }
-      #dashtodockContainer.right #dash .dash-item-container .app-well-app:first-child,
       #dashtodockContainer.right #dash .dash-item-container .show-apps:first-child,
       #dashtodockContainer.right #dash .dash-item-container .overview-tile:first-child {
         padding-top: 0; }
-      #dashtodockContainer.right #dash .dash-item-container .app-well-app:last-child,
       #dashtodockContainer.right #dash .dash-item-container .show-apps:last-child,
       #dashtodockContainer.right #dash .dash-item-container .overview-tile:last-child {
         padding-bottom: 0; }
-      #dashtodockContainer.right #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.right #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.right #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.right #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.right #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.right #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.right #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.right #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.right #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.right #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.right #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.right #dash .dash-item-container > StButton {
@@ -1067,7 +937,6 @@
 #dashtodockContainer.right.fixed #dash .dash-background {
   margin-left: 4px; }
 
-#dashtodockContainer.right.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.right.fixed #dash .dash-item-container .show-apps {
   padding-left: 14px; }
 
@@ -1104,33 +973,24 @@
       margin-top: 0; }
     #dashtodockContainer.right.shrink #dash .dash-item-container:last-child {
       margin-bottom: 0; }
-    #dashtodockContainer.right.shrink #dash .dash-item-container .app-well-app,
     #dashtodockContainer.right.shrink #dash .dash-item-container .show-apps,
     #dashtodockContainer.right.shrink #dash .dash-item-container .overview-tile {
       padding: 1px 1px;
       padding-right: 7px;
       padding-left: 3px; }
-      #dashtodockContainer.right.shrink #dash .dash-item-container .app-well-app:first-child,
       #dashtodockContainer.right.shrink #dash .dash-item-container .show-apps:first-child,
       #dashtodockContainer.right.shrink #dash .dash-item-container .overview-tile:first-child {
         padding-top: 0; }
-      #dashtodockContainer.right.shrink #dash .dash-item-container .app-well-app:last-child,
       #dashtodockContainer.right.shrink #dash .dash-item-container .show-apps:last-child,
       #dashtodockContainer.right.shrink #dash .dash-item-container .overview-tile:last-child {
         padding-bottom: 0; }
-      #dashtodockContainer.right.shrink #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.right.shrink #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.right.shrink #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.right.shrink #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.right.shrink #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.right.shrink #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.right.shrink #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.right.shrink #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.right.shrink #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.right.shrink #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.right.shrink #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.right.shrink #dash .dash-item-container > StButton {
@@ -1140,7 +1000,6 @@
 #dashtodockContainer.right.shrink.fixed #dash .dash-background {
   margin-left: 1px; }
 
-#dashtodockContainer.right.shrink.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.right.shrink.fixed #dash .dash-item-container .show-apps {
   padding-left: 4px; }
 
@@ -1185,33 +1044,24 @@
       margin-top: 0; }
     #dashtodockContainer.right.extended #dash .dash-item-container:last-child {
       margin-bottom: 0; }
-    #dashtodockContainer.right.extended #dash .dash-item-container .app-well-app,
     #dashtodockContainer.right.extended #dash .dash-item-container .show-apps,
     #dashtodockContainer.right.extended #dash .dash-item-container .overview-tile {
       padding: 2px 2px;
       padding-right: 10px;
       padding-left: 10px; }
-      #dashtodockContainer.right.extended #dash .dash-item-container .app-well-app:first-child,
       #dashtodockContainer.right.extended #dash .dash-item-container .show-apps:first-child,
       #dashtodockContainer.right.extended #dash .dash-item-container .overview-tile:first-child {
         padding-top: 0; }
-      #dashtodockContainer.right.extended #dash .dash-item-container .app-well-app:last-child,
       #dashtodockContainer.right.extended #dash .dash-item-container .show-apps:last-child,
       #dashtodockContainer.right.extended #dash .dash-item-container .overview-tile:last-child {
         padding-bottom: 0; }
-      #dashtodockContainer.right.extended #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.right.extended #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.right.extended #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.right.extended #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.right.extended #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.right.extended #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.right.extended #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.right.extended #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.right.extended #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.right.extended #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.right.extended #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.right.extended #dash .dash-item-container > StButton {
@@ -1221,7 +1071,6 @@
 #dashtodockContainer.right.extended.fixed #dash .dash-background {
   margin-left: 0; }
 
-#dashtodockContainer.right.extended.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.right.extended.fixed #dash .dash-item-container .show-apps {
   padding-left: 10px; }
 
@@ -1266,33 +1115,24 @@
       margin-top: 0; }
     #dashtodockContainer.right.extended.shrink #dash .dash-item-container:last-child {
       margin-bottom: 0; }
-    #dashtodockContainer.right.extended.shrink #dash .dash-item-container .app-well-app,
     #dashtodockContainer.right.extended.shrink #dash .dash-item-container .show-apps,
     #dashtodockContainer.right.extended.shrink #dash .dash-item-container .overview-tile {
       padding: 1px 1px;
       padding-right: 3px;
       padding-left: 3px; }
-      #dashtodockContainer.right.extended.shrink #dash .dash-item-container .app-well-app:first-child,
       #dashtodockContainer.right.extended.shrink #dash .dash-item-container .show-apps:first-child,
       #dashtodockContainer.right.extended.shrink #dash .dash-item-container .overview-tile:first-child {
         padding-top: 0; }
-      #dashtodockContainer.right.extended.shrink #dash .dash-item-container .app-well-app:last-child,
       #dashtodockContainer.right.extended.shrink #dash .dash-item-container .show-apps:last-child,
       #dashtodockContainer.right.extended.shrink #dash .dash-item-container .overview-tile:last-child {
         padding-bottom: 0; }
-      #dashtodockContainer.right.extended.shrink #dash .dash-item-container .app-well-app.updating,
       #dashtodockContainer.right.extended.shrink #dash .dash-item-container .show-apps.updating,
       #dashtodockContainer.right.extended.shrink #dash .dash-item-container .overview-tile.updating {
         opacity: 0.5; }
-    #dashtodockContainer.right.extended.shrink #dash .dash-item-container .app-well-app.running .overview-icon,
     #dashtodockContainer.right.extended.shrink #dash .dash-item-container .overview-tile.running .overview-icon {
       background-image: none; }
-    #dashtodockContainer.right.extended.shrink #dash .dash-item-container .app-well-app.focused .overview-icon,
     #dashtodockContainer.right.extended.shrink #dash .dash-item-container .overview-tile.focused .overview-icon {
       background-color: rgba(238, 238, 238, 0.2); }
-    #dashtodockContainer.right.extended.shrink #dash .dash-item-container .app-well-app .app-well-app-running-dot,
-    #dashtodockContainer.right.extended.shrink #dash .dash-item-container .app-well-app .app-grid-running-dot,
-    #dashtodockContainer.right.extended.shrink #dash .dash-item-container .overview-tile .app-well-app-running-dot,
     #dashtodockContainer.right.extended.shrink #dash .dash-item-container .overview-tile .app-grid-running-dot {
       margin-bottom: 2px; }
     #dashtodockContainer.right.extended.shrink #dash .dash-item-container > StButton {
@@ -1302,7 +1142,6 @@
 #dashtodockContainer.right.extended.shrink.fixed #dash .dash-background {
   margin-left: 0; }
 
-#dashtodockContainer.right.extended.shrink.fixed #dash .dash-item-container .app-well-app,
 #dashtodockContainer.right.extended.shrink.fixed #dash .dash-item-container .show-apps {
   padding-left: 3px; }
 
@@ -1447,50 +1286,22 @@
   text-align: center;
   margin: 2px; }
 
-#dashtodockPreviewSeparator.popup-separator-menu-item-horizontal {
-  width: 1px;
-  height: auto;
-  border-right-width: 1px;
-  margin: 32px 0px; }
+
 
 #dashtodockContainer .metro .overview-icon {
   border-radius: 0px; }
 
-#dashtodockContainer.bottom .metro.running2.focused,
-#dashtodockContainer.top .metro.running2.focused {
-  background-image: url("./media/highlight_stacked_bg.svg");
-  background-position: 0px 0px;
-  background-size: contain; }
 
-#dashtodockContainer.left .metro.running2.focused,
-#dashtodockContainer.right .metro.running2.focused {
-  background-image: url("./media/highlight_stacked_bg_h.svg");
-  background-position: 0px 0px;
-  background-size: contain; }
 
-#dashtodockContainer.bottom .metro.running3.focused,
-#dashtodockContainer.top .metro.running3.focused {
-  background-image: url("./media/highlight_stacked_bg.svg");
-  background-position: 0px 0px;
-  background-size: contain; }
 
-#dashtodockContainer.left .metro.running3.focused,
-#dashtodockContainer.right .metro.running3.focused {
-  background-image: url("./media/highlight_stacked_bg_h.svg");
-  background-position: 0px 0px;
-  background-size: contain; }
 
-#dashtodockContainer.bottom .metro.running4.focused,
-#dashtodockContainer.top .metro.running4.focused {
-  background-image: url("./media/highlight_stacked_bg.svg");
-  background-position: 0px 0px;
-  background-size: contain; }
 
-#dashtodockContainer.left .metro.running4.focused,
-#dashtodockContainer.right .metro.running4.focused {
-  background-image: url("./media/highlight_stacked_bg_h.svg");
-  background-position: 0px 0px;
-  background-size: contain; }
+
+
+
+
+
+
 
 /* ==========================================================================
    Dash2Dock Motion: glass slab (rim light,
@@ -1535,10 +1346,6 @@
 #dashtodockContainer.dash2dock-motion-no-highlight #dash .dash-item-container .overview-tile:active .overview-icon,
 #dashtodockContainer.dash2dock-motion-no-highlight #dash .dash-item-container .overview-tile:focus .overview-icon,
 #dashtodockContainer.dash2dock-motion-no-highlight #dash .dash-item-container .overview-tile.focused .overview-icon,
-#dashtodockContainer.dash2dock-motion-no-highlight #dash .dash-item-container .app-well-app:hover .overview-icon,
-#dashtodockContainer.dash2dock-motion-no-highlight #dash .dash-item-container .app-well-app:active .overview-icon,
-#dashtodockContainer.dash2dock-motion-no-highlight #dash .dash-item-container .app-well-app:focus .overview-icon,
-#dashtodockContainer.dash2dock-motion-no-highlight #dash .dash-item-container .app-well-app.focused .overview-icon,
 #dashtodockContainer.dash2dock-motion-no-highlight #dash .dash-item-container .show-apps:hover .overview-icon,
 #dashtodockContainer.dash2dock-motion-no-highlight #dash .dash-item-container .show-apps:active .overview-icon,
 #dashtodockContainer.dash2dock-motion-no-highlight #dash .dash-item-container .show-apps:focus .overview-icon {
@@ -1549,11 +1356,7 @@
 /* Remove the white translucent chip drawn behind the icon of an app with an
    open (focused/running) window - background, image and glow are forced off.
    Hover feedback is left as is (already suppressed by no-highlight). */
-#dashtodockContainer #dash .dash-item-container .app-well-app.focused .overview-icon,
-#dashtodockContainer #dash .dash-item-container .app-well-app.running .overview-icon,
-#dashtodockContainer #dash .dash-item-container .overview-tile.focused .overview-icon,
-#dashtodockContainer #dash .dash-item-container .app-well-app.focused,
-#dashtodockContainer #dash .dash-item-container .app-well-app.running {
+#dashtodockContainer #dash .dash-item-container .overview-tile.focused .overview-icon {
     background-color: transparent !important;
     background-image: none !important;
     box-shadow: none !important;
@@ -1566,7 +1369,6 @@
     padding-bottom: 0 !important;
 }
 
-#dashtodockContainer.bottom .dash-item-container .app-well-app,
 #dashtodockContainer.bottom .dash-item-container .show-apps,
 #dashtodockContainer.bottom .dash-item-container .overview-tile {
     padding: 0 !important;

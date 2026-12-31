@@ -23,15 +23,15 @@ import { RealMenuManager } from './realMenuManager.js';
 import * as Logger from './logger.js';
 
 const ACCENT_COLOR_MAP = {
-    'blue':   '#007aff',
+    'blue':   '#3579f7',
     'teal':   '#30b0c7',
-    'green':  '#34c759',
-    'yellow': '#ffcc00',
-    'orange': '#ff6a00',
-    'red':    '#ff3b30',
-    'pink':   '#ff2d55',
-    'purple': '#af52de',
-    'slate':  '#8e8e93',
+    'green':  '#78b956',
+    'yellow': '#f6c844',
+    'orange': '#e9893a',
+    'red':    '#ec5f5d',
+    'pink':   '#e45c9c',
+    'purple': '#9a54a3',
+    'slate':  '#8c8b8c',
     'brown':  '#a27447',
 };
 
@@ -692,8 +692,36 @@ const TopLevelMenuButton = GObject.registerClass(
         }
         this._setupMenuBoxPointer();
         this._setMenuOpenHandler(openHandler);
+        // Building the rows takes long enough to drop frames, and this runs on
+        // every focus change: keep the data and build when the menu opens.
+        this._pendingChildren = children;
+        this._installLazyBuild();
+        if (this.menu.isOpen)
+            this._buildPending();
+    }
+
+    _buildPending() {
+        const children = this._pendingChildren;
+        if (!children || this._destroyed || !this.menu)
+            return;
+        this._pendingChildren = null;
         this._buildSubMenu(children, this.menu);
         this._macHoverGlide?.updateItems();
+    }
+
+    _installLazyBuild() {
+        const menu = this.menu;
+        if (menu._lazyBuildOwner === this)
+            return;
+        menu._lazyBuildOwner = this;
+        const open = menu.open, isEmpty = menu.isEmpty;
+        menu.open = (...args) => {
+            this._buildPending();
+            return open.apply(menu, args);
+        };
+        menu.isEmpty = () => this._pendingChildren
+            ? this._pendingChildren.length === 0
+            : isEmpty.call(menu);
     }
 
     destroy() {

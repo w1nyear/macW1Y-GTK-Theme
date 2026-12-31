@@ -33,6 +33,7 @@ import {warn} from '../logger.js';
 
 let SharedLiquidEffect = null;
 let SharedUnpickableActor = Clutter.Actor;
+let createWallpaperMirror = null;
 let _lgExtPath = null;
 try {
     const uuid = 'liquid-glass@thinkingcoding1231.gmail.com';
@@ -46,6 +47,7 @@ try {
             import(`${baseUri}/utils.js`),
         ]);
         SharedLiquidEffect = effMod.LiquidEffect || null;
+        createWallpaperMirror = utilMod.createBackgroundMirror ?? null;
         if (utilMod.UnpickableActor)
             SharedUnpickableActor = utilMod.UnpickableActor;
     }
@@ -841,7 +843,10 @@ if (!globalThis[GLASS_CLASS_KEY]) {
                     this._useShared = true;
                     this._pad = 24;
                     this._liquidBox = new SharedUnpickableActor();
-                    this._mirror = new Clutter.Clone({source: Main.layoutManager._backgroundGroup});
+                    // Wallpaper only: the background group also holds the widgets, so
+                    // cloning it would paint this glass inside itself without end.
+                    this._mirror = createWallpaperMirror?.('desktop-widget-wallpaper') ??
+                        new Clutter.Actor();
                     this._liquidBox.add_child(this._mirror);
                     this._lgEffect = new SharedLiquidEffect({
                         extensionPath: _lgExtPath,
@@ -855,6 +860,17 @@ if (!globalThis[GLASS_CLASS_KEY]) {
                     this._lgEffect.setBrightness?.(0.95);
                     this._lgEffect.setContrast?.(1.04);
                     this._lgEffect.setSaturation?.(1.12);
+                    // Disable shader outer shadow/AO: wrapper uses rectangular
+                    // clip_to_allocation, which would chop rounded shadows into
+                    // square corners around every widget.
+                    this._lgEffect.setShadowIntensity?.(0.0);
+                    this._lgEffect.setShadowMaxRadius?.(0.0);
+                    this._lgEffect._setFloat?.('shadow_intensity', 0.0);
+                    this._lgEffect._setFloat?.('shadow_radius', 0.0);
+                    this._lgEffect._setFloat?.('shadow_max_radius', 0.0);
+                    this._lgEffect._setFloat?.('ao_intensity', 0.0);
+                    this._lgEffect._setFloat?.('ao_radius', 0.0);
+                    this.clip_to_allocation = true;
                     this._liquidBox.add_effect(this._lgEffect);
                     this.add_child(this._liquidBox);
                     return;

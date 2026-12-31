@@ -367,14 +367,18 @@ function startEmptyGif(card, path) {
 		card.cover.gicon = frames[0].icon;
 		card.cover.icon_name = '';
 
+		// Two loops, then a long rest: an endless GIF repaints the screen forever.
+		let shown = 0;
 		const schedule = () => {
-			card.gifTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, frames[card.gifIndex % frames.length].delay, () => {
+			const rest = shown > 0 && shown % (frames.length * 2) === 0 ? 30000 : 0;
+			card.gifTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, rest || frames[card.gifIndex % frames.length].delay, () => {
 				if (!card.gifFrames) {
 					return GLib.SOURCE_REMOVE;
 				};
 
 				card.gifIndex = (card.gifIndex + 1) % frames.length;
 				card.cover.gicon = frames[card.gifIndex].icon;
+				shown++;
 				schedule();
 
 				return GLib.SOURCE_REMOVE;

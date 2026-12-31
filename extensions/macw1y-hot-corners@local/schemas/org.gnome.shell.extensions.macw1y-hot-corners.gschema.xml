@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.macw1y-hot-corners" path="/org/gnome/shell/extensions/macw1y-hot-corners/">
+    <key name="top-left" type="s">
+      <default>'none'</default>
+      <summary>Action of the top-left corner</summary>
+    </key>
+    <key name="top-right" type="s">
+      <default>'none'</default>
+      <summary>Action of the top-right corner</summary>
+    </key>
+    <key name="bottom-left" type="s">
+      <default>'none'</default>
+      <summary>Action of the bottom-left corner</summary>
+    </key>
+    <key name="bottom-right" type="s">
+      <default>'none'</default>
+      <summary>Action of the bottom-right corner</summary>
+    </key>
+  </schema>
+</schemalist>

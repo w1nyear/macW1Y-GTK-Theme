@@ -5,7 +5,7 @@ import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { LiquidEffect, noteStrandEntry } from './liquidEffect.js?v=fix3';
 import GLib from 'gi://GLib';
-import { UnpickableClone, UnpickableActor, InverseCornerEffect, getWindowActors, isActorValid, InvertedPositionConstraint, getAllocatedSize, setActorVisible, ensureGlassAllocated, isFrameSyncFrozen, getNestedGlassFix, innerGlassEffectOf, isFocusDebugEnabled, setTranslationIfChanged, setSizeIfChanged, setScaleIfChanged, setOpacityIfChanged, isCullSiteEnabled, rectsIntersect, setCloneCulled, createBackgroundMirror, reportClonedWindowActors, releaseClonedWindowActors, ensureWindowActorAllocated, glassRefreshDue, glassRefreshDone } from './utils.js?v=fix4';
+import { UnpickableClone, UnpickableActor, InverseCornerEffect, getWindowActors, isActorValid, InvertedPositionConstraint, getAllocatedSize, setActorVisible, ensureGlassAllocated, isFrameSyncFrozen, getNestedGlassFix, innerGlassEffectOf, isFocusDebugEnabled, setTranslationIfChanged, setSizeIfChanged, setScaleIfChanged, setOpacityIfChanged, isCullSiteEnabled, rectsIntersect, setCloneCulled, createBackgroundMirror, reportClonedWindowActors, releaseClonedWindowActors, ensureWindowActorAllocated, glassRefreshDue, glassRefreshDone, addFrameTick, removeFrameTick } from './utils.js?v=fix4';
 
 
 
@@ -559,7 +559,12 @@ export class ApplicationManager {
         }
         const appName = metaWindow.get_wm_class();
         const gtkAppId = metaWindow.get_gtk_application_id ? metaWindow.get_gtk_application_id() : null;
-        const ret = this._listContainsClass(blacklist, appName) || this._listContainsClass(blacklist, gtkAppId);
+        // Applications add suffixes of their own: org.telegram.desktop._2715e2…, discord-canary
+        const isVariant = (name) => !!name && blacklist.some((entry) =>
+            name.length > entry.length && '._-'.includes(name[entry.length]) &&
+            name.toLowerCase().startsWith(entry.toLowerCase()));
+        const ret = this._listContainsClass(blacklist, appName) || this._listContainsClass(blacklist, gtkAppId) ||
+            isVariant(appName);
         if (ret) {
             this._logger.log("[Liquid Glass] window is in blacklist, skipping. name = " + appName);
         }
@@ -619,28 +624,7 @@ export class ApplicationManager {
             return false;
         }
 
-        // Шейдер скла для контекстних меню застосовується лише на робочому столі (DING)
-        // та для наших прозорих системних GTK-програм (whitelist / org.gnome.*).
-        // Сторонні програми (Electron, Chromium, Firefox тощо) мають власний непрозорий фон меню.
-        const target = rootWin || metaWindow;
-        if (target.get_window_type?.() === Meta.WindowType.DESKTOP)
-            return true;
-        const wmCls = (target.get_wm_class?.() || '').toLowerCase();
-        const appId = (target.get_gtk_application_id?.() || '').toLowerCase();
-        if (wmCls.includes('com.rastersoft.ding') || appId.includes('com.rastersoft.ding') ||
-            appId.startsWith('org.gnome.') || wmCls.startsWith('org.gnome.') ||
-            wmCls.includes('nautilus') || wmCls.includes('resources') || wmCls.includes('gnome-')) {
-            return true;
-        }
-        try {
-            const whitelist = this._settings.get_strv('application-window-whitelist') || [];
-            if (this._listContainsClass(whitelist, target.get_wm_class?.()) ||
-                this._listContainsClass(whitelist, target.get_gtk_application_id?.())) {
-                return true;
-            }
-        } catch (_) {}
-
-        return false;
+        return true;
     }
     _getMenuArrowConfig(metaWindow, rect, visW, visH) {
 
@@ -664,6 +648,9 @@ export class ApplicationManager {
 
 
 
+        // System Settings is opaque and draws its own corners and edge
+        if (metaWindow.get_wm_class() === 'org.gnome.Settings')
+            return null;
         const applyAll = this._settings.get_boolean('application-glass-all-windows');
         if (applyAll) {
             const windowType = metaWindow.get_window_type();
@@ -696,7 +683,7 @@ export class ApplicationManager {
         }
         if (this._frameSyncId) {
             if (global.compositor?.get_laters) {
-                global.compositor.get_laters().remove(this._frameSyncId);
+                removeFrameTick(this._frameSyncId);
             }
             this._frameSyncId = 0;
         }
@@ -2314,10 +2301,8 @@ export class ApplicationManager {
             this._debugFocusLogFrames--;
         this._idleFrameCount = needsAnotherFrame ? 0 : this._idleFrameCount + 1;
         if (this._idleFrameCount < 8 && this._states.size > 0) {
-            this._frameSyncId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
-                this._frameTick();
-                return false;
-            });
+            this._frameSyncId = addFrameTick(Meta.LaterType.BEFORE_REDRAW,
+                this._tickFn ??= () => this._frameTick());
         } else {
             this._frameSyncId = 0;
         }

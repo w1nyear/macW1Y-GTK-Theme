@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.macw1y-tahoe" path="/org/gnome/shell/extensions/macw1y-tahoe/">
+    <key name="appearance-auto" type="b"><default>false</default><summary>Light by day, dark by night</summary></key>
+    <key name="accent-multicolor" type="b"><default>true</default><summary>Accent is the multicolour one</summary></key>
+    <key name="highlight-color" type="s"><default>'automatic'</default><summary>Text highlight colour</summary></key>
+    <key name="folder-color" type="s"><default>'automatic'</default><summary>Folder colour</summary></key>
+    <key name="icon-style" type="s"><default>'default'</default><summary>default, dark, clear or tinted</summary></key>
+    <key name="icon-style-mode" type="s"><default>'auto'</default><summary>Light or dark side of the icon style: auto, light or dark</summary></key>
+    <key name="icon-tint" type="s"><default>'accent'</default><summary>Colour of tinted icons: accent or #rrggbb</summary></key>
+    <key name="sidebar-icon-size" type="s"><default>'medium'</default><summary>small, medium or large</summary></key>
+    <key name="tint-windows" type="b"><default>true</default><summary>Tint window background with wallpaper colour</summary></key>
+    <key name="scroll-bars" type="s"><default>'auto'</default><summary>auto, scrolling or always</summary></key>
+    <key name="scroll-click" type="s"><default>'page'</default><summary>page or jump</summary></key>
+    <key name="menubar-autohide" type="s"><default>'fullscreen'</default><summary>always or fullscreen</summary></key>
+    <key name="menubar-background" type="b"><default>false</default><summary>Solid menu bar</summary></key>
+    <key name="menubar-spotlight" type="b"><default>false</default><summary>Spotlight in the menu bar</summary></key>
+    <key name="menubar-wifi" type="b"><default>false</default><summary>Wi-Fi in the menu bar</summary></key>
+    <key name="menubar-bluetooth" type="b"><default>false</default><summary>Bluetooth in the menu bar</summary></key>
+    <key name="menubar-battery" type="b"><default>false</default><summary>Battery in the menu bar</summary></key>
+    <key name="menubar-sound" type="b"><default>false</default><summary>Sound in the menu bar</summary></key>
+    <key name="menubar-input" type="b"><default>true</default><summary>Input source in the menu bar</summary></key>
+    <key name="volume-feedback" type="b"><default>false</default><summary>Play a sound when the volume changes</summary></key>
+    <key name="startup-sound" type="b"><default>true</default><summary>Play a sound on startup</summary></key>
+    <key name="drag-to-fill" type="b"><default>true</default><summary>Drag windows to the menu bar to fill the screen</summary></key>
+    <key name="notifications-when-shared" type="b"><default>false</default><summary>Show banners while the screen is shared</summary></key>
+  </schema>
+</schemalist>

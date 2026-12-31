@@ -2,7 +2,7 @@
 <interface>
   <requires lib="gtk" version="4.0" />
       <object class="AdwNavigationPage" id="mac_styling_page">
-        <property name="title">Mac Styling</property>
+        <property name="title">Оформление Mac</property>
         <property name="tag">mac-styling</property>
         <property name="child">
           <object class="AdwToolbarView">
@@ -23,7 +23,7 @@
                 <child>
                   <object class="AdwPreferencesGroup" id="liquid_glass_group">
                     <property name="title">Liquid Glass</property>
-                    <property name="description">Параметры шейдера Liquid Glass для всех элементов системы</property>
+                    <property name="description">Параметры Liquid Glass для всех элементов системы</property>
                     <child>
                       <object class="GtkBox" id="liquid_preview_container">
                         <property name="orientation">1</property>
@@ -43,11 +43,11 @@
                     <child>
                       <object class="AdwComboRow" id="liquid_shape_row">
                         <property name="title">Форма стекла</property>
-                        <property name="subtitle">Геометрия формы шейдера Liquid Glass</property>
+                        <property name="subtitle">Геометрия и контур стекла Liquid Glass</property>
                         <property name="model">
                           <object class="GtkStringList">
                             <items>
-                              <item>Скругленный прямоугольник</item>
+                              <item>Скруглённый прямоугольник</item>
                               <item>Круг</item>
                               <item>Капсула</item>
                             </items>
@@ -59,7 +59,7 @@
                     </child>
                     <child>
                       <object class="AdwActionRow" id="liquid_refraction_row">
-                        <property name="title">Рефракция (преломление)</property>
+                        <property name="title">Преломление</property>
                         <child type="suffix">
                           <object class="GtkScale" id="liquid_refraction_scale">
                             <property name="orientation">0</property>
@@ -84,7 +84,7 @@
                     </child>
                     <child>
                       <object class="AdwActionRow" id="liquid_tint_row">
-                        <property name="title">Затемнение (тинт)</property>
+                        <property name="title">Оттенок</property>
                         <child type="suffix">
                           <object class="GtkScale" id="liquid_tint_scale">
                             <property name="orientation">0</property>
@@ -134,7 +134,7 @@
                     </child>
                     <child>
                       <object class="AdwActionRow" id="liquid_rim_row">
-                        <property name="title">Краевой свет (Rim light)</property>
+                        <property name="title">Блик по краю</property>
                         <child type="suffix">
                           <object class="GtkScale" id="liquid_rim_scale">
                             <property name="orientation">0</property>
@@ -185,18 +185,18 @@
                     <child>
                       <object class="AdwComboRow" id="liquid_fps_row">
                         <property name="title">Частота обновления стекла</property>
-                        <property name="subtitle">Системный лимит FPS для рендеринга стекла (док, меню, виджеты, уведомления)</property>
+                        <property name="subtitle">Системный предел частоты кадров стекла (Dock, меню, виджеты, уведомления)</property>
                         <property name="model">
                           <object class="GtkStringList">
                             <items>
-                              <item>10 FPS</item>
-                              <item>30 FPS</item>
-                              <item>60 FPS</item>
-                              <item>90 FPS</item>
-                              <item>120 FPS</item>
-                              <item>144 FPS</item>
-                              <item>165 FPS</item>
-                              <item>240 FPS</item>
+                              <item>10 кадров/с</item>
+                              <item>30 кадров/с</item>
+                              <item>60 кадров/с</item>
+                              <item>90 кадров/с</item>
+                              <item>120 кадров/с</item>
+                              <item>144 кадров/с</item>
+                              <item>165 кадров/с</item>
+                              <item>240 кадров/с</item>
                             </items>
                           </object>
                         </property>
@@ -208,11 +208,11 @@
                 </child>
 
                 
-                
+                <!-- Control Center -->
                 <child>
                   <object class="AdwPreferencesGroup" id="control_center_group">
-                    <property name="title">Control Center</property>
-                    <property name="description">Параметры размытия и затемнения элементов центра управления</property>
+                    <property name="title">Пункт управления</property>
+                    <property name="description">Размытие и затемнение стеклянных кнопок Пункта управления</property>
                     <child>
                       <object class="GtkBox" id="cc_preview_container">
                         <property name="orientation">1</property>
@@ -224,7 +224,7 @@
                           <object class="GtkDrawingArea" id="cc_preview_area">
                             <property name="height-request">180</property>
                             <property name="hexpand">true</property>
-                            <signal name="realize" handler="init_cc_preview" />
+                            <signal name="realize" handler="init_cc_preview"/>
                           </object>
                         </child>
                       </object>
@@ -248,8 +248,8 @@
                                 <property name="value">14</property>
                               </object>
                             </property>
-                            <signal name="realize" handler="init_cc_blur" />
-                            <signal name="value-changed" handler="on_cc_blur_changed" />
+                            <signal name="realize" handler="init_cc_blur"/>
+                            <signal name="value-changed" handler="on_cc_blur_changed"/>
                           </object>
                         </child>
                       </object>
@@ -273,8 +273,8 @@
                                 <property name="value">18</property>
                               </object>
                             </property>
-                            <signal name="realize" handler="init_cc_tint" />
-                            <signal name="value-changed" handler="on_cc_tint_changed" />
+                            <signal name="realize" handler="init_cc_tint"/>
+                            <signal name="value-changed" handler="on_cc_tint_changed"/>
                           </object>
                         </child>
                       </object>
@@ -285,7 +285,7 @@
                 <child>
                   <object class="AdwPreferencesGroup" id="menubar_group">
                     <property name="title">Строка меню</property>
-                    <property name="description">Настройка затемнения и размытия верхней панели</property>
+                    <property name="description">Оттенок и размытие строки меню</property>
                     <child>
                       <object class="GtkBox" id="menubar_preview_container">
                         <property name="orientation">1</property>
@@ -358,8 +358,8 @@
                 
                 <child>
                   <object class="AdwPreferencesGroup" id="dock_group">
-                    <property name="title">Док</property>
-                    <property name="description">Параметры затемнения, размытия и тени нижней панели Док</property>
+                    <property name="title">Dock</property>
+                    <property name="description">Оттенок, размытие и тень нижнего Dock</property>
                     <child>
                       <object class="GtkBox" id="dock_preview_container">
                         <property name="orientation">1</property>
@@ -428,7 +428,7 @@
                     </child>
                     <child>
                       <object class="AdwActionRow" id="dock_shadow_row">
-                        <property name="title">Тень дока</property>
+                        <property name="title">Тень Dock</property>
                         <child type="suffix">
                           <object class="GtkScale" id="dock_shadow_scale">
                             <property name="orientation">0</property>
@@ -453,8 +453,8 @@
                     </child>
                     <child>
                       <object class="AdwActionRow" id="dock_edge_distance_row">
-                        <property name="title">Distance from Edge</property>
-                        <property name="subtitle">Distance between dock and bottom of screen (px)</property>
+                        <property name="title">Расстояние от края</property>
+                        <property name="subtitle">Расстояние от Dock до нижнего края экрана (пикс.)</property>
                         <child type="suffix">
                           <object class="GtkScale" id="dock_edge_distance_scale">
                             <property name="orientation">0</property>
@@ -479,8 +479,8 @@
                     </child>
                     <child>
                       <object class="AdwActionRow" id="dock_icon_size_row">
-                        <property name="title">Icon Size</property>
-                        <property name="subtitle">Application icon size in dock (px)</property>
+                        <property name="title">Размер значков</property>
+                        <property name="subtitle">Размер значков программ в Dock (пикс.)</property>
                         <child type="suffix">
                           <object class="GtkScale" id="dock_icon_size_scale">
                             <property name="orientation">0</property>
@@ -505,8 +505,8 @@
                     </child>
                     <child>
                       <object class="AdwActionRow" id="dock_size_row">
-                        <property name="title">Dock Size</property>
-                        <property name="subtitle">Vertical padding and dock plate size (px)</property>
+                        <property name="title">Размер Dock</property>
+                        <property name="subtitle">Вертикальные поля и размер подложки Dock (пикс.)</property>
                         <child type="suffix">
                           <object class="GtkScale" id="dock_size_scale">
                             <property name="orientation">0</property>
@@ -531,8 +531,8 @@
                     </child>
                     <child>
                       <object class="AdwActionRow" id="dock_spacing_row">
-                        <property name="title">Icon Spacing</property>
-                        <property name="subtitle">Distance between adjacent app icons (px)</property>
+                        <property name="title">Расстояние между значками</property>
+                        <property name="subtitle">Расстояние между соседними значками (пикс.)</property>
                         <child type="suffix">
                           <object class="GtkScale" id="dock_spacing_scale">
                             <property name="orientation">0</property>
@@ -561,8 +561,8 @@
                 
                 <child>
                   <object class="AdwPreferencesGroup" id="labels_group">
-                    <property name="title">Значки</property>
-                    <property name="description">Параметры размытия, затемнения и тени значков приложений док-панели</property>
+                    <property name="title">Подписи в Dock</property>
+                    <property name="description">Размытие, оттенок и тень подписей программ в Dock</property>
                     <child>
                       <object class="GtkBox" id="labels_preview_container">
                         <property name="orientation">1</property>
@@ -660,8 +660,8 @@
                 
                 <child>
                   <object class="AdwPreferencesGroup" id="alerts_group">
-                    <property name="title">Предупреждения</property>
-                    <property name="description">Параметры затемнения, размытия и тени диалоговых окон предупреждений</property>
+                    <property name="title">Диалоговые окна</property>
+                    <property name="description">Оттенок, размытие и тень системных диалоговых окон</property>
                     <child>
                       <object class="GtkBox" id="alerts_preview_container">
                         <property name="orientation">1</property>
@@ -759,8 +759,8 @@
                 
                 <child>
                   <object class="AdwPreferencesGroup" id="notifications_group">
-                    <property name="title">Сообщения</property>
-                    <property name="description">Параметры размытия, затемнения и тени для уведомлений и Центра уведомлений</property>
+                    <property name="title">Уведомления</property>
+                    <property name="description">Размытие, оттенок и тень уведомлений и Центра уведомлений</property>
                     <child>
                       <object class="GtkBox" id="notifications_preview_container">
                         <property name="orientation">1</property>
@@ -859,7 +859,7 @@
                 <child>
                   <object class="AdwPreferencesGroup" id="spotlight_group">
                     <property name="title">Spotlight</property>
-                    <property name="description">Параметры размытия, затемнения и тени Spotlight и меню Spotlight</property>
+                    <property name="description">Размытие, оттенок и тень для Spotlight и его меню</property>
                     <child>
                       <object class="GtkBox" id="spotlight_preview_container">
                         <property name="orientation">1</property>
@@ -954,11 +954,12 @@
                   </object>
                 </child>
 
-                                
+                
+                                <!-- OSD -->
                 <child>
                   <object class="AdwPreferencesGroup" id="osd_group">
-                    <property name="title">OSD</property>
-                    <property name="description">Параметры размытия, затемнения и тени стекла экранных индикаторов</property>
+                    <property name="title">Экранные индикаторы</property>
+                    <property name="description">Размытие, оттенок и тень экранных индикаторов</property>
                     <child>
                       <object class="GtkBox" id="osd_preview_container">
                         <property name="orientation">1</property>
@@ -970,7 +971,7 @@
                           <object class="GtkDrawingArea" id="osd_preview_area">
                             <property name="height-request">150</property>
                             <property name="hexpand">true</property>
-                            <signal name="realize" handler="init_osd_preview" />
+                            <signal name="realize" handler="init_osd_preview"/>
                           </object>
                         </child>
                       </object>
@@ -994,8 +995,8 @@
                                 <property name="value">25</property>
                               </object>
                             </property>
-                            <signal name="realize" handler="init_osd_blur" />
-                            <signal name="value-changed" handler="on_osd_blur_changed" />
+                            <signal name="realize" handler="init_osd_blur"/>
+                            <signal name="value-changed" handler="on_osd_blur_changed"/>
                           </object>
                         </child>
                       </object>
@@ -1019,8 +1020,8 @@
                                 <property name="value">15</property>
                               </object>
                             </property>
-                            <signal name="realize" handler="init_osd_tint" />
-                            <signal name="value-changed" handler="on_osd_tint_changed" />
+                            <signal name="realize" handler="init_osd_tint"/>
+                            <signal name="value-changed" handler="on_osd_tint_changed"/>
                           </object>
                         </child>
                       </object>
@@ -1044,8 +1045,8 @@
                                 <property name="value">25</property>
                               </object>
                             </property>
-                            <signal name="realize" handler="init_osd_shadow" />
-                            <signal name="value-changed" handler="on_osd_shadow_changed" />
+                            <signal name="realize" handler="init_osd_shadow"/>
+                            <signal name="value-changed" handler="on_osd_shadow_changed"/>
                           </object>
                         </child>
                       </object>
@@ -1055,8 +1056,8 @@
 
                 <child>
                   <object class="AdwPreferencesGroup" id="alttab_group">
-                    <property name="title">Меню Alt+Tab</property>
-                    <property name="description">Параметры размытия, затемнения и тени переключателя приложений</property>
+                    <property name="title">Переключатель программ</property>
+                    <property name="description">Размытие, оттенок и тень переключателя программ</property>
                     <child>
                       <object class="GtkBox" id="alttab_preview_container">
                         <property name="orientation">1</property>
@@ -1068,7 +1069,7 @@
                           <object class="GtkDrawingArea" id="alttab_preview_area">
                             <property name="height-request">150</property>
                             <property name="hexpand">true</property>
-                            <signal name="realize" handler="init_alttab_preview" />
+                            <signal name="realize" handler="init_alttab_preview"/>
                           </object>
                         </child>
                       </object>
@@ -1092,15 +1093,15 @@
                                 <property name="value">20</property>
                               </object>
                             </property>
-                            <signal name="realize" handler="init_alttab_blur" />
-                            <signal name="value-changed" handler="on_alttab_blur_changed" />
+                            <signal name="realize" handler="init_alttab_blur"/>
+                            <signal name="value-changed" handler="on_alttab_blur_changed"/>
                           </object>
                         </child>
                       </object>
                     </child>
                     <child>
                       <object class="AdwActionRow" id="alttab_tint_row">
-                        <property name="title">Затемнение (тинт)</property>
+                        <property name="title">Затемнение (оттенок)</property>
                         <child type="suffix">
                           <object class="GtkScale" id="alttab_tint_scale">
                             <property name="orientation">0</property>
@@ -1117,8 +1118,8 @@
                                 <property name="value">15</property>
                               </object>
                             </property>
-                            <signal name="realize" handler="init_alttab_tint" />
-                            <signal name="value-changed" handler="on_alttab_tint_changed" />
+                            <signal name="realize" handler="init_alttab_tint"/>
+                            <signal name="value-changed" handler="on_alttab_tint_changed"/>
                           </object>
                         </child>
                       </object>
@@ -1142,8 +1143,8 @@
                                 <property name="value">25</property>
                               </object>
                             </property>
-                            <signal name="realize" handler="init_alttab_shadow" />
-                            <signal name="value-changed" handler="on_alttab_shadow_changed" />
+                            <signal name="realize" handler="init_alttab_shadow"/>
+                            <signal name="value-changed" handler="on_alttab_shadow_changed"/>
                           </object>
                         </child>
                       </object>
@@ -1151,11 +1152,11 @@
                   </object>
                 </child>
 
-                
+
                 <child>
                   <object class="AdwPreferencesGroup" id="blur_group">
-                    <property name="title">Blur</property>
-                    <property name="description">Глобальные параметры фонового размытия и затемнения</property>
+                    <property name="title">Размытие</property>
+                    <property name="description">Общие параметры размытия и затемнения фона</property>
                     <child>
                       <object class="GtkBox" id="blur_preview_container">
                         <property name="orientation">1</property>
@@ -1228,8 +1229,8 @@
                 
                 <child>
                   <object class="AdwPreferencesGroup" id="context_menu_group">
-                    <property name="title">Контекстное меню</property>
-                    <property name="description">Глобальные параметры затемнения и размытия контекстных меню</property>
+                    <property name="title">Контекстные меню</property>
+                    <property name="description">Общие параметры оттенка и размытия контекстных меню</property>
                     <child>
                       <object class="GtkBox" id="context_menu_preview_container">
                         <property name="orientation">1</property>
@@ -1299,7 +1300,7 @@
                     <child>
                       <object class="AdwExpanderRow" id="menu_shadow_expander">
                         <property name="title">Тень</property>
-                        <property name="subtitle">Размытие и сила тени под контекстными окнами</property>
+                        <property name="subtitle">Размытие и сила тени под контекстными меню</property>
                         <property name="expanded">true</property>
                         <child>
                           <object class="AdwActionRow" id="menu_shadow_blur_row">
@@ -1359,8 +1360,8 @@
                 
                 <child>
                   <object class="AdwPreferencesGroup" id="widgets_group">
-                    <property name="title">Widgets</property>
-                    <property name="description">Параметры скругления, тени, размытия и затемнения фона виджетов рабочего стола</property>
+                    <property name="title">Виджеты</property>
+                    <property name="description">Радиус углов, тень, размытие и оттенок фона виджетов</property>
                     <child>
                       <object class="GtkBox" id="widgets_preview_container">
                         <property name="orientation">1</property>
@@ -1458,28 +1459,28 @@
                 
                 <child>
                   <object class="AdwPreferencesGroup">
-                    <property name="title">Bootloader</property>
-                    <property name="description">Boot settings</property>
+                    <property name="title">Загрузчик</property>
+                    <property name="description">Заставка загрузки Plymouth и журнал ядра</property>
                     <child>
                       <object class="AdwSwitchRow" id="boot_verbose_switch">
-                        <property name="title">Verbose Mode</property>
-                        <property name="subtitle">Terminal boot log</property>
+                        <property name="title">Подробный режим</property>
+                        <property name="subtitle">Журнал загрузки за логотипом системы</property>
                         <signal name="realize" handler="init_boot_verbose" />
                         <signal name="notify::active" handler="on_boot_verbose_changed" />
                       </object>
                     </child>
                     <child>
                       <object class="AdwSwitchRow" id="boot_grub_switch">
-                        <property name="title">GRUB Menu</property>
-                        <property name="subtitle">macW1Y-style boot menu</property>
+                        <property name="title">Меню GRUB</property>
+                        <property name="subtitle">Графическое меню выбора ОС при загрузке в стиле Mac</property>
                         <signal name="realize" handler="init_boot_grub" />
                         <signal name="notify::active" handler="on_boot_grub_changed" />
                       </object>
                     </child>
                     <child>
                       <object class="AdwSwitchRow" id="boot_pclogo_switch">
-                        <property name="title">Логотип ПК</property>
-                        <property name="subtitle">Отображать логотип производителя компьютера (UEFI) при запуске</property>
+                        <property name="title">Логотип производителя ПК</property>
+                        <property name="subtitle">Показывать логотип производителя ПК (UEFI) при включении</property>
                         <signal name="realize" handler="init_boot_pclogo" />
                         <signal name="notify::active" handler="on_boot_pclogo_changed" />
                       </object>
@@ -1490,12 +1491,12 @@
                 
                 <child>
                   <object class="AdwPreferencesGroup">
-                    <property name="title">Integrity &amp; Diagnostics</property>
-                    <property name="description">Контроль эталона SSOT, расширений GNOME и автоматическое восстановление</property>
+                    <property name="title">Целостность и диагностика</property>
+                    <property name="description">Контроль эталона SSOT, защита расширений GNOME и автоисправление</property>
                     <child>
                       <object class="AdwActionRow" id="diag_status_row">
-                        <property name="title">Состояние оформления macW1Y</property>
-                        <property name="subtitle">All components OK</property>
+                        <property name="title">Состояние темы macW1Y</property>
+                        <property name="subtitle">Все компоненты соответствуют эталону SSOT (OK)</property>
                         <child type="prefix">
                           <object class="GtkImage">
                             <property name="icon-name">emblem-ok-symbolic</property>
@@ -1505,18 +1506,18 @@
                     </child>
                     <child>
                       <object class="AdwActionRow">
-                        <property name="title">Maintenance Actions</property>
-                        <property name="subtitle">Check or restore styling</property>
+                        <property name="title">Обслуживание</property>
+                        <property name="subtitle">Проверить состояние или восстановить исходный стиль</property>
                         <child type="suffix">
                           <object class="GtkButton" id="btn_run_diagnostics">
-                            <property name="label">Run Diagnostics</property>
+                            <property name="label">Запустить диагностику</property>
                             <property name="valign">center</property>
                             <signal name="clicked" handler="on_run_diagnostics_clicked" />
                           </object>
                         </child>
                         <child type="suffix">
                           <object class="GtkButton" id="btn_restore_theme">
-                            <property name="label">Restore SSOT</property>
+                            <property name="label">Восстановить тему</property>
                             <property name="valign">center</property>
                             <style>
                               <class name="suggested-action" />

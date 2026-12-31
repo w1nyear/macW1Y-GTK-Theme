@@ -56,7 +56,7 @@
     "warning_bg": "#f5c211"
   },
   "geometry": {
-    "window_radius": 24,
+    "window_radius": 14,
     "card_radius": 14,
     "button_radius": 9999,
     "button_action_radius": 6,

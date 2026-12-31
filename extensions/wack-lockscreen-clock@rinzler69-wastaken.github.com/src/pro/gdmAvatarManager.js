@@ -197,7 +197,7 @@ export class GdmAvatarManager {
         if (userWidget) {
             try {
                 if (typeof userWidget.set_vertical === 'function')
-                    userWidget.set_vertical(true);
+                    userWidget.orientation = Clutter.Orientation.VERTICAL;
             } catch (_) {}
             try {
                 userWidget.orientation = Clutter.Orientation.VERTICAL;

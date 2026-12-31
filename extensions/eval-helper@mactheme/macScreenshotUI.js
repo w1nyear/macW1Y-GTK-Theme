@@ -27,15 +27,15 @@ const OPEN_ANIM_MS = 240;
 const CLOSE_ANIM_MS = 200;
 
 const ACCENT_HEX = {
-    blue: '#007aff',
+    blue: '#3579f7',
     teal: '#30b0c7',
-    green: '#34c759',
-    yellow: '#ffcc00',
-    orange: '#ff6a00',
-    red: '#ff3b30',
-    pink: '#ff2d55',
-    purple: '#af52de',
-    slate: '#8e8e93',
+    green: '#78b956',
+    yellow: '#f6c844',
+    orange: '#e9893a',
+    red: '#ec5f5d',
+    pink: '#e45c9c',
+    purple: '#9a54a3',
+    slate: '#8c8b8c',
     brown: '#a27447',
 };
 
@@ -100,9 +100,9 @@ function writeJsonFile(path, obj) {
 function getAccentHex() {
     try {
         const s = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
-        return ACCENT_HEX[s.get_string('accent-color')] || '#007aff';
+        return ACCENT_HEX[s.get_string('accent-color')] || '#3579f7';
     } catch (_) {
-        return '#007aff';
+        return '#3579f7';
     }
 }
 
@@ -449,7 +449,7 @@ class MacScreenshotController {
     }
 
     _styleActionBtn(hover) {
-        const base = this._countdownId ? '#ff453a' : (hover ? '#1e90ff' : '#0a84ff');
+        const base = this._countdownId ? '#ff453a' : getAccentHex();
         this._actionBtn.style = `height: 34px; min-width: 74px; padding: 0px 16px; border-radius: 10px; background-color: ${base}; border: 1px solid rgba(255, 255, 255, 0.16); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);`;
     }
 
@@ -1070,6 +1070,66 @@ class MacScreenshotController {
         }
     }
 
+    // The shell sometimes captures the screen without a cursor image.
+    // Remember the last real sprite so the pointer can still be drawn.
+    _trackCursorSprite() {
+        try {
+            const tracker = global.backend.get_cursor_tracker();
+            const remember = () => {
+                try {
+                    const texture = tracker.get_sprite();
+                    if (!texture)
+                        return;
+                    const [hotX, hotY] = tracker.get_hot();
+                    this._lastCursor = {texture, hotX, hotY, scale: tracker.get_scale() || 1};
+                } catch (_) {}
+            };
+            remember();
+            this._cursorTracker = tracker;
+            this._cursorChangedId = tracker.connect('cursor-changed', remember);
+        } catch (_) {}
+    }
+
+    _untrackCursorSprite() {
+        if (this._cursorChangedId) {
+            try { this._cursorTracker.disconnect(this._cursorChangedId); } catch (_) {}
+            this._cursorChangedId = 0;
+        }
+        this._cursorTracker = null;
+        this._lastCursor = null;
+    }
+
+    _snapshotCursor() {
+        if (!this._lastCursor)
+            return null;
+        const [x, y] = global.get_pointer();
+        return {...this._lastCursor, x, y};
+    }
+
+    _restoreCursorContent(snap) {
+        const ui = this._ui;
+        // Only when the shell captured the screen but got no cursor image
+        if (!snap || !ui?.visible || !ui._cursor || ui._cursor.content || !ui._stageScreenshot?.content)
+            return;
+        try {
+            const content = Clutter.TextureContent.new_from_texture(snap.texture, null);
+            const point = {x: snap.x - snap.hotX * snap.scale, y: snap.y - snap.hotY * snap.scale};
+            const [, w, h] = content.get_preferred_size();
+            ui._cursor.set_content(content);
+            ui._cursor.set_position(point.x, point.y);
+            ui._cursor.set_size(w * snap.scale, h * snap.scale);
+            ui._cursorScale = snap.scale;
+            for (const win of (ui._windowSelectors || []).flatMap(s => s.windows())) {
+                if (win.getCursorTexture())
+                    continue;
+                win.addCursorTexture(content, point, snap.scale);
+                win.setCursorVisible(this._state.show_cursor);
+            }
+        } catch (e) {
+            logError(e, 'macScreenshotUI: cursor restore failed');
+        }
+    }
+
     _removeFullscreenDimming() {
         const ui = this._ui;
         if (!ui) return;
@@ -1097,7 +1157,7 @@ class MacScreenshotController {
         const multiMon = (ui._screenSelectors?.length || 0) > 1;
         for (const s of (ui._screenSelectors || [])) {
             s.style = multiMon
-                ? 'background-color: transparent !important; border: 2px solid rgba(10, 132, 255, 0.65);'
+                ? 'background-color: transparent !important; border: 2px solid st-transparentize(-st-accent-color, 0.35);'
                 : 'background-color: transparent !important; border: none !important;';
         }
         for (const w of (ui._windowSelectors || [])) {
@@ -1429,6 +1489,8 @@ class MacScreenshotController {
         this._orig.startScreencast = ui._startScreencast;
         this._orig.stopScreencast = ui.stopScreencast;
 
+        this._trackCursorSprite();
+
         const isInsideUiControls = (px, py) => {
             const inside = (actor) => {
                 if (!actor?.visible) return false;
@@ -1559,7 +1621,9 @@ class MacScreenshotController {
             self._selectedWinWidget = null;
             self._hoveredWinWidget = null;
 
+            const cursorSnapshot = self._snapshotCursor();
             await self._orig.open.call(this, targetIsVideo ? 1 : 0);
+            self._restoreCursorContent(cursorSnapshot);
 
             self._setModeAndTarget(targetIsVideo, targetArea);
             self._applyGlassUniforms();
@@ -1827,7 +1891,10 @@ class MacScreenshotController {
             return;
         }
         try {
-            const outPath = `/tmp/macw1y_audio_${Date.now()}.wav`;
+            // On disk: /tmp is kept in memory, and uncompressed sound is big.
+            const dir = GLib.build_filenamev([GLib.get_user_cache_dir(), 'macw1y']);
+            GLib.mkdir_with_parents(dir, 0o700);
+            const outPath = `${dir}/recording_audio_${Date.now()}.wav`;
             const argv = ['/usr/local/bin/mac-screenshot-process', '--record-audio', '--out', outPath];
             if (micDev) {
                 argv.push('--mic', micDev);
@@ -1869,7 +1936,20 @@ class MacScreenshotController {
                     });
                 });
             } catch (_) {}
+            await this._stopAudioWriter(this._audioFilePath);
         }
+    }
+
+    // The helper leaves its ffmpeg running when it is stopped, which then goes on
+    // writing sound for hours. The one that writes this very file has to end too.
+    async _stopAudioWriter(path) {
+        if (!path) return;
+        try {
+            const kill = Gio.Subprocess.new(['pkill', '-INT', '-f', '--', path], Gio.SubprocessFlags.STDERR_SILENCE);
+            const found = await new Promise(resolve => kill.wait_async(null, () => resolve(kill.get_if_exited() && kill.get_exit_status() === 0)));
+            if (found)
+                await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => { resolve(); return GLib.SOURCE_REMOVE; }));
+        } catch (_) {}
     }
 
     _startClickWatcherIfNeeded() {
@@ -1898,7 +1978,7 @@ class MacScreenshotController {
                 reactive: false,
                 width: 24,
                 height: 24,
-                style: 'border-radius: 9999px; border: 2px solid rgba(255, 255, 255, 0.92); background-color: rgba(10, 132, 255, 0.25);',
+                style: 'border-radius: 9999px; border: 2px solid rgba(255, 255, 255, 0.92); background-color: st-transparentize(-st-accent-color, 0.75);',
             });
             ring.set_pivot_point(0.5, 0.5);
             ring.set_position(Math.round(cx - 12), Math.round(cy - 12));
@@ -2356,6 +2436,7 @@ class MacScreenshotController {
 
     destroy() {
         this._destroyed = true;
+        this._untrackCursorSprite();
         this._cancelCountdown();
         this._disconnectStageSync();
         this._stopAudioCaptureAndClicks().catch(() => {});

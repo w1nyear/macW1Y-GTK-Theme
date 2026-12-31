@@ -1,0 +1,15 @@
+{
+  "uuid": "macw1y-tahoe@local",
+  "name": "macW1Y System Settings",
+  "description": "The shell side of the macOS Tahoe switches in System Settings.",
+  "shell-version": [
+    "46",
+    "47",
+    "48",
+    "49",
+    "50",
+    "51"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.macw1y-tahoe",
+  "version": 1
+}

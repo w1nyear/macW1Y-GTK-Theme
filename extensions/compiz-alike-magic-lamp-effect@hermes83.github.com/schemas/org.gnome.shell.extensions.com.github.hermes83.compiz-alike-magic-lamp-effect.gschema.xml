@@ -25,5 +25,11 @@
 			<summary>Y Tiles</summary>
 			<description/>
 		</key>
+
+		<key type="b" name="genie">
+			<default>true</default>
+			<summary>Use the genie effect</summary>
+			<description>When off, windows scale down</description>
+		</key>
 	</schema>
 </schemalist>

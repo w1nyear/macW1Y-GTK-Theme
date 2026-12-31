@@ -263,7 +263,7 @@
 .bms-popup-background-light .calendar .calendar-day.calendar-today:selected,
 .bms-popup-background-light .calendar .calendar-day.calendar-today:checked {
     color: #ffffff !important;
-    background-color: #3584e4 !important;
+    background-color: -st-accent-color !important;
     color: -st-accent-fg-color !important;
     background-color: -st-accent-color !important;
 }
@@ -280,7 +280,7 @@
 .bms-popup-background-light .quick-toggle:checked,
 .bms-popup-background-light .quick-toggle-has-menu .quick-toggle:checked {
     color: #ffffff;
-    background-color: #3584e4 !important;
+    background-color: -st-accent-color !important;
     color: -st-accent-fg-color;
     background-color: -st-accent-color !important;
 }

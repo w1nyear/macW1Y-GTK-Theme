@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Tweaks
+Comment=Tweak advanced GNOME 3 settings
+Exec=gnome-tweaks
+Icon=org.gnome.tweaks
+Terminal=false
+Type=Application
+Categories=GNOME;GTK;Settings;
+NoDisplay=true

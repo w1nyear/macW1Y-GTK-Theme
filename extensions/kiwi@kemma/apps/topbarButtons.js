@@ -32,6 +32,10 @@ function _onBatteryRepaint(area) {
     const [sw, sh] = area.get_surface_size();
     const aw = area.width || 27;
     const ah = area.height || 16;
+    if (!sw || !sh) {
+        cr.$dispose();
+        return;
+    }
 
     cr.save();
     cr.scale(sw / aw, sh / ah);
@@ -317,6 +321,14 @@ function _updateBattery() {
     try {
         if (!_batteryProxy || !_batteryLabel || !_batteryDrawingArea)
             return;
+        // Desktop PCs have no battery of their own (mice and headphones do not count)
+        const present = _batteryProxy.get_cached_property('IsPresent')?.unpack() ?? false;
+        const supply = _batteryProxy.get_cached_property('PowerSupply')?.unpack() ?? false;
+        if (_batteryButton) {
+            _batteryButton.visible = present && supply;
+            if (!_batteryButton.visible)
+                return;
+        }
         _syncBatteryPercentageVisibility();
         const pctProp = _batteryProxy.get_cached_property('Percentage');
         const stateProp = _batteryProxy.get_cached_property('State');
@@ -381,7 +393,7 @@ function _initBatteryProxy() {
                     devices = [];
                 }
                 if (Array.isArray(devices) && devices.length)
-                    batteryPath = devices.find(p => /battery_BAT\d+/i.test(p) || /battery/i.test(p)) || null;
+                    batteryPath = devices.find(p => /battery_BAT\d+/i.test(p)) || null;
             } catch (_) {
                 batteryPath = null;
             }

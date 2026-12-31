@@ -27,15 +27,15 @@ import { t, tf } from './mac_i18n.js';
 import {closeAllCenters} from './centerManager.js';
 
 const ACCENT_COLOR_MAP = {
-    'blue':   '#007aff',
+    'blue':   '#3579f7',
     'teal':   '#30b0c7',
-    'green':  '#34c759',
-    'yellow': '#ffcc00',
-    'orange': '#ff6a00',
-    'red':    '#ff3b30',
-    'pink':   '#ff2d55',
-    'purple': '#af52de',
-    'slate':  '#8e8e93',
+    'green':  '#78b956',
+    'yellow': '#f6c844',
+    'orange': '#e9893a',
+    'red':    '#ec5f5d',
+    'pink':   '#e45c9c',
+    'purple': '#9a54a3',
+    'slate':  '#8c8b8c',
     'brown':  '#a27447',
 };
 
@@ -3615,14 +3615,14 @@ function _privacySync() {
         const act = [];
         if (camApp || camMon) {
             const vLabel = (camApp && camApp !== 'Camera')
-                ? `${t('video', 'Відео')} - ${camApp}`
-                : t('video', 'Відео');
+                ? `${t('video', 'Video')} - ${camApp}`
+                : t('video', 'Video');
             act.push({cls: 'tahoe-qs-priv-green', icon: 'camera-web-symbolic', label: vLabel});
         }
         if (mic) {
             const mLabel = (mic !== '__generic__' && mic !== 'Microphone')
-                ? `${t('microphone', 'Мікрофон')} - ${mic}`
-                : t('microphone', 'Мікрофон');
+                ? `${t('microphone', 'Microphone')} - ${mic}`
+                : t('microphone', 'Microphone');
             act.push({cls: 'tahoe-qs-priv-orange', icon: 'audio-input-microphone-symbolic', label: mLabel});
         }
         if (share)

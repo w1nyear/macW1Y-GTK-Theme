@@ -1,7 +1,11 @@
 [Desktop Entry]
 Type=Application
 Name=Time Machine
+Name[ru]=Time Machine
+Name[uk]=Time Machine
 Comment=Back up your system and files incrementally
+Comment[ru]=Резервные копии системы и файлов
+Comment[uk]=Резервні копії системи та файлів
 Exec=/usr/local/bin/mac-time-machine
 Icon=macw1y-time-machine
 Terminal=false

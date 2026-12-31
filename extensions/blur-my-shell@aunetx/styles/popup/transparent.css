@@ -193,7 +193,7 @@
 .bms-popup-background-transparent .calendar-day:checked,
 .bms-popup-background-transparent .calendar-day.calendar-today {
     color: #ffffff !important;
-    background-color: #3584e4 !important;
+    background-color: -st-accent-color !important;
     color: -st-accent-fg-color !important;
     background-color: -st-accent-color !important;
 }
@@ -215,7 +215,7 @@
 .bms-popup-background-transparent .quick-toggle:checked,
 .bms-popup-background-transparent .quick-toggle-has-menu .quick-toggle:checked {
     color: #ffffff;
-    background-color: #3584e4 !important;
+    background-color: -st-accent-color !important;
     color: -st-accent-fg-color;
     background-color: -st-accent-color !important;
 }

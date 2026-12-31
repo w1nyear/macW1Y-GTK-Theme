@@ -21,10 +21,9 @@ import { enable as macWindowManagementEnable, disable as macWindowManagementDisa
 import { enable as windowControlsEnable, disable as windowControlsDisable } from './apps/windowControls.js';
 import { enable as tahoeScreenCastEnable, disable as tahoeScreenCastDisable } from './apps/tahoeScreenCast.js';
 import { enable as tahoeOSDEnable, disable as tahoeOSDDisable } from './apps/tahoeOSD.js';
+import { enable as fullscreenSpacesEnable, disable as fullscreenSpacesDisable } from './apps/moveFullscreenWindow.js';
 import { enable as dockStacksEnable, disable as dockStacksDisable } from './apps/dockStacks.js';
-import { enable as tahoeQuickLookEnable, disable as tahoeQuickLookDisable } from './apps/tahoeQuickLook.js';
-import { enable as tahoeGetInfoEnable, disable as tahoeGetInfoDisable } from './apps/tahoeGetInfo.js';
-import { enable as macAppNapEnable, disable as macAppNapDisable } from './apps/macAppNap.js';
+import { enable as minimizedToDockEnable, disable as minimizedToDockDisable } from './apps/minimizedToDock.js';
 
 export default class KiwiExtension extends Extension {
     _resolveDark() {
@@ -33,6 +32,22 @@ export default class KiwiExtension extends Extension {
             return scheme === 'prefer-dark';
         } catch (_) {
             return false;
+        }
+    }
+
+    // Quick Look and Get Info of 0.12. Quick Look needs GStreamer, so both are loaded
+    // on their own: a missing library must not take the whole extension down.
+    _loadFileViewers() {
+        if (this._fileViewers)
+            return;
+        this._fileViewers = [];
+        for (const name of ['tahoeQuickLook', 'tahoeGetInfo']) {
+            import(`./apps/${name}.js`).then(mod => {
+                if (!this._settings || !this._fileViewers)
+                    return;
+                mod.enable();
+                this._fileViewers.push(mod);
+            }).catch(e => console.warn(`[kiwi] ${name}: ${e}`));
         }
     }
 
@@ -48,10 +63,7 @@ export default class KiwiExtension extends Extension {
         if (key === null) {
             const isGdm = Main.sessionMode?.currentMode === 'gdm' || Main.sessionMode?.isGreeter;
             if (!isGdm) {
-                try {
-                    tahoeNCEnable(this._settings, gettextFunc);
-                    this._tahoeNC = { disable: tahoeNCDisable };
-                } catch (e) { console.warn(`[kiwi] tahoeNCEnable: ${e}`); }
+                try { tahoeNCEnable(this._settings, gettextFunc); } catch (e) { console.warn(`[kiwi] tahoeNCEnable: ${e}`); }
             }
             try { tahoeQuickSettingsEnable(this._settings, gettextFunc); } catch (e) { console.warn(`[kiwi] tahoeQuickSettingsEnable: ${e}`); }
             try { topbarButtonsEnable(); } catch (e) { console.warn(`[kiwi] topbarButtons: ${e}`); }
@@ -63,19 +75,7 @@ export default class KiwiExtension extends Extension {
             try {
                 reduceWindowAnimationsEnable();
             } catch (_) {}
-            try {
-                const wmUri = `${this.dir.get_child('apps').get_child('macWindowManagement.js').get_uri()}?v=${Date.now()}`;
-                import(wmUri).then(mod => {
-                    if (!this._settings) return;
-                    if (this._macWindowManagementMod && this._macWindowManagementMod !== mod) {
-                        try { this._macWindowManagementMod.disable(); } catch (_) {}
-                    }
-                    this._macWindowManagementMod = mod;
-                    try { mod.enable(); } catch (e) { console.warn(`[kiwi] macWindowManagement: ${e}`); }
-                }).catch(() => {
-                    try { macWindowManagementEnable(); } catch (e) { console.warn(`[kiwi] macWindowManagement: ${e}`); }
-                });
-            } catch (e) { console.warn(`[kiwi] macWindowManagement: ${e}`); }
+            try { macWindowManagementEnable(); } catch (e) { console.warn(`[kiwi] macWindowManagement: ${e}`); }
             try {
                 if (this._settings?.get_boolean('show-window-controls'))
                     windowControlsEnable(this);
@@ -85,19 +85,11 @@ export default class KiwiExtension extends Extension {
             try { tahoeScreenCastEnable(this._settings, gettextFunc); } catch (e) { console.warn(`[kiwi] tahoeScreenCast: ${e}`); }
             try { dockStacksEnable(); } catch (e) { console.warn(`[kiwi] dockStacks: ${e}`); }
             try {
-                const qlUri = `${this.dir.get_child('apps').get_child('tahoeQuickLook.js').get_uri()}?v=${Date.now()}`;
-                import(qlUri).then(mod => {
-                    if (!this._settings) return;
-                    if (this._tahoeQL && this._tahoeQL !== mod) {
-                        try { this._tahoeQL.disable(); } catch (_) {}
-                    }
-                    this._tahoeQL = mod;
-                    try { mod.enable(); } catch (e) { console.warn(`[kiwi] tahoeQuickLook: ${e}`); }
-                }).catch(() => {
-                    try { tahoeQuickLookEnable(); this._tahoeQL = { disable: tahoeQuickLookDisable }; } catch (e) { console.warn(`[kiwi] tahoeQuickLook: ${e}`); }
-                });
-            } catch (e) { console.warn(`[kiwi] tahoeQuickLook: ${e}`); }
-            try { tahoeGetInfoEnable(); this._tahoeGI = { disable: tahoeGetInfoDisable }; } catch (e) { console.warn(`[kiwi] tahoeGetInfo: ${e}`); }
+                if (this._settings.get_boolean('move-window-to-new-workspace'))
+                    fullscreenSpacesEnable();
+            } catch (e) { console.warn(`[kiwi] fullscreenSpaces: ${e}`); }
+            this._syncMinimizedToDock();
+            this._loadFileViewers();
             return;
         }
 
@@ -147,7 +139,7 @@ export default class KiwiExtension extends Extension {
             console.warn(`[kiwi] topbarButtons: ${e}`);
         }
         try {
-            const kbUri = `${this.dir.get_child('apps').get_child('keyboardIndicator.js').get_uri()}?v=${Date.now()}`;
+            const kbUri = this.dir.get_child('apps').get_child('keyboardIndicator.js').get_uri();
             import(kbUri).then(mod => {
                 if (this._keyboardIndicatorMod && this._keyboardIndicatorMod !== mod) {
                     try { this._keyboardIndicatorMod.disable(); } catch (_) {}
@@ -259,7 +251,13 @@ export default class KiwiExtension extends Extension {
             this._settings = new Gio.Settings({ schema_id: 'org.gnome.shell.extensions.kiwi' });
         }
         if (this._settings) {
-            this._settingsChangedId = this._settings.connect('changed', (_settings, key) => this._on_settings_changed(key));
+            this._settingsChangedId = this._settings.connect('changed', (_settings, key) => {
+                // Only the Dock depends on this one: do not reload every module.
+                if (key === 'minimize-to-dock')
+                    this._syncMinimizedToDock();
+                else
+                    this._on_settings_changed(key);
+            });
         }
         try {
             this._interfaceSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
@@ -276,6 +274,18 @@ export default class KiwiExtension extends Extension {
         this._setupMutualExclusion();
         this._on_settings_changed(null);
         globalThis._macKiwiReady = true;
+    }
+
+    // On: thumbnails beside the Trash. Off: windows go into their app's icon.
+    _syncMinimizedToDock() {
+        try {
+            if (this._settings?.get_boolean('minimize-to-dock'))
+                minimizedToDockEnable();
+            else
+                minimizedToDockDisable();
+        } catch (e) {
+            console.warn(`[kiwi] minimizedToDock: ${e}`);
+        }
     }
 
     _setupMutualExclusion() {
@@ -342,16 +352,14 @@ export default class KiwiExtension extends Extension {
                 };
             }
         } catch (_) {}
-        try { macAppNapEnable(); } catch (_) {}
     }
 
     disable() {
-        try { macAppNapDisable(); } catch (_) {}
+        for (const mod of this._fileViewers ?? []) {
+            try { mod.disable(); } catch (e) { console.warn(`[kiwi] file viewers: ${e}`); }
+        }
+        this._fileViewers = null;
         globalThis._macKiwiReady = false;
-        try {
-            globalThis.__macStressProfilerMod?.disable?.();
-            delete globalThis.__macStressProfilerMod;
-        } catch (_) {}
         if (this._origMenuOpenState && Main.panel?.menuManager) {
             Main.panel.menuManager._onMenuOpenState = this._origMenuOpenState;
             this._origMenuOpenState = null;
@@ -405,20 +413,6 @@ export default class KiwiExtension extends Extension {
                 this._tahoeOSD = null;
             }
         } catch (_) {}
-        try {
-            if (this._tahoeQL) {
-                this._tahoeQL.disable();
-                this._tahoeQL = null;
-            }
-            tahoeQuickLookDisable();
-        } catch (_) {}
-        try {
-            if (this._tahoeGI) {
-                this._tahoeGI.disable();
-                this._tahoeGI = null;
-            }
-            tahoeGetInfoDisable();
-        } catch (_) {}
         try { reduceWindowAnimationsDisable(); } catch (_) {}
         try { gtkThemeSyncDisable(); } catch (_) {}
         try {
@@ -427,6 +421,7 @@ export default class KiwiExtension extends Extension {
                 this._macWindowManagementMod = null;
             }
             macWindowManagementDisable();
+            fullscreenSpacesDisable();
         } catch (_) {}
         try {
             if (this._windowControlsMod) {
@@ -442,6 +437,7 @@ export default class KiwiExtension extends Extension {
             }
             tahoeScreenCastDisable();
         } catch (_) {}
+        try { minimizedToDockDisable(); } catch (_) {}
         try { dockStacksDisable(); } catch (_) {}
 
         this._settings = null;

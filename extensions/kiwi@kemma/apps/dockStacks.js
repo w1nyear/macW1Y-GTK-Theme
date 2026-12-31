@@ -549,7 +549,6 @@ function _showFolderFan(entry, buttonActor, info) {
 
         const buildRow = (labelText, iconWidget, index, onActivate, dragPath = null) => {
             const row = new St.BoxLayout({
-                vertical: false,
                 reactive: true,
                 track_hover: true,
                 style: 'spacing: 10px;',

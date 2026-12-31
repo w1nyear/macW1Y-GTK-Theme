@@ -10,7 +10,7 @@ import Gio from 'gi://Gio';
 import { LiquidEffect } from './liquidEffect.js?v=fix3';
 import { getGlassRefreshIntervalUs } from './glassGate.js';
 import { StageContrastSampler, AdaptiveContrastConfig } from './contrastSampler.js';
-import { UnpickableActor, UILayerSampler, UnpickableWidget, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, resolveMonitorGeometry, isActorValid, getAllocatedSize, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, resolveCrossFade, adaptiveColorTweener, glassRefreshDue, glassRefreshDone, glassForceRefresh, addGlassWakeListener, removeGlassWakeListener, isActorNearGlass } from './utils.js?v=fix4';
+import { UnpickableActor, UILayerSampler, UnpickableWidget, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, resolveMonitorGeometry, isActorValid, getAllocatedSize, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, resolveCrossFade, adaptiveColorTweener, glassRefreshDue, glassRefreshDone, glassForceRefresh, addGlassWakeListener, removeGlassWakeListener, isActorNearGlass, addFrameTick, removeFrameTick, frameTickAgain } from './utils.js?v=fix4';
 
 
 
@@ -527,14 +527,14 @@ export class UIManager {
         this.liquidBox.add_effect(this.effect);
         this.bgActor.hide();
 
-        const laterAdd = (laterType, callback) => {
-            return global.compositor?.get_laters?.().add(laterType, callback);
+        const laterAdd = (laterType, callback, delayMs = 0) => {
+            return addFrameTick(laterType, callback, delayMs);
         };
         const laterRemove = (id) => {
             if (!id)
                 return;
             if (global.compositor?.get_laters)
-                global.compositor.get_laters().remove(id);
+                removeFrameTick(id);
         };
         const frameLaterType = Meta.LaterType.BEFORE_REDRAW;
 
@@ -653,22 +653,24 @@ export class UIManager {
             catch (e) {
                 reportFrameLoopError('UIManager', e);
             }
-            if (didRefresh || (this._tickId && this._tickId !== 0) || Main.overview?.visible) {
-                this._idleCount = 0;
-            } else {
-                this._idleCount = (this._idleCount || 0) + 1;
-            }
-            if (this._idleCount < 8 || Main.overview?.visible) {
-                this._frameSyncId = laterAdd(frameLaterType, frameTick);
+            const again = frameTickAgain(this, this.bgActor, didRefresh, !!((this._tickId && this._tickId !== 0) || Main.overview?.visible));
+            if (again >= 0) {
+                this._frameSyncId = laterAdd(frameLaterType, frameTick, again);
             } else {
                 this._frameSyncId = 0;
             }
             return GLib.SOURCE_REMOVE;
         };
-        this.wakeFrameSync = () => {
+        this.wakeFrameSync = (light = false) => {
             if (this._torndown || !this.bgActor || !this.targetActor?.mapped) return;
             if (this.menu && !this.menu.isOpen) return;
-            this._idleCount = 0;
+            if (!light) {
+                this._lightWake = false;
+                this._idleCount = 0;
+            } else if (this._frameSyncId === 0) {
+                this._lightWake = true;
+                this._idleCount = 6;
+            }
             if (this._idleTimeoutId) {
                 GLib.source_remove(this._idleTimeoutId);
                 this._idleTimeoutId = 0;
@@ -687,21 +689,9 @@ export class UIManager {
                 try { this._uiSampler?.refresh?.(); } catch (_) {}
                 try { this.effect?.markBackdropDirty?.(); } catch (_) {}
             }
-            if (damagedActor) {
-                try {
-                    if (damagedActor === this.targetActor || damagedActor === this.bgActor ||
-                        this.targetActor?.contains?.(damagedActor) ||
-                        this.menu?.actor?.contains?.(damagedActor) ||
-                        this.bgActor?.contains?.(damagedActor)) {
-                        return;
-                    }
-                } catch (_) {}
-            }
             if (!damagedActor || isActorNearGlass(damagedActor, this.bgActor)) {
-                if (this.menu?.isOpen && this._lastBgW > 0 && (global.get_window_actors?.()?.length || 0) > 10)
-                    return;
                 this.effect?.markBackdropDirty?.();
-                this.wakeFrameSync?.();
+                this.wakeFrameSync?.(reason === 'window-damaged');
             }
         };
         addGlassWakeListener(this._wakeUnsub);
@@ -1422,7 +1412,7 @@ export class UIManager {
 
         if (this._frameSyncId !== 0) {
             if (global.compositor?.get_laters)
-                global.compositor.get_laters().remove(this._frameSyncId);
+                removeFrameTick(this._frameSyncId);
             this._frameSyncId = 0;
         }
         if (this._interfaceSettings && this._accentColorSignalId) {
@@ -1517,7 +1507,7 @@ export class UIManager {
         this._teardownStep('frameSync', () => {
             if (this._frameSyncId !== 0) {
                 if (global.compositor?.get_laters)
-                    global.compositor.get_laters().remove(this._frameSyncId);
+                    removeFrameTick(this._frameSyncId);
                 this._frameSyncId = 0;
             }
         });

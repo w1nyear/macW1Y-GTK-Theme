@@ -83,6 +83,13 @@ if [ "$1" = "screenshot" ] || [ "$1" = "screenshots" ]; then
     set -- "system"
 fi
 
+[ "$1" = mouse ] && ! grep -qiE "touchpad|trackpad" /proc/bus/input/devices && set -- pointer
+case "$1" in
+    dock|appearance|menubar|wallpaper|focus|lockscreen|password|pointer|users)
+        export MAC_SETTINGS_OPEN_PANE="$1"
+        shift ;;
+esac
+
 if [ "$1" = "widgets" ] || [ "$1" = "desktop-widgets" ]; then
     export MAC_SETTINGS_OPEN_WIDGETS=1
     shift

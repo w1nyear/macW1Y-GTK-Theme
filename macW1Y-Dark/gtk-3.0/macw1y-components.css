@@ -17,7 +17,7 @@ messagedialog.csd:not(.maximized):not(.fullscreen),
 messagedialog.csd:not(.maximized):not(.fullscreen) > decoration,
 .background.csd:not(.desktopwindow):not(.maximized):not(.fullscreen),
 .window-frame:not(.maximized):not(.fullscreen) {
-  border-radius: 24px;
+  border-radius: 14px;
 }
 
 /* Unified macW1Y Titlebar for all GTK3 system apps & crash/modal dialogs */
@@ -61,8 +61,8 @@ window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) headerbar,
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) .titlebar,
 dialog.csd:not(.maximized):not(.fullscreen) headerbar,
 messagedialog.csd:not(.maximized):not(.fullscreen) headerbar {
-  border-top-left-radius: 24px;
-  border-top-right-radius: 24px;
+  border-top-left-radius: 14px;
+  border-top-right-radius: 14px;
   border-bottom-left-radius: 0px;
   border-bottom-right-radius: 0px;
 }

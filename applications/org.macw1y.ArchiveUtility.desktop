@@ -1,7 +1,11 @@
 [Desktop Entry]
 Type=Application
 Name=Archive Utility
+Name[ru]=Утилита архивирования
+Name[uk]=Утиліта архівування
 Comment=Expand and compress archives seamlessly
+Comment[ru]=Распаковка и сжатие архивов
+Comment[uk]=Розпакування та стиснення архівів
 Exec=/usr/local/bin/mac-archive-utility %F
 Icon=macw1y-archive-utility
 Terminal=false

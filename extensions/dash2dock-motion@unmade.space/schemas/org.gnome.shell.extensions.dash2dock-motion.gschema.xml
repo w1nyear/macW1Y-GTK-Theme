@@ -679,5 +679,21 @@
       <summary>Icon highlight</summary>
       <description>Show the translucent box behind hovered and focused icons.</description>
     </key>
+    <key name="animate-launch" type="b">
+      <default>true</default>
+      <summary>Animate opening applications</summary>
+    </key>
+    <key name="show-running-indicators" type="b">
+      <default>true</default>
+      <summary>Show indicators for open applications</summary>
+    </key>
+    <key name="show-recent-apps" type="b">
+      <default>false</default>
+      <summary>Show recent applications in the Dock</summary>
+    </key>
+    <key name="recent-apps" type="as">
+      <default>[]</default>
+      <summary>Recently closed applications, newest first</summary>
+    </key>
   </schema>
 </schemalist>

@@ -4,7 +4,7 @@
 
   
   <object class="AdwNavigationPage" id="widgets_page">
-    <property name="title">Widgets</property>
+    <property name="title">Виджеты</property>
     <property name="tag">widgets</property>
     <property name="child">
       <object class="AdwNavigationView" id="widgets_nav_view">
@@ -12,7 +12,7 @@
         
         <child>
           <object class="AdwNavigationPage" id="widgets_main_page">
-            <property name="title">Widgets</property>
+            <property name="title">Виджеты</property>
             <property name="tag">widgets_main</property>
             <property name="child">
               <object class="AdwToolbarView">
@@ -32,13 +32,13 @@
             
             <child>
               <object class="AdwPreferencesGroup">
-                <property name="title">Рабочий стол и расположение</property>
-                <property name="description">Управление виджетами на рабочем столе и их поведение</property>
+                <property name="title">Рабочий стол и размещение</property>
+                <property name="description">Управление виджетами рабочего стола и их поведением</property>
 
                 <child>
                   <object class="AdwSwitchRow" id="dw_edit_mode_row">
-                    <property name="title">Режим редактирования</property>
-                    <property name="subtitle">Разрешить перетаскивание, изменение размера и удаление виджетов на рабочем столе</property>
+                    <property name="title">Режим изменения</property>
+                    <property name="subtitle">Разрешить перетаскивать, менять размер и удалять виджеты на рабочем столе</property>
                     <property name="active">false</property>
                     <signal name="realize" handler="init_dw_edit_mode" />
                     <signal name="notify::active" handler="on_dw_edit_mode_changed" />
@@ -48,7 +48,7 @@
                 <child>
                   <object class="AdwActionRow" id="dw_add_widgets_row">
                     <property name="title">Добавить виджеты на рабочий стол</property>
-                    <property name="subtitle">Открыть меню выбора виджетов (Часы, Погода, Батарея, Фото и др.)</property>
+                    <property name="subtitle">Открыть меню выбора виджетов (Часы, Погода, Аккумулятор, Фото и др.)</property>
                     <property name="activatable">true</property>
                     <signal name="activated" handler="on_dw_add_widgets_clicked" />
                     <child type="suffix">
@@ -69,7 +69,7 @@
                 <child>
                   <object class="AdwActionRow" id="dw_arrange_row">
                     <property name="title">Упорядочить по сетке</property>
-                    <property name="subtitle">Автоматически выровнять все размещённые виджеты по общей сетке</property>
+                    <property name="subtitle">Автоматически выравнивать все виджеты по общей сетке</property>
                     <property name="activatable">true</property>
                     <signal name="activated" handler="on_dw_arrange_clicked" />
                     <child type="suffix">
@@ -89,8 +89,8 @@
 
                 <child>
                   <object class="AdwActionRow" id="dw_gap_row">
-                    <property name="title">Отступ между виджетами</property>
-                    <property name="subtitle">Расстояние в пикселях между виджетами и краями экрана</property>
+                    <property name="title">Расстояние между виджетами</property>
+                    <property name="subtitle">Отступ между виджетами и краями экрана в пикселях</property>
                     <child type="suffix">
                       <object class="GtkScale" id="dw_gap_scale">
                         <property name="orientation">0</property>
@@ -116,8 +116,8 @@
 
                 <child>
                   <object class="AdwSwitchRow" id="dw_panel_icon_row">
-                    <property name="title">Значок на верхней панели</property>
-                    <property name="subtitle">Отображать значок быстрого переключения виджетов на верхней панели</property>
+                    <property name="title">Значок в строке меню</property>
+                    <property name="subtitle">Показывать значок виджетов в строке меню</property>
                     <property name="active">true</property>
                     <signal name="realize" handler="init_dw_panel_icon" />
                     <signal name="notify::active" handler="on_dw_panel_icon_changed" />
@@ -130,13 +130,13 @@
             
             <child>
               <object class="AdwPreferencesGroup">
-                <property name="title">Стилизация и оформление</property>
-                <property name="description">Внешний вид, скругление углов и прозрачность карточек виджетов</property>
+                <property name="title">Стиль и оформление</property>
+                <property name="description">Внешний вид, радиус углов и непрозрачность карточек виджетов</property>
 
                 <child>
                   <object class="AdwActionRow" id="dw_border_radius_row">
-                    <property name="title">Радиус скругления углов</property>
-                    <property name="subtitle">Радиус скругления карточек виджетов (px)</property>
+                    <property name="title">Радиус углов</property>
+                    <property name="subtitle">Радиус углов карточек виджетов (пикс.)</property>
                     <child type="suffix">
                       <object class="GtkScale" id="dw_border_radius_scale">
                         <property name="orientation">0</property>
@@ -162,8 +162,8 @@
 
                 <child>
                   <object class="AdwActionRow" id="dw_opacity_row">
-                    <property name="title">Прозрачность виджетов</property>
-                    <property name="subtitle">Уровень прозрачности подложки виджетов (%)</property>
+                    <property name="title">Непрозрачность виджетов</property>
+                    <property name="subtitle">Непрозрачность фона виджетов (%)</property>
                     <child type="suffix">
                       <object class="GtkScale" id="dw_opacity_scale">
                         <property name="orientation">0</property>
@@ -189,8 +189,8 @@
 
                 <child>
                   <object class="AdwSwitchRow" id="dw_use_custom_accent_row">
-                    <property name="title">Собственный акцентный цвет</property>
-                    <property name="subtitle">Использовать выбранный цвет вместо системного акцента macW1Y</property>
+                    <property name="title">Свой цвет акцента</property>
+                    <property name="subtitle">Использовать выбранный цвет вместо системного акцента</property>
                     <property name="active">false</property>
                     <signal name="realize" handler="init_dw_use_custom_accent" />
                     <signal name="notify::active" handler="on_dw_use_custom_accent_changed" />
@@ -204,12 +204,12 @@
             <child>
               <object class="AdwPreferencesGroup">
                 <property name="title">Поведение компонентов</property>
-                <property name="description">Параметры отдельных информационных блоков</property>
+                <property name="description">Параметры отдельных информационных модулей</property>
 
                 <child>
                   <object class="AdwSwitchRow" id="dw_clock_seconds_row">
                     <property name="title">Показывать секунды в часах</property>
-                    <property name="subtitle">Секундный индикатор для цифровых и аналоговых часов</property>
+                    <property name="subtitle">Секунды в цифровых и аналоговых часах</property>
                     <property name="active">false</property>
                     <signal name="realize" handler="init_dw_clock_seconds" />
                     <signal name="notify::active" handler="on_dw_clock_seconds_changed" />
@@ -218,8 +218,8 @@
 
                 <child>
                   <object class="AdwSwitchRow" id="dw_battery_percent_row">
-                    <property name="title">Показывать процент заряда батареи</property>
-                    <property name="subtitle">Числовое значение заряда под кольцом батареи</property>
+                    <property name="title">Показывать процент заряда аккумулятора</property>
+                    <property name="subtitle">Число процентов под кольцом заряда</property>
                     <property name="active">true</property>
                     <signal name="realize" handler="init_dw_battery_percent" />
                     <signal name="notify::active" handler="on_dw_battery_percent_changed" />
@@ -229,7 +229,7 @@
                 <child>
                   <object class="AdwSwitchRow" id="dw_music_browsers_row">
                     <property name="title">Музыка: игнорировать браузеры</property>
-                    <property name="subtitle">Не показывать аудио-вкладки из Chrome или Firefox в виджете плеера</property>
+                    <property name="subtitle">Не показывать в плеере вкладки Chrome или Firefox со звуком</property>
                     <property name="active">true</property>
                     <signal name="realize" handler="init_dw_music_browsers" />
                     <signal name="notify::active" handler="on_dw_music_browsers_changed" />
@@ -243,12 +243,12 @@
             <child>
               <object class="AdwPreferencesGroup">
                 <property name="title">Расширенная настройка</property>
-                <property name="description">Глубокая конфигурация всех 19 типов виджетов</property>
+                <property name="description">Подробная настройка всех 19 типов виджетов</property>
 
                 <child>
                   <object class="AdwActionRow" id="dw_advanced_row">
-                    <property name="title">Полный конфигуратор виджетов</property>
-                    <property name="subtitle">Открыть расширенные параметры всех типов виджетов</property>
+                    <property name="title">Полная настройка виджетов</property>
+                    <property name="subtitle">Открыть подробную настройку всех типов виджетов</property>
                     <property name="activatable">true</property>
                     <signal name="activated" handler="on_dw_advanced_clicked" />
                     <child type="suffix">
@@ -279,7 +279,7 @@
         
         <child>
           <object class="AdwNavigationPage" id="widgets_configurator_page">
-    <property name="title">Конфигуратор виджетов</property>
+    <property name="title">Настройка виджетов</property>
     <property name="tag">widgets_configurator</property>
     <property name="child">
       <object class="AdwToolbarView">
@@ -299,41 +299,41 @@
             
             <child>
               <object class="AdwPreferencesGroup">
-                <property name="title">Часы (Аналоговые, Цифровые, Бинарные)</property>
-                <property name="description">Формат отображения времени и секундные стрелки</property>
+                <property name="title">Часы (аналоговые, цифровые, двоичные)</property>
+                <property name="description">Формат времени и секундные стрелки</property>
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_digitalclock_show_seconds">
                     <property name="title">Цифровые: показывать секунды</property>
-                    <property name="subtitle">Отображать секунды в цифровых часах</property>
+                    <property name="subtitle">Показывать секунды в цифровых часах</property>
                   </object>
                 </child>
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_digitalclock_smooth_seconds">
-                    <property name="title">Цифровые: плавное движение</property>
-                    <property name="subtitle">Плавная анимация секундного индикатора</property>
+                    <property name="title">Цифровые: плавный ход</property>
+                    <property name="subtitle">Плавное движение секундного индикатора</property>
                   </object>
                 </child>
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_clock_smooth_seconds">
                     <property name="title">Аналоговые: плавная секундная стрелка</property>
-                    <property name="subtitle">Плавный ход стрелки без дискретных шагов</property>
+                    <property name="subtitle">Непрерывный плавный ход стрелки без шагов</property>
                   </object>
                 </child>
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_digitalclock_show_ampm">
                     <property name="title">Показывать AM / PM</property>
-                    <property name="subtitle">Отображение времени суток в 12-часовом формате</property>
+                    <property name="subtitle">Показывать время суток в 12-часовом формате (AM/PM)</property>
                   </object>
                 </child>
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_binaryclock_use_accent">
-                    <property name="title">Бинарные: системный акцентный цвет</property>
-                    <property name="subtitle">Подсвечивать активные биты цветом macW1Y</property>
+                    <property name="title">Двоичные: системный цвет акцента</property>
+                    <property name="subtitle">Выделять активные биты цветом темы</property>
                   </object>
                 </child>
               </object>
@@ -343,12 +343,12 @@
             <child>
               <object class="AdwPreferencesGroup">
                 <property name="title">Календарь и события</property>
-                <property name="description">Параметры отображения расписания и даты</property>
+                <property name="description">Расписание и показ даты</property>
 
                 <child>
                   <object class="AdwSpinRow" id="cfg_calendar_lookahead_row">
                     <property name="title">Горизонт событий (дней)</property>
-                    <property name="subtitle">Количество дней для поиска ближайших событий</property>
+                    <property name="subtitle">На сколько дней вперёд искать события</property>
                     <property name="adjustment">
                       <object class="GtkAdjustment" id="cfg_calendar_lookahead_adj">
                         <property name="lower">1</property>
@@ -363,15 +363,15 @@
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_calendar_use_accent">
-                    <property name="title">Использовать акцентный цвет</property>
-                    <property name="subtitle">Выделять сегодняшний день системным акцентом</property>
+                    <property name="title">Использовать цвет акцента</property>
+                    <property name="subtitle">Выделять сегодняшний день цветом акцента</property>
                   </object>
                 </child>
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_calendar_show_page_dots">
                     <property name="title">Точки страниц календаря</property>
-                    <property name="subtitle">Отображать индикаторы прокрутки месяцев</property>
+                    <property name="subtitle">Показывать индикаторы прокрутки месяцев</property>
                   </object>
                 </child>
               </object>
@@ -381,19 +381,19 @@
             <child>
               <object class="AdwPreferencesGroup">
                 <property name="title">Погода</property>
-                <property name="description">Прогноз погоды и текущие метеоусловия</property>
+                <property name="description">Прогноз и текущая погода</property>
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_weather_use_accent">
-                    <property name="title">Использовать акцентный цвет</property>
-                    <property name="subtitle">Подсвечивать значки погоды цветом темы</property>
+                    <property name="title">Использовать цвет акцента</property>
+                    <property name="subtitle">Выделять значки погоды цветом акцента</property>
                   </object>
                 </child>
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_weather_show_page_dots">
-                    <property name="title">Точки переключения прогноза</property>
-                    <property name="subtitle">Показывать индикатор страниц погоды</property>
+                    <property name="title">Точки переключения страниц прогноза</property>
+                    <property name="subtitle">Показывать точки страниц погоды</property>
                   </object>
                 </child>
               </object>
@@ -402,13 +402,13 @@
             
             <child>
               <object class="AdwPreferencesGroup">
-                <property name="title">Батарея и питание</property>
+                <property name="title">Аккумулятор и питание</property>
                 <property name="description">Количество устройств и стиль индикатора заряда</property>
 
                 <child>
                   <object class="AdwSpinRow" id="cfg_battery_slot_count_row">
-                    <property name="title">Количество слотов устройств</property>
-                    <property name="subtitle">Отображение батарей мыши, клавиатуры и наушников</property>
+                    <property name="title">Количество ячеек устройств</property>
+                    <property name="subtitle">Показывать заряд мыши, клавиатуры и наушников</property>
                     <property name="adjustment">
                       <object class="GtkAdjustment" id="cfg_battery_slot_count_adj">
                         <property name="lower">1</property>
@@ -424,13 +424,13 @@
                 <child>
                   <object class="AdwSwitchRow" id="cfg_battery_show_percent">
                     <property name="title">Показывать процент заряда</property>
-                    <property name="subtitle">Числовое значение процентов под кольцом</property>
+                    <property name="subtitle">Число процентов под кольцом</property>
                   </object>
                 </child>
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_battery_use_accent">
-                    <property name="title">Использовать акцентный цвет</property>
+                    <property name="title">Использовать цвет акцента</property>
                     <property name="subtitle">Окрашивать кольцо заряда в цвет акцента</property>
                   </object>
                 </child>
@@ -441,18 +441,18 @@
             <child>
               <object class="AdwPreferencesGroup">
                 <property name="title">Музыкальный плеер</property>
-                <property name="description">Управление воспроизведением аудио и мультимедиа</property>
+                <property name="description">Управление воспроизведением звука и медиа</property>
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_music_ignore_browsers">
-                    <property name="title">Игнорировать аудио из веб-браузеров</property>
-                    <property name="subtitle">Не перехватывать вкладки YouTube или Spotify Web</property>
+                    <property name="title">Игнорировать звук браузеров</property>
+                    <property name="subtitle">Не перехватывать веб-вкладки YouTube и Spotify</property>
                   </object>
                 </child>
 
                 <child>
                   <object class="AdwEntryRow" id="cfg_music_custom_app_entry">
-                    <property name="title">Собственное музыкальное приложение</property>
+                    <property name="title">Своя программа для музыки</property>
                     <property name="text">spotify</property>
                   </object>
                 </child>
@@ -463,19 +463,19 @@
             <child>
               <object class="AdwPreferencesGroup">
                 <property name="title">Системный монитор</property>
-                <property name="description">Загрузка процессора, памяти, сети и дисков</property>
+                <property name="description">Загрузка ЦП, памяти, сети и дисков</property>
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_system_page_indicator_accent">
-                    <property name="title">Акцентный цвет индикатора</property>
-                    <property name="subtitle">Применять цвет системы для выбранной страницы</property>
+                    <property name="title">Цвет индикатора</property>
+                    <property name="subtitle">Применять системный цвет к выбранной странице</property>
                   </object>
                 </child>
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_system_show_page_dashes">
-                    <property name="title">Пунктирные индикаторы страниц</property>
-                    <property name="subtitle">Стиль чёрточками вместо точек</property>
+                    <property name="title">Индикаторы страниц в виде точек</property>
+                    <property name="subtitle">Чёрточки вместо точек</property>
                   </object>
                 </child>
               </object>
@@ -484,12 +484,12 @@
             
             <child>
               <object class="AdwPreferencesGroup">
-                <property name="title">Фотографии</property>
+                <property name="title">Фото</property>
                 <property name="description">Фоторамка на рабочем столе</property>
 
                 <child>
                   <object class="AdwEntryRow" id="cfg_custom_photo_entry">
-                    <property name="title">Путь к фотографии или папке</property>
+                    <property name="title">Путь к фото или папке</property>
                     <property name="text" />
                   </object>
                 </child>
@@ -500,12 +500,12 @@
             <child>
               <object class="AdwPreferencesGroup">
                 <property name="title">Таймер Pomodoro</property>
-                <property name="description">Интервалы продуктивности и фокусировки</property>
+                <property name="description">Продуктивность и фокусирование</property>
 
                 <child>
                   <object class="AdwSpinRow" id="cfg_pomodoro_work_row">
-                    <property name="title">Время фокусировки (минуты)</property>
-                    <property name="subtitle">Длительность рабочего интервала</property>
+                    <property name="title">Время фокусирования (минуты)</property>
+                    <property name="subtitle">Продолжительность рабочего интервала</property>
                     <property name="adjustment">
                       <object class="GtkAdjustment" id="cfg_pomodoro_work_adj">
                         <property name="lower">1</property>
@@ -521,7 +521,7 @@
                 <child>
                   <object class="AdwSpinRow" id="cfg_pomodoro_short_break_row">
                     <property name="title">Короткий перерыв (минуты)</property>
-                    <property name="subtitle">Длительность отдыха между сессиями</property>
+                    <property name="subtitle">Продолжительность отдыха между интервалами</property>
                     <property name="adjustment">
                       <object class="GtkAdjustment" id="cfg_pomodoro_short_break_adj">
                         <property name="lower">1</property>
@@ -537,7 +537,7 @@
                 <child>
                   <object class="AdwSpinRow" id="cfg_pomodoro_long_break_row">
                     <property name="title">Длинный перерыв (минуты)</property>
-                    <property name="subtitle">Длительность большого перерыва</property>
+                    <property name="subtitle">Продолжительность длинного перерыва</property>
                     <property name="adjustment">
                       <object class="GtkAdjustment" id="cfg_pomodoro_long_break_adj">
                         <property name="lower">1</property>
@@ -552,8 +552,8 @@
 
                 <child>
                   <object class="AdwSpinRow" id="cfg_pomodoro_sessions_row">
-                    <property name="title">Сессий до длинного перерыва</property>
-                    <property name="subtitle">Количество рабочих интервалов перед отдыхом</property>
+                    <property name="title">Интервалов до длинного перерыва</property>
+                    <property name="subtitle">Количество рабочих интервалов до длинного перерыва</property>
                     <property name="adjustment">
                       <object class="GtkAdjustment" id="cfg_pomodoro_sessions_adj">
                         <property name="lower">1</property>
@@ -572,11 +572,11 @@
             <child>
               <object class="AdwPreferencesGroup">
                 <property name="title">Заметки</property>
-                <property name="description">Шрифты для быстрых стикеров на рабочем столе</property>
+                <property name="description">Шрифты быстрых заметок на рабочем столе</property>
 
                 <child>
                   <object class="AdwSpinRow" id="cfg_notes_title_size_row">
-                    <property name="title">Размер шрифта заголовка (px)</property>
+                    <property name="title">Размер шрифта заголовка (пикс.)</property>
                     <property name="adjustment">
                       <object class="GtkAdjustment" id="cfg_notes_title_size_adj">
                         <property name="lower">10</property>
@@ -591,7 +591,7 @@
 
                 <child>
                   <object class="AdwSpinRow" id="cfg_notes_content_size_row">
-                    <property name="title">Размер шрифта текста заметки (px)</property>
+                    <property name="title">Размер шрифта текста заметки (пикс.)</property>
                     <property name="adjustment">
                       <object class="GtkAdjustment" id="cfg_notes_content_size_adj">
                         <property name="lower">10</property>
@@ -610,7 +610,7 @@
             <child>
               <object class="AdwPreferencesGroup">
                 <property name="title">Виджет GitHub</property>
-                <property name="description">График активности контрибуций и профиль</property>
+                <property name="description">График активности и профиль</property>
 
                 <child>
                   <object class="AdwEntryRow" id="cfg_github_username_entry">
@@ -621,8 +621,8 @@
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_github_use_green">
-                    <property name="title">Фирменный зелёный стиль GitHub</property>
-                    <property name="subtitle">Использовать аутентичные зелёные цвета для матрицы коммитов</property>
+                    <property name="title">Фирменная зелёная тема GitHub</property>
+                    <property name="subtitle">Использовать фирменные зелёные цвета матрицы коммитов</property>
                   </object>
                 </child>
               </object>
@@ -631,7 +631,7 @@
             
             <child>
               <object class="AdwPreferencesGroup">
-                <property name="title">Лаунчер папок</property>
+                <property name="title">Запуск папок</property>
                 <property name="description">Быстрый доступ к папкам</property>
 
                 <child>
@@ -643,8 +643,8 @@
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_folder_show_names">
-                    <property name="title">Показывать подписи папок</property>
-                    <property name="subtitle">Отображать текстовые названия под иконками</property>
+                    <property name="title">Показывать названия папок</property>
+                    <property name="subtitle">Показывать подписи под значками</property>
                   </object>
                 </child>
               </object>
@@ -654,12 +654,12 @@
             <child>
               <object class="AdwPreferencesGroup">
                 <property name="title">Экранное время</property>
-                <property name="description">Мониторинг активности и использования приложений</property>
+                <property name="description">Мониторинг активности и использования программ</property>
 
                 <child>
                   <object class="AdwSpinRow" id="cfg_screentime_retention_row">
                     <property name="title">Хранить историю (дней)</property>
-                    <property name="subtitle">Количество дней хранения статистики активности</property>
+                    <property name="subtitle">Сколько дней хранить историю активности</property>
                     <property name="adjustment">
                       <object class="GtkAdjustment" id="cfg_screentime_retention_adj">
                         <property name="lower">1</property>
@@ -674,8 +674,8 @@
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_screentime_show_nav_buttons">
-                    <property name="title">Кнопки переключения дней</property>
-                    <property name="subtitle">Стрелки навигации по предыдущим дням</property>
+                    <property name="title">Кнопки перехода по дням</property>
+                    <property name="subtitle">Стрелки перехода к предыдущим дням</property>
                   </object>
                 </child>
               </object>
@@ -684,13 +684,13 @@
             
             <child>
               <object class="AdwPreferencesGroup">
-                <property name="title">Лава-лампа</property>
+                <property name="title">Лавовая лампа</property>
                 <property name="description">Декоративный физический виджет</property>
 
                 <child>
                   <object class="AdwSwitchRow" id="cfg_lava_use_accent">
-                    <property name="title">Использовать акцентный цвет</property>
-                    <property name="subtitle">Окрашивать капли лавы в цвет системного акцента</property>
+                    <property name="title">Использовать цвет акцента</property>
+                    <property name="subtitle">Окрашивать капли лавы в цвет акцента системы</property>
                   </object>
                 </child>
               </object>
@@ -731,12 +731,12 @@
                         <child>
                           <object class="AdwPreferencesGroup">
                             <property name="title">Часы и время</property>
-                            <property name="description">Аналоговые, цифровые и бинарные часы, таймеры и секундомеры</property>
+                            <property name="description">Аналоговые, цифровые и двоичные часы, таймеры и секундомеры</property>
 
                             <child>
                               <object class="AdwActionRow" id="picker_row_clock">
                                 <property name="title">Аналоговые часы</property>
-                                <property name="subtitle">Классические круглые стрелочные часы</property>
+                                <property name="subtitle">Классические часы с круглым циферблатом</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_clock" />
                                 <child type="prefix">
@@ -765,7 +765,7 @@
                             <child>
                               <object class="AdwActionRow" id="picker_row_digitalclock">
                                 <property name="title">Цифровые часы</property>
-                                <property name="subtitle">Современный цифровой дисплей времени и даты</property>
+                                <property name="subtitle">Современное цифровое отображение времени и даты</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_digitalclock" />
                                 <child type="prefix">
@@ -793,8 +793,8 @@
 
                             <child>
                               <object class="AdwActionRow" id="picker_row_binaryclock">
-                                <property name="title">Бинарные часы</property>
-                                <property name="subtitle">Двоичное матричное отображение времени для энтузиастов</property>
+                                <property name="title">Двоичные часы</property>
+                                <property name="subtitle">Время в виде двоичной матрицы для энтузиастов</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_binaryclock" />
                                 <child type="prefix">
@@ -808,7 +808,7 @@
                                     <property name="label">Добавить</property>
                                     <property name="icon-name">list-add-symbolic</property>
                                     <property name="valign">center</property>
-                                    <property name="tooltip-text">Добавить бинарные часы на рабочий стол</property>
+                                    <property name="tooltip-text">Добавить двоичные часы на рабочий стол</property>
                                     <style>
                                       <class name="suggested-action" />
                                       <class name="mac-action-accent-btn" />
@@ -823,7 +823,7 @@
                             <child>
                               <object class="AdwActionRow" id="picker_row_stopwatch">
                                 <property name="title">Секундомер</property>
-                                <property name="subtitle">Удобный секундомер с фиксацией кругов</property>
+                                <property name="subtitle">Удобный секундомер с записью кругов</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_stopwatch" />
                                 <child type="prefix">
@@ -852,7 +852,7 @@
                             <child>
                               <object class="AdwActionRow" id="picker_row_timer">
                                 <property name="title">Таймер</property>
-                                <property name="subtitle">Таймер обратного отсчёта с сигналом завершения</property>
+                                <property name="subtitle">Обратный отсчёт с сигналом завершения</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_timer" />
                                 <child type="prefix">
@@ -884,13 +884,13 @@
                         
                         <child>
                           <object class="AdwPreferencesGroup">
-                            <property name="title">Производительность</property>
-                            <property name="description">Календар, нотатки, завдання, помодоро та швидкий запуск</property>
+                            <property name="title">Продуктивность</property>
+                            <property name="description">Календарь, заметки, задачи, Pomodoro и быстрый запуск</property>
 
                             <child>
                               <object class="AdwActionRow" id="picker_row_calendar">
                                 <property name="title">Календарь</property>
-                                <property name="subtitle">Месячный обзор дат и дней недели</property>
+                                <property name="subtitle">Месяц с датами и днями недели</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_calendar" />
                                 <child type="prefix">
@@ -919,7 +919,7 @@
                             <child>
                               <object class="AdwActionRow" id="picker_row_todo">
                                 <property name="title">Список дел</property>
-                                <property name="subtitle">Компактный чек-лист ежедневных задач</property>
+                                <property name="subtitle">Компактный список дел на день</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_todo" />
                                 <child type="prefix">
@@ -977,7 +977,7 @@
                             <child>
                               <object class="AdwActionRow" id="picker_row_screentime">
                                 <property name="title">Экранное время</property>
-                                <property name="subtitle">Мониторинг активности и времени использования программ</property>
+                                <property name="subtitle">Учёт активности и времени использования программ</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_screentime" />
                                 <child type="prefix">
@@ -1005,8 +1005,8 @@
 
                             <child>
                               <object class="AdwActionRow" id="picker_row_pomodoro">
-                                <property name="title">Помодоро</property>
-                                <property name="subtitle">Таймер сфокусированной работы и перерывов</property>
+                                <property name="title">Pomodoro</property>
+                                <property name="subtitle">Таймер интервалов работы и отдыха</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_pomodoro" />
                                 <child type="prefix">
@@ -1020,7 +1020,7 @@
                                     <property name="label">Добавить</property>
                                     <property name="icon-name">list-add-symbolic</property>
                                     <property name="valign">center</property>
-                                    <property name="tooltip-text">Добавить помодоро на рабочий стол</property>
+                                    <property name="tooltip-text">Добавить Pomodoro на рабочий стол</property>
                                     <style>
                                       <class name="suggested-action" />
                                       <class name="mac-action-accent-btn" />
@@ -1034,8 +1034,8 @@
 
                             <child>
                               <object class="AdwActionRow" id="picker_row_applauncher">
-                                <property name="title">Лаунчер приложений</property>
-                                <property name="subtitle">Быстрый запуск избранных приложений</property>
+                                <property name="title">Запуск программ</property>
+                                <property name="subtitle">Быстрый запуск избранных программ</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_applauncher" />
                                 <child type="prefix">
@@ -1049,7 +1049,7 @@
                                     <property name="label">Добавить</property>
                                     <property name="icon-name">list-add-symbolic</property>
                                     <property name="valign">center</property>
-                                    <property name="tooltip-text">Добавить лаунчер приложений на рабочий стол</property>
+                                    <property name="tooltip-text">Добавить запуск программ на рабочий стол</property>
                                     <style>
                                       <class name="suggested-action" />
                                       <class name="mac-action-accent-btn" />
@@ -1063,7 +1063,7 @@
 
                             <child>
                               <object class="AdwActionRow" id="picker_row_folder">
-                                <property name="title">Лаунчер папок</property>
+                                <property name="title">Запуск папок</property>
                                 <property name="subtitle">Быстрый переход к часто используемым папкам</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_folder" />
@@ -1078,7 +1078,7 @@
                                     <property name="label">Добавить</property>
                                     <property name="icon-name">list-add-symbolic</property>
                                     <property name="valign">center</property>
-                                    <property name="tooltip-text">Добавить лаунчер папок на рабочий стол</property>
+                                    <property name="tooltip-text">Добавить запуск папок на рабочий стол</property>
                                     <style>
                                       <class name="suggested-action" />
                                       <class name="mac-action-accent-btn" />
@@ -1096,13 +1096,13 @@
                         
                         <child>
                           <object class="AdwPreferencesGroup">
-                            <property name="title">Системный мониторинг</property>
-                            <property name="description">Уровень заряда батареи, загрузка CPU, RAM и диска</property>
+                            <property name="title">Мониторинг системы</property>
+                            <property name="description">Уровень заряда, загрузка ЦП, память и диски</property>
 
                             <child>
                               <object class="AdwActionRow" id="picker_row_battery">
-                                <property name="title">Батарея</property>
-                                <property name="subtitle">Процент заряда аккумулятора, статус и время работы</property>
+                                <property name="title">Аккумулятор</property>
+                                <property name="subtitle">Заряд, состояние и оставшееся время работы</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_battery" />
                                 <child type="prefix">
@@ -1116,7 +1116,7 @@
                                     <property name="label">Добавить</property>
                                     <property name="icon-name">list-add-symbolic</property>
                                     <property name="valign">center</property>
-                                    <property name="tooltip-text">Добавить виджет батареи на рабочий стол</property>
+                                    <property name="tooltip-text">Добавить виджет аккумулятора на рабочий стол</property>
                                     <style>
                                       <class name="suggested-action" />
                                       <class name="mac-action-accent-btn" />
@@ -1131,7 +1131,7 @@
                             <child>
                               <object class="AdwActionRow" id="picker_row_system">
                                 <property name="title">Системный монитор</property>
-                                <property name="subtitle">Кольцевые индикаторы загрузки процессора, памяти и диска</property>
+                                <property name="subtitle">Круговые индикаторы загрузки ЦП, памяти и дисков</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_system" />
                                 <child type="prefix">
@@ -1163,8 +1163,8 @@
                         
                         <child>
                           <object class="AdwPreferencesGroup">
-                            <property name="title">Информация и веб</property>
-                            <property name="description">Прогноз погоди та статистика GitHub</property>
+                            <property name="title">Информация и интернет</property>
+                            <property name="description">Прогноз погоды и статистика GitHub</property>
 
                             <child>
                               <object class="AdwActionRow" id="picker_row_weather">
@@ -1198,7 +1198,7 @@
                             <child>
                               <object class="AdwActionRow" id="picker_row_github">
                                 <property name="title">GitHub</property>
-                                <property name="subtitle">Матрица контрибуций и статистика репозиториев</property>
+                                <property name="subtitle">Матрица активности и статистика репозиториев</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_github" />
                                 <child type="prefix">
@@ -1230,13 +1230,13 @@
                         
                         <child>
                           <object class="AdwPreferencesGroup">
-                            <property name="title">Мультимедиа и декор</property>
-                            <property name="description">Управление музыкой, фотогалерея и релакс-виджеты</property>
+                            <property name="title">Медиа и декор</property>
+                            <property name="description">Управление музыкой, фотогалерея и виджеты для отдыха</property>
 
                             <child>
                               <object class="AdwActionRow" id="picker_row_music">
                                 <property name="title">Музыкальный плеер</property>
-                                <property name="subtitle">Управление воспроизведением треков, название и обложка</property>
+                                <property name="subtitle">Кнопки управления, название и обложка альбома</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_music" />
                                 <child type="prefix">
@@ -1265,7 +1265,7 @@
                             <child>
                               <object class="AdwActionRow" id="picker_row_photos">
                                 <property name="title">Фотогалерея</property>
-                                <property name="subtitle">Слайд-шоу любимых фотографий на рабочем столе</property>
+                                <property name="subtitle">Слайд-шоу избранных фото на рабочем столе</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_photos" />
                                 <child type="prefix">
@@ -1293,8 +1293,8 @@
 
                             <child>
                               <object class="AdwActionRow" id="picker_row_lava">
-                                <property name="title">Лава-лампа</property>
-                                <property name="subtitle">Декоративный физический виджет с анимированными каплями</property>
+                                <property name="title">Лавовая лампа</property>
+                                <property name="subtitle">Декоративный физический виджет с движущимися каплями</property>
                                 <property name="activatable">true</property>
                                 <signal name="activated" handler="on_dw_add_lava" />
                                 <child type="prefix">
@@ -1308,7 +1308,7 @@
                                     <property name="label">Добавить</property>
                                     <property name="icon-name">list-add-symbolic</property>
                                     <property name="valign">center</property>
-                                    <property name="tooltip-text">Добавить лава-лампу на рабочий стол</property>
+                                    <property name="tooltip-text">Добавить лавовую лампу на рабочий стол</property>
                                     <style>
                                       <class name="suggested-action" />
                                       <class name="mac-action-accent-btn" />

@@ -55,6 +55,9 @@ REQUIRED_EXTENSIONS=(
     "eval-helper@mactheme"
     "blur-my-shell@aunetx"
     "liquid-glass@thinkingcoding1231.gmail.com"
+    "macw1y-traffic-lights@local"
+    "macw1y-hot-corners@local"
+    "macw1y-tahoe@local"
     "appmenu@ChathurangaBW.github.io"
     "kiwi@kemma"
 )

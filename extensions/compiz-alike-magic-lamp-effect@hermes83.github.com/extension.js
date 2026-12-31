@@ -55,7 +55,8 @@ function dockIconRect(win) {
 
 export default class CompizMagicLampEffectExtension extends Extension {
     enable() {
-        this.settingsData = new SettingsData(this.getSettings());
+        this.settings = this.getSettings();
+        this.settingsData = new SettingsData(this.settings);
         this.animations = new Map();
         this.handlers = ['minimize', 'unminimize'].map(signal =>
             global.window_manager.connect_after(signal, (wm, actor) =>
@@ -64,6 +65,9 @@ export default class CompizMagicLampEffectExtension extends Extension {
 
     animate(wm, actor, minimizing) {
         this.animations.get(actor)?.();
+        // off: the shell's own scale animation runs
+        if (!this.settings.get_boolean('genie'))
+            return;
         const pending = minimizing ? Main.wm._minimizing : Main.wm._unminimizing;
         if (!pending?.has(actor) || Main.overview.visible)
             return;

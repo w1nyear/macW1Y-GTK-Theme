@@ -1,0 +1,14 @@
+{
+  "uuid": "macw1y-traffic-lights@local",
+  "name": "macW1Y Traffic Lights",
+  "description": "Draws macOS window buttons over apps that paint their own and ignore the GTK theme. Clicks go through to the app's real buttons.",
+  "shell-version": [
+    "46",
+    "47",
+    "48",
+    "49",
+    "50",
+    "51"
+  ],
+  "version": 1
+}

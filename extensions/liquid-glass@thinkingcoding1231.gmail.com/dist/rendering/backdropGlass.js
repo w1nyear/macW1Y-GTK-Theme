@@ -233,6 +233,15 @@ export const BackdropGlass = _registerBackdropGlass(class BackdropGlass extends 
         return this._effect;
     }
 
+    // Glass inside a dialog may live on another monitor than the primary one
+    setMonitor(monitor) {
+        this._monitor = monitor;
+    }
+
+    _currentMonitor() {
+        return this._monitor ?? Main.layoutManager.primaryMonitor;
+    }
+
     getResolution() {
         return this._effect?.getResolution?.() ?? [this.width, this.height];
     }
@@ -293,8 +302,19 @@ export const BackdropGlass = _registerBackdropGlass(class BackdropGlass extends 
         try { this._effect?.setMultiRegionMode(b); } catch (_) {}
     }
 
-    setGlassRegions(regions) {
+    // A glass that moves must follow its card on every frame, not at the content rate
+    _noteGeometry(rects) {
+        const key = rects.map(r => r.map(Math.round).join()).join(';');
+        if (key === this._geometryKey)
+            return;
+        this._geometryKey = key;
         this._structureDirty = true;
+        glassForceRefresh?.(this, 120);
+        this.wakeFrameSync();
+    }
+
+    setGlassRegions(regions) {
+        this._noteGeometry((regions ?? []).filter(Boolean).map(r => [r.x ?? 0, r.y ?? 0, r.w ?? 0, r.h ?? 0]));
         try {
             this._effect?.setGlassRegions(regions);
             if (Array.isArray(regions) && regions.length > 0) {
@@ -313,7 +333,7 @@ export const BackdropGlass = _registerBackdropGlass(class BackdropGlass extends 
                     const cW = Math.max(1, Math.ceil(maxX - minX + 2 * P));
                     const cH = Math.max(1, Math.ceil(maxY - minY + 2 * P));
                     this.set_clip(cX, cY, cW, cH);
-                    this._windowClones?.applyBgCloneClip?.([cX, cY, cW, cH]);
+                    this._windowClones?.applyBgCloneClip?.([cX + (this._currentMonitor()?.x ?? 0), cY + (this._currentMonitor()?.y ?? 0), cW, cH]);
                 }
             } else if (Array.isArray(regions) && regions.length === 0) {
                 this.set_clip(0, 0, 0, 0);
@@ -332,7 +352,7 @@ export const BackdropGlass = _registerBackdropGlass(class BackdropGlass extends 
     }
 
     setGlassGeometry(x, y, w, h) {
-        this._structureDirty = true;
+        this._noteGeometry([[x, y, w, h]]);
         try {
             this._effect?.setGlassGeometry(x, y, w, h);
             if (Number.isFinite(x) && Number.isFinite(y) && w > 0 && h > 0) {
@@ -342,7 +362,7 @@ export const BackdropGlass = _registerBackdropGlass(class BackdropGlass extends 
                 const cW = Math.max(1, Math.ceil(w + 2 * P));
                 const cH = Math.max(1, Math.ceil(h + 2 * P));
                 this.set_clip(cX, cY, cW, cH);
-                this._windowClones?.applyBgCloneClip?.([cX, cY, cW, cH]);
+                this._windowClones?.applyBgCloneClip?.([cX + (this._currentMonitor()?.x ?? 0), cY + (this._currentMonitor()?.y ?? 0), cW, cH]);
             }
             this.wakeFrameSync();
         } catch (_) {}
@@ -444,7 +464,7 @@ export const BackdropGlass = _registerBackdropGlass(class BackdropGlass extends 
                     this._syncedOnce = true;
                     if (needStruct) {
                         this._uiSampler?.refresh?.();
-                        const mon = Main.layoutManager.primaryMonitor;
+                        const mon = this._currentMonitor();
                         const monX = mon?.x ?? 0;
                         const monY = mon?.y ?? 0;
                         const monW = Math.max(1, mon?.width ?? 1);
@@ -496,7 +516,7 @@ export const BackdropGlass = _registerBackdropGlass(class BackdropGlass extends 
     }
 
     show() {
-        const mon = Main.layoutManager.primaryMonitor;
+        const mon = this._currentMonitor();
         const monW = Math.max(1, mon?.width ?? 1920);
         const monH = Math.max(1, mon?.height ?? 1080);
         this.setResolution(monW, monH);

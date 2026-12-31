@@ -1549,7 +1549,7 @@ export function enable() {
     _enableGlobalWindowCorners();
 }
 
-const _WINDOW_CORNER_RADIUS_PX = 24.0;
+const _WINDOW_CORNER_RADIUS_PX = 14.0;
 const _WINDOW_CORNER_DECL = `
 uniform float buf_w;
 uniform float buf_h;
@@ -1562,33 +1562,24 @@ uniform float corner_r;
 const _WINDOW_CORNER_BODY = `
 vec2 uv = cogl_tex_coord_in[0].st;
 if (corner_r > 0.5 && frame_w > 1.0 && frame_h > 1.0) {
-    vec2 px = uv * vec2(buf_w, buf_h);
+    vec2 px = uv * vec2(buf_w + 3.0, buf_h + 3.0) - vec2(2.0);
     vec2 fMin = vec2(frame_x, frame_y);
-    vec2 fMax = fMin + vec2(frame_w, frame_h);
     vec2 halfSize = vec2(frame_w, frame_h) * 0.5;
     vec2 p = px - (fMin + halfSize);
     float r = min(corner_r, min(halfSize.x, halfSize.y));
-    vec2 d = abs(p) - halfSize + vec2(r);
-    float dist = min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - r;
-    float fw = max(fwidth(dist), 1.5);
-    float alpha = 1.0 - smoothstep(-1.25 * fw, 0.25, dist);
-    bool in_frame = (px.x >= fMin.x && px.x <= fMax.x && px.y >= fMin.y && px.y <= fMax.y);
-    bool in_corner_quad = (abs(p.x) > halfSize.x - r) && (abs(p.y) > halfSize.y - r);
-    if (in_frame && in_corner_quad) {
-        cogl_color_out *= alpha;
-    } else if (!in_frame && in_corner_quad) {
-        vec2 rectD = abs(p) - halfSize;
-        float rectDist = min(max(rectD.x, rectD.y), 0.0) + length(max(rectD, 0.0));
-        float extraDist = max(0.0, dist - rectDist);
-        float shadowFade = exp(-extraDist * 0.28);
-        cogl_color_out *= shadowFade;
+    vec2 q = abs(p) - halfSize + vec2(r);
+    float dist = min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+    float step_px = max(length(vec2(dFdx(p.x), dFdy(p.y))) * 0.7071, 1.0);
+    if (q.x > 0.0 && q.y > 0.0 && dist > -2.0 * step_px) {
+        float inside = clamp(0.5 - dist / step_px, 0.0, 1.0);
+        cogl_color_out *= inside;
     }
 }
 `;
 
 function _createWindowCornerEffect() {
     if (Clutter.ShaderEffect.prototype.set_shader_source) {
-        if (!globalThis.__macWindowCornerShaderClassV4) {
+        if (!globalThis.__macWindowCornerShaderClassV5) {
             const shaderSrc = `
                 uniform sampler2D tex;
                 ${_WINDOW_CORNER_DECL}
@@ -1599,8 +1590,8 @@ function _createWindowCornerEffect() {
                 }
             `;
             try {
-                globalThis.__macWindowCornerShaderClassV4 = GObject.registerClass({
-                    GTypeName: `MacGlobalWindowCornerEffectV4_${Date.now()}`,
+                globalThis.__macWindowCornerShaderClassV5 = GObject.registerClass({
+                    GTypeName: `MacGlobalWindowCornerEffectV5_${Date.now()}`,
                 }, class extends Clutter.ShaderEffect {
                     constructor() {
                         super();
@@ -1611,7 +1602,7 @@ function _createWindowCornerEffect() {
                 return null;
             }
         }
-        return new globalThis.__macWindowCornerShaderClassV4();
+        return new globalThis.__macWindowCornerShaderClassV5();
     }
     return Clutter.ShaderEffect.new_with_snippet(
         Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, _WINDOW_CORNER_DECL, _WINDOW_CORNER_BODY)
@@ -1733,6 +1724,8 @@ function _disableGlobalWindowCorners() {
     for (const actor of [..._cornerTrackedActors.keys()])
         _detachCornerEffect(actor);
 }
+
+export { _createWindowCornerEffect as createWindowCornerEffect, _setCornerFloatUniform as setCornerFloatUniform };
 
 export function disable() {
     _enabled = false;

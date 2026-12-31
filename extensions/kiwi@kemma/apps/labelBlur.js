@@ -250,13 +250,14 @@ function _walkOverviewCaptions(root) {
 
 function _blurAllCaptions() {
     try {
-        if (Main.layoutManager?.overviewGroup)
+        // The captions hang on the window previews; going through the whole
+        // overview, application grid included, took 6 ms of its first frame.
+        const wsViews = Main.overview?._overview?.controls?._workspacesDisplay?._workspacesViews;
+        if (!wsViews && Main.layoutManager?.overviewGroup)
             _walkOverviewCaptions(Main.layoutManager.overviewGroup);
-
-        const wsViews = Main.overview?._overview?._controls?._workspacesDisplay?._workspacesViews;
         if (wsViews) {
             for (const wv of wsViews) {
-                const wss = wv._workspaces || [];
+                const wss = wv._workspaces || (wv._workspace ? [wv._workspace] : []);
                 for (const ws of wss) {
                     const wins = ws._windows || [];
                     for (const wp of wins) {

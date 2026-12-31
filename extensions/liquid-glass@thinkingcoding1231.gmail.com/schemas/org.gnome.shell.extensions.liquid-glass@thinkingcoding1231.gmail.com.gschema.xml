@@ -210,7 +210,7 @@
       <summary>Saturation</summary>
     </key>
     <key name="panel-menu-corner-radius" type="d">
-      <default>60.0</default>
+      <default>14.0</default>
       <summary>Corner radius</summary>
     </key>
     <key name="panel-menu-glass-expand" type="i">
@@ -269,7 +269,7 @@
       <description>Scales the whole panel menu, including its glass, like zooming a window. 1.0 is the size GNOME renders.</description>
     </key>
     <key name="menu-corner-radius" type="d">
-      <default>60.0</default>
+      <default>14.0</default>
       <summary>Corner radius</summary>
     </key>
     <key name="menu-content-opacity" type="d">
@@ -595,7 +595,7 @@
       <summary>Blur radius</summary>
     </key>
     <key name="desktop-menu-corner-radius" type="d">
-      <default>24.0</default>
+      <default>14.0</default>
       <summary>Corner radius</summary>
     </key>
     <key name="desktop-menu-content-opacity" type="d">

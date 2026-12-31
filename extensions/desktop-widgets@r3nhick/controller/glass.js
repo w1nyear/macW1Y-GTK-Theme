@@ -187,12 +187,16 @@ export const glassMethods = {
       view.glassShadow?.destroy();
       return;
     }
-    if (view.glassShadow)
+    const r = Math.max(0, Math.round(radius ?? 16));
+    const shadowStyle = `border-radius: ${r}px; background-color: transparent; box-shadow: 0 5px 14px rgba(0,0,0,0.23);`;
+    if (view.glassShadow) {
+      view.glassShadow.set_style(shadowStyle);
       return;
+    }
     const actor = view.actor;
     const shadow = new St.Widget({
       reactive: false,
-      style: `border-radius: ${radius}px; background-color: rgba(0,0,0,0.01); box-shadow: 0 5px 14px rgba(0,0,0,0.23);`,
+      style: shadowStyle,
     });
     view.glassShadow = shadow;
     shadow.add_constraint(new Clutter.BindConstraint({source: actor, coordinate: Clutter.BindCoordinate.ALL}));

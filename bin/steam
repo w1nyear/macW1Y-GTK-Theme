@@ -48,15 +48,19 @@ if [ -f "$CONFIG_FILE" ]; then
 fi
 
 if [ "$TARGET_GAME_GPU" -eq 1 ] && which nvidia-smi >/dev/null 2>&1; then
-    # Route all Vulkan and OpenGL games to Discrete NVIDIA GeForce RTX 3050 GPU
+    # Route all Vulkan and OpenGL games to Discrete NVIDIA GPU
     export __NV_PRIME_RENDER_OFFLOAD=1
     export __GLX_VENDOR_LIBRARY_NAME=nvidia
+    export __VK_LAYER_NV_optimus=NVIDIA_only
+    export VK_LOADER_DRIVERS_SELECT='*nvidia*'
     unset DRI_PRIME
     unset MESA_VK_DEVICE_SELECT
 elif [ "$TARGET_GAME_GPU" -eq 1 ]; then
     # AMD/Intel discrete GPU: Mesa selects it; with a single GPU nothing has to be set.
     unset __NV_PRIME_RENDER_OFFLOAD
     unset __GLX_VENDOR_LIBRARY_NAME
+    unset __VK_LAYER_NV_optimus
+    unset VK_LOADER_DRIVERS_SELECT
     _nodes=(/dev/dri/renderD*)
     if [ "${#_nodes[@]}" -gt 1 ]; then
         export DRI_PRIME=1
@@ -68,6 +72,7 @@ else
     unset __NV_PRIME_RENDER_OFFLOAD
     unset __GLX_VENDOR_LIBRARY_NAME
     unset __VK_LAYER_NV_optimus
+    unset VK_LOADER_DRIVERS_SELECT
     export DRI_PRIME=0
 fi
 

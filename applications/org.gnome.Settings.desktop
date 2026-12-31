@@ -1,6 +1,7 @@
 [Desktop Entry]
 Name=Settings
 Name[uk]=Параметри
+Name[ru]=Системные настройки
 Icon=org.gnome.Settings
 Exec=/usr/local/bin/gnome-control-center
 Terminal=false

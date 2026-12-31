@@ -1,5 +1,6 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -48,6 +49,35 @@ function destroyActor(actor) {
 
   actor.destroy();
 };
+
+// The widget layer spans every monitor. Show only its primary-monitor part,
+// scaled to whatever size the preview gets, instead of squeezing all of it in.
+const PrimaryLayerClone = GObject.registerClass({
+  GTypeName: `DesktopWidgetsPrimaryLayerClone${Date.now()}`,
+}, class PrimaryLayerClone extends Clutter.Actor {
+  constructor({ source, ...params }) {
+    super({ ...params, clip_to_allocation: true });
+    this._clone = new Clutter.Clone({ source, reactive: false });
+    this.add_child(this._clone);
+  }
+
+  get source() {
+    return this._clone.source;
+  }
+
+  vfunc_allocate(box) {
+    this.set_allocation(box);
+    const monitor = Main.layoutManager.primaryMonitor;
+    const source = this._clone.source;
+    if (!monitor || !source) return;
+    const sx = box.get_width() / monitor.width;
+    const sy = box.get_height() / monitor.height;
+    const child = new Clutter.ActorBox();
+    child.set_origin(-monitor.x * sx, -monitor.y * sy);
+    child.set_size(source.width * sx, source.height * sy);
+    this._clone.allocate(child);
+  }
+});
 
 export class WorkspaceIntegration {
   constructor() {
@@ -228,7 +258,7 @@ export class WorkspaceIntegration {
         return;
       };
 
-      const clone = new Clutter.Clone({
+      const clone = new PrimaryLayerClone({
         source: this._source,
         reactive: false,
         x: 0,
@@ -321,7 +351,7 @@ export class WorkspaceIntegration {
   };
 
   _addOverviewClone(container, target) {
-    const clone = new Clutter.Clone({
+    const clone = new PrimaryLayerClone({
       source: this._source,
       reactive: false,
       x_expand: target.fillContainer,

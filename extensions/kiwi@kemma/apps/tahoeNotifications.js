@@ -37,6 +37,7 @@ import Shell from 'gi://Shell';
 import { applyGradientBlurFade } from './gradientBlurFade.js?v=gbf_v3';
 import {getPanelInk, watchInk} from './tahoeInk.js';
 import {closeAllCenters} from './centerManager.js';
+import {dismissible} from './dismiss.js';
 import {
     buildNotificationCard,
 } from './tahoeNotificationCard.js?v=notif_v16';
@@ -67,10 +68,6 @@ let _notifStyling = {
     shadow: 35,
     radius: 18,
 };
-let _ccStyling = {
-    blur: 14,
-    tint: 18,
-};
 let _stylingMonitor = null;
 
 function _loadNotifStyling() {
@@ -79,10 +76,6 @@ function _loadNotifStyling() {
         const [ok, bytes] = GLib.file_get_contents(confPath);
         if (ok) {
             const data = JSON.parse(new TextDecoder().decode(bytes));
-            if (typeof data.cc_blur === 'number')
-                _ccStyling.blur = Math.max(0, Math.min(50, data.cc_blur));
-            if (typeof data.cc_tint === 'number')
-                _ccStyling.tint = Math.max(0, Math.min(100, data.cc_tint));
             if (data.notification_blur !== undefined)
                 _notifStyling.blur = Math.max(0, Math.min(60, Number(data.notification_blur)));
             else if (data.alert_blur !== undefined)
@@ -139,7 +132,7 @@ function _getToastContentStyle(noglass = false) {
     const radius = _notifStyling.radius || 18;
 
     if (!noglass) {
-        return `background-color: transparent !important; padding: 13px 10px 15px 14px !important; border-radius: ${radius}px !important; border: none !important; box-shadow: none !important;`;
+        return `background-color: transparent !important; padding: 12px 14px 12px 12px !important; border-radius: ${radius}px !important; border: none !important; box-shadow: none !important;`;
     }
 
     const shadowVal = _notifStyling.shadow / 100.0;
@@ -151,7 +144,7 @@ function _getToastContentStyle(noglass = false) {
         shadow = `0 ${sY}px ${sBlur}px rgba(0, 0, 0, ${sAlpha})`;
     }
 
-    return `background-color: rgba(28, 30, 36, 0.92) !important; padding: 13px 10px 15px 14px !important; border-radius: ${radius}px !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; box-shadow: ${shadow} !important;`;
+    return `background-color: rgba(28, 30, 36, 0.92) !important; padding: 12px 14px 12px 12px !important; border-radius: ${radius}px !important; border: 1px solid rgba(255, 255, 255, 0.14) !important; box-shadow: ${shadow} !important;`;
 }
 
 function _getSlabStyle(i, radius = 18) {
@@ -225,15 +218,17 @@ import(_LG_BASE + '/utils.js').then(m => {
     console.warn(`[tahoe-nc] liquid-glass utils unavailable: ${e}`);
 });
 
-const NC_W = 524;
+// Apple's macOS 26 guide: the column is 344 pt wide, 15 pt from the screen edge
+const NC_W = 420;
 const NC_RADIUS = 82;
 const BACKDROP_PAD = 60;
 const SHADER_PADDING = 20;
 
 
 const TOAST_W = NC_W - 40;
-const TOAST_X_PAD = 10;
-const TOAST_Y_PAD = 8;
+const TOAST_X_PAD = 15;
+const TOAST_Y_PAD = 12;
+const TOAST_ICON = 36;
 const TOAST_SPACING = 10;
 const TOAST_MAX = 4;
 const TOAST_ANIM_MS = 770;
@@ -348,7 +343,7 @@ function _makeGlassStack(monitor, radius, name, pure = false, edgePx = 0, noWin 
             effect.setSurfaceLightEnabled(true);
             effect._setFloat('surface_light_enabled', 1.0);
             effect._setFloat('sheen_intensity', 0);
-            effect._setFloat('rim_intensity', 0.08);
+            effect._setFloat('rim_intensity', 0.71);
             effect._setFloat('rim_width', 5.0);
             effect._setFloat('rim_power', 6.0);
             effect._setFloat('displacement_scale', 0.02);
@@ -575,7 +570,9 @@ function _toastLabel(text, spec) {
         text: _clampText(text, spec.max ?? 96),
         x_expand: !!spec.expand,
     });
-    try { l.clutter_text.set_line_wrap(true); } catch (_) {}
+    try { l.clutter_text.set_line_wrap(!spec.ellip); } catch (_) {}
+    if (spec.ellip)
+        l.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
     try { l.clutter_text.set_line_wrap_mode(Pango.WrapMode.WORD); } catch (_) {}
     try {
         l.style = `font-family: "${spec.fam || 'Default'}"; font-size: ${spec.size}px;`
@@ -735,34 +732,34 @@ function _makeToastCard(item, noglass = false) {
         }
     } catch (_) {}
     if (!gicon) {
-        try { gicon = source.createIcon?.(44) ?? null; } catch (_) {}
+        try { gicon = source.createIcon?.(TOAST_ICON) ?? null; } catch (_) {}
     }
     const iconTile = new St.Widget({
-        width: 44,
-        height: 44,
+        width: TOAST_ICON,
+        height: TOAST_ICON,
         y_align: Clutter.ActorAlign.CENTER,
-        style: gicon ? 'border-radius: 10px;'
-                     : 'background-color: rgba(28, 30, 36, 0.62); border-radius: 10px;',
+        style: gicon ? 'border-radius: 8px;'
+                     : 'background-color: rgba(28, 30, 36, 0.62); border-radius: 8px;',
         layout_manager: new Clutter.BinLayout(),
     });
     try { iconTile.set_clip_to_allocation(true); } catch (_) {}
     iconTile.add_child(gicon
-        ? new St.Icon({gicon, icon_size: 44})
+        ? new St.Icon({gicon, icon_size: TOAST_ICON})
         : new St.Icon({
             icon_name: 'org.gnome.Settings-notifications-symbolic',
             icon_size: 22,
             style: 'color: #ffffff !important;',
         }));
-    try { iconTile.style += 'margin-right: 12px;'; } catch (_) {}
+    try { iconTile.style += 'margin-right: 10px;'; } catch (_) {}
     content.add_child(iconTile);
 
 
-    const COL_W = TOAST_W - 24 - 44 - 12;
+    const COL_W = TOAST_W - 26 - TOAST_ICON - 10;
     const textCol = new St.BoxLayout({
         orientation: Clutter.Orientation.VERTICAL,
         x_expand: true,
-        y_align: Clutter.ActorAlign.START,
-        style: 'spacing: 4px;',
+        y_align: Clutter.ActorAlign.CENTER,
+        style: 'spacing: 1px;',
     });
     content.add_child(textCol);
 
@@ -777,28 +774,29 @@ function _makeToastCard(item, noglass = false) {
     });
     if (isCritical) {
         rowA.add_child(_toastLabel(`⚠ ${t('urgent', 'ТЕРМІНОВО')}`, {color: TOAST_INK_RED, size: 13, weight: 700, max: 28, expand: true}));
-    } else if (appName) {
-        rowA.add_child(_toastLabel(appName, {color: '#ffffff', size: 12.5, weight: 700, max: 40, expand: true, ellip: true}));
+    } else if (summary || appName) {
+        // As on macOS: the icon names the app, the first line is the title
+        rowA.add_child(_toastLabel(summary || appName, {color: '#ffffff', size: 13, weight: 700, max: 110, expand: true, ellip: true}));
     } else {
         const dummy = new St.Widget({x_expand: true});
         rowA.add_child(dummy);
     }
-    const timeLabel = _toastLabel(t('just_now', 'Щойно'), {color: 'rgba(255, 255, 255, 0.55)', size: 12, weight: 500, max: 16, ellip: false});
+    const timeLabel = _toastLabel(t('just_now', 'Щойно'), {color: 'rgba(255, 255, 255, 0.55)', size: 11, weight: 400, max: 16, ellip: false});
     timeLabel.x_align = Clutter.ActorAlign.END;
     timeLabel.y_align = Clutter.ActorAlign.CENTER;
-    timeLabel.style = (timeLabel.style || '') + ' margin-right: 0px !important;';
+    timeLabel.style = (timeLabel.style || '') + ' margin-left: 8px; margin-right: 0px !important;';
     rowA.add_child(timeLabel);
     slot._timeLabel = timeLabel;
     textCol.add_child(rowA);
 
     let summaryLabel = null;
-    if (summary) {
-        summaryLabel = _toastLabel(summary, {color: 'rgba(255, 255, 255, 0.95)', size: 13.5, weight: 400, max: 110});
+    if (summary && isCritical) {
+        summaryLabel = _toastLabel(summary, {color: '#ffffff', size: 13, weight: 700, max: 110});
         textCol.add_child(summaryLabel);
     }
     let bodyLabel = null;
     if (body) {
-        bodyLabel = _toastLabel(body, {color: 'rgba(255, 255, 255, 0.78)', size: 12.5, weight: 400, max: 170});
+        bodyLabel = _toastLabel(body, {color: 'rgba(255, 255, 255, 0.90)', size: 13, weight: 400, max: 170});
         textCol.add_child(bodyLabel);
     }
 
@@ -846,19 +844,19 @@ function _makeToastCard(item, noglass = false) {
         y_align: Clutter.ActorAlign.START,
         style: 'width: 22px !important; height: 22px !important; border-radius: 11px !important;'
             + ' background-color: rgba(255, 255, 255, 0.18) !important;'
-            + ' border: 1px solid rgba(255, 255, 255, 0.14) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25) !important; padding: 0 !important;'
+            + ' border: 1px solid rgba(255, 255, 255, 0.22) !important; box-shadow: none !important; padding: 0 !important;'
             + ' margin: 0px !important;',
     });
     closeBtn.set_size(22, 22);
     closeBtn.min_width = 22;
     closeBtn.min_height = 22;
-    closeBtn.translation_x = 6;
-    closeBtn.translation_y = -6;
+    closeBtn.translation_x = -8;
+    closeBtn.translation_y = 8;
     try {
-        closeBtn.set_child(new St.Label({
-            text: '✕',
-            style: 'font-size: 11px !important; color: rgba(255, 255, 255, 0.90) !important;'
-                + ' font-weight: 600 !important; text-align: center !important;',
+        closeBtn.set_child(new St.Icon({
+            icon_name: 'window-close-symbolic',
+            icon_size: 12,
+            style: 'color: rgba(255, 255, 255, 0.92) !important;',
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         }));
@@ -867,9 +865,9 @@ function _makeToastCard(item, noglass = false) {
         try {
             closeBtn.style = 'width: 22px !important; height: 22px !important; border-radius: 11px !important;'
                 + (closeBtn.hover
-                    ? ' background-color: rgba(255, 255, 255, 0.28) !important;'
+                    ? ' background-color: rgba(255, 255, 255, 0.30) !important;'
                     : ' background-color: rgba(255, 255, 255, 0.18) !important;')
-                + ' border: 1px solid rgba(255, 255, 255, 0.18) !important; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35) !important; padding: 0 !important;'
+                + ' border: 1px solid rgba(255, 255, 255, 0.26) !important; box-shadow: none !important; padding: 0 !important;'
                 + ' margin: 0px !important;';
         } catch (_) {}
     });
@@ -925,10 +923,10 @@ function _makeToastCard(item, noglass = false) {
     }
     let coldH = rowH;
     if (summaryLabel)
-        coldH += 4 + pangoH(summaryLabel, COL_W);
+        coldH += 1 + pangoH(summaryLabel, COL_W);
     if (bodyLabel)
-        coldH += 4 + pangoH(bodyLabel, COL_W);
-    slot._bodyH = Math.max(72, Math.ceil(coldH + 30));
+        coldH += 1 + pangoH(bodyLabel, COL_W);
+    slot._bodyH = Math.max(TOAST_ICON + 24, Math.ceil(coldH + 24));
     slot.set_height(slot._bodyH);
     try { content.set_height(slot._bodyH); } catch (_) {}
     try { pill.set_height(slot._bodyH); } catch (_) {}
@@ -957,8 +955,8 @@ function _makeToastCard(item, noglass = false) {
             }
             const count = rows.filter((v) => v > 0).length;
             const sum = rows.reduce((acc, v) => acc + v, 0);
-            const total = 30 + sum + 4 * Math.max(0, count - 1);
-            const target = Math.max(isHover && actionsBox ? 88 : 72, Math.ceil(total));
+            const total = 24 + sum + Math.max(0, count - 1);
+            const target = Math.max(TOAST_ICON + 24, Math.ceil(total));
             if (Math.abs(target - slot._bodyH) > 1) {
                 slot._bodyH = target;
                 try {
@@ -1016,9 +1014,25 @@ function _makeToastCard(item, noglass = false) {
 
 
     try {
-        const updateHover = () => {
+        // The close button lies over the card: moving onto it drops content.hover for
+        // one event, and reacting to that made the toast flicker. Leave after a pause.
+        let shown = false;
+        const updateHover = (settled = false) => {
             try {
                 const h = !!content.hover || !!closeBtn.hover;
+                if (!h && settled !== true) {
+                    if (!slot._hoverOutId) {
+                        slot._hoverOutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 90, () => {
+                            slot._hoverOutId = 0;
+                            updateHover(true);
+                            return GLib.SOURCE_REMOVE;
+                        });
+                    }
+                    return;
+                }
+                if (h === shown)
+                    return;
+                shown = h;
                 const inM = h ? Clutter.AnimationMode.EASE_OUT_CUBIC : Clutter.AnimationMode.EASE_IN_CUBIC;
                 closeBtn.ease({
                     opacity: h ? 255 : 0,
@@ -1028,7 +1042,6 @@ function _makeToastCard(item, noglass = false) {
 
                 slot._timeLabel.opacity = 255;
                 slot._timeLabel.visible = true;
-                try { closeBtn.set_reactive(h); } catch (_) {}
 
                 if (actionsBox) {
                     actionsBox.remove_all_transitions();
@@ -1058,8 +1071,13 @@ function _makeToastCard(item, noglass = false) {
                     _toastLifeStart(slot);
             } catch (_) {}
         };
-        content.connect('notify::hover', updateHover);
-        closeBtn.connect('notify::hover', updateHover);
+        closeBtn.set_reactive(true);
+        content.connect('notify::hover', () => updateHover());
+        closeBtn.connect('notify::hover', () => updateHover());
+        slot.connect('destroy', () => {
+            if (slot._hoverOutId) GLib.source_remove(slot._hoverOutId);
+            slot._hoverOutId = 0;
+        });
     } catch (_) {}
 
     return slot;
@@ -1215,6 +1233,18 @@ function _showToast(item) {
     slot._critical = urgency >= 2;
     slot._nItem = item;
     _toastBox.insert_child_at_index(slot, 0);
+    // Laters run before the animation step, so a glass moved only there trails the card
+    slot.connect('notify::height', () => {
+        _toastRestTicks = 0;
+        _toastTickStart();
+    });
+    slot.connect('notify::translation-x', () => {
+        const monitor = Main.layoutManager.primaryMonitor;
+        if (!monitor || !_toastStack)
+            return;
+        glassForceRefresh?.(_toastStack.bgActor, 60);
+        _syncToastGlass(monitor, _toastStack);
+    });
 
 
     try {
@@ -1274,7 +1304,7 @@ function _applyWidgetGlassParams(effect) {
     } catch (_) {}
     try { effect.setBlurRadius(blur); } catch (_) {}
     try { effect.setCornerRadius(_notifStyling.radius || 18); } catch (_) {}
-    try { effect.setTintColor(0, 0, 0); } catch (_) {}
+    try { effect.setTintColor(0.21, 0.21, 0.225); } catch (_) {}
     try { effect.setTintStrength(tintStrength); } catch (_) {}
     try { effect.setBrightness(1.0); } catch (_) {}
     try { effect.setContrast(1.0); } catch (_) {}
@@ -1282,13 +1312,13 @@ function _applyWidgetGlassParams(effect) {
     try { effect.setSurfaceLightEnabled(true); } catch (_) {}
     try {
         effect._setFloat('sheen_intensity', 0);
-        effect._setFloat('rim_intensity', 0.08);
+        effect._setFloat('rim_intensity', 0.71);
         effect._setFloat('rim_width', 5.0);
         effect._setFloat('rim_power', 6.0);
         effect._setFloat('rim_directional_power', 2.7);
         effect._setFloat('rim_light_color_intensity', 1.4);
         effect._setFloat('specular_intensity', 0);
-        effect._setFloat('displacement_scale', 20.0);
+        effect._setFloat('displacement_scale', 16.0);
         effect._setFloat('ior', 1.50);
         effect._setFloat('chroma_strength', 0.0);
         effect._setFloat('edge_smoothing', 1.33);
@@ -1403,7 +1433,6 @@ function _syncToastGlass(monitor, s) {
     try {
         const regions = [];
         let maxR = 24;
-        let isSliding = _mergingSlots().length > 0;
         for (const slot of _toastBox.get_children()) {
             try {
                 const pill = slot._pill;
@@ -1411,10 +1440,6 @@ function _syncToastGlass(monitor, s) {
                     continue;
                 if (!slot.visible || slot.opacity <= 0)
                     continue;
-                if (slot._leaving || !slot._entered ||
-                    Math.abs(slot.translation_x || 0) > 0.5 ||
-                    Math.abs(slot.translation_y || 0) > 0.5)
-                    isSliding = true;
                 const pillW = TOAST_W;
                 const pillH = Math.max(36, slot.height);
                 pill.set_width(pillW);
@@ -1457,19 +1482,11 @@ function _syncToastGlass(monitor, s) {
         const P = Math.max(SHADER_PADDING + 48, 80);
         const clipX = Math.max(0, Math.floor(minX - P));
         const clipY = Math.max(0, Math.floor(minY - P));
-        const clipW = Math.max(0, Math.min(monitor.width - clipX, Math.ceil(maxX - clipX + 2 * P)));
-        const clipH = Math.max(0, Math.min(monitor.height - clipY, Math.ceil(maxY - clipY + 2 * P)));
-
-        if (clipW <= 0 || clipH <= 0) {
-            if (s.bgActor.visible)
-                s.bgActor.hide();
-            setClipIfChanged(s.bgActor, 0, 0, 0, 0);
-            try { s.wcm?.applyBgCloneClip?.(null); } catch (_) {}
-            return;
-        }
+        const clipW = Math.min(monitor.width - clipX, Math.ceil(maxX - clipX + 2 * P));
+        const clipH = Math.min(monitor.height - clipY, Math.ceil(maxY - clipY + 2 * P));
 
         setClipIfChanged(s.bgActor, clipX, clipY, clipW, clipH);
-        try { s.wcm?.applyBgCloneClip?.([clipX, clipY, clipW, clipH]); } catch (_) {}
+        try { s.wcm?.applyBgCloneClip?.([clipX + monitor.x, clipY + monitor.y, clipW, clipH]); } catch (_) {}
 
         let maxSlotAlpha = 0;
         for (const slot of _toastBox.get_children()) {
@@ -1531,7 +1548,7 @@ function _syncToastGlass(monitor, s) {
 
 
         let doHeavy = true;
-        if (!isSliding) {
+        if (!riding) {
             try {
                 doHeavy = glassRefreshDue ? glassRefreshDue(s.bgActor, extraH) : true;
             } catch (_) {
@@ -1540,8 +1557,8 @@ function _syncToastGlass(monitor, s) {
         }
         if (!doHeavy)
             return;
-        const needStruct = !s._syncedOnce || s._structureDirty ||
-            (!isSliding && (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true));
+        const needStruct = riding || !s._syncedOnce || s._structureDirty ||
+            (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true);
         s._structureDirty = false;
         s._syncedOnce = true;
         if (needStruct) {
@@ -1570,6 +1587,10 @@ function _syncToastGlass(monitor, s) {
         console.error(`[tahoe-nc] _syncToastGlass error: ${e}\n${e?.stack || ''}`);
     }
 }
+
+let _toastRestId = 0;
+let _toastRestKey = null;
+let _toastRestTicks = 0;
 
 function _toastTick() {
     _toastTickId = 0;
@@ -1606,6 +1627,23 @@ function _toastTick() {
         console.error(`[tahoe-nc] _toastTick error: ${e}\n${e?.stack || ''}`);
         return GLib.SOURCE_REMOVE;
     }
+    // A card at rest needs no frame loop: look again a few times a second
+    const key = _toastStack?._lastExtraH;
+    const moving = key !== _toastRestKey ||
+        _toastBox.get_children().some(c => c._merging || c.get_transition('translation-x') ||
+            c.get_transition('translation-y') || c.get_transition('height') || c.get_transition('opacity'));
+    _toastRestKey = key;
+    _toastRestTicks = moving ? 0 : _toastRestTicks + 1;
+    if (_toastRestTicks > 20) {
+        if (!_toastRestId) {
+            _toastRestId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+                _toastRestId = 0;
+                _toastTickStart();
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+        return GLib.SOURCE_REMOVE;
+    }
     _toastTickId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, _toastTick);
     return GLib.SOURCE_REMOVE;
 }
@@ -1624,8 +1662,6 @@ function _toastTickStart() {
 
 function _onTrayToastNotification(source) {
     try {
-        if (isNCOpen())
-            return;
         const notifs = source?.notifications ?? [];
         if (!notifs.length)
             return;
@@ -2059,6 +2095,10 @@ function _ncSettle(p) {
 
 function _destroyToasts() {
     _toastsEnabled = false;
+    if (_toastRestId) {
+        GLib.source_remove(_toastRestId);
+        _toastRestId = 0;
+    }
     _toastPending = [];
     if (_toastTickId) {
         try { global.compositor.get_laters().remove(_toastTickId); } catch (_) {}
@@ -2223,102 +2263,6 @@ function _ncHeldBox(p) {
     }
 }
 
-const MAX_STACK_VISIBLE = 3;
-const STACK_PEEK_1 = 10;
-const STACK_PEEK_2 = 19;
-
-function _normalizeNcApp(appRaw, n) {
-    let app = String(appRaw ?? '').trim() || t('notifications', 'Notifications');
-    if (/знім|screenshot|screen\s*capture/i.test(app) ||
-        /знім|screenshot/i.test(n?.title || '') ||
-        (n?.source?.id && /screenshot/i.test(n.source.id))) {
-        app = t('screen_capture', 'Screen Capture');
-    }
-    return app;
-}
-
-function _applyStackBadge(newest, totalCount) {
-    try {
-        const mainBox = (newest.get_children?.() ?? [])[0];
-        let iconTile = null;
-        if (mainBox) {
-            for (const c of mainBox.get_children?.() ?? []) {
-                if (c.layout_manager instanceof Clutter.BinLayout && c !== mainBox) {
-                    iconTile = c;
-                    break;
-                }
-            }
-        }
-        if (!iconTile)
-            return;
-        try { iconTile.set_clip_to_allocation(false); } catch (_) {}
-        try { mainBox.set_clip_to_allocation(false); } catch (_) {}
-        try { newest.set_clip_to_allocation(false); } catch (_) {}
-        const applyBadgeStyle = (b, cnt) => {
-            const str = `${cnt}`;
-            b.text = str;
-            b.visible = (cnt > 1);
-            const base = 'background-color: #ffffff !important; color: #000000 !important; font-size: 11px !important; font-weight: 700 !important; border-radius: 9999px !important; text-align: center; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.40) !important; margin: 0 !important; line-height: 18px !important;';
-            if (str.length <= 1) {
-                b.set_style(`${base} width: 18px !important; min-width: 18px !important; max-width: 18px !important; height: 18px !important; min-height: 18px !important; max-height: 18px !important; padding: 0 !important;`);
-                try { b.set_size(18, 18); } catch (_) {}
-            } else {
-                b.set_style(`${base} width: auto !important; min-width: 18px !important; max-width: none !important; height: 18px !important; min-height: 18px !important; max-height: 18px !important; padding: 0px 5px !important;`);
-                try { b.set_size(-1, 18); } catch (_) {}
-            }
-        };
-        if (!newest._macBadgeAdded) {
-            const badge = new St.Label({
-                x_align: Clutter.ActorAlign.END,
-                y_align: Clutter.ActorAlign.START,
-                translation_x: 6,
-                translation_y: -6,
-            });
-            applyBadgeStyle(badge, totalCount);
-            newest._macStackBadge = badge;
-            newest._macBadgeAdded = true;
-            iconTile.add_child(badge);
-        } else if (newest._macStackBadge) {
-            newest._macStackBadge.visible = (totalCount > 1);
-            applyBadgeStyle(newest._macStackBadge, totalCount);
-        }
-    } catch (_) {}
-}
-
-function _styleStackCard(card, idx, W, headH, animate = false) {
-    const isTop = (idx === 0);
-    const targetY = idx === 0 ? 0 : (idx === 1 ? STACK_PEEK_1 : STACK_PEEK_2);
-    const targetScale = idx === 0 ? 1.0 : (idx === 1 ? 0.94 : 0.88);
-    const targetOp = idx === 0 ? 255 : (idx === 1 ? 230 : 195);
-    card.reactive = isTop;
-    card.set_size(W, headH);
-    card.set_style(_getCardBaseStyle());
-    try {
-        const inner = (card.get_children?.() ?? [])[0];
-        if (inner)
-            inner.visible = true;
-    } catch (_) {}
-    card.set_pivot_point(0.5, 1.0);
-    card.x = 0;
-    card.translation_x = 0;
-    if (animate) {
-        card.remove_all_transitions();
-        card.ease({
-            y: targetY,
-            scale_x: targetScale,
-            scale_y: targetScale,
-            opacity: targetOp,
-            duration: 240,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
-    } else {
-        card.y = targetY;
-        card.translation_y = 0;
-        card.set_scale(targetScale, targetScale);
-        card.opacity = targetOp;
-    }
-}
-
 function _buildGroupStack(g, p) {
     const newest = g.cards[0];
     let headH = newest.height;
@@ -2330,9 +2274,7 @@ function _buildGroupStack(g, p) {
     }
     headH = Math.max(54, Math.ceil(headH) || 68);
     const W = NC_W - 40;
-    const visCount = Math.min(MAX_STACK_VISIBLE, g.cards.length);
-    const peekExtra = visCount >= 3 ? STACK_PEEK_2 : (visCount === 2 ? STACK_PEEK_1 : 0);
-    const groupH = headH + peekExtra;
+    const groupH = headH;
 
     const container = new St.Widget({
         reactive: true,
@@ -2344,77 +2286,93 @@ function _buildGroupStack(g, p) {
         height: groupH,
         min_height: groupH,
         x_align: Clutter.ActorAlign.CENTER,
-        clip_to_allocation: false,
         style: 'background-color: transparent !important; background: none !important; border: none !important; box-shadow: none !important;',
     });
     container._macPeekGroup = g;
-    container._macGroup = g;
     g.container = container;
-    g._headH = headH;
-
-    g.getGlassRegions = (monitor) => {
-        const out = [];
-        try {
-            if (!container.visible || !container.mapped || container.opacity <= 0)
-                return out;
-            const m = SHADER_PADDING;
-            const limit = Math.min(MAX_STACK_VISIBLE, g.cards.length);
-            for (let i = limit - 1; i >= 0; i--) {
-                const c = g.cards[i];
-                if (!c || !c.visible || c.opacity <= 0)
-                    continue;
-                const [cx, cy] = c.get_transformed_position();
-                const [tw, th] = c.get_transformed_size ? c.get_transformed_size() : [c.width * (c.scale_x || 1), c.height * (c.scale_y || 1)];
-                const cw = tw > 0 ? tw : c.width * (c.scale_x || 1);
-                const ch = th > 0 ? th : c.height * (c.scale_y || 1);
-                if (!(cw > 0) || !(ch > 0) || !isFinite(cx) || !isFinite(cy))
-                    continue;
-                out.push({
-                    x: (cx - monitor.x) - m,
-                    y: (cy - monitor.y) - m,
-                    w: cw + m * 2,
-                    h: ch + m * 2,
-                    tintR: 0, tintG: 0, tintB: 0,
-                    baseStrength: _notifStyling.tint / 100.0,
-                });
-            }
-        } catch (_) {}
-        return out;
-    };
 
     const held = new St.Widget({ visible: false, x_expand: false, y_expand: false });
     g.held = held;
-    for (let i = MAX_STACK_VISIBLE; i < g.cards.length; i++) {
+    for (let i = 1; i < g.cards.length; i++) {
         const b = g.cards[i];
-        if (b.get_parent())
-            b.get_parent().remove_child(b);
+        if (b.get_parent() === p.list)
+            p.list.remove_child(b);
         b.reactive = false;
         held.add_child(b);
     }
     container.add_child(held);
 
-    for (let i = visCount - 1; i >= 0; i--) {
-        const b = g.cards[i];
-        if (b.get_parent())
-            b.get_parent().remove_child(b);
-        _styleStackCard(b, i, W, headH, false);
-        container.add_child(b);
-    }
+    if (newest.get_parent() === p.list)
+        p.list.remove_child(newest);
+    newest.x = 0;
+    newest.y = 0;
+    newest.translation_x = 0;
+    newest.translation_y = 0;
+    newest.set_scale(1, 1);
+    newest.set_size(W, headH);
+    newest.set_style(_getCardBaseStyle());
+    try {
+        const inner = (newest.get_children?.() ?? [])[0];
+        if (inner)
+            inner.visible = true;
+    } catch (_) {}
+    container.add_child(newest);
 
-    if (g.cards.length > 1)
-        _applyStackBadge(newest, g.cards.length);
+    const peersCount = g.cards.length - 1;
+    if (peersCount > 0) {
+        try {
+            const mainBox = (newest.get_children?.() ?? [])[0];
+            let iconTile = null;
+            if (mainBox) {
+                for (const c of mainBox.get_children?.() ?? []) {
+                    if (c.layout_manager instanceof Clutter.BinLayout && c !== mainBox) {
+                        iconTile = c;
+                        break;
+                    }
+                }
+            }
+            if (iconTile) {
+                try { iconTile.set_clip_to_allocation(false); } catch (_) {}
+                try { mainBox.set_clip_to_allocation(false); } catch (_) {}
+                try { newest.set_clip_to_allocation(false); } catch (_) {}
+                const applyBadgeStyle = (b, cnt) => {
+                    const str = `${cnt}`;
+                    b.text = str;
+                    b.visible = (cnt > 1);
+                    const base = 'background-color: #ffffff !important; color: #000000 !important; font-size: 11px !important; font-weight: 700 !important; border-radius: 9999px !important; text-align: center; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.40) !important; margin: 0 !important; line-height: 18px !important;';
+                    if (str.length <= 1) {
+                        b.set_style(`${base} width: 18px !important; min-width: 18px !important; max-width: 18px !important; height: 18px !important; min-height: 18px !important; max-height: 18px !important; padding: 0 !important;`);
+                        try { b.set_size(18, 18); } catch (_) {}
+                    } else {
+                        b.set_style(`${base} width: auto !important; min-width: 18px !important; max-width: none !important; height: 18px !important; min-height: 18px !important; max-height: 18px !important; padding: 0px 5px !important;`);
+                        try { b.set_size(-1, 18); } catch (_) {}
+                    }
+                };
+                if (!newest._macBadgeAdded) {
+                    const badge = new St.Label({
+                        x_align: Clutter.ActorAlign.END,
+                        y_align: Clutter.ActorAlign.START,
+                        translation_x: 6,
+                        translation_y: -6,
+                    });
+                    applyBadgeStyle(badge, g.cards.length);
+                    newest._macStackBadge = badge;
+                    newest._macBadgeAdded = true;
+                    iconTile.add_child(badge);
+                } else if (newest._macStackBadge) {
+                    applyBadgeStyle(newest._macStackBadge, g.cards.length);
+                }
+            }
+        } catch (_) {}
+    }
 
     try {
         newest.connect('notify::height', () => {
             try {
                 if (container && !container.is_finalized?.() && container._macPeekGroup && !g.expanded) {
                     const curHeadH = newest.height;
-                    g._headH = curHeadH;
-                    const vc = Math.min(MAX_STACK_VISIBLE, g.cards.length);
-                    const pe = vc >= 3 ? STACK_PEEK_2 : (vc === 2 ? STACK_PEEK_1 : 0);
-                    const gh = curHeadH + pe;
-                    container.set_height(gh);
-                    container.min_height = gh;
+                    container.set_height(curHeadH);
+                    container.min_height = curHeadH;
                 }
             } catch (_) {}
         });
@@ -2445,7 +2403,12 @@ function _collapseNcGroups(p, merges = null) {
     const gr = new Map();
     const order = [];
     for (const b of kids) {
-        let app = _normalizeNcApp(b._macApp, b._notification);
+        let app = String(b._macApp ?? '').trim() || t('notifications', 'Notifications');
+        if (/знім|screenshot|screen\s*capture/i.test(app) ||
+            /знім|screenshot/i.test(b._notification?.title || '') ||
+            (b._notification?.source?.id && /screenshot/i.test(b._notification.source.id))) {
+            app = t('screen_capture', 'Screen Capture');
+        }
         let g = gr.get(app);
         if (!g) {
             g = { app, cards: [], container: null, expanded: false, collapseBtn: null };
@@ -2581,7 +2544,6 @@ function _expandGroup(g) {
             b.reactive = true;
             try { b.remove_clip(); } catch (_) {}
             delete b._macHiddenPeer;
-            b._macExpandedGroup = g;
             b.set_style(_getCardBaseStyle());
             try {
                 const inner = (b.get_children?.() ?? [])[0];
@@ -2589,13 +2551,10 @@ function _expandGroup(g) {
                     inner.visible = true;
             } catch (_) {}
             b.remove_all_transitions();
-            b.x = 0;
-            b.y = 0;
             b.set_pivot_point(0.5, 0);
             b.set_scale(1, 1);
             b.translation_y = 0;
             b.opacity = 255;
-            try { b.set_height(-1); } catch (_) {}
 
             p.list.insert_child_at_index(b, pos + i);
 
@@ -2685,7 +2644,6 @@ function _collapseGroup(g) {
         if (pos < 0) return;
 
         for (const card of g.cards) {
-            delete card._macExpandedGroup;
             if (card.get_parent() === p.list) {
                 try { p.list.remove_child(card); } catch (_) {}
             }
@@ -2709,209 +2667,6 @@ function _collapseGroup(g) {
     }
 }
 
-function _onNcNotificationAdded(p, src) {
-    if (!p || _nc !== p || p._closing || !p.list)
-        return;
-    try {
-        const notifs = src?.notifications ?? [];
-        if (!notifs.length)
-            return;
-        const n = notifs[notifs.length - 1];
-        if (!n)
-            return;
-        for (const kid of p.list.get_children()) {
-            if (kid._notification === n)
-                return;
-            if (kid._macPeekGroup?.cards?.some(c => c._notification === n))
-                return;
-        }
-        const empty = p.list.get_children().find(c => c.has_style_class_name?.('tahoe-nc-empty'));
-        if (empty) {
-            try { p.list.remove_child(empty); empty.destroy(); } catch (_) {}
-        }
-
-        const W = NC_W - 40;
-        const cardData = _makeMacCard({ source: src, n }, () => {
-            if (p?.list && p.list.get_children().length === 0)
-                _rebuild();
-        }, W);
-        const newBanner = cardData.banner;
-        newBanner.x_align = Clutter.ActorAlign.CENTER;
-        newBanner._notification = n;
-        newBanner._macApp = String(src?.title ?? '').trim();
-        const appKey = _normalizeNcApp(newBanner._macApp, n);
-
-        const kids = p.list.get_children();
-        let matchIdx = -1;
-        let matchKid = null;
-        for (let i = 0; i < kids.length; i++) {
-            const k = kids[i];
-            if (k._macPeekGroup) {
-                if (k._macPeekGroup.app === appKey) {
-                    matchIdx = i;
-                    matchKid = k;
-                    break;
-                }
-            } else if (k._notification) {
-                if (_normalizeNcApp(k._macApp, k._notification) === appKey) {
-                    matchIdx = i;
-                    matchKid = k;
-                    break;
-                }
-            }
-        }
-
-        if (matchKid && matchKid._macPeekGroup && !matchKid._macPeekGroup.expanded) {
-            const g = matchKid._macPeekGroup;
-            const prevTop = g.cards[0];
-            if (prevTop?._macStackBadge)
-                try { prevTop._macStackBadge.visible = false; } catch (_) {}
-            g.cards.unshift(newBanner);
-
-            let headH = newBanner.height;
-            if (!(headH > 0) || headH > 1500) {
-                try {
-                    const [, ph] = newBanner.get_preferred_height(W);
-                    if (ph > 0 && ph < 1500) headH = ph;
-                } catch (_) {}
-            }
-            headH = Math.max(54, Math.ceil(headH) || g._headH || 68);
-            g._headH = headH;
-            const visCount = Math.min(MAX_STACK_VISIBLE, g.cards.length);
-            const peekExtra = visCount >= 3 ? STACK_PEEK_2 : (visCount === 2 ? STACK_PEEK_1 : 0);
-            const groupH = headH + peekExtra;
-            matchKid.set_height(groupH);
-            matchKid.min_height = groupH;
-
-            for (let i = g.cards.length - 1; i >= MAX_STACK_VISIBLE; i--) {
-                const old = g.cards[i];
-                if (old.get_parent() === matchKid) {
-                    matchKid.remove_child(old);
-                    old.reactive = false;
-                    g.held?.add_child(old);
-                }
-            }
-            for (let i = visCount - 1; i >= 1; i--) {
-                const c = g.cards[i];
-                if (c.get_parent() !== matchKid)
-                    matchKid.add_child(c);
-                _styleStackCard(c, i, W, headH, true);
-            }
-            _styleStackCard(newBanner, 0, W, headH, false);
-            matchKid.add_child(newBanner);
-            newBanner._macGroupIntercept = () => _expandGroup(g);
-            _applyStackBadge(newBanner, g.cards.length);
-
-            newBanner.translation_y = -14;
-            newBanner.opacity = 0;
-            newBanner.ease({
-                translation_y: 0,
-                opacity: 255,
-                duration: 240,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
-            _syncNcHeight(p);
-            return;
-        }
-
-        if (matchKid && matchKid._macExpandedGroup?.expanded) {
-            const g = matchKid._macExpandedGroup;
-            newBanner._macExpandedGroup = g;
-            g.cards.unshift(newBanner);
-            let cardH = newBanner.height;
-            if (!(cardH > 0) || cardH > 1500) {
-                try {
-                    const [, ph] = newBanner.get_preferred_height(W);
-                    if (ph > 0 && ph < 1500) cardH = ph;
-                } catch (_) {}
-            }
-            const shiftY = Math.max(54, Math.ceil(cardH) || 68) + 10;
-            const afterKids = p.list.get_children().slice(matchIdx);
-            p.list.insert_child_at_index(newBanner, matchIdx);
-            for (const k of afterKids) {
-                try {
-                    k.remove_all_transitions();
-                    k.translation_y = -shiftY;
-                    k.ease({
-                        translation_y: 0,
-                        duration: 260,
-                        mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                    });
-                } catch (_) {}
-            }
-            newBanner.translation_x = NC_W + 24;
-            newBanner.opacity = 0;
-            newBanner.ease({
-                translation_x: 0,
-                opacity: 255,
-                duration: 260,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
-            _syncNcHeight(p);
-            return;
-        }
-
-        if (matchKid && !matchKid._macPeekGroup) {
-            const g = { app: appKey, cards: [newBanner, matchKid], container: null, expanded: false, collapseBtn: null };
-            p.list.remove_child(matchKid);
-            const container = _buildGroupStack(g, p);
-            p.list.insert_child_at_index(container, matchIdx);
-
-            // Animate previous card shrinking down into peek slot 1
-            matchKid.y = 0;
-            matchKid.set_scale(1, 1);
-            matchKid.opacity = 255;
-            _styleStackCard(matchKid, 1, W, g._headH, true);
-
-            newBanner.translation_y = -14;
-            newBanner.opacity = 0;
-            newBanner.ease({
-                translation_y: 0,
-                opacity: 255,
-                duration: 240,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
-            _syncNcHeight(p);
-            return;
-        }
-
-        // New notification at top of Notification Center: existing items slide down, new slides in
-        let cardH = newBanner.height;
-        if (!(cardH > 0) || cardH > 1500) {
-            try {
-                const [, ph] = newBanner.get_preferred_height(W);
-                if (ph > 0 && ph < 1500) cardH = ph;
-            } catch (_) {}
-        }
-        const shiftY = Math.max(54, Math.ceil(cardH) || 68) + 10;
-        const existingKids = p.list.get_children().slice();
-        p.list.insert_child_at_index(newBanner, 0);
-        for (const k of existingKids) {
-            try {
-                k.remove_all_transitions();
-                k.translation_y = -shiftY;
-                k.ease({
-                    translation_y: 0,
-                    duration: 260,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                });
-            } catch (_) {}
-        }
-        newBanner.translation_x = NC_W + 24;
-        newBanner.opacity = 0;
-        newBanner.ease({
-            translation_x: 0,
-            opacity: 255,
-            duration: 260,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
-        _syncNcHeight(p);
-    } catch (e) {
-        console.error('[tahoe-nc] _onNcNotificationAdded: ' + e);
-        _rebuild();
-    }
-}
-
 function _watchTray(p) {
     const hook = (obj, sig, fn) => {
         try {
@@ -2922,13 +2677,13 @@ function _watchTray(p) {
     };
     const re = () => _rebuild();
     const hookSource = (src) => {
-        hook(src, 'notification-added', () => _onNcNotificationAdded(p, src));
+        hook(src, 'notification-added', re);
         hook(src, 'notification-removed', re);
         hook(src, 'notify::count', re);
     };
     hook(Main.messageTray, 'source-added', (t, src) => {
         hookSource(src);
-        _onNcNotificationAdded(p, src);
+        re();
     });
     hook(Main.messageTray, 'source-removed', re);
     try {
@@ -3105,8 +2860,8 @@ function _syncCards(p, monitor, s) {
         }
         if (!doHeavy)
             return;
-        const needStruct = !s._syncedOnce || s._structureDirty ||
-            (!isSliding && (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true));
+        const needStruct = isSliding || !s._syncedOnce || s._structureDirty ||
+            (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true);
         s._structureDirty = false;
         s._syncedOnce = true;
         if (needStruct) {
@@ -3131,51 +2886,16 @@ function _syncCards(p, monitor, s) {
     } catch (_) {}
 }
 
-function _applyCCPillGlassParams(effect) {
-    if (!effect)
-        return;
-    _loadNotifStyling();
-    try { effect.setBlurRadius(_ccStyling.blur); } catch (_) {}
-    try { effect.setTintColor(0.0, 0.0, 0.0); } catch (_) {}
-    try { effect.setTintStrength(_ccStyling.tint / 100.0); } catch (_) {}
-    try { effect.setBrightness(1.03); } catch (_) {}
-    try { effect.setContrast(1.02); } catch (_) {}
-    try { effect.setSaturation(1.04); } catch (_) {}
-    try { effect.setSurfaceLightEnabled(true); } catch (_) {}
-    try {
-        effect._setFloat('surface_light_enabled', 1.0);
-        effect._setFloat('rim_intensity', 0.08);
-        effect._setFloat('rim_width', 5.0);
-        effect._setFloat('rim_power', 6.0);
-        effect._setFloat('displacement_scale', 0.02);
-        effect._setFloat('edge_smoothing', 1.33);
-    } catch (_) {}
-}
-
-function _syncPillGlass(p, monitor, s, btn) {
-    if (!s || !btn)
+function _syncEditPillGlass(p, monitor, s) {
+    if (!s || !p?.editWidgetsBtn)
         return;
     try {
-        if (!btn.visible || !btn.mapped) {
-            if (s.bgActor.visible)
-                s.bgActor.hide();
-            return;
-        }
-        const [bx, by] = btn.get_transformed_position();
-        const bw = btn.width, bh = btn.height;
+        const [bx, by] = p.editWidgetsBtn.get_transformed_position();
+        const bw = p.editWidgetsBtn.width, bh = p.editWidgetsBtn.height;
         if (!(bw > 0) || !(bh > 0) || !isFinite(bx) || !isFinite(by)) {
             if (s.bgActor.visible)
                 s.bgActor.hide();
             return;
-        }
-        _loadNotifStyling();
-        if (s._appliedCcBlur !== _ccStyling.blur || s._appliedCcTint !== _ccStyling.tint) {
-            s._appliedCcBlur = _ccStyling.blur;
-            s._appliedCcTint = _ccStyling.tint;
-            s.effect.setBlurRadius?.(_ccStyling.blur);
-            s.effect.setTintColor?.(0.0, 0.0, 0.0);
-            s.effect.setTintStrength?.(_ccStyling.tint / 100.0);
-            s._lastExtraH = null;
         }
         const m = SHADER_PADDING;
         const [ovX, ovY] = p.overlay.get_transformed_position();
@@ -3204,7 +2924,7 @@ function _syncPillGlass(p, monitor, s, btn) {
         const rw = bw + m * 2;
         const rh = bh + m * 2;
         setClipIfChanged(s.bgActor, rx - 30, ry - 30, rw + 60, rh + 60);
-        const extraH = (((Math.round(bw) || 0) * 73856093) ^ ((Math.round(bh) || 0) * 19349663) ^
+        const extraH = (((bw || 0) * 73856093) ^ ((bh || 0) * 19349663) ^
             (Math.round(rx) * 83492791) ^ (Math.round(ry) * 2654435761)) | 0;
         if (s._lastExtraH !== extraH) {
             s._lastExtraH = extraH;
@@ -3213,8 +2933,7 @@ function _syncPillGlass(p, monitor, s, btn) {
             s.effect.setGlassRegions([{
                 x: rx, y: ry,
                 w: rw, h: rh,
-                tintR: 0.0, tintG: 0.0, tintB: 0.0,
-                baseStrength: _ccStyling.tint / 100.0,
+                tintR: 1, tintG: 1, tintB: 1, baseStrength: 0.08,
             }]);
         }
         syncGlassCaptureClip({
@@ -3229,14 +2948,6 @@ function _syncPillGlass(p, monitor, s, btn) {
         s.effect.markBackdropDirty?.();
         queueGlassRedraw(s.liquidBox, s.bgActor);
     } catch (_) {}
-}
-
-function _syncEditPillGlass(p, monitor, s) {
-    _syncPillGlass(p, monitor, s, p?.editWidgetsBtn);
-}
-
-function _syncClearPillGlass(p, monitor, s) {
-    _syncPillGlass(p, monitor, s, p?.clearBtn);
 }
 
 function _syncGlass(p, monitor, s) {
@@ -3329,8 +3040,8 @@ function _syncGlass(p, monitor, s) {
         }
         if (!doHeavy)
             return;
-        const needStruct = !s._syncedOnce || s._structureDirty ||
-            (!isSliding && (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true));
+        const needStruct = isSliding || !s._syncedOnce || s._structureDirty ||
+            (glassNeedsStructureSync ? glassNeedsStructureSync(s.bgActor) : true);
         s._structureDirty = false;
         s._syncedOnce = true;
         if (needStruct) {
@@ -3433,96 +3144,15 @@ function _buildPanel(merges = null) {
         x_expand: true,
         style: 'font-size: 17px !important; font-weight: 600 !important;',
     });
-    const CLEAR_CIRCLE_SZ = 28;
-    const CLEAR_STYLE = 'background: none !important; background-color: transparent !important; border: none !important; border-radius: 9999px !important; padding: 0 !important; color: #ffffff !important; box-shadow: none !important;';
-    const CLEAR_STYLE_HOVER = 'background: none !important; background-color: rgba(255, 255, 255, 0.10) !important; border: none !important; border-radius: 9999px !important; padding: 0 !important; color: #ffffff !important; box-shadow: none !important;';
-    const clearIcon = new St.Icon({
-        icon_name: 'window-close-symbolic',
-        icon_size: 13,
-        x_align: Clutter.ActorAlign.CENTER,
-        y_align: Clutter.ActorAlign.CENTER,
-        style: 'color: #ffffff;',
-    });
-    const clearLabel = new St.Label({
-        text: t('close_all', 'Закрити всі'),
-        visible: false,
-        opacity: 0,
-        x_align: Clutter.ActorAlign.CENTER,
-        y_align: Clutter.ActorAlign.CENTER,
-        style: 'color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; padding: 0 14px !important;',
-    });
-    const clearInner = new Clutter.Actor({
-        layout_manager: new Clutter.BinLayout(),
-        x_expand: true,
-        y_expand: true,
-    });
-    clearInner.add_child(clearIcon);
-    clearInner.add_child(clearLabel);
+    const CLEAR_STYLE = 'background-color: rgba(255, 255, 255, 0.10) !important; border: 1px solid rgba(255, 255, 255, 0.16) !important; border-radius: 9999px !important; padding: 4px 14px !important; color: #ffffff !important; font-size: 12px !important; font-weight: 500 !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18) !important;';
+    const CLEAR_STYLE_HOVER = 'background-color: rgba(255, 255, 255, 0.20) !important; border: 1px solid rgba(255, 255, 255, 0.26) !important; border-radius: 9999px !important; padding: 4px 14px !important; color: #ffffff !important; font-size: 12px !important; font-weight: 500 !important; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22) !important;';
     const clear = new St.Button({
         style_class: 'tahoe-nc-clear',
-        child: clearInner,
+        label: t('clear_all', 'Очистити все'),
         reactive: true,
         can_focus: true,
-        width: CLEAR_CIRCLE_SZ,
-        height: CLEAR_CIRCLE_SZ,
-        y_align: Clutter.ActorAlign.CENTER,
-        clip_to_allocation: true,
         style: CLEAR_STYLE,
     });
-    clear._expanded = false;
-    const _setClearExpanded = (expand) => {
-        if (clear._expanded === expand)
-            return;
-        clear._expanded = expand;
-        try {
-            clear.remove_all_transitions();
-            clearIcon.remove_all_transitions();
-            clearLabel.remove_all_transitions();
-            if (expand) {
-                clearLabel.show();
-                clearLabel.opacity = 0;
-                const [, natW] = clearLabel.get_preferred_width(-1);
-                const targetW = Math.max(96, Math.ceil(natW) + 4);
-                clearIcon.ease({
-                    opacity: 0,
-                    duration: 100,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                    onComplete: () => { if (clear._expanded) clearIcon.hide(); },
-                });
-                clear.ease({
-                    width: targetW,
-                    duration: 220,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                });
-                clearLabel.ease({
-                    opacity: 255,
-                    duration: 180,
-                    delay: 50,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                });
-            } else {
-                clearLabel.ease({
-                    opacity: 0,
-                    duration: 100,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                    onComplete: () => { if (!clear._expanded) clearLabel.hide(); },
-                });
-                clearIcon.show();
-                clearIcon.opacity = 0;
-                clearIcon.ease({
-                    opacity: 255,
-                    duration: 180,
-                    delay: 60,
-                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-                });
-                clear.ease({
-                    width: CLEAR_CIRCLE_SZ,
-                    duration: 220,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                });
-            }
-        } catch (_) {}
-    };
     clear.connect('notify::hover', () => {
         try {
             clear.set_style(clear.hover ? CLEAR_STYLE_HOVER : CLEAR_STYLE);
@@ -3530,23 +3160,8 @@ function _buildPanel(merges = null) {
     });
     clear.connect('clicked', () => {
         try {
-            if (!clear._expanded) {
-                _setClearExpanded(true);
-            } else {
-                _setClearExpanded(false);
-                _clearAll();
-            }
+            _clearAll();
         } catch (_) {}
-    });
-    box.connect('button-press-event', (_a, event) => {
-        try {
-            if (clear._expanded) {
-                const target = global.stage.get_event_actor(event);
-                if (target !== clear && !clear.contains(target))
-                    _setClearExpanded(false);
-            }
-        } catch (_) {}
-        return Clutter.EVENT_PROPAGATE;
     });
     head.add_child(title);
     head.add_child(clear);
@@ -3574,7 +3189,7 @@ function _buildPanel(merges = null) {
     const list = new St.BoxLayout({
         orientation: Clutter.Orientation.VERTICAL,
         style_class: 'tahoe-nc-list',
-        style: 'padding: 10px 12px 12px 12px;',
+        style: 'padding: 10px 6px 12px 6px;',
         clip_to_allocation: false,
         x_expand: true,
         y_expand: false,
@@ -3588,11 +3203,11 @@ function _buildPanel(merges = null) {
         x_align: Clutter.ActorAlign.CENTER,
         style: 'padding: 6px 0 2px 0;',
     });
-    const EDIT_PILL_STYLE = 'background: none !important; background-color: transparent !important; border: none !important; border-radius: 9999px !important; padding: 6px 18px !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; box-shadow: none !important;';
-    const EDIT_PILL_HOVER = 'background: none !important; background-color: rgba(255, 255, 255, 0.12) !important; border: none !important; border-radius: 9999px !important; padding: 6px 18px !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; box-shadow: none !important;';
+    const EDIT_PILL_STYLE = 'background: none !important; background-color: transparent !important; border: none !important; border-radius: 9999px !important; padding: 5px 16px !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; box-shadow: none !important;';
+    const EDIT_PILL_HOVER = 'background: none !important; background-color: rgba(255, 255, 255, 0.12) !important; border: none !important; border-radius: 9999px !important; padding: 5px 16px !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; box-shadow: none !important;';
     const editWidgetsBtn = new St.Button({
         style_class: 'tahoe-nc-edit-widgets',
-        label: t('edit_widgets', 'Редагувати віджети'),
+        label: t('edit_widgets', 'Edit Widgets'),
         reactive: true,
         can_focus: true,
         style: EDIT_PILL_STYLE,
@@ -3610,6 +3225,7 @@ function _buildPanel(merges = null) {
     box.add_child(editFooter);
 
     Main.layoutManager.uiGroup.add_child(overlay);
+    dismissible(overlay, () => closeNC());
     try {
         Main.layoutManager.uiGroup.set_child_below_sibling(overlay, Main.layoutManager.panelBox);
     } catch (_) {}
@@ -3623,7 +3239,6 @@ function _buildPanel(merges = null) {
         list,
         scroll,
         editWidgetsBtn,
-        clearBtn: clear,
         gbfEffect,
         stacks: [],
         trayIds: [],
@@ -3652,8 +3267,6 @@ function _buildPanel(merges = null) {
                         _syncCards(p, monitor, s);
                     else if (s.kind === 'editPill')
                         _syncEditPillGlass(p, monitor, s);
-                    else if (s.kind === 'clearPill')
-                        _syncClearPillGlass(p, monitor, s);
                     else
                         _syncGlass(p, monitor, s);
                 }
@@ -3719,22 +3332,11 @@ function _buildPanel(merges = null) {
         try {
             const editPill = _makeGlassStack(monitor, 14, 'nc-edit-widgets', false);
             editPill.kind = 'editPill';
-            _applyCCPillGlassParams(editPill.effect);
             overlay.insert_child_at_index(editPill.bgActor, 3);
             _setupNcStack(p, editPill, monitor);
             editPill.bgActor.opacity = 0;
             editPill.bgActor.visible = false;
             p.stacks.push(editPill);
-        } catch (_) {}
-        try {
-            const clearPill = _makeGlassStack(monitor, 14, 'nc-clear-pill', false);
-            clearPill.kind = 'clearPill';
-            _applyCCPillGlassParams(clearPill.effect);
-            overlay.insert_child_at_index(clearPill.bgActor, 3);
-            _setupNcStack(p, clearPill, monitor);
-            clearPill.bgActor.opacity = 0;
-            clearPill.bgActor.visible = false;
-            p.stacks.push(clearPill);
         } catch (_) {}
         _invalidateNcStacks(p, true);
         _hookNcWake(p);
@@ -3778,8 +3380,6 @@ function _buildPanel(merges = null) {
                         _syncCards(p, monitor, s);
                     else if (s.kind === 'editPill')
                         _syncEditPillGlass(p, monitor, s);
-                    else if (s.kind === 'clearPill')
-                        _syncClearPillGlass(p, monitor, s);
                     else
                         _syncGlass(p, monitor, s);
                 }
@@ -4202,11 +3802,6 @@ function _syncNotificationStyling() {
 globalThis._macSyncNotificationStyling = _syncNotificationStyling;
 
 export function enable(settings, gettextFunc) {
-    try {
-        if (typeof globalThis.__tahoeNCDisable === 'function' && globalThis.__tahoeNCDisable !== disable)
-            globalThis.__tahoeNCDisable();
-    } catch (_) {}
-    globalThis.__tahoeNCDisable = disable;
     if (typeof gettextFunc === 'function') {
         _ = (s) => {
             try {

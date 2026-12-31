@@ -153,7 +153,7 @@ export const LocationAppInfo = GObject.registerClass({
     }
 
     vfunc_get_id() {
-        return 'location:%s'.format(this.location?.get_uri());
+        return `location:${this.location?.get_uri()}`;
     }
 
     vfunc_get_name() {

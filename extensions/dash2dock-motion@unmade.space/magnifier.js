@@ -121,6 +121,22 @@ export class DockMagnifier {
             this._signalIds.push([obj, obj.connect(name, cb)]);
         };
         connect(this._hoverBox, 'notify::hover', () => this._syncTarget());
+        connect(this._hoverBox, 'enter-event', () => {
+            if (!this._paused && !this._suspended && !this._timeline &&
+                this._maxScale > 1.0) {
+                this._target = 1;
+                this._startTimeline();
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
+        connect(this._hoverBox, 'captured-event', (_actor, event) => {
+            if (!this._paused && !this._suspended && !this._timeline &&
+                this._maxScale > 1.0 &&
+                event.type() === Clutter.EventType.MOTION) {
+                this._syncTarget();
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
 
 
         connect(this._dash, 'items-allocated', () => {
@@ -252,6 +268,9 @@ export class DockMagnifier {
     }
 
     reset() {
+        // At rest already: undoing nothing costs as much as undoing a real one
+        if (!this._envelope && !this._target && !this._transformed.size)
+            return;
         this._stopTimeline();
         this._target = 0;
         this._envelope = 0;
@@ -283,6 +302,8 @@ export class DockMagnifier {
     _isPointerOverDock() {
         if (!this._hoverBox || !this._hoverBox.has_allocation())
             return false;
+        if (this._debugPointer == null && this._hoverBox.hover)
+            return true;
         try {
             const [x, y] = this._debugPointer ?? global.get_pointer();
             const [boxX, boxY] = this._hoverBox.get_transformed_position();
@@ -301,7 +322,7 @@ export class DockMagnifier {
     _syncTarget() {
         if (this._paused || this._suspended)
             return;
-        const isOver = this._isPointerOverDock();
+        const isOver = this._maxScale > 1.0 && this._isPointerOverDock();
         this._target = isOver ? 1 : 0;
         if (this._target > 0 || this._envelope > 0)
             this._startTimeline();
@@ -622,10 +643,39 @@ export class DockMagnifier {
             this._transformed.set(actor, destroyId);
         }
         actor.set_scale(scale, scale);
-        if (this._horizontal)
+        if (this._horizontal) {
             actor.translation_x = translation;
-        else
+            // Keep the bottom pivot locked so magnified items grow upward and
+            // running indicator dots never drop below the dock edge.
+            if (this._position === St.Side.BOTTOM)
+                actor.translation_y = 0;
+        } else {
             actor.translation_y = translation;
+        }
+    }
+
+    // Distance from the bottom of the item to the bottom of its icon, at rest
+    _gapUnderIcon(actor) {
+        this._gaps ??= new WeakMap();
+        let gap = this._gaps.get(actor);
+        if (gap !== undefined)
+            return gap;
+        let icon = null;
+        const find = a => {
+            if (a instanceof St.Icon && a.has_allocation() &&
+                (!icon || a.allocation.get_height() > icon.allocation.get_height()))
+                icon = a;
+            a.get_children().forEach(find);
+        };
+        find(actor);
+        if (!icon || !actor.has_allocation())
+            return 0;
+        let bottom = icon.allocation.get_height();
+        for (let a = icon; a && a !== actor; a = a.get_parent())
+            bottom += a.allocation.y1;
+        gap = Math.max(0, actor.allocation.get_height() - bottom);
+        this._gaps.set(actor, gap);
+        return gap;
     }
 
     _applyRise(container, offset) {
@@ -784,10 +834,13 @@ export class DockMagnifier {
             actor.disconnect(destroyId);
             actor.set_scale(1, 1);
 
-            if (this._horizontal)
+            if (this._horizontal) {
                 actor.translation_x = 0;
-            else
+                if (this._position === St.Side.BOTTOM)
+                    actor.translation_y = 0;
+            } else {
                 actor.translation_y = 0;
+            }
         }
         this._transformed.clear();
         this._clearRisen();
@@ -819,10 +872,16 @@ export class DockMagnifier {
     }
 
     _notifyDockUpdate() {
+        if (this._notifyingDock)
+            return;
         if (typeof global._liquidGlassDockSync === 'function') {
+            this._notifyingDock = true;
             try {
                 global._liquidGlassDockSync();
             } catch (_) {}
+            finally {
+                this._notifyingDock = false;
+            }
         }
     }
 

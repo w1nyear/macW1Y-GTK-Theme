@@ -1,0 +1,15 @@
+{
+  "uuid": "macw1y-hot-corners@local",
+  "name": "macW1Y Hot Corners",
+  "description": "An action for every corner of the screen, as in macOS.",
+  "shell-version": [
+    "46",
+    "47",
+    "48",
+    "49",
+    "50",
+    "51"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.macw1y-hot-corners",
+  "version": 1
+}

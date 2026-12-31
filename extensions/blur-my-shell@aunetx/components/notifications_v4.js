@@ -1288,7 +1288,7 @@ export class MacNotificationGroup {
     }
 
     getGlassRegions(monitor) {
-        if (!this.actor.visible || this.isClosing) return [];
+        if (!this.actor.visible || this.isDestroyed) return [];
         const regions = [];
 
         if (!this.isExpanded) {
@@ -1335,6 +1335,7 @@ export class MacNotificationGroup {
 
     destroy() {
         this.isClosing = true;
+        this.isDestroyed = true;
         this.items.forEach(it => {
             try { it.notification.disconnectObject(it.banner); } catch (_) {}
             try {
@@ -1583,7 +1584,7 @@ export const NotificationsController = class NotificationsController {
             const clipH = Math.min(monitor.height - clipY, Math.ceil(maxY - clipY + 2 * P));
 
             try { this._glass.set_clip(clipX, clipY, clipW, clipH); } catch (_) {}
-            try { this._glass._windowClones?.applyBgCloneClip?.([clipX, clipY, clipW, clipH]); } catch (_) {}
+            try { this._glass._windowClones?.applyBgCloneClip?.([clipX + monitor.x, clipY + monitor.y, clipW, clipH]); } catch (_) {}
 
             this._glass.setTintColor(tintVal, tintVal, tintVal);
             this._glass.setTintStrength(tintStrength);
@@ -1729,6 +1730,8 @@ export const NotificationsController = class NotificationsController {
 
         group.actor.opacity = 0;
         group.actor.translation_x = SLIDE_DISTANCE;
+        // Same frame as the card, before-update alone is one frame late
+        group.actor.connect('notify::translation-x', () => this._syncGlass(false));
         group.actor.ease({
             opacity: 255,
             translation_x: 0,

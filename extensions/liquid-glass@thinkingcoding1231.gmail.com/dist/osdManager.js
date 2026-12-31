@@ -6,7 +6,7 @@ import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import { LiquidEffect } from './liquidEffect.js?v=fix3';
 import { StageContrastSampler, AdaptiveContrastConfig } from './contrastSampler.js';
-import { UnpickableActor, UILayerSampler, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, resolveCrossFade, adaptiveColorTweener, addGlassWakeListener, removeGlassWakeListener, isActorNearGlass, glassForceRefresh, glassRefreshDue, glassRefreshDone } from './utils.js?v=fix4';
+import { UnpickableActor, UILayerSampler, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, resolveCrossFade, adaptiveColorTweener, addGlassWakeListener, removeGlassWakeListener, isActorNearGlass, glassForceRefresh, glassRefreshDue, glassRefreshDone, addFrameTick, removeFrameTick, frameTickAgain } from './utils.js?v=fix4';
 
 const SHADER_PADDING = 20;
 export class OsdManager {
@@ -234,18 +234,20 @@ export class OsdManager {
                     reportFrameLoopError('OSDManager', e);
                 }
             }
-            if (didRefresh) {
-                this._idleCount = 0;
-            } else {
-                this._idleCount = (this._idleCount || 0) + 1;
-            }
-            if (this._idleCount < 8) {
-                this._frameSyncId = this._laterAdd(frameLaterType, frameTick);
+            const again = frameTickAgain(this, this._osdStates[0]?.bgActor, didRefresh, !!(false));
+            if (again >= 0) {
+                this._frameSyncId = this._laterAdd(frameLaterType, frameTick, again);
             }
             return GLib.SOURCE_REMOVE;
         };
-        this.wakeFrameSync = () => {
-            this._idleCount = 0;
+        this.wakeFrameSync = (light = false) => {
+            if (!light) {
+                this._lightWake = false;
+                this._idleCount = 0;
+            } else if (this._frameSyncId === 0) {
+                this._lightWake = true;
+                this._idleCount = 6;
+            }
             if (this._frameSyncId === 0 && !this._torndown && this._isEffectActive) {
                 this._frameSyncId = this._laterAdd(frameLaterType, frameTick);
             }
@@ -263,7 +265,7 @@ export class OsdManager {
                 }
                 if (!damagedActor || isActorNearGlass(damagedActor, state.bgActor)) {
                     state.effect?.markBackdropDirty?.();
-                    this.wakeFrameSync();
+                    this.wakeFrameSync(reason === 'window-damaged');
                 }
             }
         };
@@ -556,7 +558,7 @@ export class OsdManager {
         }
         if (this._frameSyncId !== 0) {
             if (global.compositor?.get_laters)
-                global.compositor.get_laters().remove(this._frameSyncId);
+                removeFrameTick(this._frameSyncId);
             this._frameSyncId = 0;
         }
         for (let state of this._osdStates) {
@@ -640,7 +642,7 @@ export class OsdManager {
         this._teardownStep('frameSync', () => {
             if (this._frameSyncId !== 0) {
                 if (global.compositor?.get_laters)
-                    global.compositor.get_laters().remove(this._frameSyncId);
+                    removeFrameTick(this._frameSyncId);
                 this._frameSyncId = 0;
             }
         });
@@ -841,7 +843,7 @@ export class OsdManager {
             coalesce: !isProgressBar,
         }, batchStart);
     }
-    _laterAdd(laterType, callback) {
-        return global.compositor?.get_laters?.().add(laterType, callback);
+    _laterAdd(laterType, callback, delayMs = 0) {
+        return addFrameTick(laterType, callback, delayMs);
     }
 }

@@ -55,7 +55,7 @@ export class Animator {
       if (appId === 'launchpad.desktop') {
         return;
       }
-      if (app.get_state() === Shell.AppState.STARTING) {
+      if (app.get_state() === Shell.AppState.STARTING && this._launchAnimated()) {
         if (!this._launchingApps) this._launchingApps = new Set();
         this._launchingApps.add(app);
         const icon = this._findCloneForApp(app);
@@ -146,6 +146,16 @@ export class Animator {
 
   hideAll() {
     if (this._iconsContainer) this._iconsContainer.visible = false;
+  }
+
+  // "Animate opening applications" of the Dock settings page.
+  _launchAnimated() {
+    try {
+      this._dockSettings ??= Main.extensionManager.lookup('dash2dock-motion@unmade.space')?.stateObj?.getSettings?.() ?? null;
+      return this._dockSettings?.get_boolean('animate-launch') ?? true;
+    } catch (_) {
+      return true;
+    }
   }
 
   isJumping() {
@@ -280,6 +290,7 @@ export class Animator {
           uiIcon._appwell.connectObject(
             'clicked',
             () => {
+              if (!this._launchAnimated()) return;
               const clickedAppId = uiIcon._appwell.app?.get_id?.() || '';
               const isSingleBounceApp = (
                 clickedAppId === 'launchpad.desktop' ||

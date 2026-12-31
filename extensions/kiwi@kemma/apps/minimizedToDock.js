@@ -14,7 +14,7 @@ import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {
-    applyIconOffset, dashEndsWithSeparator, dashOf, disconnectAll, dockSettings, isTrashItem,
+    applyIconOffset, dashEndsWithSeparator, dashOf, disconnectAll, dockContainers, dockSettings, isTrashItem,
     makeDashItem, makeDashSeparator, makeStrip, scaleFactor, watchDocks,
 } from './dockUtils.js';
 
@@ -500,6 +500,9 @@ function _findTrashItem(dash) {
 
 
 function _adoptTrash(info) {
+    // With pinned folders dockStacks.js holds the Trash and keeps it last.
+    if (info.dash._macTrashStrip && info.dash._macTrashStrip !== info.strip)
+        return;
     const item = _findTrashItem(info.dash);
     if (!item || item === info.trashItem)
         return;
@@ -513,8 +516,16 @@ function _adoptTrash(info) {
 
 
     item.show(false);
-    info.trashItem = item;
+    _holdTrash(info, item);
     _syncDock(info);
+}
+
+function _holdTrash(info, item) {
+    info.trashItem = item;
+    item.connect('destroy', () => {
+        if (info.trashItem === item)
+            info.trashItem = null;
+    });
 }
 
 function _queueTrashAdoption() {
@@ -657,7 +668,9 @@ function _attachDock(dockContainer) {
 
     const isHorizontal = dash._isHorizontal ?? true;
     const strip = makeStrip(dash, 'kiwi-minimized-strip');
-    dash._boxContainer.insert_child_above(strip, dash._box);
+    // Same order as macOS: apps, folders, windows, Trash.
+    const stacks = dash._boxContainer.get_children().find(c => c.name === 'kiwi-stacks-strip');
+    dash._boxContainer.insert_child_above(strip, stacks ?? dash._box);
 
     const info = {
         dash,
@@ -686,7 +699,8 @@ function _attachDock(dockContainer) {
 
     const addedId = dash._box.connect('child-added', (_box, child) => {
         if (isTrashItem(child)) {
-            child.hide();
+            if (dash._macTrashStrip === strip)
+                child.hide();
             _queueTrashAdoption();
         } else {
             _queueSeparatorSync();
@@ -701,7 +715,15 @@ function _attachDock(dockContainer) {
     const destroyId = dash.connect('destroy', () => _detachDock(info, false));
     info.signals.push([dash, destroyId]);
 
+    // The Dock itself may put a new Trash icon straight into the strip.
+    const stripAddedId = strip.connect('child-added', (_strip, child) => {
+        if (isTrashItem(child) && child !== info.trashItem)
+            _holdTrash(info, child);
+    });
+    info.signals.push([strip, stripAddedId]);
+
     docks.push(info);
+    dash._macTrashStrip ??= strip;
     _adoptTrash(info);
     _syncDock(info);
 }
@@ -711,6 +733,8 @@ function _detachDock(info, removeActors = true) {
     info.signals = [];
 
     _releaseTrash(info, removeActors);
+    if (info.dash._macTrashStrip === info.strip)
+        delete info.dash._macTrashStrip;
 
     if (removeActors) {
         info.strip.destroy_all_children();
@@ -726,6 +750,7 @@ export function enable() {
     if (enabled)
         return;
     enabled = true;
+    globalThis._macMinimizedStrip = true;
 
 
 
@@ -782,6 +807,8 @@ function _watchDocks() {
 }
 
 export function disable() {
+    if (!enabled)
+        return;
     enabled = false;
 
     for (const key of Object.keys(sources)) {
@@ -804,6 +831,13 @@ export function disable() {
     windowSignals.clear();
     restoring.clear();
     order = [];
+    globalThis._macMinimizedStrip = false;
+
+    // Point the minimize animation at the app icons again.
+    for (const container of dockContainers()) {
+        for (const item of dashOf(container)?._box?.get_children() ?? [])
+            item.child?._delegate?.updateIconGeometry?.();
+    }
 
     d2dSettings = null;
 }

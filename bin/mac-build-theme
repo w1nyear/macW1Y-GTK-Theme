@@ -184,13 +184,13 @@ dialog.csd:not(.maximized):not(.fullscreen),
 messagedialog.csd:not(.maximized):not(.fullscreen),
 preferencesdialog.csd:not(.maximized):not(.fullscreen),
 .window-frame:not(.maximized):not(.fullscreen) {{
-  border-radius: var(--mac-window-radius, 24px);
+  border-radius: var(--mac-window-radius, 14px);
 }}
 
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > toolbarview,
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > navigation-split-view,
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > overlay-split-view {{
-  border-radius: var(--mac-window-radius, 24px);
+  border-radius: var(--mac-window-radius, 14px);
 }}
 
 window.desktopwindow,
@@ -600,7 +600,7 @@ window.nautilus-window placessidebar row image.sidebar-orange-icon,
 window.nautilus-window placessidebar row:selected image.sidebar-orange-icon,
 .nautilus-window .sidebar-pane row image.sidebar-orange-icon,
 .nautilus-window .sidebar-pane row:selected image.sidebar-orange-icon {{
-  color: #f28617;
+  color: @accent_bg_color;
 }}
 
 navigation-split-view list row:selected:hover,

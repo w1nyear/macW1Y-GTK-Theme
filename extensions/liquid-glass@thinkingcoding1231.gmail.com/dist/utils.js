@@ -3751,8 +3751,6 @@ export class WindowCloneManager {
 
         if (!isActorValid(this.windowClonesContainer))
             return;
-        if (isActorValid(this.bgClone))
-            setActorVisible(this.bgClone, true);
         const activeWs = global.workspace_manager?.get_active_workspace?.() ?? null;
         for (let w of windows) {
             if (!isActorValid(w))
@@ -3827,8 +3825,14 @@ export class WindowCloneManager {
 
 
 
-            const culled = !!this._cullRect && isCullSiteEnabled('windows') &&
+            let culled = !!this._cullRect && isCullSiteEnabled('windows') &&
                 !rectsIntersect(wX, wY, width * sxSafe, height * sySafe, this._cullRect);
+            // The desktop widget layer spans every monitor, but only the widgets
+            // themselves matter: copying them all under the dock costs a repaint each frame
+            if (!culled && this._cullRect && w.style_class === 'widget-layer') {
+                culled = !w.get_children().some(c => c.visible && rectsIntersect(
+                    wX + c.x + c.translation_x, wY + c.y + c.translation_y, c.width, c.height, this._cullRect));
+            }
             let clone = this._windowClones.get(w);
 
             // Do not allocate a Clutter.Clone for windows outside the glass
@@ -3966,32 +3970,8 @@ export class WindowCloneManager {
 
 
 
-export const InverseCornerEffect = _safeRegisterClass('LiquidGlassInverseCornerEffect', {
-    GTypeName: 'LiquidGlassInverseCornerEffect',
-}, class InverseCornerEffect extends Clutter.ShaderEffect {
-    _radius = 0;
-    _inset = 0;
-
-
-
-
-    _glassRadius = 0;
-    setRadius(radius) {
-        this._radius = radius;
-        this._updateShader();
-    }
-    setGlassRadius(radius) {
-        this._glassRadius = radius;
-        this._updateShader();
-    }
-    setInset(inset) {
-        this._inset = inset;
-        this._updateShader();
-    }
-    _updateShader() {
-        const shader = `
-        uniform sampler2D cogl_sampler;
-        uniform float radius;
+const INVERSE_CORNER_DECL = `
+uniform float radius;
         uniform float glass_radius;
         uniform float inset;
         uniform float width;
@@ -4001,9 +3981,9 @@ export const InverseCornerEffect = _safeRegisterClass('LiquidGlassInverseCornerE
           vec2 d = abs(p) - b + vec2(r);
           return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - r;
         }
-
-        void main() {
-          vec2 st = cogl_tex_coord_in[0].st;
+`;
+const INVERSE_CORNER_BODY = `
+vec2 st = cogl_tex_coord_in[0].st;
           vec2 resolution = vec2(width, height);
           vec2 p = (st * resolution) - (resolution * 0.5);
 
@@ -4085,10 +4065,39 @@ export const InverseCornerEffect = _safeRegisterClass('LiquidGlassInverseCornerE
           float edgeFade = smoothstep(0.0, 10.0, min(edgeDist.x, edgeDist.y));
           alpha *= edgeFade;
 
-          cogl_color_out = texture2D(cogl_sampler, st) * alpha * cogl_color_in;
-        }
-      `;
-        this.set_shader_source(shader);
+          cogl_color_out = texture2D(cogl_sampler0, st) * alpha * cogl_color_in;
+`;
+export const InverseCornerEffect = _safeRegisterClass('LiquidGlassInverseCornerEffect', {
+    GTypeName: 'LiquidGlassInverseCornerEffect',
+}, class InverseCornerEffect extends Clutter.ShaderEffect {
+    vfunc_get_static_snippet() {
+        const snippet = Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, INVERSE_CORNER_DECL, null);
+        snippet.set_replace(INVERSE_CORNER_BODY);
+        return snippet;
+    }
+    _radius = 0;
+    _inset = 0;
+
+
+
+
+    _glassRadius = 0;
+    setRadius(radius) {
+        this._radius = radius;
+        this._updateShader();
+    }
+    setGlassRadius(radius) {
+        this._glassRadius = radius;
+        this._updateShader();
+    }
+    setInset(inset) {
+        this._inset = inset;
+        this._updateShader();
+    }
+    _updateShader() {
+        // GNOME 51 dropped set_shader_source(); see vfunc_get_static_snippet().
+        if (typeof this.set_shader_source === 'function')
+            this.set_shader_source(`uniform sampler2D cogl_sampler0;\n${INVERSE_CORNER_DECL}\nvoid main() {${INVERSE_CORNER_BODY}}`);
         this._updateUniforms();
     }
     _setUniform(name, value) {
@@ -4510,6 +4519,10 @@ export {
     isGlassEventDriven,
     isActorNearGlass,
     glassRefreshDue,
+    glassRefreshWasContent,
+    frameTickAgain,
+    addFrameTick,
+    removeFrameTick,
     glassRefreshDone,
     glassMarkDirty,
     glassNeedsStructureSync,

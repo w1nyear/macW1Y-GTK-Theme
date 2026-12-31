@@ -9,6 +9,15 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { t } from './mac_i18n.js';
 
+// Setting `reactive` turns :insensitive on and off, which restyles all that is
+// inside, twice per opening of Mission Control. This only stops the clicks.
+function setClickable(actor, on) {
+    if (actor._macClickable === on)
+        return;
+    actor._macClickable = on;
+    Shell.util_set_hidden_from_pick(actor, !on);
+}
+
 const INDICATOR_NAME = 'appmenu@ChathurangaBW.github.io-workspace-indicator';
 const PANEL_NORMAL_HEIGHT = 34;
 const PANEL_EXPANDED_HEIGHT = 114;
@@ -16,22 +25,23 @@ const DEFAULT_THUMB_WIDTH = 128;
 const DEFAULT_THUMB_HEIGHT = 72;
 
 const ACCENT_COLOR_MAP = {
-    'blue':   '#007aff',
+    'blue':   '#3579f7',
     'teal':   '#30b0c7',
-    'green':  '#34c759',
-    'yellow': '#ffcc00',
-    'orange': '#ff6a00',
-    'red':    '#ff3b30',
-    'pink':   '#ff2d55',
-    'purple': '#af52de',
-    'slate':  '#8e8e93',
+    'green':  '#78b956',
+    'yellow': '#f6c844',
+    'orange': '#e9893a',
+    'red':    '#ec5f5d',
+    'pink':   '#e45c9c',
+    'purple': '#9a54a3',
+    'slate':  '#8c8b8c',
     'brown':  '#a27447',
 };
 
+let _interfaceSettings = null;
 function getSystemAccentColor() {
     try {
-        const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
-        const name = settings.get_string('accent-color');
+        _interfaceSettings ??= new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
+        const name = _interfaceSettings.get_string('accent-color');
         return ACCENT_COLOR_MAP[name] || '#ff6a00';
     } catch (_) {
         return '#ff6a00';
@@ -60,6 +70,20 @@ function getWorkspaceName(index) {
         return val;
     }
     return `${desk} ${index + 1}`;
+}
+
+// Desktops in the bar show the wallpaper, as in Mission Control
+function getWallpaperStyle() {
+    try {
+        const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.background' });
+        const dark = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' })
+            .get_string('color-scheme') === 'prefer-dark';
+        const uri = settings.get_string(dark ? 'picture-uri-dark' : 'picture-uri') || settings.get_string('picture-uri');
+        const file = Gio.File.new_for_uri(uri);
+        if (file.query_exists(null))
+            return `background-color: #1c1e24; background-image: url("${file.get_uri()}"); background-size: cover;`;
+    } catch (_) {}
+    return 'background-color: rgba(40, 42, 48, 0.55);';
 }
 
 function setWorkspaceName(index, name) {
@@ -534,6 +558,7 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
         const monY = mon ? mon.y : 0;
         const scaleX = thumbWidth / monW;
         const scaleY = thumbHeight / monH;
+        const wallpaper = getWallpaperStyle();
 
         for (let i = 0; i < count; i++) {
             const ws = wsManager.get_workspace_by_index(Math.min(i, actualCount - 1));
@@ -553,8 +578,8 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
             const accent = getSystemAccentColor();
             const cardBtn = new St.Button({
                 style: isActive
-                    ? `width: ${thumbWidth}px; height: ${thumbHeight}px; border: 2px solid ${accent}; border-radius: 6px; box-shadow: 0 0 10px ${accent}a6; background-color: transparent; padding: 0;`
-                    : `width: ${thumbWidth}px; height: ${thumbHeight}px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 6px; background-color: transparent; padding: 0;`,
+                    ? `width: ${thumbWidth}px; height: ${thumbHeight}px; border: 2px solid ${accent}; border-radius: 6px; ${wallpaper} padding: 0;`
+                    : `width: ${thumbWidth}px; height: ${thumbHeight}px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 6px; ${wallpaper} padding: 0;`,
                 reactive: true,
                 can_focus: true,
                 track_hover: true,
@@ -595,7 +620,18 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
                 } catch (_) {}
             }
 
-            itemCol.add_child(cardBtn);
+            // The close button overlaps the card's corner, as in Mission Control
+            const cardWrap = new St.Widget({
+                layout_manager: new Clutter.FixedLayout(),
+                width: thumbWidth,
+                height: thumbHeight,
+                x_align: Clutter.ActorAlign.CENTER,
+            });
+            cardWrap.add_child(cardBtn);
+            itemCol.add_child(cardWrap);
+
+            const closeBtn = this._createCloseButton(i, actualCount);
+            cardWrap.add_child(closeBtn);
 
 
             const nameContainer = new St.Bin({
@@ -629,6 +665,7 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
                 if (this._isRenaming && nameContainer.get_child() instanceof St.Entry) {
                     return;
                 }
+                closeBtn.setShown(isHover && !this._isRenaming);
                 if (isHover) {
                     cardBtn.ease({
                         scale_x: 1.08,
@@ -658,9 +695,9 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
                 }
             };
 
-            cardBtn.connect('notify::hover', () => onHoverChange(cardBtn.hover || itemCol.hover || nameBtn.hover));
-            itemCol.connect('notify::hover', () => onHoverChange(cardBtn.hover || itemCol.hover || nameBtn.hover));
-            nameBtn.connect('notify::hover', () => onHoverChange(cardBtn.hover || itemCol.hover || nameBtn.hover));
+            cardBtn.connect('notify::hover', () => onHoverChange(cardBtn.hover || itemCol.hover || nameBtn.hover || closeBtn.hover));
+            itemCol.connect('notify::hover', () => onHoverChange(cardBtn.hover || itemCol.hover || nameBtn.hover || closeBtn.hover));
+            nameBtn.connect('notify::hover', () => onHoverChange(cardBtn.hover || itemCol.hover || nameBtn.hover || closeBtn.hover));
 
 
             cardBtn.connect('clicked', () => {
@@ -670,6 +707,9 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
                 Main.overview.hide();
             });
 
+
+            closeBtn.connect('notify::hover', () => onHoverChange(cardBtn.hover || itemCol.hover || nameBtn.hover || closeBtn.hover));
+            closeBtn.connect('clicked', () => this._removeWorkspace(ws));
 
             nameBtn.connect('clicked', () => {
                 this._startInlineRename(i, nameContainer, name, thumbWidth);
@@ -708,6 +748,70 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
         const plusBtn = this._createPlusButton(true);
         plusCol.add_child(plusBtn);
         this._thumbnailsBox.add_child(plusCol);
+    }
+
+    _createCloseButton(index, count) {
+        const btn = new St.Button({
+            style: 'width: 20px; height: 20px; padding: 0; border-radius: 10px; background-color: rgba(60, 60, 64, 0.92); border: 1px solid rgba(255, 255, 255, 0.28); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);',
+            reactive: true,
+            track_hover: true,
+            can_focus: true,
+            x: -7,
+            y: -7,
+            opacity: 0,
+            visible: false,
+            accessible_name: `${t('close', 'Close')} ${getWorkspaceName(index)}`,
+        });
+        btn.set_child(new St.Icon({
+            icon_name: 'window-close-symbolic',
+            icon_size: 10,
+            style: 'color: #ffffff;',
+        }));
+        btn.setShown = shown => {
+            // The last desktop cannot be removed
+            if (shown && count < 2)
+                return;
+            btn.remove_all_transitions();
+            if (shown)
+                btn.show();
+            btn.ease({
+                opacity: shown ? 255 : 0,
+                duration: 140,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                onComplete: () => {
+                    if (!shown)
+                        btn.hide();
+                },
+            });
+        };
+        return btn;
+    }
+
+    // Windows of the removed desktop move to its neighbour, as on macOS.
+    _removeWorkspace(ws) {
+        const wsManager = global.workspace_manager;
+        const count = wsManager.get_n_workspaces();
+        const index = ws?.index() ?? -1;
+        if (index < 0 || count < 2)
+            return;
+
+        // Default names carry the desktop's number, so only custom ones move along
+        const desk = t('desktop', t('bookmark_desktop', 'Desktop'));
+        const kept = [];
+        for (let i = 0; i < count; i++) {
+            if (i !== index)
+                kept.push([getWorkspaceName(i), i]);
+        }
+        const names = kept.map(([name, i], n) =>
+            name === `${desk} ${i + 1}` ? `${desk} ${n + 1}` : name);
+
+        wsManager.remove_workspace(ws, global.get_current_time());
+        try {
+            new Gio.Settings({schema_id: 'org.gnome.desktop.wm.preferences'})
+                .set_strv('workspace-names', names);
+        } catch (_) {}
+
+        this._buildThumbnails();
     }
 
     _createPlusButton(isThumbMode) {
@@ -1140,6 +1244,21 @@ export class WorkspaceIndicatorController {
                 });
             }
 
+            // Hidden, but still built for every space on each opening of the overview,
+            // with a clone of every window, before its first frame
+            const proto = Object.getPrototypeOf(tb);
+            if (!proto._macCreateThumbnails) {
+                const create = proto._createThumbnails;
+                const mutter = new Gio.Settings({schema_id: 'org.gnome.mutter'});
+                proto._macCreateThumbnails = create;
+                proto._createThumbnails = function () {
+                    if (this === Main.overview._overview?.controls?._thumbnailsBox ||
+                        mutter.get_boolean('workspaces-only-on-primary'))
+                        return;
+                    create.call(this);
+                };
+            }
+
             this._hideGnomeThumbnails();
         } catch (e) {
             console.error(`[WorkspaceIndicator] Error hiding GNOME thumbnails: ${e}`);
@@ -1166,6 +1285,11 @@ export class WorkspaceIndicatorController {
             const tb = controls?._thumbnailsBox;
             if (!tb) return;
 
+            const proto = Object.getPrototypeOf(tb);
+            if (proto._macCreateThumbnails) {
+                proto._createThumbnails = proto._macCreateThumbnails;
+                delete proto._macCreateThumbnails;
+            }
             if (tb._origUpdateShouldShow) {
                 tb._updateShouldShow = tb._origUpdateShouldShow;
                 delete tb._origUpdateShouldShow;
@@ -1222,13 +1346,13 @@ export class WorkspaceIndicatorController {
 
         if (Main.panel && Main.panel._leftBox) {
             if (Main.panel._leftBox.opacity !== iconOpacity) Main.panel._leftBox.opacity = iconOpacity;
-            if (Main.panel._leftBox.reactive !== iconReactive) Main.panel._leftBox.reactive = iconReactive;
+            setClickable(Main.panel._leftBox, iconReactive);
         }
 
 
         if (Main.panel && Main.panel._rightBox) {
             if (Main.panel._rightBox.opacity !== iconOpacity) Main.panel._rightBox.opacity = iconOpacity;
-            if (Main.panel._rightBox.reactive !== iconReactive) Main.panel._rightBox.reactive = iconReactive;
+            setClickable(Main.panel._rightBox, iconReactive);
         }
 
 
@@ -1236,7 +1360,7 @@ export class WorkspaceIndicatorController {
             for (const child of Main.panel._centerBox.get_children()) {
                 if (child === this._spacesBar) continue;
                 if (child.opacity !== iconOpacity) child.opacity = iconOpacity;
-                if (child.reactive !== iconReactive) child.reactive = iconReactive;
+                setClickable(child, iconReactive);
             }
         }
 
@@ -1244,7 +1368,7 @@ export class WorkspaceIndicatorController {
         if (this._spacesBar) {
             if (this._spacesBar.opacity !== barOpacity) this._spacesBar.opacity = barOpacity;
             if (this._spacesBar.visible !== barVisible) this._spacesBar.visible = barVisible;
-            if (this._spacesBar.reactive !== barReactive) this._spacesBar.reactive = barReactive;
+            setClickable(this._spacesBar, barReactive);
         }
     }
 
@@ -1302,7 +1426,7 @@ export class WorkspaceIndicatorController {
                     duration: 250,
                     mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 });
-                Main.panel._leftBox.reactive = false;
+                setClickable(Main.panel._leftBox, false);
             }
             if (Main.panel?._rightBox) {
                 Main.panel._rightBox.remove_all_transitions();
@@ -1311,7 +1435,7 @@ export class WorkspaceIndicatorController {
                     duration: 250,
                     mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 });
-                Main.panel._rightBox.reactive = false;
+                setClickable(Main.panel._rightBox, false);
             }
             if (this._spacesBar) {
                 this._spacesBar.remove_all_transitions();
@@ -1322,7 +1446,7 @@ export class WorkspaceIndicatorController {
                     duration: 250,
                     mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                     onComplete: () => {
-                        this._spacesBar.reactive = true;
+                        setClickable(this._spacesBar, true);
                     },
                 });
             }
@@ -1342,7 +1466,7 @@ export class WorkspaceIndicatorController {
             this._spacesBar._allowHover = false;
             this._spacesBar._isHiding = true;
             this._spacesBar.onOverviewHiding();
-            this._spacesBar.reactive = false;
+            setClickable(this._spacesBar, false);
         }
 
 
@@ -1364,7 +1488,7 @@ export class WorkspaceIndicatorController {
                     duration: 250,
                     mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                     onComplete: () => {
-                        Main.panel._leftBox.reactive = true;
+                        setClickable(Main.panel._leftBox, true);
                     },
                 });
             }
@@ -1375,7 +1499,7 @@ export class WorkspaceIndicatorController {
                     duration: 250,
                     mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                     onComplete: () => {
-                        Main.panel._rightBox.reactive = true;
+                        setClickable(Main.panel._rightBox, true);
                     },
                 });
             }

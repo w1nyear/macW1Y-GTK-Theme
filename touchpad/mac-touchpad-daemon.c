@@ -47,12 +47,14 @@ struct TouchpadConfig {
     int drag_mode;
     int copy_paste_enabled;
     int gesture_delay_ms;
+    int macos_style;
 };
 
 static void read_touchpad_config(struct TouchpadConfig *cfg) {
     cfg->drag_mode = 0;
     cfg->copy_paste_enabled = 1;
     cfg->gesture_delay_ms = 250;
+    cfg->macos_style = 0;
     char conf_path[512] = {0};
     const char *home = getenv("HOME");
     if (home && strcmp(home, "/root") != 0) {
@@ -68,7 +70,8 @@ static void read_touchpad_config(struct TouchpadConfig *cfg) {
     if (!f) return;
     char line[256];
     while (fgets(line, sizeof(line), f)) {
-        if (strstr(line, "drag_mode=normal")) cfg->drag_mode = 1;
+        if (strstr(line, "gesture_style=macos")) cfg->macos_style = 1;
+        else if (strstr(line, "drag_mode=normal")) cfg->drag_mode = 1;
         else if (strstr(line, "drag_mode=fullscreen")) cfg->drag_mode = 0;
         else if (strstr(line, "copy_paste_enabled=0")) cfg->copy_paste_enabled = 0;
         else if (strstr(line, "copy_paste_enabled=1")) cfg->copy_paste_enabled = 1;
@@ -204,6 +207,39 @@ static void check_incoming_socket_commands(void) {
     }
 }
 
+/* Local patch: recognise any multitouch pad by capability (e.g. Apple Magic Trackpad,
+ * whose name is user-defined) and scale it to the 3815x2377 range the gestures expect. */
+static int abs_min_x = 0, abs_span_x = 0, abs_min_y = 0, abs_span_y = 0;
+
+static int has_bit(const unsigned long *bits, int bit) {
+    int w = 8 * sizeof(unsigned long);
+    return (bits[bit / w] >> (bit % w)) & 1UL;
+}
+
+static int is_multitouch_pad(int fd) {
+    unsigned long keys[KEY_MAX / (8 * sizeof(unsigned long)) + 1] = {0};
+    unsigned long props[INPUT_PROP_MAX / (8 * sizeof(unsigned long)) + 1] = {0};
+    if (ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(keys)), keys) < 0) return 0;
+    if (ioctl(fd, EVIOCGPROP(sizeof(props)), props) < 0) return 0;
+    return has_bit(props, INPUT_PROP_POINTER) && !has_bit(props, INPUT_PROP_DIRECT) &&
+           has_bit(keys, BTN_TOOL_TRIPLETAP) && has_bit(keys, BTN_TOOL_QUADTAP);
+}
+
+static void read_abs_ranges(int fd) {
+    struct input_absinfo ax, ay;
+    abs_span_x = abs_span_y = 0;
+    if (ioctl(fd, EVIOCGABS(ABS_MT_POSITION_X), &ax) == 0 && ax.maximum > ax.minimum) {
+        abs_min_x = ax.minimum; abs_span_x = ax.maximum - ax.minimum;
+    }
+    if (ioctl(fd, EVIOCGABS(ABS_MT_POSITION_Y), &ay) == 0 && ay.maximum > ay.minimum) {
+        abs_min_y = ay.minimum; abs_span_y = ay.maximum - ay.minimum;
+    }
+}
+
+static int scale_abs(int v, int min, int span, int target) {
+    return span > 0 ? (int)((long long)(v - min) * target / span) : v;
+}
+
 static int open_touchpad_device(void) {
     DIR *dir = opendir("/dev/input");
     if (!dir) return -1;
@@ -220,7 +256,9 @@ static int open_touchpad_device(void) {
 
         memset(name, 0, sizeof(name));
         if (ioctl(fd, EVIOCGNAME(sizeof(name)), name) >= 0) {
-            if (strstr(name, "Touchpad") || strstr(name, "touchpad") || strstr(name, "TOUCHPAD")) {
+            if (strstr(name, "Touchpad") || strstr(name, "touchpad") || strstr(name, "TOUCHPAD") ||
+                is_multitouch_pad(fd)) {
+                read_abs_ranges(fd);
                 closedir(dir);
                 return fd;
             }
@@ -261,14 +299,46 @@ static int create_uinput_device(void) {
     return fd;
 }
 
+/* Two fingers from the right edge open Notification Center, two fingers to the right close it. */
+struct edge_state { int fingers; int from_edge; int done; int x0, y0; };
+
+static void track_edge_swipe(struct edge_state *e) {
+    int count = 0, sx = 0, sy = 0, max_x = 0;
+    for (int i = 0; i < MAX_SLOTS; i++) {
+        if (!slots[i].active) continue;
+        sx += slots[i].x; sy += slots[i].y; count++;
+        if (slots[i].x > max_x) max_x = slots[i].x;
+    }
+    if (count != 2) { 
+        /* The finger that lands first may already be past the edge zone when the second one lands. */
+        if (count == 0) e->from_edge = 0;
+        if (count == 1 && e->fingers == 0) e->from_edge = max_x >= 3815 * 95 / 100;
+        if (count > 2) e->done = 1;
+        if (count == 0) e->done = 0;
+        e->fingers = count;
+        return;
+    }
+    int cx = sx / 2, cy = sy / 2;
+    if (e->fingers != 2) {
+        if (max_x >= 3815 * 95 / 100) e->from_edge = 1;
+        e->x0 = cx; e->y0 = cy; e->fingers = 2;
+        return;
+    }
+    int dx = cx - e->x0, dy = cy - e->y0;
+    if (e->done || abs(dx) < 2 * abs(dy)) return;
+    if (e->from_edge && dx <= -250) { e->done = 1; send_to_shell("NC_OPEN\n"); }
+    else if (!e->from_edge && dx >= 400) { e->done = 1; send_to_shell("NC_CLOSE\n"); }
+}
+
 int main(void) {
     signal(SIGPIPE, SIG_IGN);
 
     int touch_fd = open_touchpad_device();
-    if (touch_fd < 0) {
-        fprintf(stderr, "[mac-touchpad-daemon] No touchpad in /dev/input, waiting for one\n");
-        while ((touch_fd = open_touchpad_device()) < 0)
-            sleep(10);
+    if (touch_fd < 0)
+        fprintf(stderr, "[mac-touchpad-daemon] Waiting for a touchpad (Bluetooth pads may connect later)...\n");
+    while (touch_fd < 0) {
+        sleep(3);
+        touch_fd = open_touchpad_device();
     }
 
     uinput_fd = create_uinput_device();
@@ -300,11 +370,16 @@ int main(void) {
     long long last_alttab_step_time = 0;
 
     struct input_event ev;
+    struct edge_state edge = {0};
 
     while (1) {
         check_incoming_socket_commands();
 
         ssize_t n = read(touch_fd, &ev, sizeof(ev));
+        if (n < 0 && errno == ENODEV) {
+            fprintf(stderr, "[mac-touchpad-daemon] Touchpad disconnected, restarting.\n");
+            return 1;
+        }
         if (n < (ssize_t)sizeof(ev)) {
             /* poll() ignores a negative descriptor, so sock_fd may be unset. */
             struct pollfd pfd[2] = {
@@ -332,10 +407,13 @@ int main(void) {
                     slots[current_slot].active = 1;
                 }
             } else if (ev.code == ABS_MT_POSITION_X) {
-                slots[current_slot].x = ev.value;
+                slots[current_slot].x = scale_abs(ev.value, abs_min_x, abs_span_x, 3815);
             } else if (ev.code == ABS_MT_POSITION_Y) {
-                slots[current_slot].y = ev.value;
+                slots[current_slot].y = scale_abs(ev.value, abs_min_y, abs_span_y, 2377);
             }
+        } else if (config.macos_style) {
+            /* Swipes and pinches are handled by GNOME Shell; only the edge swipe is ours. */
+            if (ev.type == EV_SYN && ev.code == SYN_REPORT) track_edge_swipe(&edge);
         } else if (ev.type == EV_KEY) {
             if (ev.code == BTN_TOOL_QUADTAP) {
                 quadrap = ev.value;

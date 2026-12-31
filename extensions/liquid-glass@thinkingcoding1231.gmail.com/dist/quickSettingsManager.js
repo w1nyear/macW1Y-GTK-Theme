@@ -7,7 +7,7 @@ import Meta from 'gi://Meta';
 import { LiquidEffect } from './liquidEffect.js?v=fix3';
 import { getGlassRefreshIntervalUs } from './glassGate.js';
 import { StageContrastSampler, AdaptiveContrastConfig } from './contrastSampler.js';
-import { UnpickableActor, UILayerSampler, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, isActorValid, resolveMonitorGeometry, LayoutOpaqueActor, UnpickableStyledWidget, getAllocatedSize, getTransformedRect, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, resolveCrossFade, adaptiveColorTweener, addGlassWakeListener, removeGlassWakeListener, isActorNearGlass, glassForceRefresh, queueGlassRedraw } from './utils.js?v=fix4';
+import { UnpickableActor, UILayerSampler, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, isActorValid, resolveMonitorGeometry, LayoutOpaqueActor, UnpickableStyledWidget, getAllocatedSize, getTransformedRect, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, resolveCrossFade, adaptiveColorTweener, addGlassWakeListener, removeGlassWakeListener, isActorNearGlass, glassForceRefresh, queueGlassRedraw, addFrameTick, removeFrameTick, frameTickAgain } from './utils.js?v=fix4';
 
 
 
@@ -492,14 +492,14 @@ export class QuickSettingsManager {
         this._uiSampler = new UILayerSampler(this.bgActor, this.liquidBox, [menuRoot, global.windowGroup, global.window_group], this._cloneContainer, 'quick-settings');
         this.bgActor.hide();
 
-        const laterAdd = (laterType, callback) => {
-            return global.compositor?.get_laters?.().add(laterType, callback);
+        const laterAdd = (laterType, callback, delayMs = 0) => {
+            return addFrameTick(laterType, callback, delayMs);
         };
         const laterRemove = (id) => {
             if (!id)
                 return;
             if (global.compositor?.get_laters)
-                global.compositor.get_laters().remove(id);
+                removeFrameTick(id);
         };
 
         const frameLaterType = Meta.LaterType.BEFORE_REDRAW;
@@ -564,20 +564,22 @@ export class QuickSettingsManager {
             catch (e) {
                 reportFrameLoopError('QuickSettingsManager', e);
             }
-            if (didRefresh || (this._tickId && this._tickId !== 0)) {
-                this._idleCount = 0;
-            } else {
-                this._idleCount = (this._idleCount || 0) + 1;
-            }
-            if (this._idleCount < 8) {
-                this._frameSyncId = laterAdd(frameLaterType, frameTick);
+            const again = frameTickAgain(this, this.bgActor, didRefresh, !!((this._tickId && this._tickId !== 0)));
+            if (again >= 0) {
+                this._frameSyncId = laterAdd(frameLaterType, frameTick, again);
             } else {
                 this._frameSyncId = 0;
             }
             return GLib.SOURCE_REMOVE;
         };
-        this.wakeFrameSync = () => {
-            this._idleCount = 0;
+        this.wakeFrameSync = (light = false) => {
+            if (!light) {
+                this._lightWake = false;
+                this._idleCount = 0;
+            } else if (this._frameSyncId === 0) {
+                this._lightWake = true;
+                this._idleCount = 6;
+            }
             if (this._idleTimeoutId) {
                 GLib.source_remove(this._idleTimeoutId);
                 this._idleTimeoutId = 0;
@@ -599,7 +601,7 @@ export class QuickSettingsManager {
                 try { this._windowCloneManager?.sync?.(); } catch (_) {}
                 this.effect?.markBackdropDirty?.();
                 queueGlassRedraw(this.liquidBox, this.bgActor);
-                this.wakeFrameSync?.();
+                this.wakeFrameSync?.(reason === 'window-damaged');
             }
         };
         addGlassWakeListener(this._wakeUnsub);
@@ -846,14 +848,14 @@ export class QuickSettingsManager {
         this._windowCloneManager = new WindowCloneManager(this.liquidBox, this._cloneContainer, 'lg-qs-toggles');
         this._uiSampler = new UILayerSampler(this.bgActor, this.liquidBox, [menuRoot, global.windowGroup, global.window_group], this._cloneContainer, 'quick-settings-toggles');
         this.bgActor.hide();
-        const laterAdd = (laterType, callback) => {
-            return global.compositor?.get_laters?.().add(laterType, callback);
+        const laterAdd = (laterType, callback, delayMs = 0) => {
+            return addFrameTick(laterType, callback, delayMs);
         };
         const laterRemove = (id) => {
             if (!id)
                 return;
             if (global.compositor?.get_laters)
-                global.compositor.get_laters().remove(id);
+                removeFrameTick(id);
         };
         const frameLaterType = Meta.LaterType.BEFORE_REDRAW;
         let buildClones = () => {
@@ -907,20 +909,22 @@ export class QuickSettingsManager {
             catch (e) {
                 reportFrameLoopError('QuickSettingsManager(toggles)', e);
             }
-            if (didRefresh) {
-                this._idleCount = 0;
-            } else {
-                this._idleCount = (this._idleCount || 0) + 1;
-            }
-            if (this._idleCount < 8) {
-                this._frameSyncId = laterAdd(frameLaterType, frameTick);
+            const again = frameTickAgain(this, this.bgActor, didRefresh, !!(false));
+            if (again >= 0) {
+                this._frameSyncId = laterAdd(frameLaterType, frameTick, again);
             } else {
                 this._frameSyncId = 0;
             }
             return GLib.SOURCE_REMOVE;
         };
-        this.wakeFrameSync = () => {
-            this._idleCount = 0;
+        this.wakeFrameSync = (light = false) => {
+            if (!light) {
+                this._lightWake = false;
+                this._idleCount = 0;
+            } else if (this._frameSyncId === 0) {
+                this._lightWake = true;
+                this._idleCount = 6;
+            }
             if (this._idleTimeoutId) {
                 GLib.source_remove(this._idleTimeoutId);
                 this._idleTimeoutId = 0;
@@ -942,7 +946,7 @@ export class QuickSettingsManager {
                 try { this._windowCloneManager?.sync?.(); } catch (_) {}
                 this.effect?.markBackdropDirty?.();
                 queueGlassRedraw(this.liquidBox, this.bgActor);
-                this.wakeFrameSync?.();
+                this.wakeFrameSync?.(reason === 'window-damaged');
             }
         };
         addGlassWakeListener(this._wakeUnsub);
@@ -2977,7 +2981,7 @@ export class QuickSettingsManager {
 
         if (this._frameSyncId !== 0) {
             if (global.compositor?.get_laters)
-                global.compositor.get_laters().remove(this._frameSyncId);
+                removeFrameTick(this._frameSyncId);
             this._frameSyncId = 0;
         }
 
@@ -3067,7 +3071,7 @@ export class QuickSettingsManager {
         this._teardownStep('frameSync', () => {
             if (this._frameSyncId !== 0) {
                 if (global.compositor?.get_laters)
-                    global.compositor.get_laters().remove(this._frameSyncId);
+                    removeFrameTick(this._frameSyncId);
                 this._frameSyncId = 0;
             }
         });

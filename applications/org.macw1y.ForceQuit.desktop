@@ -1,7 +1,11 @@
 [Desktop Entry]
 Type=Application
 Name=Force Quit Applications
+Name[ru]=Принудительное завершение программ
+Name[uk]=Примусове завершення програм
 Comment=Force quit unresponsive applications
+Comment[ru]=Завершить программы, которые не отвечают
+Comment[uk]=Завершити програми, що не відповідають
 Exec=/usr/local/bin/mac-force-quit
 Icon=macw1y-force-quit
 Terminal=false

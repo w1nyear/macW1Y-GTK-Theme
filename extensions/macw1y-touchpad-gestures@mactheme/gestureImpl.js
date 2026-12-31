@@ -4,6 +4,7 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
 import { t } from './mac_i18n.js';
 
 const SOCKET_PATH = GLib.build_filenamev([GLib.get_user_runtime_dir(), "mac_touchpad.sock"]);
@@ -44,7 +45,8 @@ export default class GestureImpl {
         } catch (_) {}
 
 
-        this._setupStrictWorkspaceSwipe();
+        // macOS Tahoe mode: GNOME's own 3/4-finger swipes stay untouched (they follow the finger).
+        this._setupMacGestures();
 
 
         this._setupSocketListener();
@@ -52,7 +54,7 @@ export default class GestureImpl {
 
         this._stageEventId = global.stage.connect(
             'captured-event::touchpad',
-            this._handlePinchEvent.bind(this)
+            this._handleMacGesture.bind(this)
         );
 
 
@@ -73,7 +75,7 @@ export default class GestureImpl {
 
         this._showCursor();
         this._cleanupSocketListener();
-        this._restoreWorkspaceSwipe();
+        this._teardownMacGestures();
         this._cleanupAltTab();
 
         this._stopDragTimeline();
@@ -226,7 +228,11 @@ export default class GestureImpl {
     _handleDaemonCommand(cmd) {
         if (!cmd) return;
 
-        if (cmd === 'TRI_DOWN') {
+        if (cmd === 'NC_OPEN') {
+            if (!Main.overview.visible && !globalThis.__tahoeNC?.isNCOpen?.()) globalThis.__tahoeNC?.openNC?.();
+        } else if (cmd === 'NC_CLOSE') {
+            if (globalThis.__tahoeNC?.isNCOpen?.()) globalThis.__tahoeNC.closeNC?.();
+        } else if (cmd === 'TRI_DOWN') {
             this._hideCursor();
         } else if (cmd === 'TRI_UP') {
             this._showCursor();
@@ -259,7 +265,6 @@ export default class GestureImpl {
                 Main.overview.hide();
             }
         } else if (cmd === 'ALTTAB_START') {
-
             if (Main.overview.visible) {
                 log('[macW1Y Gestures] Alt+Tab blocked: overview is visible');
                 return;
@@ -295,9 +300,6 @@ export default class GestureImpl {
             this._handleDragEnd();
         }
     }
-
-
-
 
     _openAltTab() {
         if (this._switcher) return;
@@ -579,6 +581,181 @@ export default class GestureImpl {
 
 
 
+
+    _setupMacGestures() {
+        this._swipe = null;
+        this._pinchTriggered = false;
+        this._desktopShown = null;
+        this._exposeApp = null;
+        this._enabled = true;
+        const self = this;
+
+        // App Expose: Mission Control limited to the windows of one app.
+        import('resource:///org/gnome/shell/ui/workspace.js').then(m => {
+            if (!this._enabled) return;
+            const proto = m.Workspace.prototype;
+            this._wsProto = proto;
+            this._origIsOverviewWindow = proto._isOverviewWindow;
+            proto._isOverviewWindow = function (win) {
+                if (!self._origIsOverviewWindow.call(this, win)) return false;
+                if (!self._exposeApp) return true;
+                return Shell.WindowTracker.get_default().get_window_app(win) === self._exposeApp;
+            };
+        }).catch(e => logError(e));
+
+        Main.overview.connectObject(
+            'showing', () => this._restoreDesktop(),
+            'hidden', () => { this._exposeApp = null; }, this);
+        global.display.connectObject(
+            'window-created', () => this._restoreDesktop(),
+            'notify::focus-window', () => {
+                const w = global.display.focus_window;
+                if (w && this._desktopShown?.has(w.get_compositor_private())) this._restoreDesktop();
+            }, this);
+        global.workspace_manager.connectObject(
+            'active-workspace-changed', () => this._restoreDesktop(true), this);
+        Main.layoutManager.uiGroup.connectObject('child-added', () => this._hookLaunchpad(), this);
+        this._hookLaunchpad();
+    }
+
+    _teardownMacGestures() {
+        this._enabled = false;
+        this._restoreDesktop(true);
+        Main.overview.disconnectObject(this);
+        global.display.disconnectObject(this);
+        global.workspace_manager.disconnectObject(this);
+        Main.layoutManager.uiGroup.disconnectObject(this);
+        this._unhookLaunchpad();
+        if (this._wsProto) this._wsProto._isOverviewWindow = this._origIsOverviewWindow;
+        this._wsProto = null;
+        this._exposeApp = null;
+    }
+
+    _openAppExpose() {
+        const win = global.display.focus_window;
+        const app = win && Shell.WindowTracker.get_default().get_window_app(win);
+        if (!app) return;
+        this._exposeApp = app;
+        Main.overview.show();
+    }
+
+    // Show Desktop: windows slide off the nearest side edge and come back.
+    _showDesktop() {
+        if (this._desktopShown) return;
+        const moved = new Map();
+        for (const actor of global.compositor.get_window_actors()) {
+            const w = actor.meta_window;
+            if (!w || w.minimized || !actor.visible || !w.showing_on_its_workspace()) continue;
+            if (![Meta.WindowType.NORMAL, Meta.WindowType.DIALOG, Meta.WindowType.MODAL_DIALOG].includes(w.get_window_type())) continue;
+            if (w.skip_taskbar && w.get_wm_class() === 'gjs') continue;
+            const mon = Main.layoutManager.monitors[w.get_monitor()];
+            if (!mon) continue;
+            moved.set(actor, actor.connect('destroy', () => this._desktopShown?.delete(actor)));
+            const r = w.get_frame_rect();
+            // Fade as well, so nothing slides across the neighbouring monitor.
+            const left = r.x + r.width / 2 < mon.x + mon.width / 2;
+            actor.ease({
+                translation_x: left ? mon.x - (r.x + r.width) : mon.x + mon.width - r.x,
+                opacity: 0,
+                duration: 300,
+                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                onStopped: () => { if (this._desktopShown?.has(actor)) actor.hide(); },
+            });
+        }
+        if (moved.size) this._desktopShown = moved;
+    }
+
+    _restoreDesktop(instant = false) {
+        const moved = this._desktopShown;
+        if (!moved) return;
+        this._desktopShown = null;
+        for (const [actor, id] of moved) {
+            try {
+                actor.disconnect(id);
+                actor.remove_all_transitions();
+                const w = actor.meta_window;
+                if (w && !w.minimized && w.showing_on_its_workspace()) actor.show();
+                actor.ease({
+                    translation_x: 0, opacity: 255,
+                    duration: instant ? 0 : 300,
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                });
+            } catch (_) {}
+        }
+    }
+
+    // An open Launchpad holds an input grab, so the stage gets no touchpad
+    // events; listen on the dialog itself as well.
+    _hookLaunchpad() {
+        const dialog = globalThis._macSpotlightDialog;
+        if (!dialog || dialog === this._launchpad) return;
+        this._unhookLaunchpad();
+        this._launchpad = dialog;
+        this._launchpadIds = [
+            dialog.connect('captured-event::touchpad', this._handleMacGesture.bind(this)),
+            dialog.connect('destroy', () => { this._launchpad = null; }),
+        ];
+    }
+
+    _unhookLaunchpad() {
+        if (this._launchpad)
+            this._launchpadIds.forEach(id => this._launchpad.disconnect(id));
+        this._launchpad = null;
+    }
+
+    _handleMacGesture(_actor, event) {
+        const type = event.type();
+        if (type === Clutter.EventType.TOUCHPAD_SWIPE) return this._handleMacSwipe(event);
+        if (type === Clutter.EventType.TOUCHPAD_PINCH) return this._handleMacPinch(event);
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    // Swipe down on the desktop opens App Expose. Up, left and right are GNOME's.
+    _handleMacSwipe(event) {
+        const phase = event.get_gesture_phase();
+        if (phase === Clutter.TouchpadGesturePhase.BEGIN) {
+            this._swipe = { x: 0, y: 0, done: Main.overview.visible || Main.actionMode !== Shell.ActionMode.NORMAL };
+        } else if (phase === Clutter.TouchpadGesturePhase.UPDATE && this._swipe && !this._swipe.done) {
+            const [dx, dy] = event.get_gesture_motion_delta_unaccelerated();
+            this._swipe.x += dx;
+            this._swipe.y += dy;
+            const { x, y } = this._swipe;
+            if (Math.abs(x) > 40 || y < -20) {
+                this._swipe.done = true;
+            } else if (y > 60 && y > Math.abs(x) * 2) {
+                this._swipe.done = true;
+                this._openAppExpose();
+            }
+        } else if (phase !== Clutter.TouchpadGesturePhase.UPDATE) {
+            this._swipe = null;
+        }
+        return Clutter.EVENT_PROPAGATE;
+    }
+
+    // Thumb and three fingers: pinch in = Apps, spread = Show Desktop.
+    // Three-finger pinch: copy/paste via daemon.
+    _handleMacPinch(event) {
+        const fingers = event.get_touchpad_gesture_finger_count();
+        if (fingers === 3) return this._handlePinchEvent(null, event);
+        if (fingers < 4) return Clutter.EVENT_PROPAGATE;
+        const phase = event.get_gesture_phase();
+        if (phase === Clutter.TouchpadGesturePhase.BEGIN) {
+            this._pinchTriggered = false;
+        } else if (phase === Clutter.TouchpadGesturePhase.UPDATE && !this._pinchTriggered) {
+            const scale = event.get_gesture_pinch_scale();
+            if (scale <= 0.8) {
+                this._pinchTriggered = true;
+                if (this._desktopShown) this._restoreDesktop();
+                else if (!globalThis._macSpotlightDialog?._isOpen) this._openLaunchpad();
+            } else if (scale >= 1.25) {
+                this._pinchTriggered = true;
+                if (globalThis._macSpotlightDialog?._isOpen) globalThis._macSpotlightDialog.close();
+                else if (Main.overview.visible) Main.overview.hide();
+                else this._showDesktop();
+            }
+        }
+        return Clutter.EVENT_STOP;
+    }
 
     _handlePinchEvent(actor, event) {
         if (event.type() !== Clutter.EventType.TOUCHPAD_PINCH)

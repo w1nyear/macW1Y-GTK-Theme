@@ -127,9 +127,18 @@ vec2 stabilizedUV(vec2 candidate, vec2 fallback) {
     return mix(fallback, clamped, keep);
 }
 
+// Continuous corner as on macOS: starts earlier than a circle of radius r and
+// bends evenly. Falls back to the circle for capsules, where there is no room.
+// The Dock has a plain circular corner.
 float sdRoundRect(vec2 p, vec2 b, float r) {
-    vec2 d = abs(p) - b + vec2(r);
-    return min(max(d.x, d.y), 0.0) + length(max(d, 0.0)) - r;
+    float R = isDock > 0.5 ? r : clamp(min(b.x, b.y), r, r * 1.24);
+    vec2 d = abs(p) - b + vec2(R);
+    if (d.x <= 0.0 || d.y <= 0.0)
+        return max(d.x, d.y) - R;
+    float n = 2.0 + 2.5 * (R / max(r, 0.001) - 1.0);
+    vec2 e = pow(d, vec2(n - 1.0));
+    float len = pow(e.x * d.x + e.y * d.y, 1.0 / n);
+    return (len - R) * pow(len, n - 1.0) / max(length(e), 0.0001);
 }
 
 vec2 sdRoundRectDir(vec2 p, vec2 b, float r) {
@@ -291,7 +300,8 @@ void main() {
     vec2 pixel_coord = uv * resolution;
     vec2 screenUv = uv;
 
-    float edgeFeather = max(edge_smoothing, 0.75);
+    // Crisp antialiased outline; large values are the deliberate soft halo of backdrops
+    float edgeFeather = (edge_smoothing > 4.0) ? edge_smoothing : 0.75;
 
     vec2 local_pos;
     vec2 box_size;
@@ -334,23 +344,13 @@ void main() {
 
     float insideMask = 1.0 - smoothstep(-edgeFeather, edgeFeather, d);
 
-    // 2. FAST SHADOW (Tight, crisp shadow with minimal spread visible only under edges)
+    // 2. SOFT DROP SHADOW: even on every side, slightly offset down, no dark outline
     float shadowContribution = 0.0;
-    if (d > -edgeFeather) {
-        if (shadow_intensity > 0.001) {
-            float tightRad = min(effShadowRad, 5.0);
-            float st = clamp(d / tightRad, 0.0, 1.0);
-            float sEase = pow(1.0 - st, 2.2);
-            float mrScale = (multi_region_mode > 0.5) ? 0.65 : 0.80;
-            shadowContribution = sEase * shadow_intensity * mrScale * (1.0 - insideMask);
-        }
-        vec2 edgeDirOut = (multi_region_mode > 0.5)
-            ? sdShapeDir(local_pos, box_size, corner_radius, shape_type)
-            : sdPopoverDir(local_pos, box_size, corner_radius, arrow_side, arrow_origin, arrow_base, arrow_rise, arrow_radius, arrow_fillet);
-        float sideMaskOut = smoothstep(0.68, 0.96, abs(edgeDirOut.x));
-        float sideBandOut = smoothstep(-0.1, 0.3, d) * (1.0 - smoothstep(1.2, 2.4, d));
-        float outerSideShadow = sideMaskOut * sideBandOut * 0.65 * surface_light_enabled * (1.0 - insideMask);
-        shadowContribution = max(shadowContribution * smoothstep(0.55, 0.92, abs(edgeDirOut.x)), outerSideShadow);
+    if (d > -edgeFeather && shadow_intensity > 0.001) {
+        float softRad = clamp(padding - 2.0, 1.0, min(effShadowRad, 18.0));
+        float st = clamp(d / softRad, 0.0, 1.0);
+        float down = 0.75 + 0.25 * clamp(local_pos.y / max(box_size.y, 1.0), -1.0, 1.0);
+        shadowContribution = pow(1.0 - st, 3.0) * shadow_intensity * 0.55 * down * (1.0 - insideMask);
     }
 
     if (insideMask <= 0.001) {
@@ -457,11 +457,13 @@ void main() {
     baseColor = mix(baseColor, activeTint, activeBaseStrength);
     baseColor = mix(baseColor, vec3(tint_r, tint_g, tint_b), tint_strength);
 
-    // 6. PHYSICAL RIM LIGHT (crisp top/bottom white rim; tight shadow strictly outside glass)
-    float topBottomMask = smoothstep(0.18, 0.86, abs(normal2D.y));
-    float tIn = clamp(-d / 2.6, 0.0, 1.0);
-    float inwardBorder = pow(1.0 - tIn, 1.8);
-    float whiteRim = topBottomMask * inwardBorder * clamp(rim_intensity * 1.15, 0.72, 0.96) * surface_light_enabled;
+    // 6. HAIRLINE RIM: one pixel around the whole outline, brighter towards the
+    // light (top left) and its opposite corner, as measured on macOS Tahoe
+    float hairline = 1.0 - smoothstep(0.9, 1.9, -d);
+    float lightAxis = abs(dot(normal2D, normalize(vec2(0.45, 0.9))));
+    float rimLevel = mix(0.10, 0.26, lightAxis * lightAxis) * clamp(rim_intensity / 0.71, 0.0, 1.5);
+    float innerGlow = 0.035 * (1.0 - smoothstep(0.0, 7.0, -d));
+    float whiteRim = (hairline * rimLevel + innerGlow) * surface_light_enabled;
 
     float touchGlow = 0.0;
     if (pointer_x >= 0.0 && pointer_y >= 0.0 && intensity > 0.0) {

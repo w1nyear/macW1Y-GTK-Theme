@@ -1,13 +1,5 @@
 /* macW1Y Software Update UI & GitHub Release Markdown Renderer */
 
-static const char *mac_upd_tr(const char *uk, const char *ru, const char *en)
-{
-    const char *loc = mac_get_locale();
-    if (loc && g_str_has_prefix(loc, "ru")) return ru;
-    if (loc && g_str_has_prefix(loc, "uk")) return uk;
-    return en;
-}
-
 static void expand_clamps_recursive(GtkWidget *widget);
 
 static GtkWidget *g_mac_update_page = NULL;
@@ -261,13 +253,13 @@ static void mac_update_set_button_mode(const char *mode, const char *label)
         GtkWidget *x_ico = gtk_image_new_from_icon_name("window-close-symbolic");
         gtk_image_set_pixel_size(GTK_IMAGE(x_ico), 12);
         gtk_button_set_child(GTK_BUTTON(g_muw.action_btn), x_ico);
-        gtk_widget_set_tooltip_text(g_muw.action_btn, mac_tr("upd_cancel", "Cancel"));
+        gtk_widget_set_tooltip_text(g_muw.action_btn, "Скасувати");
         gtk_widget_set_sensitive(g_muw.action_btn, TRUE);
     } else {
         gtk_widget_remove_css_class(g_muw.action_btn, "mac-update-cancel-btn");
         gtk_widget_add_css_class(g_muw.action_btn, "mac-update-btn");
         gtk_widget_set_size_request(g_muw.action_btn, -1, -1);
-        gtk_button_set_label(GTK_BUTTON(g_muw.action_btn), label ? label : mac_tr("upd_update_now", "Update Now"));
+        gtk_button_set_label(GTK_BUTTON(g_muw.action_btn), label ? label : "Оновити зараз");
         gtk_widget_set_tooltip_text(g_muw.action_btn, NULL);
     }
 }
@@ -275,7 +267,7 @@ static void mac_update_set_button_mode(const char *mode, const char *label)
 static void mac_update_set_check_button_mode(const char *label, gboolean sensitive)
 {
     if (!g_muw.check_btn || !GTK_IS_BUTTON(g_muw.check_btn)) return;
-    gtk_button_set_label(GTK_BUTTON(g_muw.check_btn), label ? label : mac_tr("upd_check_updates", "Check for Updates"));
+    gtk_button_set_label(GTK_BUTTON(g_muw.check_btn), label ? label : "Перевірити оновлення");
     gtk_widget_set_sensitive(g_muw.check_btn, sensitive);
 }
 
@@ -332,7 +324,7 @@ static gboolean mac_update_poll_progress_cb(gpointer user_data G_GNUC_UNUSED)
                 if (eta && eta[0]) gtk_label_set_text(GTK_LABEL(g_muw.eta_lbl), eta);
                 gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(g_muw.prog_bar), 0.0);
                 g_muw.action_state = MAC_UPD_STATE_IDLE;
-                mac_update_set_button_mode("text", mac_tr("upd_try_again", "Try Again"));
+                mac_update_set_button_mode("text", "Спробувати знову");
                 gtk_widget_set_sensitive(g_muw.action_btn, TRUE);
                 g_object_unref(parser);
                 g_free(p);
@@ -346,7 +338,7 @@ static gboolean mac_update_poll_progress_cb(gpointer user_data G_GNUC_UNUSED)
             if (g_strcmp0(phase, "ready") == 0) {
                 g_muw.action_state = MAC_UPD_STATE_READY;
                 gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(g_muw.prog_bar), 1.0);
-                mac_update_set_button_mode("text", mac_tr("upd_restart_now", "Restart Now"));
+                mac_update_set_button_mode("text", "Перезапустити");
                 gtk_widget_set_sensitive(g_muw.action_btn, TRUE);
                 g_object_unref(parser);
                 g_free(p);
@@ -445,8 +437,8 @@ static void mac_update_refresh_ui(void)
         gtk_label_set_text(GTK_LABEL(g_muw.title_lbl), t);
         gtk_label_set_text(GTK_LABEL(g_muw.sub_lbl), s);
         gtk_widget_set_visible(g_muw.sub_lbl, TRUE);
-        mac_update_set_check_button_mode(g_muw.checking ? mac_tr("upd_checking", "Checking...") : mac_tr("upd_check_updates", "Check for Updates"), !g_muw.checking);
-        mac_update_set_button_mode("text", mac_tr("upd_update_now", "Update Now"));
+        mac_update_set_check_button_mode(g_muw.checking ? "Перевірка..." : "Перевірити оновлення", !g_muw.checking);
+        mac_update_set_button_mode("text", "Оновити зараз");
         gtk_widget_set_sensitive(g_muw.action_btn, !g_muw.checking);
         g_free(t);
         g_free(s);
@@ -457,11 +449,11 @@ static void mac_update_refresh_ui(void)
         gtk_box_append(GTK_BOX(g_muw.icon_box), da);
 
         char *s = g_strdup_printf("macW1Y %s", installed);
-        gtk_label_set_text(GTK_LABEL(g_muw.title_lbl), mac_tr("upd_up_to_date", "Your macW1Y is up to date"));
+        gtk_label_set_text(GTK_LABEL(g_muw.title_lbl), "Ваш macW1Y оновлений");
         gtk_label_set_text(GTK_LABEL(g_muw.sub_lbl), s);
         gtk_widget_set_visible(g_muw.sub_lbl, TRUE);
-        mac_update_set_check_button_mode(g_muw.checking ? mac_tr("upd_checking", "Checking...") : mac_tr("upd_check_updates", "Check for Updates"), !g_muw.checking);
-        mac_update_set_button_mode("text", mac_tr("upd_update_now", "Update Now"));
+        mac_update_set_check_button_mode(g_muw.checking ? "Перевірка..." : "Перевірити оновлення", !g_muw.checking);
+        mac_update_set_button_mode("text", "Оновити зараз");
         gtk_widget_set_sensitive(g_muw.action_btn, FALSE);
         g_free(s);
     }
@@ -476,7 +468,7 @@ static void mac_update_refresh_ui(void)
         if (latest_body && latest_body[0]) {
             mac_update_render_markdown_block(GTK_BOX(g_muw.md_box), latest_body, images_obj);
         } else {
-            GtkWidget *empty_lbl = gtk_label_new(mac_tr("upd_new_available", "A new version of macW1Y is available."));
+            GtkWidget *empty_lbl = gtk_label_new("Доступна нова версія macW1Y.");
             gtk_widget_set_halign(empty_lbl, GTK_ALIGN_START);
             gtk_widget_add_css_class(empty_lbl, "mac-update-md-p");
             gtk_box_append(GTK_BOX(g_muw.md_box), empty_lbl);
@@ -502,7 +494,7 @@ static void mac_update_refresh_ui(void)
                     mac_update_render_markdown_block(GTK_BOX(older_box), body, images_obj);
             }
 
-            GtkWidget *link_btn = gtk_button_new_with_label(mac_tr("upd_older_updates", "Older Updates"));
+            GtkWidget *link_btn = gtk_button_new_with_label("Старіші оновлення");
             gtk_widget_add_css_class(link_btn, "flat");
             gtk_widget_add_css_class(link_btn, "mac-update-link-btn");
             gtk_widget_set_halign(link_btn, GTK_ALIGN_START);
@@ -575,10 +567,10 @@ static void on_mac_update_action_clicked(GtkButton *btn G_GNUC_UNUSED, gpointer 
         gtk_revealer_set_reveal_child(GTK_REVEALER(g_muw.desc_revealer), FALSE);
         gtk_widget_set_visible(g_muw.sub_lbl, FALSE);
         gtk_revealer_set_reveal_child(GTK_REVEALER(g_muw.prog_revealer), TRUE);
-        char *t = g_strdup_printf(mac_tr("upd_downloading", "Downloading macW1Y %s..."), g_muw.latest_ver ? g_muw.latest_ver : "");
+        char *t = g_strdup_printf("Завантаження macW1Y %s...", g_muw.latest_ver ? g_muw.latest_ver : "");
         gtk_label_set_text(GTK_LABEL(g_muw.title_lbl), t);
         g_free(t);
-        gtk_label_set_text(GTK_LABEL(g_muw.eta_lbl), mac_tr("upd_preparing", "Preparing download..."));
+        gtk_label_set_text(GTK_LABEL(g_muw.eta_lbl), "Підготовка до завантаження...");
         gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(g_muw.prog_bar), 0.02);
         mac_update_set_button_mode("cancel", NULL);
 
@@ -629,11 +621,15 @@ static GtkWidget *get_mac_update_page(void)
     GtkWidget *txt_col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
     gtk_widget_set_hexpand(txt_col, TRUE);
     gtk_widget_set_valign(txt_col, GTK_ALIGN_CENTER);
-    g_muw.title_lbl = gtk_label_new(mac_tr("upd_checking_updates", "Checking for updates..."));
+    g_muw.title_lbl = gtk_label_new("Перевірка оновлень...");
     gtk_widget_set_halign(g_muw.title_lbl, GTK_ALIGN_START);
+    gtk_label_set_xalign(GTK_LABEL(g_muw.title_lbl), 0.0);
+    gtk_label_set_wrap(GTK_LABEL(g_muw.title_lbl), TRUE);
     gtk_widget_add_css_class(g_muw.title_lbl, "mac-update-title");
     g_muw.sub_lbl = gtk_label_new("");
     gtk_widget_set_halign(g_muw.sub_lbl, GTK_ALIGN_START);
+    gtk_label_set_xalign(GTK_LABEL(g_muw.sub_lbl), 0.0);
+    gtk_label_set_wrap(GTK_LABEL(g_muw.sub_lbl), TRUE);
     gtk_widget_add_css_class(g_muw.sub_lbl, "mac-update-sub");
     gtk_box_append(GTK_BOX(txt_col), g_muw.title_lbl);
     gtk_box_append(GTK_BOX(txt_col), g_muw.sub_lbl);
@@ -657,23 +653,27 @@ static GtkWidget *get_mac_update_page(void)
     gtk_box_append(GTK_BOX(txt_col), g_muw.prog_revealer);
 
     gtk_box_append(GTK_BOX(top_row), txt_col);
+    gtk_box_append(GTK_BOX(card), top_row);
 
     GtkWidget *actions = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_widget_set_halign(actions, GTK_ALIGN_END);
     gtk_widget_set_valign(actions, GTK_ALIGN_CENTER);
-    g_muw.check_btn = gtk_button_new_with_label(mac_tr("upd_check_updates", "Check for Updates"));
+    gtk_widget_set_margin_start(actions, 14);
+    gtk_widget_set_margin_end(actions, 14);
+    gtk_widget_set_margin_bottom(actions, 12);
+    g_muw.check_btn = gtk_button_new_with_label("Перевірити оновлення");
     gtk_widget_add_css_class(g_muw.check_btn, "mac-update-btn");
     gtk_widget_add_css_class(g_muw.check_btn, "mac-update-check-btn");
     gtk_widget_set_valign(g_muw.check_btn, GTK_ALIGN_CENTER);
     g_signal_connect(g_muw.check_btn, "clicked", G_CALLBACK(on_mac_update_check_clicked), NULL);
     gtk_box_append(GTK_BOX(actions), g_muw.check_btn);
 
-    g_muw.action_btn = gtk_button_new_with_label(mac_tr("upd_update_now", "Update Now"));
+    g_muw.action_btn = gtk_button_new_with_label("Оновити зараз");
     gtk_widget_set_valign(g_muw.action_btn, GTK_ALIGN_CENTER);
     gtk_widget_add_css_class(g_muw.action_btn, "mac-update-btn");
     g_signal_connect(g_muw.action_btn, "clicked", G_CALLBACK(on_mac_update_action_clicked), NULL);
     gtk_box_append(GTK_BOX(actions), g_muw.action_btn);
-    gtk_box_append(GTK_BOX(top_row), actions);
-    gtk_box_append(GTK_BOX(card), top_row);
+    gtk_box_append(GTK_BOX(card), actions);
 
     /* Collapsible changelog section (animates smoothly on "Оновити зараз") */
     g_muw.desc_revealer = gtk_revealer_new();
@@ -700,7 +700,7 @@ static GtkWidget *get_mac_update_page(void)
     g_muw.sep2 = gtk_separator_new(GTK_ORIENTATION_HORIZONTAL);
     gtk_box_append(GTK_BOX(desc_box), g_muw.sep2);
 
-    g_muw.note_lbl = gtk_label_new(mac_tr("upd_install_note", "After downloading, this update will take a few minutes to install."));
+    g_muw.note_lbl = gtk_label_new("Після завантаження це оновлення триватиме кілька хвилин для встановлення.");
     gtk_widget_set_halign(g_muw.note_lbl, GTK_ALIGN_START);
     gtk_label_set_wrap(GTK_LABEL(g_muw.note_lbl), TRUE);
     gtk_widget_add_css_class(g_muw.note_lbl, "mac-update-sub");
@@ -720,7 +720,7 @@ static GtkWidget *get_mac_update_page(void)
     GtkWidget *inst_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_add_css_class(inst_row, "mac-update-card");
     gtk_widget_add_css_class(inst_row, "mac-update-inst-card");
-    GtkWidget *inst_k = gtk_label_new(mac_tr("upd_installed", "Installed"));
+    GtkWidget *inst_k = gtk_label_new("Встановлено");
     gtk_widget_set_halign(inst_k, GTK_ALIGN_START);
     gtk_widget_set_hexpand(inst_k, TRUE);
     gtk_widget_add_css_class(inst_k, "mac-update-title");
@@ -740,14 +740,13 @@ static GtkWidget *get_mac_update_page(void)
     gtk_widget_add_css_class(lic_card, "mac-update-card");
     gtk_widget_add_css_class(lic_card, "mac-update-lic-card");
     GtkWidget *lic_lbl = gtk_label_new(NULL);
-    {
-        char *lic_markup = g_strdup_printf("%s <a href=\"https://github.com/w1nyear/macW1Y-GTK-Theme/tree/main\">GitHub Repo</a>",
-            mac_tr("upd_footer_gpl", "Updates are fetched directly from the GitHub repository. Free software under the GNU GPL-3.0 license."));
-        gtk_label_set_markup(GTK_LABEL(lic_lbl), lic_markup);
-        g_free(lic_markup);
-    }
+    gtk_label_set_markup(GTK_LABEL(lic_lbl),
+        "Система отримує оновлення безпосередньо з репозиторію GitHub. Це вільне програмне забезпечення під ліцензією GNU GPL-3.0. "
+        "<a href=\"https://github.com/w1nyear/macW1Y-GTK-Theme/tree/main\">GitHub Repo</a>");
     gtk_label_set_wrap(GTK_LABEL(lic_lbl), TRUE);
+    gtk_label_set_wrap_mode(GTK_LABEL(lic_lbl), PANGO_WRAP_WORD_CHAR);
     gtk_label_set_xalign(GTK_LABEL(lic_lbl), 0.0);
+    gtk_widget_set_hexpand(lic_lbl, TRUE);
     gtk_widget_add_css_class(lic_lbl, "mac-update-footer");
     gtk_box_append(GTK_BOX(lic_card), lic_lbl);
     adw_preferences_group_add(ADW_PREFERENCES_GROUP(grp_lic), lic_card);

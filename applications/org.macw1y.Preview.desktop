@@ -1,7 +1,11 @@
 [Desktop Entry]
 Type=Application
 Name=Preview
+Name[ru]=Просмотр
+Name[uk]=Перегляд
 Comment=View and annotate images and PDF documents
+Comment[ru]=Просмотр и разметка изображений и PDF
+Comment[uk]=Перегляд і розмітка зображень та PDF
 Exec=/usr/local/bin/mac-preview %F
 Icon=macw1y-preview
 Terminal=false

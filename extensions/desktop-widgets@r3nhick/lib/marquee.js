@@ -46,6 +46,7 @@ export function createMarquee(label, {gap = 36, speed = 32, pause = 2200, expand
 
     let timerId = 0;
     let running = false;
+    let passes = 0;
     let alive = true;
 
     const textWidth = () => label.get_preferred_width(-1)[1];
@@ -61,8 +62,10 @@ export function createMarquee(label, {gap = 36, speed = 32, pause = 2200, expand
         track.translation_x = 0;
     };
 
+    // Two passes, then a long rest: endless motion repaints the screen forever.
     const pass = () => {
-        timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, pause, () => {
+        const rest = passes > 0 && passes % 2 === 0 ? 30000 : pause;
+        timerId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, rest, () => {
             timerId = 0;
             if (!alive || !actor.mapped || !overflows()) {
                 stop();
@@ -79,6 +82,7 @@ export function createMarquee(label, {gap = 36, speed = 32, pause = 2200, expand
                     // The copy now sits where the text began: jump back
                     // invisibly and rest before the next pass.
                     track.translation_x = 0;
+                    passes++;
                     pass();
                 },
             });
@@ -104,6 +108,7 @@ export function createMarquee(label, {gap = 36, speed = 32, pause = 2200, expand
 
     label.connect('notify::text', () => {
         copy.text = label.text;
+        passes = 0;
         stop(); // new text starts from rest
         sync();
     });

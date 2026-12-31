@@ -4,6 +4,7 @@ Integration test suite for mac-sync-applications and mac-uninstall-app
 Testing .deb, .rpm, and .pkg.tar.zst package installation and uninstallation logic across distributions.
 """
 
+import importlib.util
 import os
 import sys
 import shutil
@@ -22,8 +23,16 @@ sys.path.insert(0, os.path.join(REPO_ROOT, "bin"))
 
 # Import functions from mac-sync-applications
 from importlib.machinery import SourceFileLoader
-sync_mod = SourceFileLoader("mac_sync_applications", os.path.join(REPO_ROOT, "bin", "mac-sync-applications")).load_module()
-uninst_mod = SourceFileLoader("mac_uninstall_app", os.path.join(REPO_ROOT, "bin", "mac-uninstall-app")).load_module()
+def _load(name, path):
+    """SourceFileLoader.load_module() is gone since Python 3.15."""
+    loader = SourceFileLoader(name, path)
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+    loader.exec_module(module)
+    return module
+
+
+sync_mod = _load("mac_sync_applications", os.path.join(REPO_ROOT, "bin", "mac-sync-applications"))
+uninst_mod = _load("mac_uninstall_app", os.path.join(REPO_ROOT, "bin", "mac-uninstall-app"))
 
 
 class TestPackageIntegration(unittest.TestCase):

@@ -3,7 +3,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import { LiquidEffect } from './liquidEffect.js?v=fix3';
-import { UnpickableActor, UILayerSampler, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, queueGlassRedraw } from './utils.js?v=fix4';
+import { UnpickableActor, UILayerSampler, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, queueGlassRedraw, addFrameTick, removeFrameTick, frameTickAgain } from './utils.js?v=fix4';
 import {
     glassRefreshDue,
     glassRefreshDone,
@@ -297,7 +297,7 @@ export class DashManager {
             const dockScale = (unscaledH > 0 && visH > 0) ? Math.min(1.0, visH / unscaledH) : 1.0;
             let radius = configured * dockScale;
             if (h > 0)
-                radius = Math.min(radius, Math.max(4, h * 0.33));
+                radius = Math.min(radius, Math.max(4, h * 0.3));
             this.effect.setCornerRadius(radius);
         } catch (e) {
 
@@ -408,8 +408,8 @@ export class DashManager {
         this._uiSampler = new UILayerSampler(this.bgActor, this.liquidBox, [dockRoot, global.windowGroup, global.window_group], this._cloneContainer, 'dock', [this.targetActor]);
         this.bgActor.show();
         glassForceRefresh?.(this.bgActor);
-        const laterAdd = (laterType, callback) => {
-            return global.compositor.get_laters().add(laterType, callback);
+        const laterAdd = (laterType, callback, delayMs = 0) => {
+            return addFrameTick(laterType, callback, delayMs);
         };
         const frameLaterType = Meta.LaterType.BEFORE_REDRAW;
 
@@ -480,22 +480,24 @@ export class DashManager {
                 reportFrameLoopError('DockManager', e);
             }
             const ovAnim = isOverviewAnimating?.() ?? false;
-            if (didRefresh || ovAnim) {
-                this._idleCount = 0;
-            } else {
-                this._idleCount = (this._idleCount || 0) + 1;
-            }
-            if (this._idleCount < 8 || ovAnim) {
-                this._frameSyncId = laterAdd(frameLaterType, frameTick);
+            const again = frameTickAgain(this, this.bgActor, didRefresh, !!(ovAnim));
+            if (again >= 0) {
+                this._frameSyncId = laterAdd(frameLaterType, frameTick, again);
             } else {
                 this._frameSyncId = 0;
                 this._scheduleIdleHeartbeat();
             }
             return GLib.SOURCE_REMOVE;
         };
-        this.wakeFrameSync = () => {
+        this.wakeFrameSync = (light = false) => {
             if (this._torndown || !this.bgActor || !this.targetActor?.mapped) return;
-            this._idleCount = 0;
+            if (!light) {
+                this._lightWake = false;
+                this._idleCount = 0;
+            } else if (this._frameSyncId === 0) {
+                this._lightWake = true;
+                this._idleCount = 6;
+            }
             if (this._idleTimeoutId) {
                 GLib.source_remove(this._idleTimeoutId);
                 this._idleTimeoutId = 0;
@@ -524,9 +526,14 @@ export class DashManager {
                 this.wakeFrameSync();
                 return;
             }
+            // Hidden dock (full screen): nothing to redraw, the heartbeat looks again
+            if (reason === 'window-damaged' && !this.bgActor.visible) {
+                glassMarkDirty?.(this.bgActor);
+                return;
+            }
             if (!damagedActor || isActorNearGlass(damagedActor, this.bgActor)) {
                 glassMarkDirty?.(this.bgActor);
-                this.wakeFrameSync();
+                this.wakeFrameSync(reason === 'window-damaged');
             }
         };
         addGlassWakeListener(this._wakeUnsub);
@@ -1289,7 +1296,7 @@ export class DashManager {
         }
         if (this._frameSyncId !== 0) {
             if (global.compositor?.get_laters) {
-                global.compositor.get_laters().remove(this._frameSyncId);
+                removeFrameTick(this._frameSyncId);
             }
             else {
 
@@ -1348,7 +1355,7 @@ export class DashManager {
         this._teardownStep('frameSync', () => {
             if (this._frameSyncId !== 0) {
                 if (global.compositor?.get_laters)
-                    global.compositor.get_laters().remove(this._frameSyncId);
+                    removeFrameTick(this._frameSyncId);
                 this._frameSyncId = 0;
             }
             if (this._idleTimeoutId) {

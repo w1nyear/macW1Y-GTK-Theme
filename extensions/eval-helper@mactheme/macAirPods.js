@@ -77,12 +77,15 @@ class MacW1YAirPodsButton extends PanelMenu.Button {
             'org.freedesktop.DBus.ObjectManager', null, null, null,
             Gio.DBusSignalFlags.NONE, () => this._queueRefresh()));
         this._subscriptions.push(this._bus.signal_subscribe('org.bluez',
-            'org.freedesktop.DBus.Properties', 'PropertiesChanged', null, null,
+            'org.freedesktop.DBus.Properties', 'PropertiesChanged', null, 'org.bluez.Battery1',
+            Gio.DBusSignalFlags.NONE, () => this._queueRefresh()));
+        this._subscriptions.push(this._bus.signal_subscribe('org.bluez',
+            'org.freedesktop.DBus.Properties', 'PropertiesChanged', null, 'org.bluez.Device1',
             Gio.DBusSignalFlags.NONE, (_bus, _sender, _path, _iface, _signal, params) => {
-                const [iface, changed, invalidated] = unpack(params);
-                if (!['org.bluez.Device1', 'org.bluez.Battery1'].includes(iface)) return;
-                const keys = [...Object.keys(changed), ...invalidated];
-                if (keys.some(k => ['Connected', 'Name', 'Alias', 'Percentage'].includes(k)))
+                // Every device around reports its signal strength here several times a
+                // second, so nothing is unpacked before it is known to matter
+                const changed = params.get_child_value(1);
+                if (['Connected', 'Name', 'Alias'].some(k => changed.lookup_value(k, null)))
                     this._queueRefresh();
             }));
         this._watch = Gio.bus_watch_name_on_connection(this._bus, 'org.bluez',
@@ -221,7 +224,8 @@ class MacW1YAirPodsButton extends PanelMenu.Button {
 
     _queueRefresh() {
         if (this._pending) return;
-        this._pending = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+        // Reading all devices takes several ms: once for a burst of changes
+        this._pending = GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 400, () => {
             this._pending = 0;
             const serial = ++this._serial;
             this._bus.call('org.bluez', '/', 'org.freedesktop.DBus.ObjectManager', 'GetManagedObjects',
@@ -406,7 +410,7 @@ export function populateAirPodsMenu(button) {
         });
         outputIcon.set_child(icon(isPods ? 'airpods-color' : 'airpods-computer', 21));
         item.add_child(outputIcon);
-        const text = new St.BoxLayout({vertical: true, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        const text = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         const nameLabel = label(name);
         nameLabel.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
         text.add_child(nameLabel);

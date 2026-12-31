@@ -106,11 +106,13 @@ export class ThemeManager {
     }
 
     _onOverviewShowing() {
-        this._actor.add_style_pseudo_class('overview');
+        // The Dock looks the same in Mission Control; a style class here would
+        // restyle every icon at the first and the last frame of its animation.
+        this._actor._inOverview = true;
     }
 
     _onOverviewHiding() {
-        this._actor.remove_style_pseudo_class('overview');
+        this._actor._inOverview = false;
     }
 
     _updateDashOpacity() {
@@ -473,7 +475,7 @@ class Transparency {
     }
 
     _dockIsNear() {
-        if (this._dockActor.has_style_pseudo_class('overview'))
+        if (this._dockActor._inOverview)
             return false;
 
         const activeWorkspace = global.workspace_manager.get_active_workspace();

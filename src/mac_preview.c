@@ -55,8 +55,9 @@ static const char *APP_CSS =
     "    background: alpha(currentColor, 0.12);\n"
     "    color: alpha(currentColor, 0.42);\n"
     "}\n"
-    ".mac-preview-title { font-weight: 700; font-size: 13px; }\n"
-    ".mac-preview-sub { font-size: 11px; opacity: 0.65; }\n"
+    "window.mac-preview-win headerbar { min-height: 52px; }\n"
+    ".mac-preview-title { font-weight: 700; font-size: 13px; line-height: 16px; margin: 0; padding: 0; }\n"
+    ".mac-preview-sub { font-size: 11px; line-height: 13px; margin: 0; padding: 0; opacity: 0.65; }\n"
     ".mac-preview-thumb-list row { border-radius: 8px; padding: 6px; margin: 4px 8px; }\n"
     ".mac-preview-thumb-list row:selected {\n"
     "    background-color: alpha(@accent_bg_color, 0.22);\n"
@@ -572,6 +573,7 @@ static void on_activate(GtkApplication *app, gpointer user_data) {
     gtk_widget_add_css_class(s->title_lbl, "mac-preview-title");
     s->sub_lbl = gtk_label_new("");
     gtk_widget_add_css_class(s->sub_lbl, "mac-preview-sub");
+    gtk_widget_set_valign(tbox, GTK_ALIGN_CENTER);
     gtk_box_append(GTK_BOX(tbox), s->title_lbl);
     gtk_box_append(GTK_BOX(tbox), s->sub_lbl);
     adw_header_bar_set_title_widget(ADW_HEADER_BAR(s->header), tbox);

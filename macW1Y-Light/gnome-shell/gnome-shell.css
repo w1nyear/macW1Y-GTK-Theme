@@ -3652,7 +3652,7 @@ StWidget.focused .app-grid-running-dot {
 .modal-dialog .modal-dialog-button:last-child,
 .modal-dialog .modal-dialog-linked-button:last-child {
   color: #ffffff !important;
-  background-color: #007aff !important;
+  background-color: -st-accent-color !important;
   background-gradient-direction: none !important;
   border-radius: 9999px !important;
 }
@@ -3800,7 +3800,7 @@ StWidget.focused .app-grid-running-dot {
 
 .modal-dialog .modal-dialog-button:last-child:checked,
 .modal-dialog .modal-dialog-linked-button:last-child:checked {
-  background-color: #007aff !important;
+  background-color: -st-accent-color !important;
 }
 
 .modal-dialog .modal-dialog-button:last-child:active,

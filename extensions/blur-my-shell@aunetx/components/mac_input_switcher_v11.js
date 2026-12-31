@@ -22,15 +22,15 @@ function primaryModifier(mask) {
 }
 
 const ACCENT_COLOR_MAP = {
-    'blue': '#007aff',
+    'blue': '#3579f7',
     'teal': '#30b0c7',
-    'green': '#34c759',
-    'yellow': '#ffcc00',
-    'orange': '#ff6a00',
-    'red': '#ff3b30',
-    'pink': '#ff2d55',
-    'purple': '#af52de',
-    'slate': '#8e8e93',
+    'green': '#78b956',
+    'yellow': '#f6c844',
+    'orange': '#e9893a',
+    'red': '#ec5f5d',
+    'pink': '#e45c9c',
+    'purple': '#9a54a3',
+    'slate': '#8c8b8c',
     'brown': '#a27447',
 };
 

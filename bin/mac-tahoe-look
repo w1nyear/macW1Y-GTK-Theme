@@ -1,0 +1,411 @@
+#!/usr/bin/python3 -I
+"""Writes what applications read from files: accent, highlight colour, window
+tint, sidebar icons, scroll bars, folder colour, icon style. The shell extension
+macw1y-tahoe@local starts it when a setting changes."""
+import colorsys
+import fcntl
+import glob
+import hashlib
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+import gi
+gi.require_version('Gio', '2.0')
+from gi.repository import Gio, GLib
+
+HOME = GLib.get_home_dir()
+CONF = GLib.get_user_config_dir()
+DATA = GLib.get_user_data_dir()
+SCHEMA = 'org.gnome.shell.extensions.macw1y-tahoe'
+# (light, dark), measured on System Settings of macOS 26
+ACCENTS = {
+    'blue': ('#3478f6', '#3579f7'), 'purple': ('#8a4291', '#9a54a3'), 'pink': ('#e55c9c', '#e45c9c'),
+    'red': ('#ce4646', '#ec5f5d'), 'orange': ('#e7883a', '#e9893a'), 'yellow': ('#f6c94e', '#f6c844'),
+    'green': ('#78b856', '#78b956'), 'slate': ('#989898', '#8c8b8c'), 'teal': ('#2190a4', '#2190a4'),
+}
+ACCENTS['graphite'] = ACCENTS['slate']
+SIDEBAR = {'small': 16, 'medium': 18, 'large': 24}
+MARK = '@import url("macw1y-user.css");'
+
+
+def settings(schema):
+    default = Gio.SettingsSchemaSource.get_default()
+    found = default.lookup(schema, True)
+    if not found:
+        folder = os.path.join(DATA, 'gnome-shell/extensions/macw1y-tahoe@local/schemas')
+        try:
+            found = Gio.SettingsSchemaSource.new_from_directory(folder, default, False).lookup(schema, False)
+        except GLib.Error:
+            return None
+    return Gio.Settings.new_full(found, None, None) if found else None
+
+
+def rgb(c):
+    return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def hexa(c):
+    return '#%02x%02x%02x' % tuple(max(0, min(255, round(v))) for v in c)
+
+
+def write(path, text):
+    try:
+        with open(path, encoding='utf8') as f:
+            if f.read() == text:
+                return False
+    except OSError:
+        pass
+    path = os.path.realpath(path)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + '.new', 'w', encoding='utf8') as f:
+        f.write(text)
+    if os.path.exists(path):
+        shutil.copymode(path, path + '.new')
+    os.replace(path + '.new', path)
+    return True
+
+
+def wallpaper_colour():
+    bg = Gio.Settings.new('org.gnome.desktop.background')
+    ui = Gio.Settings.new('org.gnome.desktop.interface')
+    dark = ui.get_string('color-scheme') == 'prefer-dark'
+    if bg.get_string('picture-options') == 'none':
+        c = bg.get_string('primary-color')
+        return rgb(c) if re.fullmatch('#[0-9a-fA-F]{6}', c) else None
+    path = Gio.File.new_for_uri(bg.get_string('picture-uri-dark' if dark else 'picture-uri')).get_path()
+    try:
+        gi.require_version('GdkPixbuf', '2.0')
+        from gi.repository import GdkPixbuf
+        p = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, 32, 32, False)
+        px, step, stride = p.get_pixels(), p.get_n_channels(), p.get_rowstride()
+        got = [px[y * stride + x * step:y * stride + x * step + 3] for y in range(p.get_height()) for x in range(p.get_width())]
+        return tuple(sum(c[i] for c in got) / len(got) for i in range(3))
+    except (GLib.Error, TypeError, ValueError, ImportError):
+        return None
+
+
+def tinted(grey, wall, amount):
+    """The grey, leaning towards the hue of the wallpaper."""
+    if not wall:
+        return hexa((grey,) * 3)
+    mean = sum(wall) / 3
+    return hexa(grey + max(-1, min(1, (v - mean) / 64)) * amount for v in wall)
+
+
+def css(s, dark, gtk4):
+    ui = Gio.Settings.new('org.gnome.desktop.interface')
+    name = ui.get_string('accent-color')
+    accent = ACCENTS.get(name, ACCENTS['blue'])[dark]
+    mark = s.get_string('highlight-color')
+    select = ACCENTS.get(mark, ACCENTS.get(name, ACCENTS['blue']))[dark]
+    ink = '#000000' if name == 'yellow' else '#ffffff'
+    out = ['/* Written by mac-tahoe-look from System Settings. Changes here are lost. */',
+           f'@define-color accent_color {accent};', f'@define-color accent_bg_color {accent};', f'@define-color accent_fg_color {ink};',
+           f'@define-color macw1y_accent {accent};', f'@define-color theme_selected_bg_color {accent};', f'@define-color theme_selected_fg_color {ink};']
+    tint = s.get_boolean('tint-windows')
+    wall = wallpaper_colour() if tint else None
+    if tint:
+        window = tinted(0x27 if dark else 0xf6, wall, 6 if dark else 3)
+        card = tinted(0x2e if dark else 0xfc, wall, 6 if dark else 2)
+    else:
+        window, card = ('#1e1e1e', '#2a2a2a') if dark else ('#f2f2f2', '#fafafa')
+    out += [f'@define-color window_bg_color {window};', f'@define-color card_bg_color {card};']
+    if not gtk4:
+        out.append(f'* selection, *:focus selection {{ background-color: alpha({select}, 0.55); color: inherit; }}')
+        return '\n'.join(out) + '\n'
+    size = SIDEBAR.get(s.get_string('sidebar-icon-size'), 18)
+    out += [':root {', f'  --accent-bg-color: {accent};', f'  --accent-color: {accent};', f'  --accent-fg-color: {ink};',
+            f'  --mac-window-bg: {window};', f'  --mac-card-bg: {card};', f'  --window-bg-color: {window};', f'  --card-bg-color: {card};', '}',
+            f'window selection, window *:focus selection, window *:focus-within selection {{ background-color: alpha({select}, 0.55); color: inherit; }}']
+    if size != SIDEBAR['medium']:
+        row = {'small': 24, 'large': 32}[s.get_string('sidebar-icon-size')]
+        out += [f'window.nautilus-window .navigation-sidebar row image.sidebar-icon, window.nautilus-window placessidebar row image {{ -gtk-icon-size: {size}px; min-width: {size}px; min-height: {size}px; }}',
+                f'window.nautilus-window .navigation-sidebar row {{ min-height: {row}px; }}']
+    if dark:
+        kids = ', '.join(f'window.background.csd:not(.ptyxis-window):not(.mac-settings-window) > {k}' for k in ('toolbarview', 'navigation-view', 'box', 'grid'))
+        out.append(f'{kids} {{ background-color: {window}; }}')
+    return '\n'.join(out) + '\n'
+
+
+def imports(folder):
+    """gtk.css is replaced whenever the theme changes, so the line is put back."""
+    for path in glob.glob(os.path.join(folder, 'gtk*.css')):
+        try:
+            with open(path, encoding='utf8') as f:
+                text = f.read()
+        except OSError:
+            continue
+        if MARK in text:
+            continue
+        # imports have to stay together at the top; ours goes last to win
+        head = re.match(r'(?s)(?:\s*(?:/\*.*?\*/|@charset[^;]*;|@import[^;]*;))*', text).end()
+        write(path, text[:head] + '\n' + MARK + text[head:])
+
+
+def ini(folder, values):
+    path = os.path.join(folder, 'settings.ini')
+    try:
+        with open(path, encoding='utf8') as f:
+            lines = f.read().split('\n')
+    except OSError:
+        lines = ['[Settings]']
+    for key, value in values.items():
+        lines = [l for l in lines if not re.match(rf'\s*{re.escape(key)}\s*=', l)]
+        lines.insert(lines.index('[Settings]') + 1 if '[Settings]' in lines else 0, f'{key}={value}')
+    write(path, '\n'.join(lines))
+
+
+def recolour(text, target):
+    """Turns the blue of a folder into another hue and keeps its shading."""
+    th, ts, tv = colorsys.rgb_to_hsv(*(v / 255 for v in rgb(target)))
+
+    def one(m):
+        r, g, b = (v / 255 for v in rgb(m[0]))
+        h, s, v = colorsys.rgb_to_hsv(r, g, b)
+        if s < 0.12 or not 0.48 < h < 0.68:
+            return m[0]
+        return hexa(c * 255 for c in colorsys.hsv_to_rgb(th, min(1, s * ts / 0.6), min(1, v * (0.55 + 0.45 * tv / 0.95))))
+    return re.sub(r'#[0-9a-fA-F]{6}\b', one, text)
+
+
+def folders(colour):
+    keep = os.path.join(DATA, 'macw1y/folders')
+    state = os.path.join(keep, 'colour')
+    try:
+        with open(state, encoding='utf8') as f:
+            was = f.read()
+    except OSError:
+        was = 'automatic'
+    if was == colour:
+        return
+    themes = [os.path.basename(t) for t in glob.glob(f'{DATA}/icons/macW1Y*') if os.path.isdir(t) and not os.path.islink(t)]
+    for theme in themes:
+        base = f'{DATA}/icons/{theme}'
+        for path in glob.glob(f'{base}/places/*/*.svg') + glob.glob(f'{base}/mimes/*/*folder*.svg'):
+            if os.path.islink(path):
+                continue
+            original = os.path.join(keep, theme, os.path.relpath(path, base))
+            if not os.path.exists(original):
+                with open(path, encoding='utf8', errors='surrogateescape') as f:
+                    text = f.read()
+                if recolour(text, '#ff0000') == text:
+                    continue
+                os.makedirs(os.path.dirname(original), exist_ok=True)
+                shutil.copy2(path, original)
+            with open(original, encoding='utf8', errors='surrogateescape') as f:
+                text = f.read()
+            if colour in ACCENTS:
+                text = recolour(text, ACCENTS[colour][0])
+            with open(path, 'w', encoding='utf8', errors='surrogateescape') as f:
+                f.write(text)
+    os.makedirs(keep, exist_ok=True)
+    write(state, colour)
+    # The files are written in place, so an icon cache stays valid.
+    reload_icons()
+
+
+STYLED = 'styled/256'
+LAYER = '# macW1Y: styled icons above the theme'
+FOLDER = re.compile(r'(default-)?folder|user-(home|desktop|documents|bookmarks)|inode-directory')
+
+
+def reload_icons():
+    """Running programs read the icons again when the name of the theme changes.
+    The other name is a link to the same theme: whatever a program loads in
+    between, or keeps by mistake, is still the right icon."""
+    ui = Gio.Settings.new('org.gnome.desktop.interface')
+    now = ui.get_string('icon-theme').removesuffix('-reload')
+    link = f'{DATA}/icons/{now}-reload'
+    if not os.path.isdir(f'{DATA}/icons/{now}'):
+        return
+    if not os.path.islink(link):
+        os.symlink(now, link)
+    ui.set_string('icon-theme', f'{now}-reload')
+    Gio.Settings.sync()
+    time.sleep(0.3)
+    ui.set_string('icon-theme', now)
+    Gio.Settings.sync()
+
+
+def base_name(theme):
+    return theme.replace('macW1Y', 'macw1y-base')
+
+
+def layer(theme, on):
+    """Puts the styled icons in a layer of their own above the theme.
+
+    Inside one theme the directory of the nearest size wins, so a styled icon
+    would lose at many sizes. Between a theme and the one it inherits from the
+    first always wins. So while a style is on, the theme itself lists only the
+    styled icons and inherits from a base with the original list, whose
+    directories are links to the real ones."""
+    here, base = f'{DATA}/icons/{theme}', f'{DATA}/icons/{base_name(theme)}'
+    with open(f'{here}/index.theme', encoding='utf8') as f:
+        text = f.read()
+    if LAYER in text:
+        with open(f'{base}/index.theme', encoding='utf8') as f:
+            plain = f.read()
+    else:
+        plain = re.sub(r'(?m)^(Inherits=)(.*)$', lambda m: m[1] + ','.join(
+            base_name(t) if t.startswith('macW1Y') else t for t in m[2].split(',')), text, count=1)
+        os.makedirs(base, exist_ok=True)
+        write(f'{base}/index.theme', plain)
+    if on:
+        for name in os.listdir(here):
+            if name != 'styled' and os.path.isdir(f'{here}/{name}') and not os.path.lexists(f'{base}/{name}'):
+                os.symlink(f'../{theme}/{name}', f'{base}/{name}')
+        head = re.search(r'(?m)^Name=.*$', plain)
+        full = (f'{LAYER}\n[Icon Theme]\n{head[0] if head else "Name=" + theme}\nInherits={base_name(theme)}\n'
+                f'Directories={STYLED}\n\n[{STYLED}]\nSize=256\nMinSize=8\nMaxSize=1024\nType=Scalable\n')
+    else:
+        full = plain.replace('macw1y-base', 'macW1Y')
+    if full != text:
+        write(f'{here}/index.theme', full)
+
+
+def app_icons(theme):
+    """name -> file of the icon every visible program shows without a style"""
+    gi.require_version('Gtk', '4.0')
+    from gi.repository import Gtk
+    found = {}
+    look = Gtk.IconTheme()
+    look.set_search_path([f'{DATA}/icons', f'{HOME}/.icons'] +
+                         [f'{d}/icons' for d in GLib.get_system_data_dirs()] + ['/usr/share/pixmaps'])
+    look.set_theme_name(base_name(theme))
+    for app in Gio.AppInfo.get_all():
+        icon = app.get_icon()
+        if not app.should_show() or not isinstance(icon, Gio.ThemedIcon):
+            continue
+        for name in icon.get_names():
+            if name.endswith('-symbolic') or not look.has_icon(name):
+                continue
+            got = look.lookup_icon(name, None, 256, 1, Gtk.TextDirection.LTR, 0).get_file()
+            if got and got.get_path():
+                found[name] = got.get_path()
+            break
+    return found
+
+
+def icons(style, mode, tint):
+    tool = next((p for p in (f'{HOME}/.local/bin/mac-icon-style', '/usr/local/bin/mac-icon-style') if os.access(p, os.X_OK)), None)
+    changed = False
+    themes = [t for t in ('macW1Y', 'macW1Y-dark') if os.path.isfile(f'{DATA}/icons/{t}/index.theme')]
+    for theme in themes if tool else ():
+        layer(theme, style != 'default')
+    for theme in themes:
+        base = f'{DATA}/icons/{theme}'
+        if not tool:
+            break
+        out, stamp = f'{base}/{STYLED}', f'{base}/{STYLED}/.made'
+        side = mode if mode in ('light', 'dark') else 'dark' if theme.endswith('dark') else 'light'
+        apps, places, links = {}, {}, {}
+        if style != 'default':
+            apps = app_icons(theme)
+        if style in ('clear', 'tinted'):
+            for path in sorted(glob.glob(f'{base}/places/scalable/*') + glob.glob(f'{base}/mimes/scalable/inode-directory*')):
+                name = os.path.splitext(os.path.basename(path))[0]
+                if not FOLDER.match(name) or name in apps:
+                    continue
+                target = os.path.splitext(os.path.basename(os.path.realpath(path)))[0]
+                if os.path.islink(path) and target != name:
+                    links[name] = target
+                    places.setdefault(target, os.path.realpath(path))
+                elif os.path.exists(path):
+                    places[name] = path
+        seen = [style, side, tint if style == 'tinted' else '', str(os.stat(tool).st_mtime_ns)]
+        seen += [f'{n} {p} {os.stat(p).st_mtime_ns}' for n, p in sorted({**places, **apps}.items())]
+        sign = 'default' if style == 'default' else hashlib.sha256('\n'.join(seen).encode()).hexdigest()
+        try:
+            with open(stamp, encoding='utf8') as f:
+                was = f.read()
+        except OSError:
+            was = 'default'
+        if was == sign:
+            continue
+        changed = True
+        new = f'{base}/styled/new'
+        shutil.rmtree(new, ignore_errors=True)
+        os.makedirs(new)
+        tile = f'{base}/apps/256/org.gnome.Settings.png'
+        if not os.path.exists(tile):
+            tile = f'{DATA}/icons/macW1Y/apps/256/org.gnome.Settings.png'
+        for kind, files in ((style, apps), (f'folder-{style}', places)):
+            if files:
+                subprocess.run([tool, kind, side, tint, tile, new], text=True, check=True,
+                               input=''.join(f'{n}\t{p}\n' for n, p in files.items()))
+        for name, target in links.items():
+            if os.path.exists(f'{new}/{target}.png') and not os.path.exists(f'{new}/{name}.png'):
+                os.symlink(f'{target}.png', f'{new}/{name}.png')
+        with open(f'{new}/.made', 'w', encoding='utf8') as f:
+            f.write(sign)
+        shutil.rmtree(out, ignore_errors=True)
+        os.rename(new, out)
+        subprocess.run(['gtk-update-icon-cache', '-q', '-f', '-t', base], check=False)
+    if changed:
+        reload_icons()
+
+
+ZEN = """/* macw1y-accent: Zen has an accent of its own (orange); this is the system's. */
+:root {
+  --zen-primary-color: AccentColor !important;
+  --toolbarbutton-icon-fill-attention: AccentColor !important;
+  --urlbar-box-active-bgcolor: AccentColor !important;
+}
+"""
+
+
+def zen():
+    for profiles in glob.glob(f'{CONF}/zen/profiles.ini') + glob.glob(f'{HOME}/.zen/profiles.ini'):
+        for prefs in glob.glob(os.path.join(os.path.dirname(profiles), '*', 'prefs.js')):
+            profile = os.path.dirname(prefs)
+            write(os.path.join(profile, 'chrome/macw1y-accent.css'), ZEN)
+            chrome = os.path.join(profile, 'chrome/userChrome.css')
+            text = open(chrome, encoding='utf8').read() if os.path.exists(chrome) else ''
+            if 'macw1y-accent.css' not in text:
+                write(chrome, '@import url("macw1y-accent.css");\n' + text)
+            user = os.path.join(profile, 'user.js')
+            text = open(user, encoding='utf8').read() if os.path.exists(user) else ''
+            if 'legacyUserProfileCustomizations.stylesheets' not in text:
+                write(user, text.rstrip('\n') + '\n\n// The accent of the system: chrome/macw1y-accent.css\n'
+                      'user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);\n')
+
+
+def main():
+    s = settings(SCHEMA)
+    if not s:
+        sys.exit('mac-tahoe-look: the settings schema is not installed')
+    lock = open(os.path.join(GLib.get_user_runtime_dir(), 'mac-tahoe-look.lock'), 'w')
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    ui = Gio.Settings.new('org.gnome.desktop.interface')
+    dark = ui.get_string('color-scheme') == 'prefer-dark'
+    bars = s.get_string('scroll-bars') != 'always'
+    if ui.get_boolean('overlay-scrolling') != bars:
+        ui.set_boolean('overlay-scrolling', bars)
+    jump = {'gtk-primary-button-warps-slider': '1' if s.get_string('scroll-click') == 'jump' else '0'}
+    for version, gtk4 in (('gtk-4.0', True), ('gtk-3.0', False)):
+        folder = os.path.join(CONF, version)
+        if not os.path.isdir(folder):
+            continue
+        write(os.path.join(folder, 'macw1y-user.css'), css(s, dark, gtk4))
+        imports(folder)
+        ini(folder, jump)
+    zen()
+    Gio.Settings.sync()
+    lock.close()
+    # Thousands of icons take a while: a lock of their own, and the last choice wins.
+    lock = open(os.path.join(GLib.get_user_runtime_dir(), 'mac-tahoe-folders.lock'), 'w')
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    while GLib.MainContext.default().iteration(False):
+        pass
+    folders(s.get_string('folder-color'))
+    tint = s.get_string('icon-tint')
+    if not re.fullmatch(r'#[0-9a-fA-F]{6}', tint):
+        tint = ACCENTS.get(ui.get_string('accent-color'), ACCENTS['blue'])[0]
+    icons(s.get_string('icon-style'), s.get_string('icon-style-mode'), tint)
+
+
+main()

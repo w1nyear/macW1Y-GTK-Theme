@@ -42,7 +42,7 @@
                       <object class="AdwActionRow">
                         <property name="activatable">true</property>
                         <property name="title" translatable="yes">S_oftware Updates</property>
-                        <property name="subtitle">Обновление системы и программ</property>
+                        <property name="subtitle">Обновления системы и программ</property>
                         <property name="icon-name">system-update-symbolic</property>
                         <property name="use-underline">true</property>
                         <signal name="activated" handler="cc_system_page_open_software_update" object="CcSystemPanel" />
@@ -126,7 +126,7 @@
                     <child>
                       <object class="CcListRow" id="screenshot_row">
                         <property name="title">Снимок экрана</property>
-                        <property name="subtitle">Формат файла, видеокодеки, качество и постобработка 1080p/2K/4K</property>
+                        <property name="subtitle">Формат файла, видеокодеки, качество и обработка 1080p/2K/4K</property>
                         <property name="icon-name">applets-screenshooter-symbolic</property>
                         <property name="show-arrow">true</property>
                         <property name="action-name">navigation.push</property>

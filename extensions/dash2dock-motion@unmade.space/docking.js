@@ -431,8 +431,16 @@ const DockedDash = GObject.registerClass({
         }
 
         this._themeManager = new Theming.ThemeManager(this);
-        this._signalsHandler.add(this._themeManager, 'updated',
-            () => this.dash.resetAppIcons());
+        // Several theme changes in a row need only one rebuild of the icons.
+        this._signalsHandler.add(this._themeManager, 'updated', () => {
+            if (this._themeResetId)
+                return;
+            this._themeResetId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                this._themeResetId = 0;
+                this.dash.resetAppIcons();
+                return GLib.SOURCE_REMOVE;
+            });
+        });
 
         this._signalsHandler.add(DockManager.iconTheme, 'changed',
             () => this.dash.resetAppIcons());
@@ -583,6 +591,10 @@ const DockedDash = GObject.registerClass({
         this._glassSlab.destroy();
         this._glassSlab = null;
 
+        if (this._themeResetId) {
+            GLib.source_remove(this._themeResetId);
+            this._themeResetId = 0;
+        }
         // The dash, intellihide and themeManager have global signals as well internally
         this.dash.destroy();
         this._intellihide.destroy();
@@ -689,6 +701,10 @@ const DockedDash = GObject.registerClass({
             () => {
                 this.dash.resetAppIcons();
             },
+        ], [
+            settings,
+            'changed::show-recent-apps',
+            () => this.dash._queueRedisplay(),
         ], [
             settings,
             'changed::show-apps-always-in-the-edge',
@@ -826,17 +842,16 @@ const DockedDash = GObject.registerClass({
             this._intellihideIsEnabled = settings.intellihide;
         }
 
-        if (this._autohideIsEnabled)
-            this.add_style_class_name('autohide');
-        else
-            this.remove_style_class_name('autohide');
-
         if (this._intellihideIsEnabled) {
             this._intellihide.enable();
         } else {
             this._intellihide.disable();
             this._restoreUnredirect();
         }
+
+        // A fixed dock starts auto-hiding only in full screen, so the edge
+        // watcher that brings it back has to be set up then
+        this._setupDockDwellIfNeeded();
 
         this._updateDashVisibility();
     }
@@ -870,7 +885,8 @@ const DockedDash = GObject.registerClass({
         if (inFullscreen) {
             if (settings.autohideInFullscreen) {
                 this._ignoreHover = false;
-                if (this._box.hover || this.dash.requiresVisibility)
+                // _triggerTimeoutId runs while the pointer stays by the edge that revealed the dock
+                if (this._box.hover || this.dash.requiresVisibility || this._triggerTimeoutId)
                     this._animateIn(settings.animationTime, 0);
                 else
                     this._animateOut(settings.animationTime, 0);
@@ -909,7 +925,6 @@ const DockedDash = GObject.registerClass({
     }
 
     _onOverviewShowing() {
-        this.add_style_class_name('overview');
 
         this._ignoreHover = true;
         this._intellihide.disable();
@@ -928,7 +943,6 @@ const DockedDash = GObject.registerClass({
     }
 
     _onOverviewHidden() {
-        this.remove_style_class_name('overview');
         this._ignoreHover = false;
         this._box.sync_hover();
         this._updateDashVisibility();
@@ -1075,7 +1089,7 @@ const DockedDash = GObject.registerClass({
     _setupDockDwellIfNeeded() {
 
 
-        if (this._autohideIsEnabled &&
+        if (!this._dockWatch && this._autohideIsEnabled &&
             (!Utils.supportsExtendedBarriers() ||
              !DockManager.settings.requirePressureToShow)) {
             const pointerWatcher = PointerWatcher.getPointerWatcher();
@@ -2435,7 +2449,7 @@ export class DockManager {
             dock.visible = true;
             dock.show();
             const dockH = dock.height > 0 ? dock.height : 80;
-            dock.translation_y = 0;
+            dock.translation_y = dock.position === St.Side.BOTTOM ? -dock.height : 0;
             for (const child of dock.get_children()) {
                 child.visible = true;
                 child.opacity = 255;

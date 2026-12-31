@@ -11,13 +11,13 @@
        inline). Nothing hardcoded here: white text vanished in the light theme. */
     line-height: 1.35em;
     font-size: 16px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.26);
+    box-shadow: none;
     transition: box-shadow 160ms ease-out, border-color 160ms ease-out;
     pointer-events: auto;  /* Handle events on widgets */
 }
 
 .widget-layer .widget:hover {
-    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.34);
+    box-shadow: none;
     /* Neutral border: a white border disappeared on white widgets in the light theme. */
     border-color: rgba(128, 128, 128, 0.55);
 }

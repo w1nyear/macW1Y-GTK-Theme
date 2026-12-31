@@ -313,17 +313,17 @@
                         </child>
                         <child>
                           <object class="AdwPreferencesGroup">
-                            <property name="title" translatable="yes">Жесты тремя пальцами</property>
+                            <property name="title" translatable="yes">Three-Finger Gestures</property>
                             <property name="sensitive" bind-source="touchpad_toggle_row" bind-property="active" bind-flags="sync-create" />
                             <child>
                               <object class="AdwComboRow" id="touchpad_drag_mode_row">
-                                <property name="title" translatable="yes">Режим перемещения</property>
-                                <property name="subtitle" translatable="yes">Весь экран — полный охват экрана тачпадом</property>
+                                <property name="title" translatable="yes">Drag Mode</property>
+                                <property name="subtitle" translatable="yes">Full screen — full trackpad area coverage</property>
                                 <property name="model">
                                   <object class="GtkStringList">
                                     <items>
-                                      <item translatable="yes">Весь экран</item>
-                                      <item translatable="yes">Обычный</item>
+                                      <item translatable="yes">Full Screen</item>
+                                      <item translatable="yes">Standard</item>
                                     </items>
                                   </object>
                                 </property>
@@ -333,16 +333,16 @@
                             </child>
                             <child>
                               <object class="AdwSwitchRow" id="touchpad_copy_paste_row">
-                                <property name="title" translatable="yes">Копирование и вставка щипком</property>
-                                <property name="subtitle" translatable="yes">Щипок тремя пальцами к центру — копирование, разведение — вставка</property>
+                                <property name="title" translatable="yes">Pinch to Copy &amp; Paste</property>
+                                <property name="subtitle" translatable="yes">Three-finger pinch to copy, spread to paste</property>
                                 <signal name="notify::active" handler="on_touchpad_copy_paste_changed" />
                                 <signal name="realize" handler="init_touchpad_copy_paste" />
                               </object>
                             </child>
                             <child>
                               <object class="AdwSpinRow" id="touchpad_gesture_delay_row">
-                                <property name="title" translatable="yes">Задержка распознавания жестов</property>
-                                <property name="subtitle" translatable="yes">Время ожидания перед началом перемещения (мс)</property>
+                                <property name="title" translatable="yes">Gesture Recognition Delay</property>
+                                <property name="subtitle" translatable="yes">Wait time before dragging starts (ms)</property>
                                 <property name="adjustment">
                                   <object class="GtkAdjustment">
                                     <property name="lower">100</property>

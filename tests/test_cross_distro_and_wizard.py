@@ -1,4 +1,5 @@
 import pathlib
+import json
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -247,10 +248,11 @@ class TestCrossDistroAndWizard(unittest.TestCase):
 
     def test_fullscreen_exit_drag_preserves_shrink_animation(self):
         wm_js = (ROOT / "extensions" / "kiwi@kemma" / "apps" / "macWindowManagement.js").read_text(encoding="utf-8")
-        self.assertIn("_fullscreenAnimWrapper", wm_js)
-        self.assertIn("_destroyFullscreenAnimClone", wm_js)
-        self.assertIn("_fullscreenAnimWrapper.set_position(targetX, targetY)", wm_js)
-        self.assertNotIn("_fsDragState.win._fullscreenAnimClone.remove_all_transitions()", wm_js)
+        # The window itself is dragged while it shrinks: no clone, nothing to clean up
+        self.assertNotIn("_fullscreenAnimClone", wm_js)
+        self.assertIn("_fsDragState.offsetX = Math.min(Math.max(px - frame.x, 60)", wm_js)
+        self.assertIn("window._macExitingFullscreen = true;", wm_js)
+        self.assertIn("window._macExitingFullscreen = false;", wm_js)
         self.assertIn("if (win._macExitingFullscreen)", wm_js)
 
     def test_glass_damage_avoids_forced_settle_loop_and_ui_rescan(self):
@@ -476,8 +478,9 @@ class TestCrossDistroAndWizard(unittest.TestCase):
         self.assertIn("MacScreenCastButton", cast_js)
         self.assertIn("screencast_title", cast_js)
         self.assertIn("this.container.visible = true", cast_js)
-        kiwi_i18n = (ext_root / "kiwi@kemma" / "apps" / "mac_i18n.js").read_text(encoding="utf-8")
-        self.assertIn('"stop": "Зупинити"', kiwi_i18n)
+        # The words live in one file per language, the loader reads only the needed one
+        kiwi_uk = (ext_root / "kiwi@kemma" / "apps" / "mac_i18n_data" / "uk.json").read_text(encoding="utf-8")
+        self.assertEqual(json.loads(kiwi_uk)["stop"], "Зупинити")
 
         proc_py = (ROOT / "rust" / "mac-screenshot-process" / "src" / "main.rs").read_text(encoding="utf-8")
         for needle in (

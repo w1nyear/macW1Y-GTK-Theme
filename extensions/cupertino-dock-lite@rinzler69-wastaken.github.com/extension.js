@@ -129,6 +129,10 @@ export default class DashAnimatorExtension extends Extension {
   }
 
   disable() {
+    if (this._reenableId) {
+      clearTimeout(this._reenableId);
+      this._reenableId = null;
+    }
     this._cleanUpDragState();
     if (this._dndMonitor) {
       DND.removeDragMonitor(this._dndMonitor);
@@ -282,8 +286,14 @@ export default class DashAnimatorExtension extends Extension {
       if (!this.animator) return;
       this.animator.disable();
       this.animator.dashContainer = null;
-      this.animator.enable();
       this.dashContainer = null;
+      // Not from inside 'destroy': on log out the whole UI is being torn down and
+      // new actors added there abort the shell
+      if (this._reenableId) clearTimeout(this._reenableId);
+      this._reenableId = setTimeout(() => {
+        this._reenableId = null;
+        this.animator?.enable();
+      }, 0);
       if (!this._findDashIntervalId) {
         this._findDashIntervalId = setInterval(
           this._findDashContainer.bind(this),

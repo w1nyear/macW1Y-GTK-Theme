@@ -81,20 +81,20 @@
 												</child>
 												<child>
 													<object class="AdwPreferencesGroup" id="game_mode_section">
-														<property name="title" translatable="yes">Игровой режим</property>
-														<property name="description" translatable="yes">Оптимизация ресурсов процессора, графического стека и памяти для устранения микрофризов (не зависит от источника питания)</property>
+														<property name="title" translatable="yes">Game Mode</property>
+														<property name="description" translatable="yes">CPU, graphics stack, and memory optimization to eliminate micro-stutters (independent of power source)</property>
 														<child>
 															<object class="AdwSwitchRow" id="game_mode_switch">
-																<property name="title" translatable="yes">Игровой режим</property>
-																<property name="subtitle" translatable="yes">Приоритет P-ядер CPU (0-7, 4.6 ГГц), максимальная производительность Nvidia RTX, MMCSS и прямой доступ</property>
+																<property name="title" translatable="yes">Game Mode</property>
+																<property name="subtitle" translatable="yes">CPU P-cores priority (0-7, 4.6 GHz), max Nvidia RTX performance, MMCSS, and direct access</property>
 																<signal name="realize" handler="init_game_mode" />
 																<signal name="notify::active" handler="on_game_mode_changed" />
 															</object>
 														</child>
 														<child>
 															<object class="AdwComboRow" id="gpu_system_row">
-																<property name="title" translatable="yes">Система</property>
-																<property name="subtitle" translatable="yes">Видеокарта для интерфейса, рабочего стола и окон</property>
+																<property name="title" translatable="yes">System</property>
+																<property name="subtitle" translatable="yes">Graphics card for UI, desktop, and windows</property>
 																<signal name="realize" handler="init_gpu_system" />
 																<signal name="notify::selected" handler="on_gpu_system_changed" />
 																<child type="prefix">
@@ -106,8 +106,8 @@
 														</child>
 														<child>
 															<object class="AdwComboRow" id="gpu_apps_row">
-																<property name="title" translatable="yes">Программы</property>
-																<property name="subtitle" translatable="yes">Видеокарта для рабочих программ, мультимедиа и вывода HDMI</property>
+																<property name="title" translatable="yes">Applications</property>
+																<property name="subtitle" translatable="yes">Graphics card for productivity apps, media, and HDMI output</property>
 																<signal name="realize" handler="init_gpu_apps" />
 																<signal name="notify::selected" handler="on_gpu_apps_changed" />
 																<child type="prefix">
@@ -119,8 +119,8 @@
 														</child>
 														<child>
 															<object class="AdwComboRow" id="gpu_games_row">
-																<property name="title" translatable="yes">Игры</property>
-																<property name="subtitle" translatable="yes">Видеокарта для 3D-игр, Steam и Proton</property>
+																<property name="title" translatable="yes">Games</property>
+																<property name="subtitle" translatable="yes">Graphics card for 3D games, Steam, and Proton</property>
 																<signal name="realize" handler="init_gpu_games" />
 																<signal name="notify::selected" handler="on_gpu_games_changed" />
 																<child type="prefix">
@@ -132,8 +132,8 @@
 														</child>
 														<child>
 															<object class="AdwActionRow">
-																<property name="title" translatable="yes">Топология процессора</property>
-																<property name="subtitle" translatable="yes">P-ядра (0-7) закреплены за играми • E-ядра (8-11) для фоновых задач ОС</property>
+																<property name="title" translatable="yes">CPU Topology</property>
+																<property name="subtitle" translatable="yes">P-cores (0-7) dedicated to games • E-cores (8-11) for OS background tasks</property>
 																<child type="prefix">
 																	<object class="GtkImage">
 																		<property name="icon-name">cpu-symbolic</property>
@@ -143,8 +143,8 @@
 														</child>
 														<child>
 															<object class="AdwActionRow" id="gpu_reboot_row">
-																<property name="title" translatable="yes">Требуется перезагрузка</property>
-																<property name="subtitle" translatable="yes">Чтобы применить изменения конфигурации видеокарт, перезагрузите компьютер</property>
+																<property name="title" translatable="yes">Restart Required</property>
+																<property name="subtitle" translatable="yes">Restart the computer to apply graphics card configuration changes</property>
 																<signal name="realize" handler="init_gpu_reboot_row" />
 																<child type="prefix">
 																	<object class="GtkImage">
@@ -153,7 +153,7 @@
 																</child>
 																<child type="suffix">
 																	<object class="GtkButton" id="gpu_reboot_button">
-																		<property name="label" translatable="yes">Перезагрузить…</property>
+																		<property name="label" translatable="yes">Restart…</property>
 																		<property name="valign">3</property>
 																		<signal name="realize" handler="init_gpu_reboot_button" />
 																		<signal name="clicked" handler="on_gpu_reboot_clicked" />
