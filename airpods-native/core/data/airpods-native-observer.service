@@ -1,0 +1,13 @@
+[Unit]
+Description=AirPods Native read-only status observer
+PartOf=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.airpodsnative.Observer1
+ExecStart=/usr/bin/airpods-native-core daemon
+Restart=no
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical-session.target

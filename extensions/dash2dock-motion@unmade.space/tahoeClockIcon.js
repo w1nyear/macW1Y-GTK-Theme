@@ -14,12 +14,12 @@ import {
     GObject,
 } from './dependencies/gi.js';
 
-const CLOCK_APP_ID = 'org.gnome.clocks.desktop';
+const CLOCK_APP_IDS = ['org.macw1y.Clock.desktop', 'org.gnome.clocks.desktop'];
 const CLOCK_DIR = 'file://' + GLib.get_home_dir() + '/.local/share/gnome-shell/extensions/kiwi@kemma/icons/';
 
 export function isClockApp(app) {
     try {
-        return app?.get_id?.() === CLOCK_APP_ID;
+        return CLOCK_APP_IDS.includes(app?.get_id?.());
     } catch (e) {
         return false;
     }

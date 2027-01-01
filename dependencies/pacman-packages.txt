@@ -20,6 +20,7 @@ mesa-utils
 python-pip
 python-zeroconf
 libarchive
+sqlite
 git
 curl
 meson

@@ -1,0 +1,6 @@
+[package]
+name = "airpods-phone-advisory-guard"
+version = "0.2.25"
+edition = "2021"
+license = "MIT"
+publish = false

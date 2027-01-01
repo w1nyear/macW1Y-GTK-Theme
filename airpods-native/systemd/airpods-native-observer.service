@@ -1,0 +1,14 @@
+[Unit]
+Description=AirPods Native status observer
+
+[Service]
+Type=dbus
+BusName=org.airpodsnative.Observer1
+Environment=AIRPODS_AUTO_PAIR=1
+ExecStart=%h/.local/lib/airpods-native/airpods-native-core daemon --provider-readback --provider-interactive-control --managed-interactive-provider
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

@@ -282,11 +282,34 @@ class IndicatorDrawingArea extends St.DrawingArea {
         box.y2 = grown - offset;
         this.set_allocation(box);
 
-        const inverse = 1 / oversample;
+        const inverse = 1 / oversample / (this._grown ?? 1);
         if (this.scale_x !== inverse)
             this.set_scale(inverse, inverse);
 
         return super.vfunc_allocate(box);
+    }
+
+    // Below the icon, half way to the edge of the dock
+    get rest() {
+        return this.has_allocation() ? this.allocation.get_height() / Utils.getIconOversample() * 0.03 : 0;
+    }
+
+    // The item is drawn `scale` times larger from its bottom edge and `drop` lower:
+    // undoes both for the dot, which stands at the bottom of this area.
+    hold(item, scale, drop) {
+        if (!this.has_allocation() || !item.has_allocation())
+            return;
+        const oversample = Utils.getIconOversample();
+        const size = this.allocation.get_height() / oversample;
+        const reach = size / 2 - size / 22;
+        const height = item.allocation.get_height();
+        let centre = this.allocation.get_height() / 2;
+        for (let a = this; a && a !== item; a = a.get_parent())
+            centre += a.allocation.y1;
+        const under = height - centre - reach - this.rest;
+        this._grown = scale;
+        this.set_scale(1 / oversample / scale, 1 / oversample / scale);
+        this.translation_y = height - (under + drop) / scale - centre - reach / scale;
     }
 });
 
@@ -339,6 +362,13 @@ class RunningIndicatorDots extends RunningIndicatorBase {
 
         this._area.connectObject('repaint', this._updateIndicator.bind(this), this);
         this._source._iconContainer.add_child(this._area);
+        if (this._side === St.Side.BOTTOM && this.constructor === RunningIndicatorDots) {
+            this._source._macDot = this._area;
+            this._area.connect('notify::allocation', area => {
+                if ((area._grown ?? 1) === 1)
+                    area.translation_y = area.rest;
+            });
+        }
 
         const keys = ['custom-theme-running-dots-color',
             'custom-theme-running-dots-border-color',
@@ -444,6 +474,8 @@ class RunningIndicatorDots extends RunningIndicatorBase {
     }
 
     destroy() {
+        if (this._source._macDot === this._area)
+            this._source._macDot = null;
         this._area.destroy();
         this._area = null;
         super.destroy();

@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Activity Monitor
+Name[ru]=Мониторинг системы
+Name[uk]=Монітор активності
+Comment=Processes, memory, energy, disk and network
+Comment[ru]=Процессы, память, энергия, диск и сеть
+Comment[uk]=Процеси, памʼять, енергія, диск і мережа
+Exec=/usr/local/bin/mac-activity-monitor
+Icon=org.gnome.SystemMonitor
+Terminal=false
+Categories=GTK;System;Monitor;
+Keywords=process;cpu;memory;task;процесс;память;процес;диспетчер;
+StartupNotify=true
+StartupWMClass=org.macw1y.ActivityMonitor
+X-GNOME-UsesNotifications=true

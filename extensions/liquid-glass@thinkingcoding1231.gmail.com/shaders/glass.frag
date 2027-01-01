@@ -99,6 +99,13 @@ uniform float region_tint_g[MAX_GLASS_REGIONS];
 uniform float region_tint_b[MAX_GLASS_REGIONS];
 uniform float region_base_strength[MAX_GLASS_REGIONS];
 
+// Lenses under the clear icons of the Dock: centre and half size, left to right
+#define MAX_LENSES 48
+uniform float lens_count;
+uniform float lens_x[MAX_LENSES];
+uniform float lens_y[MAX_LENSES];
+uniform float lens_r[MAX_LENSES];
+
 uniform float arrow_side;
 uniform float arrow_origin;
 uniform float arrow_base;
@@ -129,9 +136,14 @@ vec2 stabilizedUV(vec2 candidate, vec2 fallback) {
 
 // Continuous corner as on macOS: starts earlier than a circle of radius r and
 // bends evenly. Falls back to the circle for capsules, where there is no room.
-// The Dock has a plain circular corner.
+// The Dock and surfaces with corner_smoothing_enabled < 0.5 use a plain circular corner.
 float sdRoundRect(vec2 p, vec2 b, float r) {
-    float R = isDock > 0.5 ? r : clamp(min(b.x, b.y), r, r * 1.24);
+    if (isDock > 0.5 || corner_smoothing_enabled < 0.5) {
+        float R = min(r, min(b.x, b.y));
+        vec2 q = abs(p) - b + vec2(R);
+        return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - R;
+    }
+    float R = clamp(min(b.x, b.y), r, r * 1.24);
     vec2 d = abs(p) - b + vec2(R);
     if (d.x <= 0.0 || d.y <= 0.0)
         return max(d.x, d.y) - R;
@@ -290,6 +302,36 @@ vec3 applySCB(vec3 color, float b, float c, float s) {
     return max(color, 0.0);
 }
 
+// The outline of an icon: a square of half size h with continuous corners
+// Matched to macW1Y tile icon squircle (R=0.75*h, n=3.15; old 0.56/2.6 poked ~2.5px out at corners)
+float sdLens(vec2 p, float h) {
+    float R = h * 0.75;
+    vec2 d = abs(p) - vec2(h - R);
+    if (d.x <= 0.0 || d.y <= 0.0)
+        return max(d.x, d.y) - R;
+    return pow(pow(d.x, 3.15) + pow(d.y, 3.15), 1.0 / 3.15) - R;
+}
+
+vec3 dockColour(vec3 c) {
+    return mix(applySCB(c, brightness, contrast, saturation), vec3(tint_r, tint_g, tint_b), tint_strength);
+}
+
+// One more read of the blur the Dock already has. The light on the edge is in the picture.
+vec4 lens(vec2 pixel, vec2 p, float h, float d, vec2 resolution) {
+    float bevel = h * 0.46;
+    float u = clamp(1.0 + d / bevel, 0.0, 1.0);
+    vec2 dir = sdRoundRectDir(p, vec2(h), h * 0.3);
+    vec3 ray = refract(vec3(0.0, 0.0, -1.0), normalize(vec3(dir * u * u * 1.7, 1.0)), 0.66);
+    vec2 bend = ray.xy / max(-ray.z, 0.3) * h * 1.25;
+    // the middle enlarges what is behind, as a drop does
+    vec2 at = (pixel - p * 0.16 * (1.0 - u) + bend) / resolution;
+    vec3 c = dockColour(texture2D(cogl_sampler1, SAFE(at)).rgb);
+    c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.22);
+    float shade = u * u * u * 0.10 * smoothstep(-0.2, 1.0, p.y / h);
+    c = c * (1.08 - shade) + 0.035;
+    return vec4(clamp(c, 0.0, 1.0), 1.0 - smoothstep(-0.75, 0.15, d));
+}
+
 void main() {
     vec2 resolution = vec2(resolution_x, resolution_y);
     if (resolution.x <= 1.0 || resolution.y <= 1.0) {
@@ -299,6 +341,26 @@ void main() {
     vec2 uv = cogl_tex_coord_in[0].st;
     vec2 pixel_coord = uv * resolution;
     vec2 screenUv = uv;
+
+    if (isDock > 0.5 && lens_count > 0.5) {
+        for (int i = 0; i < MAX_LENSES; i++) {
+            if (float(i) >= lens_count) break;
+            float h = lens_r[i];
+            vec2 p = pixel_coord - vec2(lens_x[i], lens_y[i]);
+            if (max(abs(p.x), abs(p.y)) > h + 1.0) continue;
+            float ld = sdLens(p, h);
+            if (ld >= 0.15) continue;
+            vec4 l = lens(pixel_coord, p, h, ld, resolution);
+            if (l.a < 0.999) {
+                vec2 half_dock = max(vec2(dock_w, dock_h) * 0.5 - vec2(padding + 0.75), vec2(1.0));
+                float in_dock = 1.0 - smoothstep(-0.75, 0.75, sdRoundRect(pixel_coord - vec2(dock_x + dock_w * 0.5, dock_y + dock_h * 0.5), half_dock, corner_radius));
+                vec3 under = dockColour(texture2D(cogl_sampler1, SAFE(uv)).rgb) * in_dock;
+                l = vec4(mix(under, l.rgb, l.a), mix(in_dock, 1.0, l.a));
+            }
+            cogl_color_out = l * cogl_color_in;
+            return;
+        }
+    }
 
     // Crisp antialiased outline; large values are the deliberate soft halo of backdrops
     float edgeFeather = (edge_smoothing > 4.0) ? edge_smoothing : 0.75;
@@ -386,7 +448,7 @@ void main() {
 
         flatRgb = applySCB(flatRgb, brightness, contrast, saturation);
         flatRgb = mix(flatRgb, activeTint, activeBaseStrength);
-        flatRgb = mix(flatRgb, vec3(tint_r, tint_g, tint_b), tint_strength);
+        flatRgb = mix(flatRgb, vec3(tint_r, tint_g, tint_b), tint_strength * (1.0 - activeBaseStrength));
 
         vec3 litFlat = flatRgb;
         float maxChannelFlat = max(litFlat.r, max(litFlat.g, litFlat.b));
@@ -455,7 +517,7 @@ void main() {
     // 5. COLOR CORRECTIONS & TINT
     vec3 baseColor = applySCB(refrColor.rgb, brightness, contrast, saturation);
     baseColor = mix(baseColor, activeTint, activeBaseStrength);
-    baseColor = mix(baseColor, vec3(tint_r, tint_g, tint_b), tint_strength);
+    baseColor = mix(baseColor, vec3(tint_r, tint_g, tint_b), tint_strength * (1.0 - activeBaseStrength));
 
     // 6. HAIRLINE RIM: one pixel around the whole outline, brighter towards the
     // light (top left) and its opposite corner, as measured on macOS Tahoe

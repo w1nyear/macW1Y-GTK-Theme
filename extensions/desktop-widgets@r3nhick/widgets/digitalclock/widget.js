@@ -11,7 +11,7 @@ import { perimeterTicks } from '../../lib/squircle.js';
 export const type = 'digitalclock';
 export const label = 'Digital Clock';
 export const stylesheet = 'widgets/digitalclock/stylesheet.css';
-export const appIds = ['org.gnome.clocks'];
+export const appIds = ['org.macw1y.Clock', 'org.gnome.clocks'];
 export const defaultSize = 'small';
 export const supportedSizes = ['small', 'medium', 'mini', 'minismall', 'portrait', 'portraitmini'];
 

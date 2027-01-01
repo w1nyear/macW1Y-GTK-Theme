@@ -104,26 +104,15 @@ function _loadNotifStyling() {
 
 function _getCardBaseStyle() {
     _loadNotifStyling();
-    const tintVal = _notifStyling.tint / 100.0;
-    const shadowVal = _notifStyling.shadow / 100.0;
     const radius = _notifStyling.radius || 18;
-
-    let bg = (tintVal <= 0.01) ? 'transparent' : ('rgba(25, 28, 35, ' + (tintVal * 0.40).toFixed(2) + ')');
-
-    let shadow = 'none';
-    if (shadowVal > 0.02) {
-        const sAlpha = (shadowVal * 0.45).toFixed(2);
-        const sBlur = Math.round(6 + shadowVal * 20);
-        const sY = Math.round(2 + shadowVal * 8);
-        shadow = `0 ${sY}px ${sBlur}px rgba(0, 0, 0, ${sAlpha})`;
-    }
-
-    return `background-color: ${bg} !important; ` +
-           `border: 1px solid rgba(255, 255, 255, 0.16) !important; ` +
-           `border-top: 1px solid rgba(255, 255, 255, 0.22) !important; ` +
-           `border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important; ` +
+    // Match incoming toast cards: let the Liquid Glass shader draw the fill, rim, and shadow
+    // so NC cards never look triple-dark or show a mismatched CSS border.
+    return `background-color: transparent !important; ` +
+           `border: none !important; ` +
+           `border-top: none !important; ` +
+           `border-bottom: none !important; ` +
            `border-radius: ${radius}px !important; ` +
-           `box-shadow: ${shadow} !important; ` +
+           `box-shadow: none !important; ` +
            `padding: 0 !important;`;
 }
 
@@ -1516,10 +1505,14 @@ function _syncToastGlass(monitor, s) {
                 extraH = (extraH ^ (Math.round(ovVal * 100) * 10007)) | 0;
         } catch (_) {}
         for (const r of regions) {
-            const dxh = riding ? 0 : (Math.round(r.x * 4) * 73856093);
-            const dyh = riding ? 0 : (Math.round(r.y * 4) * 19349663);
-            extraH = (extraH ^ dxh ^ dyh ^
-                (Math.round(r.w * 4) * 83492791) ^ (Math.round(r.h * 4) * 2654435761)) | 0;
+            const dxh = riding ? 0 : (Math.round(r.x * 4) | 0);
+            const dyh = riding ? 0 : (Math.round(r.y * 4) | 0);
+            const dwh = Math.round(r.w * 4) | 0;
+            const dhh = Math.round(r.h * 4) | 0;
+            extraH = (Math.imul(extraH, 31) + Math.imul(dxh, 73856093)) | 0;
+            extraH = (Math.imul(extraH, 31) + Math.imul(dyh, 19349663)) | 0;
+            extraH = (Math.imul(extraH, 31) + Math.imul(dwh, 83492791)) | 0;
+            extraH = (Math.imul(extraH, 31) + Math.imul(dhh, 2654435761)) | 0;
         }
         if (s._lastCornerRadius !== maxR) {
             s._lastCornerRadius = maxR;
@@ -2321,11 +2314,15 @@ function _buildGroupStack(g, p) {
     const peersCount = g.cards.length - 1;
     if (peersCount > 0) {
         try {
-            const mainBox = (newest.get_children?.() ?? [])[0];
+            const firstChild = (newest.get_children?.() ?? [])[0];
+            // buildNotificationCard wraps mainBox + closeBtn inside binWrapper.
+            // Never attach the stack count badge to closeBtn or binWrapper.
+            const mainBox = firstChild?.get_children?.().find(c => c instanceof St.BoxLayout) ?? firstChild;
             let iconTile = null;
             if (mainBox) {
                 for (const c of mainBox.get_children?.() ?? []) {
-                    if (c.layout_manager instanceof Clutter.BinLayout && c !== mainBox) {
+                    if (c.name === 'tahoe-card-icon-tile' ||
+                        (c.layout_manager instanceof Clutter.BinLayout && !(c instanceof St.Button) && c.width > 0 && c.width <= 48)) {
                         iconTile = c;
                         break;
                     }
@@ -2802,7 +2799,8 @@ function _syncCards(p, monitor, s) {
 
         if (regions.length)
             maxR = _notifStyling.radius || 18;
-        const fill = _widgetGlassFill();
+        // Match incoming toast glass fill (no extra dark widget tint overlay).
+        const fill = _cardFill();
         for (const r of regions) {
             r.tintR = fill.c[0];
             r.tintG = fill.c[1];
@@ -2818,12 +2816,18 @@ function _syncCards(p, monitor, s) {
 
 
         const isSliding = !p._settleDone || (p.box?.translation_x !== 0 && Math.abs(p.box?.translation_x ?? 0) > 0.5);
-        let extraH = regions.length;
+        // Rolling hash (not XOR): even numbers of cards share identical r.x, so XOR canceled dxh to 0
+        // and froze region_x mid-slide.
+        let extraH = regions.length | 0;
         for (const r of regions) {
-            const dxh = isSliding ? 0 : (Math.round(r.x * 4) * 73856093);
-            const dyh = isSliding ? 0 : (Math.round(r.y * 4) * 19349663);
-            extraH = (extraH ^ dxh ^ dyh ^
-                (Math.round(r.w * 4) * 83492791) ^ (Math.round(r.h * 4) * 2654435761)) | 0;
+            const dxh = Math.round(r.x * 4) | 0;
+            const dyh = Math.round(r.y * 4) | 0;
+            const dwh = Math.round(r.w * 4) | 0;
+            const dhh = Math.round(r.h * 4) | 0;
+            extraH = (Math.imul(extraH, 31) + Math.imul(dxh, 73856093)) | 0;
+            extraH = (Math.imul(extraH, 31) + Math.imul(dyh, 19349663)) | 0;
+            extraH = (Math.imul(extraH, 31) + Math.imul(dwh, 83492791)) | 0;
+            extraH = (Math.imul(extraH, 31) + Math.imul(dhh, 2654435761)) | 0;
         }
 
 
@@ -3501,10 +3505,14 @@ function _destroyNC(p) {
             try {
                 if (s.bgActor?.get_parent())
                     s.bgActor.get_parent().remove_child(s.bgActor);
+                s.bgActor.remove_all_transitions?.();
                 s.bgActor.hide();
                 s.bgActor.opacity = 0;
                 s.bgActor.translation_x = 0;
                 s.bgActor.translation_y = 0;
+                s._lastExtraH = null;
+                s._lastRegionCount = -1;
+                s._syncedOnce = false;
             } catch (_) {}
         }
         _cachedGlassStacks = stacks;

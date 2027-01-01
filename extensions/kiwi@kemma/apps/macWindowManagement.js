@@ -1604,9 +1604,58 @@ function _createWindowCornerEffect() {
         }
         return new globalThis.__macWindowCornerShaderClassV5();
     }
-    return Clutter.ShaderEffect.new_with_snippet(
+    const effect = Clutter.ShaderEffect.new_with_snippet(
         Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, _WINDOW_CORNER_DECL, _WINDOW_CORNER_BODY)
     );
+    _smoothEffects.add(effect);
+    _queueSmoothing();
+    return effect;
+}
+
+// Clutter draws the result of an effect with the nearest pixel, which is right only
+// at full size: in the overview the letters of scaled windows lost their strokes.
+// The filter belongs to the pipeline, which Clutter makes anew when the window
+// changes its size. Setting it on these occasions costs nothing per frame.
+const _smoothEffects = new Set();
+let _smoothId = 0;
+let _smoothFor = [];
+
+function _smoothNow() {
+    const min = Main.overview.visible ? Cogl.PipelineFilter.LINEAR_MIPMAP_LINEAR : Cogl.PipelineFilter.LINEAR;
+    for (const effect of _smoothEffects) {
+        try {
+            if (effect.get_actor())
+                effect.get_pipeline()?.set_layer_filters(0, min, Cogl.PipelineFilter.LINEAR);
+            else
+                _smoothEffects.delete(effect);
+        } catch (_) {
+            _smoothEffects.delete(effect);
+        }
+    }
+}
+
+function _queueSmoothing() {
+    if (_smoothId)
+        return;
+    // after the frame that makes the new pipeline
+    _smoothId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 34, () => {
+        _smoothId = 0;
+        _smoothNow();
+        return GLib.SOURCE_REMOVE;
+    });
+}
+
+function _followOverview(on) {
+    for (const id of _smoothFor)
+        Main.overview.disconnect(id);
+    _smoothFor = on ? ['showing', 'shown', 'hidden'].map(s => Main.overview.connect(s, () => {
+        _smoothNow();
+        _queueSmoothing();
+    })) : [];
+    if (!on && _smoothId) {
+        GLib.source_remove(_smoothId);
+        _smoothId = 0;
+    }
 }
 
 const _cornerTrackedActors = new Map();
@@ -1656,6 +1705,7 @@ function _syncActorCornerEffect(actor) {
         _setCornerFloatUniform(e, 'frame_h', frm.height);
         _setCornerFloatUniform(e, 'corner_r', r);
     } catch (_) {}
+    _queueSmoothing();
 }
 
 function _attachCornerEffect(actor) {
@@ -1705,6 +1755,7 @@ function _enableGlobalWindowCorners() {
         const actors = global.compositor?.get_window_actors?.() ?? global.get_window_actors?.() ?? [];
         for (const a of actors)
             _attachCornerEffect(a);
+        _followOverview(true);
         _cornerWmSignals.push([global.window_manager, global.window_manager.connect('map', (_wm, actor) => {
             _attachCornerEffect(actor);
         })]);
@@ -1717,6 +1768,7 @@ function _enableGlobalWindowCorners() {
 }
 
 function _disableGlobalWindowCorners() {
+    _followOverview(false);
     for (const [obj, id] of _cornerWmSignals) {
         try { obj.disconnect(id); } catch (_) {}
     }

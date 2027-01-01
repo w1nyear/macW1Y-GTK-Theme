@@ -8,7 +8,7 @@ import { parseCssColor } from '../../utils/ported.js';
 export const type = 'clock';
 export const label = 'Clock';
 export const stylesheet = 'widgets/clock/stylesheet.css';
-export const appIds = ['org.gnome.clocks'];
+export const appIds = ['org.macw1y.Clock', 'org.gnome.clocks'];
 export const defaultSize = 'small';
 export const supportedSizes = ['small', 'large', 'minismall', 'minilarge'];
 

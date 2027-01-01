@@ -54,7 +54,11 @@ function resolveWindowSidebarWidth(meta_window, wm_class) {
     try {
         const pid = typeof meta_window?.get_pid === 'function' ? meta_window.get_pid() : 0;
         if (pid > 0) {
-            const p = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'macw1y-lb', String(pid)]);
+            const dir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'macw1y-lb']);
+            const id = meta_window.get_gtk_window_object_path?.()?.match(/\/window\/(\d+)$/)?.[1];
+            let p = id ? GLib.build_filenamev([dir, `${pid}-w${id}`]) : null;
+            if (!p || !GLib.file_test(p, GLib.FileTest.EXISTS))
+                p = GLib.build_filenamev([dir, String(pid)]);
             if (GLib.file_test(p, GLib.FileTest.EXISTS)) {
                 const [ok, bytes] = GLib.file_get_contents(p);
                 if (ok && bytes) {

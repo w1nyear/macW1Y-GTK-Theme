@@ -24,5 +24,7 @@
     <key name="startup-sound" type="b"><default>true</default><summary>Play a sound on startup</summary></key>
     <key name="drag-to-fill" type="b"><default>true</default><summary>Drag windows to the menu bar to fill the screen</summary></key>
     <key name="notifications-when-shared" type="b"><default>false</default><summary>Show banners while the screen is shared</summary></key>
+    <key name="focus-active" type="s"><default>''</default><summary>The Focus that is on: dnd, personal, work, sleep, games or none</summary></key>
+    <key name="focus-schedule" type="a{s(bssi)}"><default>{}</default><summary>Focus schedules: on, from, to, 0 every day 1 weekdays 2 weekends</summary></key>
   </schema>
 </schemalist>

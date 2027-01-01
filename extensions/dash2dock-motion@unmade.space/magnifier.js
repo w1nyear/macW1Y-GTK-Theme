@@ -300,10 +300,14 @@ export class DockMagnifier {
     }
 
     _isPointerOverDock() {
-        if (!this._hoverBox || !this._hoverBox.has_allocation())
+        if (!this._hoverBox)
             return false;
+        // Trust hover before has_allocation(): during Clutter layout passes (items-allocated),
+        // has_allocation() can dip false for a frame and falsely bounce _target 1 -> 0 -> 1.
         if (this._debugPointer == null && this._hoverBox.hover)
             return true;
+        if (!this._hoverBox.has_allocation())
+            return false;
         try {
             const [x, y] = this._debugPointer ?? global.get_pointer();
             const [boxX, boxY] = this._hoverBox.get_transformed_position();
@@ -445,18 +449,6 @@ export class DockMagnifier {
         const eff = this._envelope * (effectiveMaxScale - 1);
 
 
-        const minP = cursor - effectWidth / 2;
-        for (const el of elements) {
-            if (el.fixed)
-                continue;
-            const theta = Math.min(Math.max(
-                ((el.center - minP) / effectWidth) * 2 * Math.PI, 0),
-            2 * Math.PI);
-            el.scale = 1 + eff * ((1 - Math.cos(theta)) / 2);
-        }
-
-
-
         const n = elements.length;
         const bounds = new Array(n + 1);
         bounds[0] = elements[0].p1;
@@ -464,16 +456,22 @@ export class DockMagnifier {
             bounds[i] = (elements[i - 1].p2 + elements[i].p1) / 2;
         bounds[n] = elements[n - 1].p2;
 
-        const newBounds = new Array(n + 1);
-        newBounds[0] = bounds[0];
+        // Every point of the dock is moved by the area under one smooth bell, not
+        // by a sum over icons: that sum changes as the cursor passes from icon to
+        // icon, and the dock would pulse in width.
+        const slot = (bounds[n] - bounds[0]) / n;
+        const flat = Math.PI * slot / effectWidth;     // an icon averages the bell over its width
+        const gain = flat < 1 ? eff * flat / Math.sin(flat) : eff;
+        const grown = p => {
+            const t = Math.min(Math.max((p - cursor) / effectWidth + 0.5, 0), 1);
+            return gain * effectWidth / 2 * (t - Math.sin(2 * Math.PI * t) / (2 * Math.PI));
+        };
+        const start = grown(bounds[0]);
+        const newBounds = bounds.map(b => b + grown(b) - start);
         for (let i = 0; i < n; i++) {
-            newBounds[i + 1] = newBounds[i] +
-                (bounds[i + 1] - bounds[i]) * elements[i].scale;
+            if (!elements[i].fixed)
+                elements[i].scale = (newBounds[i + 1] - newBounds[i]) / (bounds[i + 1] - bounds[i]);
         }
-
-
-
-
 
         const baseCenter = (bounds[0] + bounds[n]) / 2;
         const newCenter = (newBounds[0] + newBounds[n]) / 2;
@@ -510,8 +508,8 @@ export class DockMagnifier {
 
         for (let i = 0; i < n; i++) {
             const el = elements[i];
-            const newCenter = newBounds[i] +
-                (el.center - bounds[i]) * el.scale + shift;
+            const newCenter = el.fixed ? (newBounds[i] + newBounds[i + 1]) / 2 + shift
+                : newBounds[i] + (el.center - bounds[i]) * el.scale + shift;
             this._apply(el.actor, el.scale, (newCenter - el.center) / dockScale);
             if (riseNorm > 0) {
                 this._applyRise(el.container,
@@ -537,11 +535,13 @@ export class DockMagnifier {
         const basePadL = Math.max(2, bounds[0] - bgP1);
         const basePadR = Math.max(2, bgP2 - bounds[n]);
 
-        const padL = basePadL + Math.max(0, elements[0].scale * dockScale - 1) * 12;
-        const padR = basePadR + Math.max(0, elements[n - 1].scale * dockScale - 1) * 12;
+        const padL = basePadL;
+        const padR = basePadR;
 
         this._stretchBackground(bounds[0], bounds[n],
             newBounds[0] + shift, newBounds[n] + shift, padL, padR);
+        // Always sync liquid-glass icon lenses even when the dock pill width stays constant.
+        this._notifyDockUpdate();
         globalThis._activeDockAppMenu?._syncPositionToSource?.();
         this._queueStageRedraw();
     }
@@ -645,10 +645,14 @@ export class DockMagnifier {
         actor.set_scale(scale, scale);
         if (this._horizontal) {
             actor.translation_x = translation;
-            // Keep the bottom pivot locked so magnified items grow upward and
-            // running indicator dots never drop below the dock edge.
-            if (this._position === St.Side.BOTTOM)
-                actor.translation_y = 0;
+            // macOS keeps the icon standing on its baseline: the pivot is the
+            // screen edge, so lower the item by what the gap under the icon grew.
+            // The dot of a running app neither grows nor moves.
+            if (this._position === St.Side.BOTTOM) {
+                const drop = (scale - 1) * this._gapUnderIcon(actor);
+                actor.translation_y = drop;
+                actor._macDot?.hold(actor, scale, drop);
+            }
         } else {
             actor.translation_y = translation;
         }
@@ -755,8 +759,8 @@ export class DockMagnifier {
 
 
         if (this._lastBgScale !== undefined &&
-            Math.abs(this._lastBgScale - scale) < 0.0005 &&
-            Math.abs(this._lastBgTrans - translation) < 0.05) {
+            Math.abs(this._lastBgScale - scale) < 0.00005 &&
+            Math.abs(this._lastBgTrans - translation) < 0.01) {
             return;
         }
         this._lastBgScale = scale;
@@ -777,7 +781,6 @@ export class DockMagnifier {
         }
 
         this._stretchBlurGroup(bgP1, scale, stageDelta);
-        this._notifyDockUpdate();
     }
 
 
@@ -833,6 +836,7 @@ export class DockMagnifier {
         for (const [actor, destroyId] of this._transformed) {
             actor.disconnect(destroyId);
             actor.set_scale(1, 1);
+            actor._macDot?.hold(actor, 1, 0);
 
             if (this._horizontal) {
                 actor.translation_x = 0;

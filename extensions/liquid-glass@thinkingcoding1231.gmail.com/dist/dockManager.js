@@ -2,6 +2,7 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
+import St from 'gi://St';
 import { LiquidEffect } from './liquidEffect.js?v=fix3';
 import { UnpickableActor, UILayerSampler, WindowCloneManager, reportFrameLoopError, ensureGlassAllocated, isFrameSyncFrozen, setClipIfChanged, syncGlassCaptureClip, queueGlassRedraw, addFrameTick, removeFrameTick, frameTickAgain } from './utils.js?v=fix4';
 import {
@@ -517,7 +518,7 @@ export class DashManager {
             if (DOCK_SCENE_REASONS.has(reason)) {
                 this._structureDirty = true;
                 glassForceRefresh?.(this.bgActor, 250);
-                if (reason !== 'window-moved' && reason !== 'size-change') {
+                if (reason !== 'window-moved' && reason !== 'size-change' && reason !== 'destroy') {
                     try { this._windowCloneManager?.rebuildClones?.(); } catch (_) {}
                     try { this._uiSampler?.rebindSelf?.(); } catch (_) {}
                     try { this._uiSampler?.refresh?.(); } catch (_) {}
@@ -825,6 +826,51 @@ export class DashManager {
             startFrameSync();
         }
     }
+    // The icons that are glass themselves (Appearance: clear). mac-tahoe-look lists
+    // them next to the pictures it paints; every other style has no such list.
+    _readLensList() {
+        this._lensNames = null;
+        try {
+            const theme = St.Settings.get().gtk_icon_theme.replace(/-reload$/, '');
+            const [, data] = GLib.file_get_contents(`${GLib.get_user_data_dir()}/icons/${theme}/styled/256/.tiles`);
+            const [box, ...names] = new TextDecoder().decode(data).trim().split('\n');
+            this._lensBox = box.split(' ').map(Number);
+            if (this._lensBox.length === 4 && this._lensBox.every(Number.isFinite))
+                this._lensNames = new Set(names);
+        } catch (_) {}
+    }
+    _lenses(d2d, monitor) {
+        if (!this._lensSignal) {
+            const settings = St.Settings.get();
+            this._lensSignal = settings.connect('notify::gtk-icon-theme', () => {
+                this._readLensList();
+                this.wakeFrameSync();
+            });
+            this._readLensList();
+        }
+        const box = d2d?.dash?._box;
+        const slideX = (d2d?._slider && Number.isFinite(d2d._slider.slide_x)) ? d2d._slider.slide_x : 1;
+        if (!this._lensNames || !box || slideX < 0.999)
+            return [];
+        const [l, t, r, b] = this._lensBox, out = [];
+        for (const item of box.get_children()) {
+            const app = item.child?.app;
+            if (!app || item.animatingOut || !item.visible)
+                continue;
+            const names = app.get_icon?.()?.get_names?.();
+            if (!names?.some(n => this._lensNames.has(n)))
+                continue;
+            const icon = item.child.icon?.icon;
+            if (!icon?.mapped)
+                continue;
+            const [x, y] = icon.get_transformed_position(), [w, h] = icon.get_transformed_size();
+            if (!(w > 8) || !(h > 8))
+                continue;
+            out.push([x + w * (l + r) / 2 - monitor.x, y + h * (t + b) / 2 - monitor.y, w * (r - l) / 2]);
+        }
+        return out;
+    }
+
     _syncGeometry() {
         this._restackGlass();
         if (!this.bgActor || !this.targetActor || !this.targetActor.mapped) {
@@ -962,8 +1008,31 @@ export class DashManager {
             }
             let slW, slH, slX, slY;
             try {
-                [slW, slH] = slab.get_transformed_size();
-                [slX, slY] = slab.get_transformed_position();
+                // Read transformed allocation vertices instead of get_transformed_size():
+                // during relayout (e.g. icon-theme reload), Clutter sets has_allocation()=false
+                // while keeping the valid allocation box intact, and get_transformed_size() falls
+                // back to get_preferred_height() (72px vs 74px), making the dock bottom edge jump.
+                if (typeof slab.get_abs_allocation_vertices === 'function') {
+                    const v = slab.get_abs_allocation_vertices();
+                    if (v && v.length === 4) {
+                        const xs = [v[0].x, v[1].x, v[2].x, v[3].x];
+                        const ys = [v[0].y, v[1].y, v[2].y, v[3].y];
+                        const vx = Math.min(...xs);
+                        const vy = Math.min(...ys);
+                        const vw = Math.max(...xs) - vx;
+                        const vh = Math.max(...ys) - vy;
+                        if (Number.isFinite(vx) && Number.isFinite(vy) && vw > 50 && vh > 20) {
+                            slX = vx;
+                            slY = vy;
+                            slW = vw;
+                            slH = vh;
+                        }
+                    }
+                }
+                if (!Number.isFinite(slW) || !Number.isFinite(slH)) {
+                    [slW, slH] = slab.get_transformed_size();
+                    [slX, slY] = slab.get_transformed_position();
+                }
             } catch (_) {}
             if (Number.isFinite(slX) && Number.isFinite(slW) && slW > 50 && Number.isFinite(slY)) {
                 const screenBottom = monitor ? (monitor.y + monitor.height) : 1080;
@@ -1179,7 +1248,10 @@ export class DashManager {
 
 
 
-        setClipIfChanged(this.bgActor, localBgX - CLIP_PADDING, localBgY - CLIP_PADDING, bgW + CLIP_PADDING * 2, bgH + CLIP_PADDING * 2);
+        const lenses = this._lenses(d2d, monitor);
+        const lift = lenses.reduce((m, [, y, r]) => Math.max(m, localBgY - CLIP_PADDING - (y - r)), 0);
+        setClipIfChanged(this.bgActor, localBgX - CLIP_PADDING, localBgY - CLIP_PADDING - lift, bgW + CLIP_PADDING * 2, bgH + CLIP_PADDING * 2 + lift);
+        this.effect?.setLenses(lenses);
         const SHADOW_MAX_RADIUS = 32;
         if (this._lastShadowMaxRadius !== SHADOW_MAX_RADIUS) {
             this._lastShadowMaxRadius = SHADOW_MAX_RADIUS;
@@ -1200,7 +1272,8 @@ export class DashManager {
             this._geometryGrew = true;
         }
 
-        const extraH = _dockGlassExtras(localBgX, localBgY, bgW, bgH, screenW, screenH);
+        const extraH = lenses.reduce((h, [x, y, r]) => (Math.imul(h, 31) + Math.round((x * 3 + y * 5 + r * 7) * 4)) | 0,
+            _dockGlassExtras(localBgX, localBgY, bgW, bgH, screenW, screenH));
         if (!glassRefreshDue?.(this.bgActor, extraH))
             return false;
 
@@ -1236,6 +1309,9 @@ export class DashManager {
             return;
         this._isEffectActive = false;
         global._liquidGlassDockSync = null;
+        if (this._lensSignal)
+            St.Settings.get().disconnect(this._lensSignal);
+        this._lensSignal = 0;
         this._currentMarginStyle = undefined;
         if (this._idleTimeoutId) {
             GLib.source_remove(this._idleTimeoutId);

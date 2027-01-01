@@ -296,6 +296,7 @@ export function buildNotificationCard(source, notification, options = {}) {
     const contentW = Math.max(120, bannerWidth - padH - iconW);
 
     const iconTile = new St.Widget({
+        name: 'tahoe-card-icon-tile',
         width: iconSize,
         height: iconSize,
         y_align: Clutter.ActorAlign.CENTER,
@@ -481,12 +482,13 @@ export function buildNotificationCard(source, notification, options = {}) {
     closeBtn.set_size(22, 22);
     closeBtn.min_width = 22;
     closeBtn.min_height = 22;
-    closeBtn.translation_x = 6;
-    closeBtn.translation_y = -6;
+    closeBtn.translation_x = -8;
+    closeBtn.translation_y = 8;
     try {
-        closeBtn.set_child(new St.Label({
-            text: '✕',
-            style: 'font-size: 11px; color: rgba(255, 255, 255, 0.90); font-weight: 600;',
+        closeBtn.set_child(new St.Icon({
+            icon_name: 'window-close-symbolic',
+            icon_size: 12,
+            style: 'color: rgba(255, 255, 255, 0.92) !important;',
             x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         }));

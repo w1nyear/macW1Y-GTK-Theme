@@ -32,6 +32,7 @@ def check_integrity():
 
     # 1. Check extension SHA256 integrity
     guard_candidates = [
+        os.path.join(os.path.dirname(os.path.realpath(__file__)), "mac-extension-guard"),
         os.path.expanduser("~/MACTHEMEFILES/bin/mac-extension-guard"),
         os.path.expanduser("~/macW1Y/bin/mac-extension-guard"),
         os.path.expanduser("~/.local/bin/mac-extension-guard"),
@@ -61,9 +62,9 @@ def check_integrity():
 
     # 3. Quick check of SSOT manifest
     manifest_candidates = [
+        "/usr/share/mactheme/config/macw1y-manifest.json",
         os.path.expanduser("~/MACTHEMEFILES/config/macw1y-manifest.json"),
         os.path.expanduser("~/macW1Y/config/macw1y-manifest.json"),
-        "/usr/share/mactheme/config/macw1y-manifest.json",
     ]
     manifest_path = next((p for p in manifest_candidates if os.path.isfile(p)), manifest_candidates[0])
     if os.path.exists(manifest_path):
@@ -88,10 +89,10 @@ def check_integrity():
 
     # 4. Check enabled extensions
     lock_candidates = [
+        "/usr/share/mactheme/config/extensions.lock.json",
         os.path.expanduser("~/MACTHEMEFILES/config/extensions.lock.json"),
         os.path.expanduser("~/macW1Y/config/extensions.lock.json"),
         os.path.expanduser("~/.config/macw1y/extensions.lock.json"),
-        "/usr/share/mactheme/config/extensions.lock.json",
     ]
     lock_path = next((p for p in lock_candidates if os.path.isfile(p)), lock_candidates[0])
     if os.path.exists(lock_path) and "OPT_EXTENSIONS" not in declined_components():

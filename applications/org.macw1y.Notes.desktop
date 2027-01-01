@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Notes
+Name[ru]=Заметки
+Name[uk]=Нотатки
+Comment=Notes with checklists, tables and drawings
+Comment[ru]=Заметки со списками, таблицами и рисунками
+Comment[uk]=Нотатки зі списками, таблицями й малюнками
+Exec=/usr/local/bin/mac-notes
+Icon=org.gnome.Notes
+Terminal=false
+Categories=GTK;Utility;
+Keywords=note;text;заметка;нотатка;
+StartupNotify=true
+StartupWMClass=org.macw1y.Notes
+X-GNOME-UsesNotifications=true
+Actions=math-note;
+
+[Desktop Action math-note]
+Name=New Math Note
+Name[ru]=Новая математическая заметка
+Name[uk]=Нова математична нотатка
+Exec=/usr/local/bin/mac-notes --math-note

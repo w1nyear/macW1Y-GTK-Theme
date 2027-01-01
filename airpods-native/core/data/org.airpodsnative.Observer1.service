@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.airpodsnative.Observer1
+Exec=/usr/bin/airpods-native-core daemon
+SystemdService=airpods-native-observer.service

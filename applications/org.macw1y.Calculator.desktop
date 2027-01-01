@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+Name[ru]=Калькулятор
+Name[uk]=Калькулятор
+Comment=Basic, scientific and programmer calculator with unit conversion
+Comment[ru]=Обычный, инженерный калькулятор и калькулятор для программистов, конвертация величин
+Comment[uk]=Звичайний, інженерний калькулятор і калькулятор для програмістів, конвертація величин
+Exec=/usr/local/bin/mac-calculator
+Icon=org.gnome.Calculator
+Terminal=false
+Categories=GTK;Utility;Calculator;
+Keywords=calculation;arithmetic;scientific;programmer;convert;units;калькулятор;обчислення;
+StartupNotify=true
+StartupWMClass=org.macw1y.Calculator

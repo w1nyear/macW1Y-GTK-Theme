@@ -64,7 +64,7 @@ export class Animator {
           icon._launchBounceCount = 0;
         }
         this._startAnimation();
-        if (this.dashContainer?._animateIn) this.dashContainer._animateIn(0.2, 0);
+        this._ensureDockVisible();
       } else {
         if (this._launchingApps) {
           this._launchingApps.delete(app);
@@ -303,7 +303,7 @@ export class Animator {
                 uiIcon._clickJump = 1.0;
                 uiIcon._launchBounceCount = 0;
                 this._startAnimation();
-                if (this.dashContainer?._animateIn) this.dashContainer._animateIn(0.2, 0);
+                this._ensureDockVisible();
                 return;
               }
               if (uiIcon._appwell.app && uiIcon._appwell.app.get_n_windows() === 0) {
@@ -312,7 +312,7 @@ export class Animator {
                 uiIcon._clickJump = 1.0;
                 uiIcon._launchBounceCount = 0;
                 this._startAnimation();
-                if (this.dashContainer?._animateIn) this.dashContainer._animateIn(0.2, 0);
+                this._ensureDockVisible();
               }
             },
             this._iconsContainer
@@ -322,7 +322,7 @@ export class Animator {
             () => {
               if (uiIcon._appwell.urgent) {
                 this.requestUrgentBounce(uiIcon._appwell, true);
-                if (this.extension?.urgent_bounce && this.dashContainer?._animateIn) this.dashContainer._animateIn(0.2, 0);
+                if (this.extension?.urgent_bounce) this._ensureDockVisible();
               } else {
                 this.clearUrgentBounce(uiIcon._appwell);
               }
@@ -391,6 +391,7 @@ export class Animator {
     const isHidden = this.extension?._isHidden === true;
 
     let didAnimate = false;
+    let anyLensMoved = false;
     animateIcons.forEach((icon) => {
 
       if (isHidden) {
@@ -497,6 +498,8 @@ export class Animator {
       if (!cloneActive) {
         if (icon._wasActive) {
           if (realIcon) {
+            if (realIcon.translation_x !== 0 || realIcon.translation_y !== 0)
+              anyLensMoved = true;
             realIcon.translation_x = 0;
             realIcon.translation_y = 0;
             realIcon.opacity = 255;
@@ -552,6 +555,8 @@ export class Animator {
         if (bl && bl.clip_to_view) {
           bl.clip_to_view = false;
         }
+        if (realIcon.translation_x !== jX || realIcon.translation_y !== jY)
+          anyLensMoved = true;
         realIcon.translation_x = jX;
         realIcon.translation_y = jY;
         if (icon._introJump > 0) {
@@ -573,6 +578,9 @@ export class Animator {
 
       this._syncLabelTranslation(icon, realIcon, jX, jY);
     });
+
+    if (anyLensMoved)
+      this._syncGlassLenses();
 
     this._initialized = true;
 
@@ -627,6 +635,19 @@ export class Animator {
     }
   }
 
+  _ensureDockVisible() {
+    if (!this.dashContainer?._animateIn)
+      return;
+    const slideX = this.dashContainer._slider?.slide_x;
+    if (this.dashContainer._dockState === 2 && (!Number.isFinite(slideX) || slideX >= 0.999))
+      return;
+    this.dashContainer._animateIn(0.2, 0);
+  }
+
+  _syncGlassLenses() {
+    try { global._liquidGlassDockSync?.(); } catch (_) {}
+  }
+
   _findIcons() { return this.extension._findIcons(); }
   _get_position(obj) { return obj ? obj.get_transformed_position() : [0, 0]; }
 
@@ -650,9 +671,12 @@ export class Animator {
   _restoreCloneHandoffs() {
     if (!this._iconsContainer) return;
 
+    let anyLensMoved = false;
     this._iconsContainer.get_children().forEach(icon => {
       const realIcon = icon._bin?.first_child ?? icon._icon;
       if (realIcon) {
+        if (realIcon.translation_x !== 0 || realIcon.translation_y !== 0)
+          anyLensMoved = true;
         realIcon.translation_x = 0;
         realIcon.translation_y = 0;
         realIcon.opacity = 255;
@@ -671,6 +695,8 @@ export class Animator {
       icon.set_scale(1.0, 1.0);
       icon.opacity = 0;
     });
+    if (anyLensMoved)
+      this._syncGlassLenses();
   }
 
   _startAnimation() { this._beginAnimation(); }
@@ -679,6 +705,7 @@ export class Animator {
     const draggedActor = this.extension?._draggedSourceActor;
     const draggedContainer = this.extension?._draggedContainer;
 
+    let anyLensMoved = false;
     this._findIcons().forEach(c => {
       if (!c || !c._bin) return;
       if (draggedActor && (c._appwell === draggedActor || c.child === draggedActor || c._bin === draggedActor)) {
@@ -686,6 +713,8 @@ export class Animator {
       }
       const realIcon = c._bin?.first_child ?? c._icon;
       if (realIcon) {
+        if (realIcon.translation_x !== 0 || realIcon.translation_y !== 0)
+          anyLensMoved = true;
         realIcon.translation_x = 0;
         realIcon.translation_y = 0;
         realIcon.opacity = 255;
@@ -718,6 +747,8 @@ export class Animator {
         if (c.first_child) c.first_child.opacity = 255;
       });
     }
+    if (anyLensMoved)
+      this._syncGlassLenses();
   }
 
   _resetAppwellHooks() {

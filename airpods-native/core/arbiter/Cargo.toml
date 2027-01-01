@@ -1,0 +1,8 @@
+[package]
+name = "airpods-handoff-recovered"
+version = "0.2.24"
+edition = "2021"
+license = "MIT"
+publish = false
+[lib]
+path="src/integrated.rs"

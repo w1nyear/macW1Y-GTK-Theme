@@ -126,3 +126,14 @@
   border-radius: 9999px;
   padding: 0px;
 }
+
+/* Mission Control */
+.workspace-background { box-shadow: none; border-radius: 0; }
+.mac-no-windows {
+    padding: 5px 11px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    color: rgba(0, 0, 0, 0.82);
+    background-color: rgba(255, 255, 255, 0.42);
+}

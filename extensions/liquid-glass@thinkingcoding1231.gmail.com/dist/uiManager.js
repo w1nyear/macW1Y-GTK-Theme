@@ -523,6 +523,7 @@ export class UIManager {
         this.effect.setBlurRadius(blurRadius);
         if (this._keyPrefix === 'panel-menu') {
             this.effect.setShadowIntensityMultiplier(1.0 / 3.0);
+            this.effect.setCornerSmoothingEnabled?.(false);
         }
         this.liquidBox.add_effect(this.effect);
         this.bgActor.hide();

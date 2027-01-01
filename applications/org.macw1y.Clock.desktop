@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Clock
+Name[ru]=Часы
+Name[uk]=Годинник
+Comment=World clock, alarms, stopwatch and timers
+Comment[ru]=Мировые часы, будильники, секундомер и таймеры
+Comment[uk]=Світовий час, будильники, секундомір і таймери
+Exec=/usr/local/bin/mac-clock
+Icon=org.gnome.clocks
+Terminal=false
+Categories=GTK;Utility;Clock;
+Keywords=time;alarm;timer;stopwatch;будильник;таймер;
+StartupNotify=true
+StartupWMClass=org.macw1y.Clock
+X-GNOME-UsesNotifications=true

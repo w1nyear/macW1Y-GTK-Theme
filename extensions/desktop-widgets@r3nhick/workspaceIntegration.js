@@ -106,6 +106,7 @@ export class WorkspaceIntegration {
       Main.overview,
       Main.overview.connect('showing', () => {
         this._syncOverviewPreviews();
+        this._applyOverviewFade();
         this.queueSync();
       }),
     ]);
@@ -113,12 +114,12 @@ export class WorkspaceIntegration {
     this._signals.push([
       Main.overview,
       Main.overview.connect('shown', () => {
-        this._syncOverviewPreviews();
+        this._applyOverviewFade();
       }),
     ]);
 
     // A swipe into the overview rebuilds workspace views before the overview's
-    // `showing` signal is emitted. Reattach previews when that rebuild starts.
+    // `showing` signal is emitted. Reattach and fade smoothly during the gesture.
     const stateAdjustment = Main.overview._overview?.controls?._stateAdjustment;
 
     if (stateAdjustment) {
@@ -130,7 +131,18 @@ export class WorkspaceIntegration {
           };
 
           this._syncOverviewPreviews();
+          this._applyOverviewFade();
           this.queueSync();
+        }),
+      ]);
+      this._signals.push([
+        stateAdjustment,
+        stateAdjustment.connect('notify::value', () => {
+          if (!this._enabled || !this._source) {
+            return;
+          };
+
+          this._applyOverviewFade();
         }),
       ]);
     };
@@ -139,6 +151,14 @@ export class WorkspaceIntegration {
       Main.overview,
       Main.overview.connect('hidden', () => {
         this._clearOverviewClones();
+        if (this._hidSourceForOverview && this._source) {
+          this._hidSourceForOverview = false;
+          this._source.opacity = 255;
+          this._source.show();
+        } else if (this._source?.get_parent?.() === Main.layoutManager._backgroundGroup) {
+          this._source.opacity = 255;
+          this._source.show();
+        }
       }),
     ]);
 
@@ -178,6 +198,11 @@ export class WorkspaceIntegration {
     this._cancelSync();
     this._clearOverviewClones();
     this._clearWorkspaceAnimationClones();
+    if (this._hidSourceForOverview && this._source) {
+      this._hidSourceForOverview = false;
+      this._source.opacity = 255;
+      this._source.show();
+    }
 
     for (const [actor, id] of this._signals) {
       actor.disconnect(id);
@@ -194,6 +219,11 @@ export class WorkspaceIntegration {
 
     this._clearOverviewClones();
     this._clearWorkspaceAnimationClones();
+    if (this._hidSourceForOverview && this._source) {
+      this._hidSourceForOverview = false;
+      this._source.opacity = 255;
+      this._source.show();
+    }
     this._source = source;
 
     if (this._enabled && source && (Main.overview.visible || Main.overview.visibleTarget)) {
@@ -297,13 +327,45 @@ export class WorkspaceIntegration {
     };
   };
 
+  _overviewFadeOpacity() {
+    const stateAdjustment = Main.overview._overview?.controls?._stateAdjustment;
+    const value = Number.isFinite(stateAdjustment?.value)
+      ? stateAdjustment.value
+      : (Main.overview.visibleTarget ? 1 : 0);
+    // Smooth fade out as Overview opens (0 -> 0.85) and back in on close.
+    const u = Math.max(0, Math.min(1, value / 0.85));
+    const smooth = u * u * (3 - 2 * u);
+    return Math.max(0, Math.min(255, Math.round((1 - smooth) * 255)));
+  };
+
+  _applyOverviewFade() {
+    const opacity = this._overviewFadeOpacity();
+    if (this._source?.get_parent?.() === Main.layoutManager._backgroundGroup) {
+      this._hidSourceForOverview = opacity === 0;
+      this._source.opacity = opacity;
+      this._source.visible = opacity > 0;
+      return;
+    }
+    if (this._hidSourceForOverview && this._source) {
+      this._hidSourceForOverview = false;
+      this._source.opacity = 255;
+      this._source.show();
+    }
+    for (const { clone } of this._overviewClones.values()) {
+      clone.opacity = opacity;
+      clone.visible = opacity > 0;
+    }
+  };
+
   _overviewPreviewTargets() {
     const monitor = Main.layoutManager.primaryMonitor;
     const primaryIndex = Main.layoutManager.primaryIndex;
     const controls = Main.overview._overview?.controls;
     const targets = new Map();
 
-    if (!monitor || !controls || !this._source) {
+    // When the real layer is already in _backgroundGroup, fade it directly.
+    if (!monitor || !controls || !this._source ||
+        this._source.get_parent?.() === Main.layoutManager._backgroundGroup) {
       return targets;
     };
 
@@ -316,21 +378,6 @@ export class WorkspaceIntegration {
         targets.set(container, {
           fillContainer: true,
           aboveSiblings: true,
-        });
-      };
-    };
-
-    for (const thumbnail of controls._thumbnailsBox?._thumbnails ?? []) {
-      const container = thumbnail._contents;
-
-      if (thumbnail.monitorIndex === primaryIndex && container) {
-        targets.set(container, {
-          fillContainer: false,
-          x: monitor.x,
-          y: monitor.y,
-          width: monitor.width,
-          height: monitor.height,
-          aboveSiblings: false,
         });
       };
     };
@@ -368,6 +415,10 @@ export class WorkspaceIntegration {
       clone.set_position(target.x, target.y);
       clone.set_size(target.width, target.height);
     }
+
+    const opacity = this._overviewFadeOpacity();
+    clone.opacity = opacity;
+    clone.visible = opacity > 0;
 
     // App Grid scales the same workspace backgrounds into its preview
     // strip. Let each parent handle visibility and clipping in both states.
@@ -417,5 +468,7 @@ export class WorkspaceIntegration {
 
       this._restackOverviewClone(container, record.clone, record.aboveSiblings);
     };
+
+    this._applyOverviewFade();
   };
 };

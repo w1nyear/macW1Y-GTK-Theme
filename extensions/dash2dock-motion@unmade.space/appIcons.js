@@ -5,6 +5,7 @@
 
 
 import cairo from 'cairo';
+import Cogl from 'gi://Cogl';
 
 import {
     Clutter,
@@ -2249,7 +2250,7 @@ function _updateTailPosition(label, position) {
         }
         if (blurArrowActor._maskShader) {
             try {
-                blurArrowActor._maskShader.set_uniform_value('pos_side', _posToFloat(position));
+                blurArrowActor._maskShader.set_uniform_value('pos_side', _posToFloat(position) + 0.0001);
             } catch (_) {}
         }
     } else if (blurArrowActor && (blurArrowActor._macDestroyed || blurArrowActor.is_finalized?.())) {
@@ -2370,9 +2371,14 @@ function _ensureLabelTail(label, position) {
         }
 
         try {
-            const shader = new Clutter.ShaderEffect();
-            shader.set_shader_source(ARROW_MASK_SHADER);
-            shader.set_uniform_value('pos_side', _posToFloat(position));
+            // GNOME 51 takes the shader as a snippet and has no set_shader_source()
+            const [declarations, body] = ARROW_MASK_SHADER.split(/void main\(\) \{/);
+            const shader = Clutter.ShaderEffect.new_with_snippet
+                ? Clutter.ShaderEffect.new_with_snippet(Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT,
+                    declarations, body.slice(0, body.lastIndexOf('}'))))
+                : new Clutter.ShaderEffect();
+            shader.set_shader_source?.(ARROW_MASK_SHADER);
+            shader.set_uniform_value('pos_side', _posToFloat(position) + 0.0001);
             arrowBlur._maskShader = shader;
             arrowBlur.add_effect(shader);
         } catch (e) {
@@ -2388,7 +2394,7 @@ function _ensureLabelTail(label, position) {
         label._blurArrowActor._blurEff.radius = radius;
         if (label._blurArrowActor._maskShader) {
             try {
-                label._blurArrowActor._maskShader.set_uniform_value('pos_side', _posToFloat(position));
+                label._blurArrowActor._maskShader.set_uniform_value('pos_side', _posToFloat(position) + 0.0001);
             } catch (_) {}
         }
     }
@@ -2849,5 +2855,11 @@ if (Dash?.DashItemContainer?.prototype) {
     };
     Dash.DashItemContainer.prototype.hideLabel = function(...args) {
         return itemHideLabel.call(this, ...args);
+    };
+    Dash.DashItemContainer.prototype.updateLabelPosition = function() {
+        if (this.label?.visible && this._labelText && this.label.get_stage()) {
+            positionItemLabel(this);
+            this.label.get_effect?.('tahoe-label-blur')?.queue_repaint?.();
+        }
     };
 }

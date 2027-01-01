@@ -1,0 +1,49 @@
+PlasmaPods, Copyright (C) 2026 Lucenx9. GNU Affero General Public License v3.
+See LICENSE.
+
+AACP handshake, notification requests, field assignments and wire constants in
+src/bluetooth.rs, src/models.rs, src/audio/ and src/lib.rs are based on LibrePods, copyright (C) 2025
+LibrePods contributors. GNU Affero General Public License v3.
+https://github.com/librepods-org/librepods/tree/672e65ad36eebf21ff1c1a508066f9197ee56d17/linux-rust
+
+Additional protocol references
+https://github.com/Lucenx9/librepods/tree/fork/main
+https://github.com/madeitdisfar/podsd/blob/main/src/settings.rs
+
+The illustrations included with the plasmoid are original SVG files.
+AirPods is a trademark of Apple Inc. This project is independent of Apple and KDE.
+
+Model numbers and feature profiles
+https://support.apple.com/en-us/109525
+https://support.apple.com/en-us/104979
+https://github.com/librepods-org/librepods/blob/89356c08cea3db0b6b54792d9329d09a87cc85fa/android/app/src/main/java/me/kavishdevar/librepods/data/AirPods.kt
+AACP metadata field order and the single headset battery component
+https://github.com/librepods-org/librepods/blob/89356c08cea3db0b6b54792d9329d09a87cc85fa/docs/AAP%20Definitions.md
+https://github.com/librepods-org/librepods/blob/89356c08cea3db0b6b54792d9329d09a87cc85fa/linux/battery.hpp
+
+Additional LibrePods protocol sources for controls and optional proximity
+https://github.com/librepods-org/librepods/blob/89356c08cea3db0b6b54792d9329d09a87cc85fa/docs/control_commands.md
+https://github.com/librepods-org/librepods/blob/89356c08cea3db0b6b54792d9329d09a87cc85fa/android/app/src/main/java/me/kavishdevar/librepods/presentation/screens/AccessibilitySettingsScreen.kt
+https://github.com/librepods-org/librepods/blob/89356c08cea3db0b6b54792d9329d09a87cc85fa/android/app/src/main/java/me/kavishdevar/librepods/presentation/screens/CallControlScreen.kt
+https://github.com/librepods-org/librepods/blob/89356c08cea3db0b6b54792d9329d09a87cc85fa/android/app/src/main/java/me/kavishdevar/librepods/presentation/navigation/AppNavGraph.kt
+https://github.com/librepods-org/librepods/tree/linux/rust/linux-rust/src/bluetooth
+https://github.com/librepods-org/librepods/blob/linux/rust/linux-rust/src/utils.rs
+Apple manufacturer record framing (SaMaili, LibrePods #859)
+https://github.com/librepods-org/librepods/blob/6486178ac56bf180ee6bf86f7c28424bbcc1c5ba/linux-rust/src/bluetooth/apple_advertisement.rs
+
+Optimized charging, firmware, lid state and media behavior
+https://support.apple.com/en-us/119912
+https://github.com/d4rken-org/capod/pull/545
+https://github.com/librepods-org/librepods/blob/89356c08cea3db0b6b54792d9329d09a87cc85fa/android/app/src/main/java/me/kavishdevar/librepods/data/Packets.kt
+https://github.com/librepods-org/librepods/blob/89356c08cea3db0b6b54792d9329d09a87cc85fa/android/app/src/main/java/me/kavishdevar/librepods/presentation/viewmodel/AirPodsViewModel.kt
+https://github.com/librepods-org/librepods/blob/89356c08cea3db0b6b54792d9329d09a87cc85fa/android/app/src/main/java/me/kavishdevar/librepods/bluetooth/AACPManager.kt
+https://github.com/librepods-org/librepods/blob/89356c08cea3db0b6b54792d9329d09a87cc85fa/android/app/src/main/java/me/kavishdevar/librepods/bluetooth/BLEManager.kt
+https://github.com/librepods-org/librepods/blob/89356c08cea3db0b6b54792d9329d09a87cc85fa/android/app/src/main/java/me/kavishdevar/librepods/utils/MediaController.kt
+https://github.com/librepods-org/librepods/blob/89356c08cea3db0b6b54792d9329d09a87cc85fa/linux/Main.qml
+
+Experimental microphone control packets, framing, AAC configuration and timing
+LibrePods proposal by LuanAdemi, used for the experimental stream and offline example
+https://github.com/librepods-org/librepods/pull/655
+https://github.com/LuanAdemi/librepods/tree/99b0e580a93f2a26647f89816895ca1e5f70a3ec/linux-rust/src
+KDE Connect optional integration
+https://github.com/KDE/kdeconnect-kde/blob/master/plugins/runcommand/runcommandplugin.cpp

@@ -1,14 +1,7 @@
 #!/bin/bash
 # Steam master launcher with dynamic GPU target selection and system stability optimizations
 
-# 1. Ensure Fossilize shader pre-caching wrappers and GPU routing are installed & active
-if [ -x "/usr/local/bin/mac-steam-shader-optimizer" ]; then
-    /usr/local/bin/mac-steam-shader-optimizer >/dev/null 2>&1
-elif [ -x "$HOME/MACTHEMEFILES/bin/mac-steam-shader-optimizer" ]; then
-    "$HOME/MACTHEMEFILES/bin/mac-steam-shader-optimizer" >/dev/null 2>&1
-fi
-
-# 2. Find real steam binary
+# 1. Find real steam binary
 REAL_STEAM=""
 if [ -x "/snap/bin/steam" ]; then
     REAL_STEAM="/snap/bin/steam"
@@ -76,17 +69,10 @@ else
     export DRI_PRIME=0
 fi
 
-# 4. Enable NVIDIA features in Proton / DXVK & Unlock Framerate / Full GPU Power
+# 4. Enable NVIDIA features in Proton / DXVK
 export PROTON_ENABLE_NVAPI=1
 export DXVK_ENABLE_NVAPI=1
 export PROTON_HIDE_NVIDIA_GPU=0
-export __GL_SYNC_TO_VBLANK=0
-export vblank_mode=0
-export DXVK_FRAME_RATE=0
-export MANGOHUD_CONFIG="fps_limit=0"
 
-# 5. Prevent shader compilation from starving CPU and freezing desktop (cap threads to 4)
-export FOSSILIZE_THREADS=4
-
-# 6. Launch Steam executable
+# 4. Launch Steam executable
 exec $REAL_STEAM "$@"

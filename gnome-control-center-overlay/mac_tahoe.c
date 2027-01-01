@@ -49,6 +49,7 @@ static const TahoePanel TAHOE_PANELS[] = {
     { "color", "tahoe-displays-symbolic", "#ffb04a", "#f5860a", "Цветовой профиль", "Color" },
     { "sharing", "preferences-system-sharing-symbolic", "#b4b3b8", "#8d8c91", "Общий доступ", "Sharing" },
     { "applications", "tahoe-login-symbolic", "#b4b3b8", "#8d8c91", "Приложения и расширения", "Apps & Extensions" },
+    { "login", "tahoe-login-symbolic", "#b4b3b8", "#8d8c91", "Объекты входа и расширения", "Login Items & Extensions" },
     { "storage", "tahoe-storage-symbolic", "#b4b3b8", "#8d8c91", "Хранилище", "Storage" },
     { "clock", "tahoe-clock-symbolic", "#b4b3b8", "#8d8c91", "Часы", "Clock" },
 };
@@ -126,8 +127,8 @@ static void tahoe_init_css(void) {
     static const char *const tones[][3] = { { "blue", "#4aa3ff", "#0a72f5" }, { "gray", "#b4b3b8", "#8d8c91" }, { "black", "#3a3a3a", "#0a0a0a" },
         { "red", "#ff6b62", "#f5362b" }, { "green", "#7fdc7f", "#4bbf55" }, { "orange", "#ffb04a", "#f5860a" } };
     for (gsize i = 0; i < G_N_ELEMENTS(tones); i++)
-        g_string_append_printf(s, W ".mac-settings-content image.tahoe-tile.tahoe-tone-%s { background: linear-gradient(to bottom, %s, %s); }\n",
-            tones[i][0], tones[i][1], tones[i][2]);
+        g_string_append_printf(s, W ".mac-settings-content image.tahoe-tile.tahoe-tone-%s, dialog.tahoe-sheet image.tahoe-tile.tahoe-tone-%s { color: white; background: linear-gradient(to bottom, %s, %s); }\n",
+            tones[i][0], tones[i][0], tones[i][1], tones[i][2]);
     g_string_append(s,
         ROW ":not(.mac-settings-account-row) image.tahoe-tile, "
         ROW ":selected:not(.mac-settings-account-row) image.tahoe-tile {"
@@ -259,6 +260,13 @@ static void tahoe_init_css(void) {
         "  min-height: 24px; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 400; border: none; box-shadow: none; }\n"
         C "button.tahoe-push { background-color: alpha(@window_fg_color, 0.09); color: @window_fg_color; }\n"
         C "button.tahoe-push:active { background-color: alpha(@window_fg_color, 0.17); }\n"
+        /* the same rows on a sheet */
+#define SH W "preferencespage.tahoe-sheet-page list.boxed-list > row"
+        SH " .title, " SH " label { font-size: 13px; font-weight: 400; }\n"
+        SH ":not(.property) label.subtitle, " SH ":not(.property) .subtitle { font-size: 11px; line-height: normal; opacity: 0.6; }\n"
+        SH " > box.header { min-height: 40px; margin: 0; }\n"
+        W "preferencespage.tahoe-sheet-page .body, " W "preferencespage.tahoe-sheet-page .description { font-size: 11px; font-weight: 400; }\n"
+        W "preferencespage.tahoe-sheet-page image.tahoe-tile { border-radius: 6px; }\n"
         ".tahoe-sheet .tahoe-sheet-bar { margin: 4px 20px 16px 20px; }\n"
         C ".tahoe-scale-end { font-weight: 400; font-size: 10px; opacity: 0.75; }\n"
         C "scale { padding: 1px 0; min-height: 14px; }\n"

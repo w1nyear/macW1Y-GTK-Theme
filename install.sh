@@ -58,9 +58,30 @@ get_project_version() {
 }
 NEW_VERSION="$(get_project_version)"
 
-# Silent in-place file update mode (invoked during Plymouth boot update before GDM)
+# Silent full in-place update mode (invoked during Plymouth boot update before GDM; also upgrades <=0.11)
 if [ "${1:-}" = "--mac-update" ]; then
     SRC_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    echo "MACW1Y_STAGE|100|Checking native binaries..."
+    # Rebuild native binaries/libs automatically if any prebuilt mac-* binary fails ldd (e.g. GLIBC mismatch)
+    if [ -f "$SRC_ROOT/dependencies/build-native.sh" ] && command -v gcc >/dev/null 2>&1 && command -v pkg-config >/dev/null 2>&1 && command -v ldd >/dev/null 2>&1; then
+        _need_rebuild="false"
+        for _b in "$SRC_ROOT/bin/mac-"*; do
+            [ -f "$_b" ] && [ ! -L "$_b" ] || continue
+            if head -c 4 "$_b" 2>/dev/null | grep -q $'\x7fELF'; then
+                if ldd "$_b" 2>&1 | grep -qE "not found|GLIBC_.* not found"; then
+                    _need_rebuild="true"
+                    echo "[mac-update] Rebuilding native binaries (incompatible: $(basename "$_b"))"
+                    break
+                fi
+            fi
+        done
+        if [ "$_need_rebuild" = "true" ]; then
+            echo "MACW1Y_STAGE|180|Rebuilding native apps..."
+            bash "$SRC_ROOT/dependencies/build-native.sh" "$SRC_ROOT/lib" || echo "[mac-update] Warning: build-native.sh returned non-zero"
+        fi
+    fi
+
+    echo "MACW1Y_STAGE|300|Updating binaries and libraries..."
     # Update binaries
     if [ -d "$SRC_ROOT/bin" ]; then
         for _b in "$SRC_ROOT/bin/"*; do
@@ -94,6 +115,7 @@ if [ "${1:-}" = "--mac-update" ]; then
             done
         done
     fi
+    echo "MACW1Y_STAGE|450|Updating themes, icons and overlays..."
     # Update /usr/share/mactheme assets, version, config, overlay
     mkdir -p /usr/share/mactheme /etc/macW1Y
     [ -f "$SRC_ROOT/version" ] && cp -f "$SRC_ROOT/version" /usr/share/mactheme/version && cp -f "$SRC_ROOT/version" /etc/macW1Y/version
@@ -101,6 +123,43 @@ if [ "${1:-}" = "--mac-update" ]; then
     [ -d "$SRC_ROOT/assets" ] && cp -rf "$SRC_ROOT/assets/"* /usr/share/mactheme/assets/ 2>/dev/null || true
     [ -d "$SRC_ROOT/config" ] && cp -rf "$SRC_ROOT/config/"* /usr/share/mactheme/config/ 2>/dev/null || true
     [ -d "$SRC_ROOT/gnome-control-center-overlay" ] && cp -rf "$SRC_ROOT/gnome-control-center-overlay/"* /usr/share/mactheme/gnome-control-center-overlay/ 2>/dev/null || true
+    [ -d "$SRC_ROOT/gnome-shell-overlay" ] && mkdir -p /usr/share/mactheme/gnome-shell-overlay && cp -rf "$SRC_ROOT/gnome-shell-overlay/"* /usr/share/mactheme/gnome-shell-overlay/ 2>/dev/null || true
+    [ -f "$SRC_ROOT/lib/libmac_settings.so" ] && [ -d /usr/share/mactheme/gnome-control-center-overlay ] && cp -f --remove-destination "$SRC_ROOT/lib/libmac_settings.so" /usr/share/mactheme/gnome-control-center-overlay/libmac_settings.so 2>/dev/null || true
+    # Update system symbolic action icons (e.g. tahoe-*-symbolic.svg for Settings)
+    if [ -d "$SRC_ROOT/icons/hicolor/scalable/actions" ] && [ -d /usr/share/icons/hicolor ]; then
+        mkdir -p /usr/share/icons/hicolor/scalable/actions
+        cp -f "$SRC_ROOT/icons/hicolor/scalable/actions/"*.svg /usr/share/icons/hicolor/scalable/actions/ 2>/dev/null || true
+        command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -f -t /usr/share/icons/hicolor 2>/dev/null || true
+    fi
+    # Update system macW1Y icon themes if already installed there
+    for _ith in macW1Y macW1Y-dark macW1Y-Light macW1Y-Dark; do
+        if [ -d "$SRC_ROOT/icons/$_ith" ] && [ -d "/usr/share/icons/$_ith" ]; then
+            rsync -ac --delete "$SRC_ROOT/icons/$_ith/" "/usr/share/icons/$_ith/" 2>/dev/null || cp -rf "$SRC_ROOT/icons/$_ith/"* "/usr/share/icons/$_ith/" 2>/dev/null || true
+            chown -R root:root "/usr/share/icons/$_ith" 2>/dev/null || true
+            command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -f -t "/usr/share/icons/$_ith" 2>/dev/null || true
+        fi
+    done
+    # Update system GTK themes if already installed there
+    for _th in macW1Y-Dark macW1Y-Dark-solid macW1Y-Light macW1Y-Light-solid; do
+        if [ -d "$SRC_ROOT/$_th" ] && [ -d "/usr/share/themes/$_th" ]; then
+            rsync -ac --delete "$SRC_ROOT/$_th/" "/usr/share/themes/$_th/" 2>/dev/null || cp -rf "$SRC_ROOT/$_th/"* "/usr/share/themes/$_th/" 2>/dev/null || true
+            chown -R root:root "/usr/share/themes/$_th" 2>/dev/null || true
+        fi
+    done
+    # Refresh macW1Y fonts only if installed
+    if [ -d "$SRC_ROOT/fonts" ] && [ -d /usr/local/share/fonts/macW1Y ]; then
+        cp -rf "$SRC_ROOT/fonts/"* /usr/local/share/fonts/macW1Y/ 2>/dev/null || true
+        command -v fc-cache >/dev/null 2>&1 && fc-cache -f /usr/local/share/fonts/macW1Y 2>/dev/null || true
+    fi
+    # Ensure mac-update-boot.service is installed & enabled (upgrades <=0.11 cleanly)
+    if [ -f "$SRC_ROOT/systemd/mac-update-boot.service" ] && [ -d /etc/systemd/system ]; then
+        cp -f "$SRC_ROOT/systemd/mac-update-boot.service" /etc/systemd/system/mac-update-boot.service 2>/dev/null || true
+        chmod 644 /etc/systemd/system/mac-update-boot.service 2>/dev/null || true
+        if command -v systemctl >/dev/null 2>&1; then
+            systemctl enable mac-update-boot.service >/dev/null 2>&1 || true
+        fi
+    fi
+    echo "MACW1Y_STAGE|600|Updating GNOME Shell extensions..."
     # Update system GNOME Shell extensions (used by GDM & users)
     if [ -d "$SRC_ROOT/extensions" ]; then
         for _ext in "$SRC_ROOT/extensions/"*; do
@@ -114,8 +173,9 @@ if [ "${1:-}" = "--mac-update" ]; then
             fi
         done
     fi
-    # Sync extensions & libs for the users who have macW1Y. Everything inside a home directory is
-    # written as that user: root following a user-made symlink could overwrite system files.
+    echo "MACW1Y_STAGE|750|Updating user apps, themes and icons..."
+    # Sync extensions, libs, apps, icons & themes for the users who have macW1Y.
+    # Everything inside a home directory is written as that user: root following a user-made symlink could overwrite system files.
     for _uh in /home/*; do
         [ -d "$_uh/.local/share/gnome-shell/extensions/eval-helper@mactheme" ] || continue
         _un="$(basename "$_uh")"
@@ -131,18 +191,83 @@ if [ "${1:-}" = "--mac-update" ]; then
             for _lib in "$SRC_ROOT/lib/"*.so; do
                 [ -f "$HOME/.local/lib/$(basename "$_lib")" ] && cp -f --remove-destination "$_lib" "$HOME/.local/lib/"
             done
-            mkdir -p "$HOME/.config/macw1y"
-            cp -f "$SRC_ROOT/config/extensions.lock.json" "$HOME/.config/macw1y/extensions.lock.json"
-            for _unit in "$SRC_ROOT/systemd/"*.service "$SRC_ROOT/systemd/"*.timer "$SRC_ROOT/systemd/user/"*; do
+            mkdir -p "$HOME/.local/share/applications"
+            if [ -d "$SRC_ROOT/applications" ]; then
+                for _df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop \
+                    org.gnome.tweaks.desktop \
+                    org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
+                    org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop \
+                    org.macw1y.ActivityMonitor.desktop org.macw1y.Clock.desktop org.macw1y.Notes.desktop \
+                    org.macw1y.Calculator.desktop org.macw1y.Mail.desktop; do
+                    if [ -f "$SRC_ROOT/applications/$_df" ]; then
+                        cp -f --remove-destination "$SRC_ROOT/applications/$_df" "$HOME/.local/share/applications/$_df"
+                        sed -i "s|/home/vitaliy|$HOME|g" "$HOME/.local/share/applications/$_df" 2>/dev/null || true
+                        chmod 755 "$HOME/.local/share/applications/$_df" 2>/dev/null || true
+                    fi
+                done
+                for _old_df in org.gnome.SystemMonitor.desktop gnome-system-monitor.desktop net.nokyan.Resources.desktop resources.desktop org.gnome.clocks.desktop org.gnome.Calculator.desktop; do
+                    if [ -f "/usr/share/applications/$_old_df" ] || \
+                       [ -f "/var/lib/flatpak/exports/share/applications/$_old_df" ] || \
+                       [ -f "$HOME/.local/share/flatpak/exports/share/applications/$_old_df" ]; then
+                        printf "[Desktop Entry]\nType=Application\nName=%s\nHidden=true\n" "${_old_df%.desktop}" > "$HOME/.local/share/applications/$_old_df"
+                    fi
+                done
+            fi
+            # Sync user GTK3/GTK4 themes & CSS configs (new Calculator/Settings/Tahoe look)
+            for _th in macW1Y-Dark macW1Y-Dark-solid macW1Y-Light macW1Y-Light-solid; do
+                if [ -d "$SRC_ROOT/$_th" ] && [ -d "$HOME/.themes/$_th" ]; then
+                    rsync -ac --no-o --no-g --delete "$SRC_ROOT/$_th/" "$HOME/.themes/$_th/" 2>/dev/null || cp -rf "$SRC_ROOT/$_th/"* "$HOME/.themes/$_th/"
+                fi
+            done
+            for _gdir in gtk-3.0 gtk-4.0; do
+                if [ -d "$SRC_ROOT/$_gdir" ] && [ -d "$HOME/.config/$_gdir" ]; then
+                    for _css in "$SRC_ROOT/$_gdir/"*.css; do
+                        [ -f "$_css" ] || continue
+                        _cb="$(basename "$_css")"
+                        if [ "$_cb" = "macw1y-tokens.css" ] && [ -f "$HOME/.config/$_gdir/$_cb" ]; then
+                            continue
+                        fi
+                        cp -f --remove-destination "$_css" "$HOME/.config/$_gdir/$_cb"
+                    done
+                    [ -d "$SRC_ROOT/$_gdir/assets" ] && mkdir -p "$HOME/.config/$_gdir/assets" && cp -rf "$SRC_ROOT/$_gdir/assets/"* "$HOME/.config/$_gdir/assets/" 2>/dev/null || true
+                fi
+            done
+            # Sync user icons & refresh caches
+            if [ -d "$SRC_ROOT/icons/hicolor/scalable/actions" ] && [ -d "$HOME/.local/share/icons" ]; then
+                mkdir -p "$HOME/.local/share/icons/hicolor/scalable/actions"
+                cp -f "$SRC_ROOT/icons/hicolor/scalable/actions/"*.svg "$HOME/.local/share/icons/hicolor/scalable/actions/" 2>/dev/null || true
+                command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -f -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
+            fi
+            for _ith in macW1Y macW1Y-dark macW1Y-Light macW1Y-Dark; do
+                if [ -d "$SRC_ROOT/icons/$_ith" ] && [ -d "$HOME/.local/share/icons/$_ith" ]; then
+                    rsync -ac --no-o --no-g --delete "$SRC_ROOT/icons/$_ith/" "$HOME/.local/share/icons/$_ith/" 2>/dev/null || cp -rf "$SRC_ROOT/icons/$_ith/"* "$HOME/.local/share/icons/$_ith/"
+                    command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -f -t "$HOME/.local/share/icons/$_ith" 2>/dev/null || true
+                fi
+            done
+            # Sync lock hash and user systemd units (also adds new ones like macw1y-sound-daemon.service)
+            mkdir -p "$HOME/.config/macw1y" "$HOME/.cache/macw1y"
+            [ -f "$SRC_ROOT/config/extensions.lock.json" ] && cp -f "$SRC_ROOT/config/extensions.lock.json" "$HOME/.config/macw1y/extensions.lock.json"
+            if [ -d "$SRC_ROOT/systemd/user" ] && [ -d "$HOME/.config/systemd/user" ]; then
+                for _unit in "$SRC_ROOT/systemd/user/"*; do
+                    [ -f "$_unit" ] || continue
+                    cp -f --remove-destination "$_unit" "$HOME/.config/systemd/user/"
+                done
+            fi
+            for _unit in "$SRC_ROOT/systemd/"*.service "$SRC_ROOT/systemd/"*.timer; do
                 [ -f "$HOME/.config/systemd/user/$(basename "$_unit")" ] && cp -f --remove-destination "$_unit" "$HOME/.config/systemd/user/"
             done
+            command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
+            # Trigger one-shot login migration (favorite-apps, edge-tiling, Force Quit shortcut, mac-sync-applications, mac-tahoe-look)
+            date +%s > "$HOME/.cache/macw1y/post-update-pending"
             true
         ' >/dev/null 2>&1 || true
     done
+    echo "MACW1Y_STAGE|920|Updating boot screen..."
     # Update Plymouth script
     if [ -d "$SRC_ROOT/plymouth/macw1y-boot" ] && [ -d "/usr/share/plymouth/themes/macw1y-boot" ]; then
         cp -rf "$SRC_ROOT/plymouth/macw1y-boot/"* /usr/share/plymouth/themes/macw1y-boot/ 2>/dev/null || true
     fi
+    echo "MACW1Y_STAGE|980|Finishing update..."
     exit 0
 fi
 
@@ -727,6 +852,43 @@ compare_semver() {
 # ------------------------------------------------------------------------------
 # File synchronizer helper functions
 # ------------------------------------------------------------------------------
+# The programs of GNOME that macW1Y has its own version of leave the menu
+hide_replaced_apps() {
+    local APP_DIR="$1"
+    local old_df
+    for old_df in \
+        org.gnome.SystemMonitor.desktop gnome-system-monitor.desktop \
+        net.nokyan.Resources.desktop resources.desktop \
+        org.gnome.clocks.desktop org.gnome.Calculator.desktop \
+        thunderbird.desktop thunderbird_thunderbird.desktop \
+        org.mozilla.Thunderbird.desktop org.mozilla.thunderbird.desktop; do
+        if [ -f "/usr/share/applications/$old_df" ] || \
+           [ -f "/var/lib/snapd/desktop/applications/$old_df" ] || \
+           [ -f "/var/lib/flatpak/exports/share/applications/$old_df" ] || \
+           [ -f "${TARGET_HOME:-$HOME}/.local/share/flatpak/exports/share/applications/$old_df" ]; then
+            printf '[Desktop Entry]\nType=Application\nName=%s\nHidden=true\n' "${old_df%.desktop}" > "$APP_DIR/$old_df"
+        else
+            rm -f "$APP_DIR/$old_df"
+        fi
+    done
+
+    # A program that stood in the Dock is followed there by its replacement
+    local favs new_favs
+    favs="$(run_as_user gsettings get org.gnome.shell favorite-apps 2>/dev/null || true)"
+    new_favs="$(printf '%s' "$favs" | sed \
+        -e "s/'org\.gnome\.SystemMonitor\.desktop'/'org.macw1y.ActivityMonitor.desktop'/" \
+        -e "s/'net\.nokyan\.Resources\.desktop'/'org.macw1y.ActivityMonitor.desktop'/" \
+        -e "s/'org\.gnome\.clocks\.desktop'/'org.macw1y.Clock.desktop'/" \
+        -e "s/'org\.gnome\.Calculator\.desktop'/'org.macw1y.Calculator.desktop'/" \
+        -e "s/'thunderbird\.desktop'/'org.macw1y.Mail.desktop'/" \
+        -e "s/'thunderbird_thunderbird\.desktop'/'org.macw1y.Mail.desktop'/" \
+        -e "s/'org\.mozilla\.Thunderbird\.desktop'/'org.macw1y.Mail.desktop'/" \
+        -e "s/'org\.mozilla\.thunderbird\.desktop'/'org.macw1y.Mail.desktop'/")"
+    if [ -n "$favs" ] && [ "$favs" != "$new_favs" ]; then
+        run_as_user gsettings set org.gnome.shell favorite-apps "$new_favs" 2>/dev/null || true
+    fi
+}
+
 sync_or_update_file() {
     local src="$1"
     local dest="$2"
@@ -2181,6 +2343,7 @@ install_mac_cli_and_overlays() {
         mac-clipboard mac-widget-picker mac-login-sound
         mac-sound-play mac-sound-daemon mac-force-quit
         mac-archive-utility mac-preview mac-time-machine
+        mac-activity-monitor mac-clock mac-notes mac-calculator mac-mail
         mac-generate-slider-glass.py update-mac-styling-css update-bms-menubar-blur
         mac-ensure-extensions.sh mac-sanitize-favorites.sh mac-generate-bookmarks.sh
         macW1Y mac_i18n.py mac_info.py mac-update-checker
@@ -2261,13 +2424,16 @@ install_settings_overlay() {
     for core_df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop \
         org.gnome.tweaks.desktop \
         org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
-        org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop; do
+        org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop \
+        org.macw1y.ActivityMonitor.desktop org.macw1y.Clock.desktop org.macw1y.Notes.desktop org.macw1y.Calculator.desktop org.macw1y.Mail.desktop; do
         if [ -f "$SCRIPT_DIR/applications/$core_df" ]; then
             cp -f "$SCRIPT_DIR/applications/$core_df" "$APP_DIR/"
             sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$APP_DIR/$core_df" 2>/dev/null || true
             chmod +x "$APP_DIR/$core_df" 2>/dev/null || true
         fi
     done
+
+    hide_replaced_apps "$APP_DIR"
 
     # Register Super+Alt+Escape shortcut for mac-force-quit without clobbering existing custom keybindings
     run_as_user python3 -c "
@@ -2393,6 +2559,8 @@ subprocess.run(['gsettings', 'set', kb_schema, 'binding', '<Super><Alt>Escape'],
     [ -f "$SCRIPT_DIR/services/org.freedesktop.FileManager1.service" ] && cp "$SCRIPT_DIR/services/org.freedesktop.FileManager1.service" "$SVC_DIR/"
     [ -f "$SCRIPT_DIR/services/org.gnome.TextEditor.service" ] && cp "$SCRIPT_DIR/services/org.gnome.TextEditor.service" "$SVC_DIR/"
     [ -f "$SCRIPT_DIR/services/org.gnome.DiskUtility.service" ] && cp "$SCRIPT_DIR/services/org.gnome.DiskUtility.service" "$SVC_DIR/"
+    [ -f "$SCRIPT_DIR/bin/gnome-text-editor" ] && sudo install -Dm755 "$SCRIPT_DIR/bin/gnome-text-editor" /usr/local/bin/gnome-text-editor 2>/dev/null || true
+    [ -f "$SCRIPT_DIR/bin/gnome-disks" ] && sudo install -Dm755 "$SCRIPT_DIR/bin/gnome-disks" /usr/local/bin/gnome-disks 2>/dev/null || true
     pkill -x nautilus 2>/dev/null || true
     
     if [ -d "$SCRIPT_DIR/config/mac-styling" ]; then
@@ -2545,14 +2713,24 @@ install_gamemode() {
     require_root
     
     # 1. Installing binary utilities and scripts
-    for bin_file in mac-gamemode gamemoderun nvidia-game-run nvidia-gpu prime-run DAMX nitro-key-detection.sh mac-boot-config mac-clipboard mac-gpu-manager bottles gamescope heroic lutris nvidia-run prismlauncher wine wine64 mac-wine-runner mac-gpu-env-selector mac-sanitize-favorites.sh mac-apply-theme mac-diagnostics mac-extension-guard mac-build-theme mac-audit-sync mac-setup-wizard mac-apply-locale mac-icon-normalizer mac-sync-applications mac-theme-sync mac-integrity-check mac-widget-picker mac-about mac-hwinfo mac-stress-test; do
+    for bin_file in mac-gamemode gamemoderun nvidia-game-run nvidia-gpu prime-run DAMX nitro-key-detection.sh mac-boot-config mac-clipboard mac-gpu-manager bottles gamescope heroic lutris nvidia-run prismlauncher wine wine64 mac-wine-runner mac-gpu-env-selector mac-sanitize-favorites.sh mac-apply-theme mac-diagnostics mac-extension-guard mac-build-theme mac-audit-sync mac-setup-wizard mac-apply-locale mac-icon-normalizer mac-sync-applications mac-theme-sync mac-integrity-check mac-widget-picker mac-about mac-hwinfo mac-stress-test mac-airpods-handoff-setup; do
         if [ -f "$SCRIPT_DIR/bin/$bin_file" ] || [ -L "$SCRIPT_DIR/bin/$bin_file" ]; then
             sudo cp -f "$SCRIPT_DIR/bin/$bin_file" "/usr/local/bin/$bin_file"
             sudo chown root:root "/usr/local/bin/$bin_file" 2>/dev/null || true
             sudo chmod 755 "/usr/local/bin/$bin_file" 2>/dev/null || true
         fi
     done
+    # Remove legacy mac-steam-shader-optimizer if present (no shader cache deletion or fossilize wrapper hijacking)
+    sudo rm -f /usr/local/bin/mac-steam-shader-optimizer
     install_gamemode_policy
+
+    # Bundle AirPods Native Handoff source and helper (zero external download needed)
+    if [ -d "$SCRIPT_DIR/airpods-native" ]; then
+        sudo rm -rf /usr/share/mactheme/airpods-native
+        sudo mkdir -p /usr/share/mactheme/airpods-native
+        sudo cp -a "$SCRIPT_DIR/airpods-native/." /usr/share/mactheme/airpods-native/
+        sudo chown -R root:root /usr/share/mactheme/airpods-native 2>/dev/null || true
+    fi
 
     # 1.1 Deploy dconf templates for system-wide audit baseline
     sudo mkdir -p /usr/share/mactheme/dconf
@@ -3734,13 +3912,15 @@ EOF_CUR_THEME_UP
     for core_df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop \
         org.gnome.tweaks.desktop \
         org.macw1y.ForceQuit.desktop org.macw1y.ArchiveUtility.desktop \
-        org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop; do
+        org.macw1y.Preview.desktop org.macw1y.TimeMachine.desktop org.macw1y.About.desktop \
+        org.macw1y.ActivityMonitor.desktop org.macw1y.Clock.desktop org.macw1y.Notes.desktop org.macw1y.Calculator.desktop org.macw1y.Mail.desktop; do
         if [ -f "$SCRIPT_DIR/applications/$core_df" ]; then
             sync_or_update_file "$SCRIPT_DIR/applications/$core_df" "$APP_DIR/$core_df" false
             sed -i "s|/home/vitaliy|$TARGET_HOME|g" "$APP_DIR/$core_df" 2>/dev/null || true
             chmod +x "$APP_DIR/$core_df" 2>/dev/null || true
         fi
     done
+    hide_replaced_apps "$APP_DIR"
 
     # Selective optional third-party desktop files
     if [ -x "/snap/bin/steam" ] || [ -x "/usr/games/steam" ] || [ -x "/usr/bin/steam" ] || { which flatpak >/dev/null 2>&1 && flatpak list 2>/dev/null | grep -q "com.valvesoftware.Steam"; }; then
@@ -3848,13 +4028,23 @@ EOF_CUR_THEME_UP
     [ -f "$SCRIPT_DIR/systemd/mac-hwinfo.service" ] && sync_or_update_file "$SCRIPT_DIR/systemd/mac-hwinfo.service" "/etc/systemd/system/mac-hwinfo.service" true
     [ -f "$SCRIPT_DIR/applications/org.macw1y.About.desktop" ] && sync_or_update_file "$SCRIPT_DIR/applications/org.macw1y.About.desktop" "/usr/share/applications/org.macw1y.About.desktop" true
 
-    for gb in mac-gamemode gamemoderun nvidia-game-run nvidia-gpu prime-run DAMX nitro-key-detection.sh mac-boot-config mac-clipboard mac-gpu-manager bottles gamescope heroic lutris nvidia-run prismlauncher wine wine64 mac-wine-runner mac-gpu-env-selector mac-sanitize-favorites.sh mac-apply-theme mac-diagnostics mac-extension-guard mac-build-theme mac-audit-sync mac-setup-wizard mac-apply-locale mac-icon-normalizer mac-sync-applications mac-theme-sync mac-integrity-check mac-widget-picker mac-about mac-hwinfo mac-stress-test; do
+    for gb in mac-gamemode gamemoderun nvidia-game-run nvidia-gpu prime-run DAMX nitro-key-detection.sh mac-boot-config mac-clipboard mac-gpu-manager bottles gamescope heroic lutris nvidia-run prismlauncher wine wine64 mac-wine-runner mac-gpu-env-selector mac-sanitize-favorites.sh mac-apply-theme mac-diagnostics mac-extension-guard mac-build-theme mac-audit-sync mac-setup-wizard mac-apply-locale mac-icon-normalizer mac-sync-applications mac-theme-sync mac-integrity-check mac-widget-picker mac-about mac-hwinfo mac-stress-test mac-airpods-handoff-setup; do
         if [ -f "$SCRIPT_DIR/bin/$gb" ] || [ -L "$SCRIPT_DIR/bin/$gb" ]; then
             sync_or_update_file "$SCRIPT_DIR/bin/$gb" "/usr/local/bin/$gb" true
             sudo chmod +x "/usr/local/bin/$gb" 2>/dev/null || true
         fi
     done
+    # Remove legacy mac-steam-shader-optimizer if present (no shader cache deletion or fossilize wrapper hijacking)
+    sudo rm -f /usr/local/bin/mac-steam-shader-optimizer
     install_gamemode_policy
+
+    # Bundle AirPods Native Handoff source and helper (zero external download needed)
+    if [ -d "$SCRIPT_DIR/airpods-native" ]; then
+        sudo rm -rf /usr/share/mactheme/airpods-native
+        sudo mkdir -p /usr/share/mactheme/airpods-native
+        sudo cp -a "$SCRIPT_DIR/airpods-native/." /usr/share/mactheme/airpods-native/
+        sudo chown -R root:root /usr/share/mactheme/airpods-native 2>/dev/null || true
+    fi
     if [ -f "/etc/systemd/system/mac-hwinfo.service" ]; then
         sudo systemctl daemon-reload 2>/dev/null || true
         sudo systemctl enable mac-hwinfo.service 2>/dev/null || true

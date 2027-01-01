@@ -22,6 +22,7 @@ mesa-utils
 python3-pip
 python3-zeroconf
 libarchive-dev
+libsqlite3-dev
 git
 curl
 meson

@@ -471,6 +471,81 @@ if res.stdout.strip() == "default":
         pass
 
 
+def detect_pkg_manager() -> str | None:
+    os_release = Path("/etc/os-release")
+    text = os_release.read_text(encoding="utf-8", errors="ignore").lower() if os_release.is_file() else ""
+    if any(tok in text for tok in ("debian", "ubuntu", "kali", "linuxmint", " mint")):
+        if shutil.which("apt-get") and shutil.which("dpkg"):
+            return "apt"
+    if any(tok in text for tok in ("fedora", "rhel")):
+        if shutil.which("dnf") and shutil.which("rpm"):
+            return "dnf"
+    if any(tok in text for tok in ("arch", "cachyos", "manjaro", "endeavouros")):
+        if shutil.which("pacman"):
+            return "pacman"
+    for mgr, bin_name in (("apt", "apt-get"), ("dnf", "dnf"), ("pacman", "pacman")):
+        if shutil.which(bin_name):
+            return mgr
+    return None
+
+
+def find_missing_packages(source_dir: Path, manager: str) -> list[str]:
+    list_file = None
+    for cand in sorted(source_dir.rglob(f"{manager}-packages.txt")):
+        if cand.parent.name == "dependencies" and cand.is_file() and not cand.is_symlink():
+            list_file = cand
+            break
+    if not list_file:
+        return []
+    pkgs = []
+    for raw in list_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if line and re.fullmatch(r"[A-Za-z0-9_.+-]+", line):
+            pkgs.append(line)
+    missing = []
+    for pkg in pkgs:
+        if manager == "apt":
+            r = subprocess.run(["dpkg", "-s", pkg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        elif manager == "dnf":
+            r = subprocess.run(["rpm", "-q", pkg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            r = subprocess.run(["pacman", "-Qi", pkg], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        if r.returncode != 0:
+            missing.append(pkg)
+    return missing
+
+
+def verify_and_install_deps(source_dir: Path, latest: str, base_prog: float = 0.88) -> None:
+    """Verify required distro packages while online (before rebooting into Plymouth)."""
+    write_progress("verifying", base_prog, f"Перевірка macW1Y {latest}...", "Перевірка системних пакетів...")
+    manager = detect_pkg_manager()
+    if not manager:
+        return
+    missing = find_missing_packages(source_dir, manager)
+    if not missing:
+        write_progress("verifying", min(0.98, base_prog + 0.08), f"Перевірка macW1Y {latest}...", "Усі необхідні пакети вже встановлено.")
+        return
+
+    write_progress(
+        "verifying",
+        min(0.95, base_prog + 0.04),
+        f"Перевірка macW1Y {latest}...",
+        f"Встановлення відсутніх пакетів ({len(missing)}): {', '.join(missing[:4])}{'...' if len(missing) > 4 else ''}",
+    )
+    if manager == "apt":
+        cmd = ["bash", "-c", "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -- \"$@\"", "_", *missing]
+    elif manager == "dnf":
+        cmd = ["dnf", "install", "-y", "--setopt=install_weak_deps=False", *missing]
+    else:
+        cmd = ["pacman", "-S", "--needed", "--noconfirm", *missing]
+    if os.geteuid() != 0:
+        cmd = ["pkexec", *cmd]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        detail = (res.stderr or res.stdout or "package installation failed").strip().splitlines()[-1][:200]
+        raise RuntimeError(f"Не вдалося встановити необхідні пакети ({len(missing)}): {detail}")
+
+
 def download_and_prepare() -> int:
     if CANCEL_FLAG.is_file():
         try:
@@ -508,7 +583,8 @@ def download_and_prepare() -> int:
             res = subprocess.run(cmd)
             if res.returncode != 0 or not (extract_dir / "install.sh").is_file():
                 raise RuntimeError("Не вдалося підготувати файли з локальної папки")
-            write_progress("ready", 1.0, f"macW1Y {latest} готовий до встановлення", "Натисніть «Перезапустити», щоб почати реальне оновлення.")
+            verify_and_install_deps(extract_dir, latest, base_prog=0.80)
+            write_progress("ready", 1.0, f"macW1Y {latest} готовий до встановлення", "Натисніть «Перезапустити», щоб почати повне оновлення.")
             return 0
         except Exception as exc:
             write_progress("error", 0.0, f"Помилка підготовки macW1Y {latest}", str(exc), error=str(exc))
@@ -540,6 +616,7 @@ def download_and_prepare() -> int:
             write_progress("extracting", prog, f"Підготовка macW1Y {latest}...", format_eta(eta_s))
             time.sleep(0.10)
 
+        verify_and_install_deps(extract_dir, latest, base_prog=0.88)
         write_progress("ready", 1.0, f"macW1Y {latest} готовий до встановлення", "Натисніть «Перезапустити», щоб почати оновлення.")
         return 0
 
@@ -627,6 +704,7 @@ def download_and_prepare() -> int:
                         prog = 0.80 + (idx / n) * 0.20
                         write_progress("extracting", prog, f"Підготовка macW1Y {latest}...", "Розпакування файлів оновлення...")
 
+        verify_and_install_deps(extract_dir, latest, base_prog=0.88)
         write_progress("ready", 1.0, f"macW1Y {latest} готовий до встановлення", "Натисніть «Перезапустити», щоб почати оновлення.")
         return 0
     except Exception as exc:
@@ -753,22 +831,46 @@ def boot_apply() -> int:
 
     if install_sh:
         os.chmod(install_sh, 0o755)
-        plymouth_msg(msg_for(45, 0.05))
+        plymouth_msg(msg_for(40, 0.05))
+        log_path = Path("/var/log/macw1y-update.log")
+        try:
+            log_file = log_path.open("w", encoding="utf-8", errors="replace")
+        except Exception:
+            log_file = None
         proc = subprocess.Popen(
             ["bash", str(install_sh), "--mac-update"],
             cwd=str(install_sh.parent),
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdout=getattr(subprocess, "PIPE", None),
+            stderr=getattr(subprocess, "STDOUT", None),
+            text=True,
+            bufsize=1,
         )
         t0 = time.monotonic()
-        while proc.poll() is None:
-            elapsed = time.monotonic() - t0
-            frac = min(0.95, 0.05 + (elapsed / 60.0) * 0.90)
-            left = max(5, int(round(60 - elapsed))) if elapsed < 55 else 5
-            plymouth_msg(msg_for(left, frac))
-            time.sleep(0.5)
+        last_frac = 0.05
+        if proc.stdout is not None:
+            for line in proc.stdout:
+                if log_file:
+                    log_file.write(line)
+                    log_file.flush()
+                if line.startswith("MACW1Y_STAGE|"):
+                    parts = line.strip().split("|", 2)
+                    if len(parts) == 3:
+                        try:
+                            pm = max(0, min(1000, int(parts[1])))
+                            last_frac = pm / 1000.0
+                            plymouth_msg(f"MACW1Y_UPD|{pm}|{parts[2]}|{line2}")
+                            continue
+                        except ValueError:
+                            pass
+                elapsed = time.monotonic() - t0
+                frac = max(last_frac, min(0.95, 0.05 + (elapsed / 45.0) * 0.90))
+                left = max(5, int(round(45 - elapsed))) if elapsed < 40 else 5
+                plymouth_msg(msg_for(left, frac))
+        proc.wait()
+        if log_file:
+            log_file.close()
         if proc.returncode != 0:
-            (SYS_DIR / "last-update-error").write_text(f"install.sh exited with {proc.returncode}\n", encoding="utf-8")
+            (SYS_DIR / "last-update-error").write_text(f"install.sh exited with {proc.returncode} (see {log_path})\n", encoding="utf-8")
             print(f"Update failed: install.sh exited with {proc.returncode}", file=sys.stderr)
     else:
         (SYS_DIR / "last-update-error").write_text("install.sh not found in the staged update\n", encoding="utf-8")

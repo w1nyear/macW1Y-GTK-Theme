@@ -1,3 +1,4 @@
+import {MissionControl} from './missionControl.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -1393,10 +1394,13 @@ export default class EvalHelper extends Extension {
                 if (mag && mag.constructor?.prototype && !this._origIsPointerOverDock) {
                     this._origIsPointerOverDock = mag.constructor.prototype._isPointerOverDock;
                     mag.constructor.prototype._isPointerOverDock = function() {
-                        if (!this._hoverBox || !this._hoverBox.has_allocation())
+                        if (!this._hoverBox)
                             return false;
+                        // Trust hover before has_allocation() so layout passes never bounce _target 1 -> 0 -> 1.
                         if (this._debugPointer == null && this._hoverBox.hover)
                             return true;
+                        if (!this._hoverBox.has_allocation())
+                            return false;
                         try {
                             const [x, y] = this._debugPointer ?? global.get_pointer();
                             const [boxX, boxY] = this._hoverBox.get_transformed_position();
@@ -4272,17 +4276,10 @@ void main() {
                             return res;
                         }
                         if (state === 1  ) {
-                            const workArea = Main.layoutManager.getWorkAreaForMonitor(mon.index);
-                            const topPanelH = 34;
-                            const dockH = mon.height - (workArea ? (workArea.y + workArea.height) : (mon.height - 92));
-                            const topClearance = Math.round(topPanelH + Math.max(38, mon.height * 0.042));
-                            const bottomClearance = Math.round(dockH + Math.max(65, mon.height * 0.070));
-
+                            // As in Mission Control the desktop keeps its size, only windows move
                             const res = new Clutter.ActorBox();
-                            res.x1 = 0;
-                            res.y1 = topClearance;
-                            res.x2 = mon.width;
-                            res.y2 = mon.height - bottomClearance;
+                            res.set_origin(0, 0);
+                            res.set_size(mon.width, mon.height);
                             return res;
                         }
                         return origCompute.call(this, state, box, ...rest);
@@ -4411,9 +4408,6 @@ void main() {
                                       mw.get_title?.()?.startsWith('Desktop Icons'));
                     });
                 };
-                const DING_FADE_DURATION = 240;
-                const DING_FADE_MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
-
                 let _dingClones = [];
                 const cleanupDingClones = () => {
                     for (const c of _dingClones) {
@@ -4429,66 +4423,8 @@ void main() {
                 };
                 globalThis._macCleanupDingClones = cleanupDingClones;
 
-                const ensureDingClones = (initialOpacity = 255) => {
-                    const dingActors = getDingActors();
-                    if (!dingActors.length) {
-                        cleanupDingClones();
-                        return;
-                    }
-                    const ovGroup = Main.layoutManager.overviewGroup;
-                    if (!ovGroup) return;
-
-
-                    if (_dingClones.length === dingActors.length && _dingClones.every(c => c && c.get_parent() === ovGroup)) {
-                        for (let i = 0; i < dingActors.length; i++) {
-                            const actor = dingActors[i];
-                            const clone = _dingClones[i];
-                            clone.set_position(actor.x, actor.y);
-                            clone.set_size(actor.width, actor.height);
-                            clone.visible = true;
-                        }
-                        return;
-                    }
-
-                    cleanupDingClones();
-                    const bgIdx = ovGroup.get_children().findIndex(c => c.name === 'mac-overview-wallpaper-group');
-                    const targetIdx = bgIdx >= 0 ? bgIdx + 1 : 0;
-
-                    for (const actor of dingActors) {
-                        try {
-                            const clone = new Clutter.Clone({
-                                source: actor,
-                                reactive: false,
-                                opacity: initialOpacity,
-                            });
-                            clone.set_position(actor.x, actor.y);
-                            clone.set_size(actor.width, actor.height);
-                            ovGroup.insert_child_at_index(clone, targetIdx);
-                            _dingClones.push(clone);
-                        } catch (_) {}
-                    }
-                };
-
-                const animateDingFade = (targetOpacity, duration = DING_FADE_DURATION) => {
-                    ensureDingClones(targetOpacity === 0 ? 255 : 0);
-                    for (const clone of _dingClones) {
-                        clone.remove_all_transitions();
-                        clone.ease({
-                            opacity: targetOpacity,
-                            duration: duration,
-                            mode: DING_FADE_MODE,
-                            onComplete: () => {
-                                if (targetOpacity === 0) {
-                                    clone.visible = false;
-                                }
-                            },
-                        });
-                    }
-                };
-
                 if (!Main.overview._macDingShowingConn) {
                     Main.overview._macDingShowingConn = Main.overview.connect('showing', () => {
-                        animateDingFade(0, DING_FADE_DURATION);
                         for (const actor of getDingActors()) {
                             actor.remove_all_transitions();
                             actor.opacity = 0;
@@ -4508,7 +4444,6 @@ void main() {
                 }
                 if (!Main.overview._macDingHidingConn) {
                     Main.overview._macDingHidingConn = Main.overview.connect('hiding', () => {
-                        animateDingFade(255, DING_FADE_DURATION);
                     });
                 }
                 if (!Main.overview._macDingHiddenConn) {
@@ -4642,7 +4577,8 @@ void main() {
             }
         };
         patchMissionControlOverview();
-
+        this._missionControl = new MissionControl();
+        this._missionControl.enable();
 
 
         try {
@@ -6643,6 +6579,8 @@ void main() {
             this._dockMagSignalsConnected = false;
         }
 
+        this._missionControl?.disable();
+        this._missionControl = null;
         if (this._overviewWallpaperManager) {
             try { this._overviewWallpaperManager.destroy(); } catch (_) {}
             this._overviewWallpaperManager = null;
@@ -7477,7 +7415,11 @@ void main() {
                     const pid = win.get_pid?.();
                     if (pid && pid > 0) {
                         const name = isDlg ? `${pid}-dlg` : String(pid);
-                        const p = GLib.build_filenamev([lbRuntimeDir, name]);
+                        // A window of its own number comes first: another window of the program may have no sidebar
+                        const id = isDlg ? null : win.get_gtk_window_object_path?.()?.match(/\/window\/(\d+)$/)?.[1];
+                        let p = id ? GLib.build_filenamev([lbRuntimeDir, `${pid}-w${id}`]) : null;
+                        if (!p || !GLib.file_test(p, GLib.FileTest.EXISTS))
+                            p = GLib.build_filenamev([lbRuntimeDir, name]);
                         if (GLib.file_test(p, GLib.FileTest.EXISTS)) {
                             const [ok, bytes] = GLib.file_get_contents(p);
                             if (ok && bytes) {
@@ -7569,12 +7511,33 @@ void main() {
                 ent.plate.show();
             };
 
+            // An animation or the first width report may end without any signal of the
+            // window: look again until everything has settled
+            const settleLb = (win, ent) => {
+                if (ent._settleIds)
+                    return;
+                ent._settleIds = new Set();
+                for (const ms of [60, 180, 350, 700, 1300]) {
+                    const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+                        ent._settleIds?.delete(id);
+                        if (!ent._settleIds?.size)
+                            ent._settleIds = null;
+                        if (!ent._destroyed)
+                            syncLbEntry(win, ent, true);
+                        return GLib.SOURCE_REMOVE;
+                    });
+                    ent._settleIds.add(id);
+                }
+            };
+
             const syncLbEntry = (win, ent, forceRestack = false) => {
                 if (!win || !ent || ent._destroyed || ent._syncing || !ent.bgActor || !ent.actor) return;
                 ent._syncing = true;
                 try {
                     if (Main.overview?.visible) {
+                        // The overview puts its own glass behind the copy of the window
                         if (ent.bgActor.visible) ent.bgActor.visible = false;
+                        ent.plate?.hide();
                         return;
                     }
                     const isClosing = Boolean(ent._closing);
@@ -7615,7 +7578,10 @@ void main() {
                         if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
                     }
-                    const sw = isClosing ? (ent._lastSw || 0) : getSidebarWidth(win, fr.width, fr.height);
+                    // The last size on screen is already scaled: shrinking it again on each
+                    // frame of the closing animation wiped the glass from right to left
+                    const sw = isClosing ? (ent._sideW || 0) : getSidebarWidth(win, fr.width, fr.height);
+                    ent._sideW = sw;
                     if (sw <= 0) {
                         if (ent.bgActor.visible) ent.bgActor.visible = false;
                         return;
@@ -7733,6 +7699,9 @@ void main() {
                 if (!ent) return;
                 ent._destroyed = true;
                 lbEntries.delete(win);
+                for (const id of ent._settleIds ?? [])
+                    GLib.source_remove(id);
+                ent._settleIds = null;
                 for (const id of ent.winSigs) {
                     try { win.disconnect(id); } catch (_) {}
                 }
@@ -7811,7 +7780,10 @@ void main() {
                 ent.winSigs.push(win.connect('position-changed', () => syncLbEntry(win, ent)));
                 ent.winSigs.push(win.connect('size-changed', () => syncLbEntry(win, ent)));
                 ent.winSigs.push(win.connect('notify::fullscreen', () => syncLbEntry(win, ent)));
-                ent.winSigs.push(win.connect('notify::minimized', () => syncLbEntry(win, ent)));
+                ent.winSigs.push(win.connect('notify::minimized', () => {
+                    syncLbEntry(win, ent);
+                    settleLb(win, ent);
+                }));
                 ent.winSigs.push(win.connect('unmanaged', () => {
                     ent._closing = true;
                     syncLbEntry(win, ent);
@@ -7843,6 +7815,7 @@ void main() {
 
                 lbEntries.set(win, ent);
                 syncLbEntry(win, ent);
+                settleLb(win, ent);
                 GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
                     if (lbEntries.has(win)) syncLbEntry(win, ent);
                     return GLib.SOURCE_REMOVE;
@@ -7881,6 +7854,24 @@ void main() {
             const lbWsId = global.workspace_manager.connect('active-workspace-changed', () => {
                 for (const [win, ent] of lbEntries) syncLbEntry(win, ent);
             });
+            const syncAllLb = () => {
+                for (const [win, ent] of lbEntries) syncLbEntry(win, ent, true);
+            };
+            const lbOvIds = [
+                Main.overview.connect('showing', syncAllLb),
+                Main.overview.connect('hidden', syncAllLb),
+            ];
+            // Programs report the width of their sidebar after the window is shown
+            let lbDirMon = null;
+            try {
+                lbDirMon = Gio.File.new_for_path(lbRuntimeDir).monitor_directory(Gio.FileMonitorFlags.NONE, null);
+                lbDirMon.connect('changed', (_m, file) => {
+                    const pid = parseInt(file?.get_basename() ?? '', 10);
+                    for (const [win, ent] of lbEntries) {
+                        if (win.get_pid() === pid) syncLbEntry(win, ent, true);
+                    }
+                });
+            } catch (_) {}
             global.get_window_actors().forEach(a => {
                 if (a.meta_window) attachLb(a.meta_window, a);
             });
@@ -7981,14 +7972,15 @@ void main() {
                                 const lw = Math.max(1, Math.round(sw * sx));
                                 const lh = Math.max(1, Math.round(fr.height * sy));
                                 ovBg.set_position(Math.round(lx), Math.round(ly));
-                                ovBg.set_size(lw, lh);
+                                // Wider than what is shown: the corners next to the content stay square
+                                ovBg.set_size(lw + 24, lh);
                                 ovBg.set_clip(0, 0, lw, lh);
                                 if (ovCorner) {
                                     ovCorner.enabled = true;
                                     ovCorner.radius = Math.max(4.0, 21.0 * sx);
-                                    ovCorner.width = lw;
+                                    ovCorner.width = lw + 24;
                                     ovCorner.height = lh;
-                                    ovCorner.clip = [0, 0, lw, lh];
+                                    ovCorner.clip = [0, 0, lw + 24, lh];
                                 }
                             } catch (_) {}
                         };
@@ -8021,6 +8013,8 @@ void main() {
                 try { global.window_manager.disconnect(lbMapId); } catch (_) {}
                 try { global.display.disconnect(lbRestackId); } catch (_) {}
                 try { global.workspace_manager.disconnect(lbWsId); } catch (_) {}
+                for (const id of lbOvIds) Main.overview.disconnect(id);
+                lbDirMon?.cancel();
                 if (lbMon && lbMonId) {
                     try { lbMon.disconnect(lbMonId); } catch (_) {}
                     try { lbMon.cancel(); } catch (_) {}

@@ -1,0 +1,9 @@
+[package]
+name = "airpods-native-core"
+version = "0.2.44"
+edition = "2021"
+license = "MIT"
+
+[dependencies]
+airpods-handoff-recovered = { path = "arbiter" }
+airpods-phone-advisory-guard = { path = "phone_advisory_guard" }

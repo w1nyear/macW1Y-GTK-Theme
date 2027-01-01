@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Bundled AirPods Native Handoff installer (no external git clone required).
+if [ "$(id -u)" -eq 0 ]; then
+    echo "Run mac-airpods-handoff-setup as your regular user (without sudo)." >&2
+    exit 1
+fi
+
+SRC=""
+for cand in "/usr/share/mactheme/airpods-native" "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/airpods-native"; do
+    if [ -f "$cand/install.py" ]; then
+        SRC="$cand"
+        break
+    fi
+done
+
+if [ -z "$SRC" ]; then
+    echo "mac-airpods-handoff-setup: bundled airpods-native directory not found." >&2
+    exit 1
+fi
+
+exec python3 "$SRC/install.py" "$@"

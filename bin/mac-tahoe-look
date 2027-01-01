@@ -290,8 +290,97 @@ def app_icons(theme):
     return found
 
 
+STORE = os.path.join(GLib.get_user_cache_dir(), 'macw1y/icon-style')
+
+
+def painted(tool, kind, side, tint, tile, files):
+    """name -> repainted file. Every result is kept under a name made of all it
+    depends on, so a new program costs one icon, and going back to a style, or the
+    second theme with the same look, costs nothing."""
+    os.makedirs(STORE, exist_ok=True)
+    know = f'{os.stat(tool).st_mtime_ns} {kind} {side} {tint if "tinted" in kind else ""} {tile} {os.stat(tile).st_mtime_ns}'
+    out, todo = {}, {}
+    for name, path in files.items():
+        with open(path, 'rb') as f:     # the light and the dark theme share most pictures
+            key = hashlib.sha256(know.encode() + f.read()).hexdigest()[:40]
+        out[name] = f'{STORE}/{key}.png'
+        if os.path.exists(out[name]):
+            os.utime(out[name])
+        else:
+            todo[key] = path
+    if todo:
+        got = subprocess.run([tool, kind, side, tint, tile, STORE], text=True, stdout=subprocess.PIPE,
+                             input=''.join(f'{k}\t{p}\n' for k, p in todo.items()))
+        if got.returncode not in (0, 3):    # 3: some pictures could not be read
+            raise subprocess.CalledProcessError(got.returncode, tool)
+        for line in got.stdout.splitlines():
+            what, _, rest = line.partition('\t')
+            if what == 'tile':
+                open(f'{STORE}/{rest}.tile', 'w').close()
+            elif what == 'box':
+                write(f'{STORE}/box', rest + '\n')
+    return {n: p for n, p in out.items() if os.path.exists(p)}
+
+
+def forget(days=30):
+    old = time.time() - days * 86400
+    for e in os.scandir(STORE) if os.path.isdir(STORE) else ():
+        if e.name.endswith('.png') and e.stat().st_mtime < old:
+            os.unlink(e.path)
+            if os.path.exists(e.path[:-4] + '.tile'):
+                os.unlink(e.path[:-4] + '.tile')
+
+
+def sources(theme, style):
+    base = f'{DATA}/icons/{theme}'
+    apps, places, links = {}, {}, {}
+    if style != 'default':
+        apps = app_icons(theme)
+    if style in ('clear', 'tinted'):
+        for path in sorted(glob.glob(f'{base}/places/scalable/*') + glob.glob(f'{base}/mimes/scalable/inode-directory*')):
+            name = os.path.splitext(os.path.basename(path))[0]
+            if not FOLDER.match(name) or name in apps:
+                continue
+            target = os.path.splitext(os.path.basename(os.path.realpath(path)))[0]
+            if os.path.islink(path) and target != name:
+                links[name] = target
+                places.setdefault(target, os.path.realpath(path))
+            elif os.path.exists(path):
+                places[name] = path
+    return apps, places, links
+
+
+def side_of(theme, mode):
+    return mode if mode in ('light', 'dark') else 'dark' if theme.endswith('dark') else 'light'
+
+
+def tile_of(theme):
+    tile = f'{DATA}/icons/{theme}/apps/256/org.gnome.Settings.png'
+    return tile if os.path.exists(tile) else f'{DATA}/icons/macW1Y/apps/256/org.gnome.Settings.png'
+
+
+def prepare(style, mode, tint):
+    """Paints the other styles ahead, when nothing else wants the processor, so
+    that choosing one of them only links ready files."""
+    os.nice(19)
+    tool = painter()
+    for theme in ('macW1Y', 'macW1Y-dark'):
+        if not tool or not os.path.isfile(f'{DATA}/icons/{base_name(theme)}/index.theme'):
+            continue
+        for other in ('dark', 'clear', 'tinted'):
+            if other != style:
+                apps, places, _ = sources(theme, other)
+                for kind, files in ((other, apps), (f'folder-{other}', places)):
+                    if files:
+                        painted(tool, kind, side_of(theme, mode), tint, tile_of(theme), files)
+
+
+def painter():
+    return next((p for p in (f'{HOME}/.local/bin/mac-icon-style', '/usr/local/bin/mac-icon-style') if os.access(p, os.X_OK)), None)
+
+
 def icons(style, mode, tint):
-    tool = next((p for p in (f'{HOME}/.local/bin/mac-icon-style', '/usr/local/bin/mac-icon-style') if os.access(p, os.X_OK)), None)
+    tool = painter()
     changed = False
     themes = [t for t in ('macW1Y', 'macW1Y-dark') if os.path.isfile(f'{DATA}/icons/{t}/index.theme')]
     for theme in themes if tool else ():
@@ -301,21 +390,8 @@ def icons(style, mode, tint):
         if not tool:
             break
         out, stamp = f'{base}/{STYLED}', f'{base}/{STYLED}/.made'
-        side = mode if mode in ('light', 'dark') else 'dark' if theme.endswith('dark') else 'light'
-        apps, places, links = {}, {}, {}
-        if style != 'default':
-            apps = app_icons(theme)
-        if style in ('clear', 'tinted'):
-            for path in sorted(glob.glob(f'{base}/places/scalable/*') + glob.glob(f'{base}/mimes/scalable/inode-directory*')):
-                name = os.path.splitext(os.path.basename(path))[0]
-                if not FOLDER.match(name) or name in apps:
-                    continue
-                target = os.path.splitext(os.path.basename(os.path.realpath(path)))[0]
-                if os.path.islink(path) and target != name:
-                    links[name] = target
-                    places.setdefault(target, os.path.realpath(path))
-                elif os.path.exists(path):
-                    places[name] = path
+        side = side_of(theme, mode)
+        apps, places, links = sources(theme, style)
         seen = [style, side, tint if style == 'tinted' else '', str(os.stat(tool).st_mtime_ns)]
         seen += [f'{n} {p} {os.stat(p).st_mtime_ns}' for n, p in sorted({**places, **apps}.items())]
         sign = 'default' if style == 'default' else hashlib.sha256('\n'.join(seen).encode()).hexdigest()
@@ -330,13 +406,20 @@ def icons(style, mode, tint):
         new = f'{base}/styled/new'
         shutil.rmtree(new, ignore_errors=True)
         os.makedirs(new)
-        tile = f'{base}/apps/256/org.gnome.Settings.png'
-        if not os.path.exists(tile):
-            tile = f'{DATA}/icons/macW1Y/apps/256/org.gnome.Settings.png'
+        tile = tile_of(theme)
+        lens = []
         for kind, files in ((style, apps), (f'folder-{style}', places)):
-            if files:
-                subprocess.run([tool, kind, side, tint, tile, new], text=True, check=True,
-                               input=''.join(f'{n}\t{p}\n' for n, p in files.items()))
+            for name, path in (painted(tool, kind, side, tint, tile, files) if files else {}).items():
+                try:
+                    os.link(path, f'{new}/{name}.png')
+                except OSError:
+                    shutil.copy2(path, f'{new}/{name}.png')
+                if os.path.exists(f'{path[:-4]}.tile'):
+                    lens.append(name)
+        # The Dock puts a glass lens under these; the first line is the tile in the picture
+        if style == 'clear' and lens and os.path.exists(f'{STORE}/box'):
+            with open(f'{STORE}/box', encoding='utf8') as f:
+                write(f'{new}/.tiles', f.read() + '\n'.join(sorted(lens)) + '\n')
         for name, target in links.items():
             if os.path.exists(f'{new}/{target}.png') and not os.path.exists(f'{new}/{name}.png'):
                 os.symlink(f'{target}.png', f'{new}/{name}.png')
@@ -347,6 +430,7 @@ def icons(style, mode, tint):
         subprocess.run(['gtk-update-icon-cache', '-q', '-f', '-t', base], check=False)
     if changed:
         reload_icons()
+        forget()
 
 
 ZEN = """/* macw1y-accent: Zen has an accent of its own (orange); this is the system's. */
@@ -405,7 +489,11 @@ def main():
     tint = s.get_string('icon-tint')
     if not re.fullmatch(r'#[0-9a-fA-F]{6}', tint):
         tint = ACCENTS.get(ui.get_string('accent-color'), ACCENTS['blue'])[0]
-    icons(s.get_string('icon-style'), s.get_string('icon-style-mode'), tint)
+    style, mode = s.get_string('icon-style'), s.get_string('icon-style-mode')
+    icons(style, mode, tint)
+    lock.close()
+    if style != 'default':
+        prepare(style, mode, tint)
 
 
 main()

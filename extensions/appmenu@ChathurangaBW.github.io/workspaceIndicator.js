@@ -407,9 +407,6 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
         }
 
 
-        const plusBtn = this._createPlusButton(false);
-        this._buttonsBox.add_child(plusBtn);
-
         this._syncPillPosition(false);
     }
 
@@ -737,17 +734,6 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
 
             this._thumbnailsBox.add_child(itemCol);
         }
-
-
-        const plusCol = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
-            y_align: Clutter.ActorAlign.START,
-            x_align: Clutter.ActorAlign.CENTER,
-            style: `margin-left: 8px; margin-top: ${Math.round((thumbHeight - 32) / 2)}px; height: 32px;`,
-        });
-        const plusBtn = this._createPlusButton(true);
-        plusCol.add_child(plusBtn);
-        this._thumbnailsBox.add_child(plusCol);
     }
 
     _createCloseButton(index, count) {
@@ -814,31 +800,49 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
         this._buildThumbnails();
     }
 
-    _createPlusButton(isThumbMode) {
+    _createPlusButton() {
+        const size = 18;
         const btn = new St.Button({
-            style: isThumbMode
-                ? 'padding: 4px 10px; background-color: transparent;'
-                : 'padding: 2px 8px; margin-left: 6px; background-color: transparent;',
+            name: 'mac-spaces-plus-btn',
+            style: 'width: 38px; height: 34px; padding: 0; margin: 0; background-color: transparent; border-radius: 6px;',
             reactive: true,
             can_focus: true,
             track_hover: true,
+            x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });
 
-        const fontSize = isThumbMode ? '22px' : '18px';
-        const lbl = new St.Label({
-            text: '+',
-            style: `font-size: ${fontSize}; font-weight: 300; color: rgba(255, 255, 255, 0.85);`,
+        const icon = new St.DrawingArea({
+            width: size,
+            height: size,
+            x_align: Clutter.ActorAlign.CENTER,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        btn.set_child(lbl);
+        let strokeAlpha = 0.88;
+        icon.connect('repaint', area => {
+            const cr = area.get_context();
+            const [w, h] = area.get_surface_size();
+            const cx = w / 2;
+            const cy = h / 2;
+            const arm = Math.min(w, h) * 0.44;
+            cr.setLineCap(1); // CAIRO_LINE_CAP_ROUND
+            cr.setLineWidth(1.9);
+            cr.setSourceRGBA(1, 1, 1, strokeAlpha);
+            cr.moveTo(cx - arm, cy);
+            cr.lineTo(cx + arm, cy);
+            cr.moveTo(cx, cy - arm);
+            cr.lineTo(cx, cy + arm);
+            cr.stroke();
+            cr.$dispose();
+        });
+        btn.set_child(icon);
 
         btn.connect('notify::hover', () => {
-            if (btn.hover) {
-                lbl.set_style(`font-size: ${fontSize}; font-weight: 300; color: #ffffff;`);
-            } else {
-                lbl.set_style(`font-size: ${fontSize}; font-weight: 300; color: rgba(255, 255, 255, 0.85);`);
-            }
+            strokeAlpha = btn.hover ? 1.0 : 0.88;
+            icon.queue_repaint();
+            btn.set_style(btn.hover
+                ? 'width: 38px; height: 34px; padding: 0; margin: 0; background-color: rgba(255, 255, 255, 0.14); border-radius: 6px;'
+                : 'width: 38px; height: 34px; padding: 0; margin: 0; background-color: transparent; border-radius: 6px;');
         });
 
         btn.connect('clicked', () => {
@@ -985,23 +989,8 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
             mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
         });
 
-        const wsDisplay = this._getWorkspacesDisplay();
-        if (wsDisplay) {
-            wsDisplay.set_pivot_point(0.5, 1.0);
-            const mon = Main.layoutManager.primaryMonitor;
-            const monH = mon ? mon.height : 1080;
-            const h = (wsDisplay.height && wsDisplay.height > 200) ? wsDisplay.height : (monH - 180);
-            const deltaH = (PANEL_EXPANDED_HEIGHT - PANEL_NORMAL_HEIGHT) + 8;
-            const targetScale = Math.max(0.70, (h - deltaH) / h);
-            wsDisplay.remove_transition('scale-x');
-            wsDisplay.remove_transition('scale-y');
-            wsDisplay.ease({
-                scale_x: targetScale,
-                scale_y: targetScale,
-                duration: 220,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
-        }
+        const height = Main.layoutManager.primaryMonitor?.height ?? 1080;
+        this._scaleWindows((height - (PANEL_EXPANDED_HEIGHT - PANEL_NORMAL_HEIGHT) - 8) / height, 220);
 
         this._startStageMotionTracking();
     }
@@ -1047,27 +1036,21 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
             });
         }
 
-        const wsDisplay = this._getWorkspacesDisplay();
-        if (wsDisplay) {
-            wsDisplay.remove_transition('scale-x');
-            wsDisplay.remove_transition('scale-y');
-            if (instant || this._isHiding || !Main.overview.visible || Main.overview._hiding) {
-                wsDisplay.scale_x = 1.0;
-                wsDisplay.scale_y = 1.0;
-                wsDisplay.set_pivot_point(0.0, 0.0);
-            } else {
-                wsDisplay.ease({
-                    scale_x: 1.0,
-                    scale_y: 1.0,
-                    duration: 200,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                    onComplete: () => {
-                        if (!this._isExpanded) {
-                            wsDisplay.set_pivot_point(0.0, 0.0);
-                        }
-                    },
-                });
-            }
+        const still = instant || this._isHiding || !Main.overview.visible || Main.overview._hiding;
+        this._scaleWindows(1.0, still ? 0 : 200);
+    }
+
+    // The windows make room for the thumbnails; the desktop under them stays full size
+    _scaleWindows(scale, duration) {
+        const view = this._getWorkspacesDisplay()?._workspacesViews?.[Main.layoutManager.primaryIndex];
+        for (const {_container: windows} of view?._workspaces ?? []) {
+            windows.set_pivot_point(0.5, 0.92);
+            windows.remove_transition('scale-x');
+            windows.remove_transition('scale-y');
+            if (duration > 0)
+                windows.ease({scale_x: scale, scale_y: scale, duration, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+            else
+                windows.set_scale(scale, scale);
         }
     }
 
@@ -1088,14 +1071,6 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
         }
         this._isRenaming = false;
         this._collapse(true);
-        const wsDisplay = this._getWorkspacesDisplay();
-        if (wsDisplay) {
-            wsDisplay.remove_transition('scale-x');
-            wsDisplay.remove_transition('scale-y');
-            wsDisplay.scale_x = 1.0;
-            wsDisplay.scale_y = 1.0;
-            wsDisplay.set_pivot_point(0.0, 0.0);
-        }
     }
 
     destroy() {
@@ -1118,14 +1093,6 @@ class MacMissionControlSpacesBar extends St.BoxLayout {
             this._pillAllocId = 0;
         }
         this._collapse(true);
-        const wsDisplay = this._getWorkspacesDisplay();
-        if (wsDisplay) {
-            wsDisplay.remove_transition('scale-x');
-            wsDisplay.remove_transition('scale-y');
-            wsDisplay.scale_x = 1.0;
-            wsDisplay.scale_y = 1.0;
-            wsDisplay.set_pivot_point(0.0, 0.0);
-        }
         super.destroy();
     }
 });
@@ -1166,16 +1133,56 @@ export class WorkspaceIndicatorController {
         this._wsScrollAdj = null;
         this._wsScrollSignalId = 0;
         this._spacesBar = new MacMissionControlSpacesBar();
+        this._cornerPlusBtn = null;
 
         this._connect();
         this._syncVisibility();
         this._connectOverview();
     }
 
+    _ensureCornerPlusBtn() {
+        if (!this._cornerPlusBtn && this._spacesBar) {
+            this._cornerPlusBtn = this._spacesBar._createPlusButton();
+            this._cornerPlusBtn.opacity = 0;
+            this._cornerPlusBtn.visible = false;
+            setClickable(this._cornerPlusBtn, false);
+        }
+        if (this._cornerPlusBtn && !this._cornerPlusBtn.get_parent()) {
+            Main.layoutManager.uiGroup.add_child(this._cornerPlusBtn);
+        }
+        this._positionCornerPlusBtn();
+    }
+
+    _positionCornerPlusBtn() {
+        if (!this._cornerPlusBtn)
+            return;
+        const m = Main.layoutManager.primaryMonitor;
+        if (!m)
+            return;
+        const btnW = 38;
+        const btnH = PANEL_NORMAL_HEIGHT;
+        this._cornerPlusBtn.set_size(btnW, btnH);
+        this._cornerPlusBtn.set_position(m.x + m.width - btnW - 10, m.y);
+        if (this._cornerPlusBtn.get_parent() === Main.layoutManager.uiGroup) {
+            const pb = Main.layoutManager.panelBox;
+            if (pb && pb.get_parent() === Main.layoutManager.uiGroup) {
+                Main.layoutManager.uiGroup.set_child_above_sibling(this._cornerPlusBtn, pb);
+            }
+        }
+    }
+
+    _destroyCornerPlusBtn() {
+        if (this._cornerPlusBtn) {
+            this._cornerPlusBtn.destroy();
+            this._cornerPlusBtn = null;
+        }
+    }
+
     destroy() {
         this._disconnectOverview();
         this._disconnect();
         this._destroyIndicator();
+        this._destroyCornerPlusBtn();
         if (this._spacesBar) {
             this._spacesBar.destroy();
             this._spacesBar = null;
@@ -1370,6 +1377,11 @@ export class WorkspaceIndicatorController {
             if (this._spacesBar.visible !== barVisible) this._spacesBar.visible = barVisible;
             setClickable(this._spacesBar, barReactive);
         }
+        if (this._cornerPlusBtn) {
+            if (this._cornerPlusBtn.opacity !== barOpacity) this._cornerPlusBtn.opacity = barOpacity;
+            if (this._cornerPlusBtn.visible !== barVisible) this._cornerPlusBtn.visible = barVisible;
+            setClickable(this._cornerPlusBtn, barReactive);
+        }
     }
 
     _onOverviewProgressChanged() {
@@ -1398,6 +1410,7 @@ export class WorkspaceIndicatorController {
         if (Main.panel?._centerBox && !this._spacesBar.get_parent()) {
             Main.panel._centerBox.add_child(this._spacesBar);
         }
+        this._ensureCornerPlusBtn();
 
         if (!this._wsScrollAdj) {
             const controls = Main.overview?._overview?.controls ?? Main.overview?._overview?._controls ?? Main.overview?._controls;
@@ -1447,6 +1460,19 @@ export class WorkspaceIndicatorController {
                     mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                     onComplete: () => {
                         setClickable(this._spacesBar, true);
+                    },
+                });
+            }
+            if (this._cornerPlusBtn) {
+                this._cornerPlusBtn.remove_all_transitions();
+                this._cornerPlusBtn.opacity = 0;
+                this._cornerPlusBtn.visible = true;
+                this._cornerPlusBtn.ease({
+                    opacity: 255,
+                    duration: 250,
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                    onComplete: () => {
+                        setClickable(this._cornerPlusBtn, true);
                     },
                 });
             }
@@ -1511,6 +1537,18 @@ export class WorkspaceIndicatorController {
                     mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                     onComplete: () => {
                         this._spacesBar.visible = false;
+                    },
+                });
+            }
+            if (this._cornerPlusBtn) {
+                setClickable(this._cornerPlusBtn, false);
+                this._cornerPlusBtn.remove_all_transitions();
+                this._cornerPlusBtn.ease({
+                    opacity: 0,
+                    duration: 250,
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                    onComplete: () => {
+                        this._cornerPlusBtn.visible = false;
                     },
                 });
             }

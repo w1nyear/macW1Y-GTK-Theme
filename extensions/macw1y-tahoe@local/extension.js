@@ -608,11 +608,78 @@ class Look {
     }
 }
 
+/* Focus: one mode at a time keeps banners away, by hand or by its schedule */
+class Focus {
+    constructor(settings) {
+        this._s = settings;
+        this._n = new Gio.Settings({schema_id: 'org.gnome.desktop.notifications'});
+        if (!this._n.get_boolean('show-banners') && !settings.get_string('focus-active'))
+            settings.set_string('focus-active', 'dnd');
+        this._ids = [settings.connect('changed::focus-active', () => this._apply()),
+            settings.connect('changed::focus-schedule', () => this._tick())];
+        this._nid = this._n.connect('changed::show-banners', () => {
+            const quiet = !this._n.get_boolean('show-banners'), now = settings.get_string('focus-active');
+            if (quiet !== !!now)
+                settings.set_string('focus-active', quiet ? 'dnd' : '');
+        });
+        this._due = settings.get_string('focus-active');
+        if (!this._plan()[this._due]?.[0])
+            this._due = '';
+        this._apply();
+        this._tick();
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, 20, () => {
+            this._tick();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _plan() {
+        return this._s.get_value('focus-schedule').deepUnpack();
+    }
+
+    _dueNow() {
+        const t = GLib.DateTime.new_now_local(), now = t.get_hour() * 60 + t.get_minute(), day = t.get_day_of_week();
+        const at = v => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+        const on = (d, days) => days === 0 || (days === 1) === (d <= 5);
+        for (const [id, [enabled, from, to, days]] of Object.entries(this._plan())) {
+            const a = at(from), b = at(to);
+            if (!enabled || a === b || Number.isNaN(a + b))
+                continue;
+            if (a < b ? now >= a && now < b && on(day, days)
+                : (now >= a && on(day, days)) || (now < b && on(day === 1 ? 7 : day - 1, days))) /* over midnight */
+                return id;
+        }
+        return '';
+    }
+
+    _tick() {
+        const due = this._dueNow();
+        if (due === this._due)
+            return; /* only the ends of a schedule switch, what the user does between them stays */
+        const was = this._due;
+        this._due = due;
+        if (due || this._s.get_string('focus-active') === was)
+            this._s.set_string('focus-active', due);
+    }
+
+    _apply() {
+        const show = !this._s.get_string('focus-active');
+        if (this._n.get_boolean('show-banners') !== show)
+            this._n.set_boolean('show-banners', show);
+    }
+
+    destroy() {
+        GLib.source_remove(this._timer);
+        this._ids.forEach(id => this._s.disconnect(id));
+        this._n.disconnect(this._nid);
+    }
+}
+
 export default class Tahoe extends Extension {
     enable() {
         this._settings = this.getSettings();
         globalThis._macTahoeSettings = this._settings;
-        this._parts = [QuickSpawn, LeanTheme, Appearance, MenuBar, Clock, VolumeFeedback, StartupSound, SpaceContents, Look].map(Part => {
+        this._parts = [QuickSpawn, LeanTheme, Appearance, MenuBar, Clock, VolumeFeedback, StartupSound, SpaceContents, Look, Focus].map(Part => {
             try {
                 return new Part(this._settings);
             } catch (e) {

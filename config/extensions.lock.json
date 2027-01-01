@@ -20,7 +20,7 @@
         "50",
         "51"
       ],
-      "sha256": "e07ced22fa9870ac2c70e12a3d643c96e52b6838ef7690fcc5f8a0315f6844a2",
+      "sha256": "ce3165f707ecf50fdaa60f1dd847b23bb47c1432592c5ce7677611e1e5b6efc3",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -32,9 +32,9 @@
       "has_custom_patches": true,
       "patch_description": "macW1Y Monterey style spotlight, main menu, finder naming, wine exclusions; clipboard dialog copy-and-close & click-to-paste injection",
       "last_verified": "2026-12-22",
-      "pinned_sha256": "e07ced22fa9870ac2c70e12a3d643c96e52b6838ef7690fcc5f8a0315f6844a2",
-      "dir_hash": "e07ced22fa9870ac2c70e12a3d643c96e52b6838ef7690fcc5f8a0315f6844a2",
-      "hash": "e07ced22fa9870ac2c70e12a3d643c96e52b6838ef7690fcc5f8a0315f6844a2",
+      "pinned_sha256": "2f9456a59b0fa53392a75ef6518b90682b2c301ad2a164ba90a97b84fa2613e2",
+      "dir_hash": "2f9456a59b0fa53392a75ef6518b90682b2c301ad2a164ba90a97b84fa2613e2",
+      "hash": "2f9456a59b0fa53392a75ef6518b90682b2c301ad2a164ba90a97b84fa2613e2",
       "files": {
         "applications_menu.js": "6376ec6a9923a1bd7e21b96422cd20bffc4e915a808d9e0c84d6d6d702768aa3",
         "applications_menu_v5.js": "6376ec6a9923a1bd7e21b96422cd20bffc4e915a808d9e0c84d6d6d702768aa3",
@@ -220,7 +220,7 @@
         "50",
         "51"
       ],
-      "sha256": "8f6cabcf1ede0665bc62651b4b3ccbe9502c2610c0dfa99060c7f5150dea3c9a",
+      "sha256": "c6b08ae50595367f336d9582d62809f7b566692f8c6c6c482eee43331428df7e",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -232,9 +232,9 @@
       "has_custom_patches": true,
       "patch_description": "Full frosted blur on net.nokyan.Resources, removal of 345px clip, custom pipeline; macW1Y horizontal Cairo battery indicator",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "8f6cabcf1ede0665bc62651b4b3ccbe9502c2610c0dfa99060c7f5150dea3c9a",
-      "dir_hash": "8f6cabcf1ede0665bc62651b4b3ccbe9502c2610c0dfa99060c7f5150dea3c9a",
-      "hash": "8f6cabcf1ede0665bc62651b4b3ccbe9502c2610c0dfa99060c7f5150dea3c9a",
+      "pinned_sha256": "c6b08ae50595367f336d9582d62809f7b566692f8c6c6c482eee43331428df7e",
+      "dir_hash": "c6b08ae50595367f336d9582d62809f7b566692f8c6c6c482eee43331428df7e",
+      "hash": "c6b08ae50595367f336d9582d62809f7b566692f8c6c6c482eee43331428df7e",
       "files": {
         "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
         "extension.js": "f08dda30e392c27cf892d4568d99285c0ca7c229f1a02753906615eb3d0de938",
@@ -530,7 +530,7 @@
         "50",
         "51"
       ],
-      "sha256": "dbf335e115c60d6960388ca5e5ed15d44abd33f7006f40ef6912513da0731a9c",
+      "sha256": "0aff5bff1e4ccf65e6d70d9e52fa8d7c3268973b9f7c8817cd61aa18759fbe39",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -619,7 +619,7 @@
         "50",
         "51"
       ],
-      "sha256": "51575918aafa77a3822f5fbe6c924202387bf162ac73bf2acffaa85f09c5db05",
+      "sha256": "592e57570b38352f5f7d49216ba8baba68c21b4d7d1e7a5820405906f0f617c9",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -634,7 +634,7 @@
         "COPYING": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
         "NOTICE": "66c7fc93e297defd7770d8b29b4c505f56dbe15542e9bb21e5c77c97a2aed95c",
         "Settings.ui": "8009c119a40a11c0079878a2825c6099e8aba191b82847962e1eeb638ebc114d",
-        "appIconIndicators.js": "cc7f89967b099a1d1f8f2df91ba9bc9ae87aab1b49529468b35b404fa30d2673",
+        "appIconIndicators.js": "e1b094d82470048a60e23d7999ccae80f23747f1d083d98ee0d6b6e88d24818a",
         "appIcons.js": "b98eacc4b6d1cd2ddd09a527f29e1c49f0a15067bae89b0d4006320425bd1390",
         "appIconsDecorator.js": "6e504f881f4fd8dcf6dbbf0889bbc17ea4aa0fb4a55e08b7f5795d428c62dd0f",
         "appSpread.js": "d9e9e22e4b011ff0a3fe735e982cf01cd5e8cc36d1a6f9a5b90118906d5737c0",
@@ -652,7 +652,7 @@
         "launcherAPI.js": "144a8e4655339eafc46c7b6e7aa428305a356e297231cec2060d1d82c8e61204",
         "locations.js": "a0ee2a668d5f17a5450e3082aedf259b3156bd44a0527dabbc63a136722600c2",
         "locationsWorker.js": "37036c6a2ba763eaeee5ca108eca2d6d4a2b81fa77eeb441e26ed259b87b413e",
-        "magnifier.js": "a9e6b7b49782a1afbc5ec92fb02cf5d0a399b36e6b8cb5917633b6cea49078e3",
+        "magnifier.js": "1f14acecfc3d8724fa19f9115b8f7594131a05109cb6ece801b73e9c7e342218",
         "metadata.json": "3d5e4f14251f8ace3fe5e7990cd118d7d2a83140307664ab88c1eb319e0ae874",
         "notificationsMonitor.js": "0de5afb971c40922697c4b20ee4fe6b1e74720d5eb3ac081a18c26aad4ae6797",
         "prefs.js": "b25183a44d102a2a6a130eb87d3afcbc213485c9e53391299c5f013b91b417cb",
@@ -706,9 +706,9 @@
         "dependencies/shell/ui.js": "9f9ac9e6c20842d68c7aedfdabc2adf5a1e49bea641f299ce53a7c1667b5e6da",
         "dependencies/shell/extensions/extension.js": "158d35274cd8a4fe9631e378f14a60daa42c2e021a2a72da3e1a32694bb0be17"
       },
-      "pinned_sha256": "51575918aafa77a3822f5fbe6c924202387bf162ac73bf2acffaa85f09c5db05",
-      "dir_hash": "51575918aafa77a3822f5fbe6c924202387bf162ac73bf2acffaa85f09c5db05",
-      "hash": "51575918aafa77a3822f5fbe6c924202387bf162ac73bf2acffaa85f09c5db05"
+      "pinned_sha256": "4168ee92075c22b699a17224908ccd9965ee6ada7a255c4cd05494497bdd16ed",
+      "dir_hash": "4168ee92075c22b699a17224908ccd9965ee6ada7a255c4cd05494497bdd16ed",
+      "hash": "4168ee92075c22b699a17224908ccd9965ee6ada7a255c4cd05494497bdd16ed"
     },
     "eval-helper@mactheme": {
       "uuid": "eval-helper@mactheme",
@@ -722,7 +722,7 @@
         "50",
         "51"
       ],
-      "sha256": "e10b30f8a581288ca73893de746a26cc7aea97ff5a4524f7288a44ebf8cdc798",
+      "sha256": "13609d5acdc71a0a6c7ef02597eb8e543796a24c7306d0841a832a446b2afbfc",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -733,16 +733,16 @@
       "has_custom_patches": true,
       "patch_description": "Local D-Bus EvalHelper service and macW1Y Alt+Tab switcher enhancements",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "e10b30f8a581288ca73893de746a26cc7aea97ff5a4524f7288a44ebf8cdc798",
+      "pinned_sha256": "13609d5acdc71a0a6c7ef02597eb8e543796a24c7306d0841a832a446b2afbfc",
       "integrity": "f5219cbdadcf16d4e5f75d8d3754abe7d184d9ea3fef62fcf5fb2ec510cd91b7",
-      "dir_hash": "e10b30f8a581288ca73893de746a26cc7aea97ff5a4524f7288a44ebf8cdc798",
-      "hash": "e10b30f8a581288ca73893de746a26cc7aea97ff5a4524f7288a44ebf8cdc798",
+      "dir_hash": "13609d5acdc71a0a6c7ef02597eb8e543796a24c7306d0841a832a446b2afbfc",
+      "hash": "13609d5acdc71a0a6c7ef02597eb8e543796a24c7306d0841a832a446b2afbfc",
       "files": {
         "airpods-spatial-profile.json": "bfd13a7a7c7131bdb4962451fef393ee5df7ee7363457a35b499056852b71346",
         "airpods_backend.py": "80f7817e6d17d4beaf29372a78d46fcbdbdfce00f19b758d6cd5685496406620",
         "airpods_spatial.py": "cd5c4db857c47c13aeea49ca7cd293a568f0e6757d44df8ca40051c5b6ba3d0c",
         "endSessionLook.js": "44d2c2191bed387feeb545b351a0ddbc4de27919f0d851bba44d44c1b26eac65",
-        "extension.js": "be65a045f8d17fd6ecb384666173869c6dec5ac5d9852ba803989f9a4589a29f",
+        "extension.js": "2aef16f12210e2ee64ec208a5e5288f6b143ea15a1a8d23e2b4f8e5b370ca476",
         "macAirPods.js": "727b7274380cd1fa901c388b9765b2c2e1a675eff69f69ac0ccb761c2fa650f9",
         "macAnimationCache.js": "37c51f9da07be5c5d1082ac7bd6d29ce41fe9a2c75e7ee4e6b54336a3e9f1c1d",
         "macScreenshotUI.js": "732728360408540b3004cbf7dbcacdd0ce9788b0cecb2c0e0e20ba30d9bc38ac",
@@ -848,7 +848,7 @@
         "50",
         "51"
       ],
-      "sha256": "5fc4e04b712b8adea813f1a073820cb9dd41203d91c4db5c227513d7a459a4fa",
+      "sha256": "0ac7b90810f16766dcf3dd5a670de53dd4fc4a0f4537453c073d554ab591755e",
       "status": "locked",
       "source": "extensions.gnome.org",
       "macw1y_components": [
@@ -861,11 +861,11 @@
       "has_custom_patches": true,
       "patch_description": "macW1Y Control Center submenus (Wi-Fi, Bluetooth, Sound, Power Mode, Display) backed by hardware-accelerated BackdropGlass liquid glass shader with transparent background and no dark border; macW1Y Screen Recording and Screen Sharing menubar indicator (circular disc with square cutout) with live timer, details card, and stop controls; macW1Y Tahoe/Sequoia OSD segmented slider UI in Control Center for Volume and Brightness; TahoeSlider dragging repaint fix for volume/brightness; macW1Y horizontal Cairo battery indicator; fullscreen drag-to-top menubar reveal with 100% solid dark background and window shrink; authentic unfullscreen window shrink animation and menubar slide-down with solid dark dimming backdrop; fullscreen window controls on revealed panel and LMB headerbar/tabbar unfullscreen drag; authentic 22px OSD and CC slider rounded rectangle corner radius",
       "last_verified": "2026-12-22",
-      "pinned_sha256": "5fc4e04b712b8adea813f1a073820cb9dd41203d91c4db5c227513d7a459a4fa",
+      "pinned_sha256": "d5ef90972537cf743148a9eb6f624776b825b46097bde3ccf7b45c3bcfab3003",
       "expected_hash": "d7d391f17d291fe98b899ee1af85d1bb9c11017ff2e7be5f6b5ab4a555211bcf",
-      "dir_hash": "5fc4e04b712b8adea813f1a073820cb9dd41203d91c4db5c227513d7a459a4fa",
+      "dir_hash": "d5ef90972537cf743148a9eb6f624776b825b46097bde3ccf7b45c3bcfab3003",
       "integrity": "ec7c44ad7fa2c4fd48b21576722dd4c6bee2391fa0884ec33a6288af17545501",
-      "hash": "5fc4e04b712b8adea813f1a073820cb9dd41203d91c4db5c227513d7a459a4fa",
+      "hash": "d5ef90972537cf743148a9eb6f624776b825b46097bde3ccf7b45c3bcfab3003",
       "files": {
         "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
         "extension.js": "5c30574b1d637f3fe03c4bb2eebc175cef285ed6732fb96a0a4466cafe7ece39",
@@ -1120,7 +1120,7 @@
         "apps/tahoeInk.js": "547bfb42bbef61ebbacbb9599340c9bc02b39e1b09b5b1eb6ef1f26384de0524",
         "apps/tahoeNotificationCard.js": "22fec9bf2832b9bfc417420356f23baaaebf75d67f4f2a6fe6b989d73fd74e12",
         "apps/tahoeNotificationCenter.js": "2509cbd7c6be89653c0feb872e19ea47b7487ca69a831015223e88cfefa7a339",
-        "apps/tahoeNotifications.js": "03be3a3f1e4747445adb8172bae8f1e7cb092bf07b0a96f86b3638df726b212c",
+        "apps/tahoeNotifications.js": "f1309eb18a4b845c052e0ff39349563ceb71e185652a80c8356edc72657f39d1",
         "apps/tahoeOSD.js": "562c4a78f54c868c88d608a79f4be52f808961dd2af5772b1a7b07ab7142d2f7",
         "apps/tahoeQSEdit.js": "6a9c87f88ab1de4fa103dccc6d21dd5a61e251823008e93cf7f0451a7ae6c961",
         "apps/tahoeQuickLook.js": "34dad68cf30cf400a41e7824950cd8f2733cdeb7996f52114e8ee19af91c054f",
@@ -1238,7 +1238,7 @@
         "50",
         "51"
       ],
-      "sha256": "bf068bd6f1010dd7ba339ad382b1962e5d25e36aa8f53caba07fe82d00f5f261",
+      "sha256": "f855eecb7055229ea29b4559a88532b7bb4119d0cb17e3366d76f40106c46ab9",
       "status": "locked",
       "source": "local_custom",
       "macw1y_components": [
@@ -1267,7 +1267,7 @@
         "shaders/downsample.frag": "35d971052c1730e7da0e5edf15c57c04300573a0c2fdd9de197739b9aa1c9b4c",
         "shaders/gaussian_h.frag": "1375ac86287fce5a2a1878bfebb4cb39d90eccd3e3128381bc0611e8feaa734d",
         "shaders/gaussian_v.frag": "604b318b9750f807b3ad52b08cba8181638a16f73d12cf3bb2c46733d1937c55",
-        "shaders/glass.frag": "b7a4f260d077224ee5eacb8bbd2a500f1d957bd546e45c016865611f606ea99b",
+        "shaders/glass.frag": "35aa413d8dc25aa24e464af1cfcb6a3ba6cfc797ab59a1e2d9a9437e51156ce5",
         "shaders/upsample.frag": "5b499e75ee05a69429948049ba130b6b160a8cf35e63bdc709aec754688e0b03",
         "icons/audio-volume-medium-symbolic.svg": "8447a2300f7d0fda2c3be92ca17736079661de4cc6942571468220bb2a25ee82",
         "icons/dock-bottom-symbolic.svg": "5ea4c71cd6fe7e775fdf98f85ae05402deedf497bbe76ead9db8417e7c279f12",
@@ -1290,7 +1290,7 @@
         "src/windowListService.ts": "0bae95a7bd69b932b7c314f8f47de9305633f4ceefbaafb24f8c2d89d6811838",
         "dist/applicationManager.js": "8b3235b73e73824b1844e0a0336c3ea94c84f48bb99ed52a9a5c1c61d22037ef",
         "dist/contrastSampler.js": "95afa45e3be640c342cdc967faca8d42e31ea6bea7cb31ea34d00adcfb9b61e9",
-        "dist/dockManager.js": "d0df6971c74004328ae268e46bac523df9cadc302574c3ae69376b4808fa6ba1",
+        "dist/dockManager.js": "7975a46238d193a29bcf6167a85b73fc62fe4d1ee83ac068122a824c687184b2",
         "dist/glassGate.js": "0831cfb77d1777c095e6fa5e6f2eb0cc54476f0a7a07fd83f2582305b66ed20a",
         "dist/gpuSaveLiveApply.js": "ffe8a7c6e803914d4afeb8770b9a9d3752a8580e531c99dc5f75ef212d5136ca",
         "dist/liquidEffect.js": "5ca31b6d5720518f6a99fe4f7685ef0a3038a6777c6309dd4c3c732892dd4538",
@@ -1305,9 +1305,9 @@
         "dist/windowListService.js": "d3269524445c9faf0f5688d3188885c792fd18ff691219fd48eda9531c8bb2a5",
         "dist/rendering/backdropGlass.js": "0ea3e4304d810634924b6432a9b0e76158fb0e1685dc07c56e7ea7bdf2de4a2a"
       },
-      "pinned_sha256": "bf068bd6f1010dd7ba339ad382b1962e5d25e36aa8f53caba07fe82d00f5f261",
-      "dir_hash": "bf068bd6f1010dd7ba339ad382b1962e5d25e36aa8f53caba07fe82d00f5f261",
-      "hash": "bf068bd6f1010dd7ba339ad382b1962e5d25e36aa8f53caba07fe82d00f5f261"
+      "pinned_sha256": "7cafb1b99888ad9c46c19e60cd38f882d56c433f9de9a24439de8901aa4b0c32",
+      "dir_hash": "7cafb1b99888ad9c46c19e60cd38f882d56c433f9de9a24439de8901aa4b0c32",
+      "hash": "7cafb1b99888ad9c46c19e60cd38f882d56c433f9de9a24439de8901aa4b0c32"
     },
     "macw1y-touchpad-gestures@mactheme": {
       "uuid": "macw1y-touchpad-gestures@mactheme",
@@ -1962,7 +1962,7 @@
         "50",
         "51"
       ],
-      "sha256": "25d23b751fec022d0f868e6b9c2e9f14d8989d5df54012968b0a2be26b1a6502",
+      "sha256": "a149cc625e9e324d791d8a86e1e99f79e127079957b8c123d33f2faf33b5d658",
       "status": "locked",
       "source": "github",
       "macw1y_components": [
@@ -1973,9 +1973,9 @@
       "has_custom_patches": true,
       "patch_description": "Liquid Glass GLSL shader scalar uniform binding fix, frosted card styling, and safe snippet support for GNOME 50",
       "last_verified": "2026-11-28",
-      "pinned_sha256": "25d23b751fec022d0f868e6b9c2e9f14d8989d5df54012968b0a2be26b1a6502",
-      "dir_hash": "25d23b751fec022d0f868e6b9c2e9f14d8989d5df54012968b0a2be26b1a6502",
-      "hash": "25d23b751fec022d0f868e6b9c2e9f14d8989d5df54012968b0a2be26b1a6502",
+      "pinned_sha256": "65604679f038cb20616f0b82f9e3ff8585b925a8196a384bf37db9ccba57fa52",
+      "dir_hash": "65604679f038cb20616f0b82f9e3ff8585b925a8196a384bf37db9ccba57fa52",
+      "hash": "65604679f038cb20616f0b82f9e3ff8585b925a8196a384bf37db9ccba57fa52",
       "files": {
         ".gitignore": "a1e4e53124f0ac9f2f5004429bade3789b4d3fde57926913e52932c5a7b0a4cf",
         "LICENSE": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",

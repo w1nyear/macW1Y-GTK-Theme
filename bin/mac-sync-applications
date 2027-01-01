@@ -10,6 +10,15 @@ SYSTEM_DESKTOP_EXCLUDES = {
     'org.gnome.tweaks.desktop',
     'gnome-control-center.desktop',
     'gnome-system-monitor.desktop',
+    'org.gnome.SystemMonitor.desktop',
+    'net.nokyan.Resources.desktop',
+    'resources.desktop',
+    'org.gnome.clocks.desktop',
+    'org.gnome.Calculator.desktop',
+    'thunderbird.desktop',
+    'thunderbird_thunderbird.desktop',
+    'org.mozilla.Thunderbird.desktop',
+    'org.mozilla.thunderbird.desktop',
     'org.gnome.Extensions.desktop',
     'session-properties.desktop',
     'org.gnome.Nautilus.desktop',
@@ -670,6 +679,12 @@ def _sync_internal():
                 base = file
                 if base in seen_ids:
                     continue
+                # An entry the user has with Hidden=true takes the system one away
+                own = os.path.join(home, ".local/share/applications", base)
+                if f != own and os.path.isfile(own):
+                    with open(own, encoding="utf-8", errors="replace") as own_file:
+                        if any(l.strip() == "Hidden=true" for l in own_file):
+                            continue
                 if base in ('wine.desktop', 'winetricks.desktop', 'mac-widgets-settings.desktop', 'mac-styling-settings.desktop') or base.startswith(('winecfg', 'wine-wineboot', 'winefile', 'wineconsole', 'winedbg', 'winepath')):
                     continue
                 try:

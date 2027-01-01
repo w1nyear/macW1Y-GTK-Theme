@@ -7,10 +7,15 @@
 // An icon is split into its tile, whose colour is read along the edge, and the
 // symbol, which is whatever differs from it. Pictures without a plain tile are
 // turned into one or two tones as a whole.
+// Prints "tile<TAB>name" for an icon that stands on a tile, where the Dock can put
+// its lens, and first "box<TAB>x0 y0 x1 y1" of that tile, 0..1.
 #include <gdk-pixbuf/gdk-pixbuf.h>
+#include <errno.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #define N 512
 #define OUT 256
@@ -25,40 +30,57 @@ static float tint[3];
 static float *tile;          // the standard tile, 0..1
 static int tx0, ty0, tx1, ty1;
 static const char *outdir;
+static int failed;
 
-static float clampf(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
+static inline float clampf(float v, float a, float b) { v = v < a ? a : v; return v > b ? b : v; }
 static float smooth(float v, float a, float b) { v = clampf((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }
 static float lum(float r, float g, float b) { return .3f * r + .59f * g + .11f * b; }
 static float mixf(float a, float b, float t) { return a + (b - a) * t; }
 
+// Every thread keeps one set of buffers: a fresh set per icon is 20 MB of page faults
+typedef struct {
+    Px p[NP], o[NP], fit[NP];
+    float m[NP], g[NP], w[NP], t1[NP], all[NP], soft[NP], tmp[NP], sum[N];
+} Scratch;
+static GPrivate scratch_key = G_PRIVATE_INIT(g_free);
+static Scratch *scratch(void) {
+    Scratch *s = g_private_get(&scratch_key);
+    if (!s) g_private_set(&scratch_key, s = g_malloc(sizeof *s));
+    return s;
+}
+
+// Two box blurs. Rows are cut into the ends, which repeat the edge pixel, and the middle;
+// columns are summed a whole row at a time, which the compiler turns into vectors.
 static void blur(const float *in, float *out, int r) {
-    float *t = g_new(float, NP);
+    Scratch *z = scratch();
+    float *t = z->tmp, *sum = z->sum, k = 1.f / (2 * r + 1);
     for (int pass = 0; pass < 2; pass++) {
         const float *src = pass ? out : in;
         for (int y = 0; y < N; y++) {
-            float s = 0;
-            for (int x = -r; x <= r; x++) s += src[y * N + CLAMP(x, 0, N - 1)];
-            for (int x = 0; x < N; x++) {
-                t[y * N + x] = s / (2 * r + 1);
-                s += src[y * N + MIN(x + r + 1, N - 1)] - src[y * N + MAX(x - r, 0)];
-            }
+            const float *q = src + y * N;
+            float *d = t + y * N, s = q[0] * r;
+            for (int x = 0; x <= r; x++) s += q[x];
+            int x = 0;
+            for (; x <= r; x++) { d[x] = s * k; s += q[x + r + 1] - q[0]; }
+            for (; x < N - r - 1; x++) { d[x] = s * k; s += q[x + r + 1] - q[x - r]; }
+            for (; x < N; x++) { d[x] = s * k; s += q[N - 1] - q[x - r]; }
         }
-        for (int x = 0; x < N; x++) {
-            float s = 0;
-            for (int y = -r; y <= r; y++) s += t[CLAMP(y, 0, N - 1) * N + x];
-            for (int y = 0; y < N; y++) {
-                out[y * N + x] = s / (2 * r + 1);
-                s += t[MIN(y + r + 1, N - 1) * N + x] - t[MAX(y - r, 0) * N + x];
-            }
+        for (int x = 0; x < N; x++) sum[x] = t[x] * r;
+        for (int y = 0; y <= r; y++) for (int x = 0; x < N; x++) sum[x] += t[y * N + x];
+        for (int y = 0; y < N; y++) {
+            const float *add = t + MIN(y + r + 1, N - 1) * N, *sub = t + MAX(y - r, 0) * N;
+            float *d = out + y * N;
+            for (int x = 0; x < N; x++) { d[x] = sum[x] * k; sum[x] += add[x] - sub[x]; }
         }
     }
-    g_free(t);
 }
 
-static Px *load(const char *path) {
+static gboolean load(const char *path, Px *o) {
+    struct stat st;     // a picture of this size is no icon
+    if (stat(path, &st) || !S_ISREG(st.st_mode) || st.st_size > 32 << 20) return FALSE;
     GdkPixbuf *p = gdk_pixbuf_new_from_file_at_scale(path, N, N, TRUE, NULL);
-    if (!p) return NULL;
-    Px *o = g_new0(Px, NP);
+    if (!p) return FALSE;
+    memset(o, 0, NP * sizeof *o);
     int w = gdk_pixbuf_get_width(p), h = gdk_pixbuf_get_height(p), ch = gdk_pixbuf_get_n_channels(p);
     int rs = gdk_pixbuf_get_rowstride(p), ox = (N - w) / 2, oy = (N - h) / 2;
     const guchar *d = gdk_pixbuf_read_pixels(p);
@@ -68,7 +90,7 @@ static Px *load(const char *path) {
             o[(y + oy) * N + x + ox] = (Px){q[0] / 255.f, q[1] / 255.f, q[2] / 255.f, ch == 4 ? q[3] / 255.f : 1};
         }
     g_object_unref(p);
-    return o;
+    return TRUE;
 }
 
 static void save(const Px *o, const char *name) {
@@ -90,8 +112,13 @@ static void save(const Px *o, const char *name) {
         }
     char *file = g_strdup_printf("%s/%s.png", outdir, name), *tmp = g_strconcat(file, ".new", NULL);
     GError *e = NULL;
-    if (gdk_pixbuf_save(p, tmp, "png", &e, "compression", "4", NULL)) rename(tmp, file);
-    else { g_printerr("%s: %s\n", name, e->message); g_error_free(e); }
+    if (gdk_pixbuf_save(p, tmp, "png", &e, "compression", "1", NULL) && !rename(tmp, file)) ;
+    else {
+        g_printerr("%s: %s\n", name, e ? e->message : g_strerror(errno));
+        g_clear_error(&e);
+        unlink(tmp);
+        g_atomic_int_inc(&failed);
+    }
     g_free(file); g_free(tmp); g_object_unref(p);
 }
 
@@ -119,10 +146,11 @@ static void over(Px *d, float r, float g, float b, float a) {
 }
 
 // Stretches a tile drawn at another size to the standard one
-static void fit_tile(Px **p, const float *m) {
+static void fit_tile(Px *p, const float *m) {
     int x0, y0, x1, y1;
     bounds(m, &x0, &y0, &x1, &y1);
-    Px *o = g_new0(Px, NP);
+    Px *o = scratch()->fit;
+    memset(o, 0, NP * sizeof *o);
     for (int y = ty0; y <= ty1; y++)
         for (int x = tx0; x <= tx1; x++) {
             float fx = x0 + (x - tx0) * (float) (x1 - x0) / (tx1 - tx0);
@@ -133,15 +161,14 @@ static void fit_tile(Px **p, const float *m) {
             float wa = 0;
             for (int j = 0; j < 2; j++)
                 for (int i = 0; i < 2; i++) {
-                    const Px *s = &(*p)[(iy + j) * N + ix + i];
+                    const Px *s = &p[(iy + j) * N + ix + i];
                     float w = (i ? fx : 1 - fx) * (j ? fy : 1 - fy) * s->a;
                     q->r += s->r * w; q->g += s->g * w; q->b += s->b * w; wa += w;
                 }
             if (wa > 0) { q->r /= wa; q->g /= wa; q->b /= wa; }
             q->a = wa;
         }
-    g_free(*p);
-    *p = o;
+    memcpy(p, o, NP * sizeof *o);
 }
 
 typedef struct { float c0[3], c1[3]; } Back;    // colour = c0 + c1 * y
@@ -168,6 +195,15 @@ static float find_back(const Px *p, Back *best) {
             int i = y * N + x;
             g_array_append_val(s, i);
         }
+    Scratch *z = scratch();
+    float *sl = z->all, *sr = z->soft, *sb = z->tmp, *sy_ = z->t1;
+    int half = (s->len + 1) / 2;
+    for (int i = 0; i < half; i++) {
+        int at = g_array_index(s, int, i * 2);
+        const Px *q = &p[at];
+        sl[i] = lum(q->r, q->g, q->b); sr[i] = q->r - sl[i]; sb[i] = q->b - sl[i];
+        sy_[i] = (at / N) / (float) N;
+    }
     GRand *rnd = g_rand_new_with_seed(7);
     int top = -1;
     #define AT(k) g_array_index(s, int, k)
@@ -184,11 +220,13 @@ static float find_back(const Px *p, Back *best) {
             real &= hi > -.05f && hi < 1.05f && lo > -.05f && lo < 1.05f;
         }
         if (!real) continue;
+        // differ() < .055 without the root, over plain arrays so that it is done in vectors
         int n = 0;
-        for (guint i = 0; i < s->len; i += 2) {
-            float col[3], dl;
-            back_at(&c, AT(i) / N, col);
-            n += differ(&p[AT(i)], col, &dl) < .055f;
+        for (int i = 0; i < half; i++) {
+            float cr = clampf(c.c0[0] + c.c1[0] * sy_[i], 0, 1), cg = clampf(c.c0[1] + c.c1[1] * sy_[i], 0, 1), cb = clampf(c.c0[2] + c.c1[2] * sy_[i], 0, 1);
+            float lc = .3f * cr + .59f * cg + .11f * cb, dl = sl[i] - lc;
+            float u = sr[i] - (cr - lc), v = sb[i] - (cb - lc);
+            n += dl * dl + .8f * (u * u + v * v) < .055f * .055f;
         }
         if (n > top) { top = n; *best = c; }
     }
@@ -216,7 +254,7 @@ static float find_back(const Px *p, Back *best) {
 }
 
 static void paint_tile(Px *o, const float *m) {
-    float *soft = g_new(float, NP);
+    float *soft = scratch()->soft;
     blur(m, soft, 4);
     int x0, y0, x1, y1;
     bounds(m, &x0, &y0, &x1, &y1);
@@ -242,7 +280,6 @@ static void paint_tile(Px *o, const float *m) {
             }
         }
     }
-    g_free(soft);
 }
 
 static void folder(Px *p, Px *o) {
@@ -274,23 +311,44 @@ static void picture(const Px *p, const float *m, Px *o) {
     }
 }
 
-static int cmpf(const void *a, const void *b) {
-    float x = *(const float *) a, y = *(const float *) b;
-    return (x > y) - (x < y);
+// The value that would stand at `k` if the list were sorted
+static float nth(float *v, int n, int k) {
+    int a = 0, b = n - 1;
+    while (a < b) {
+        float mid = v[(a + b) / 2];
+        int i = a, j = b;
+        while (i <= j) {
+            while (v[i] < mid) i++;
+            while (v[j] > mid) j--;
+            if (i <= j) { float t = v[i]; v[i++] = v[j]; v[j--] = t; }
+        }
+        if (k <= j) b = j;
+        else if (k >= i) a = i;
+        else break;
+    }
+    return v[k];
 }
 
 static void job(gpointer data, gpointer u G_GNUC_UNUSED) {
     char **row = data;
-    Px *p = load(row[1]);
-    if (!p) { g_printerr("%s: cannot read %s\n", row[0], row[1]); g_strfreev(row); return; }
-    Px *o = g_new0(Px, NP);
+    Scratch *z = scratch();
+    Px *p = z->p, *o = z->o;
+    if (!load(row[1], p)) {
+        g_printerr("%s: cannot read %s\n", row[0], row[1]);
+        g_atomic_int_inc(&failed);
+        g_strfreev(row);
+        return;
+    }
+    memset(o, 0, sizeof z->o);
     if (style >= FOLDER_CLEAR) {
         folder(p, o);
         save(o, row[0]);
-        g_free(p); g_free(o); g_strfreev(row);
+        g_strfreev(row);
         return;
     }
-    float *m = g_new(float, NP), *g = g_new0(float, NP), *w = g_new0(float, NP), *t1 = g_new(float, NP);
+    float *m = z->m, *g = z->g, *w = z->w, *t1 = z->t1, *all = z->all;
+    memset(g, 0, sizeof z->g);
+    memset(w, 0, sizeof z->w);
     shape_of(p, m);
 
     double cover = 0, whole = 0, area = 0;
@@ -303,7 +361,7 @@ static void job(gpointer data, gpointer u G_GNUC_UNUSED) {
     gboolean big = bw > (tx1 - tx0) * 1.07f && bh > (ty1 - ty0) * 1.07f;
     if (cover / whole < .985 || big) {
         if (bw > 40 && area / (bw * bh) > .88f && fabsf(bw / bh - 1) < .06f) {
-            fit_tile(&p, m);
+            fit_tile(p, m);
             shape_of(p, m);
         } else odd = !big;
     }
@@ -325,7 +383,6 @@ static void job(gpointer data, gpointer u G_GNUC_UNUSED) {
     blur(tile, t1, 5);
     float light = 0, darker = 0;
     int cnt = 0;
-    float *all = g_new(float, NP);
     for (int y = 0; y < N; y++) {
         float c[3];
         back_at(&back, y, c);
@@ -341,9 +398,7 @@ static void job(gpointer data, gpointer u G_GNUC_UNUSED) {
         }
     }
     if (!cnt) { cnt = 1; all[0] = 1; }
-    qsort(all, cnt, sizeof(float), cmpf);
-    float ref = MAX(all[(int) (cnt * .85f)], .12f);
-    g_free(all);
+    float ref = MAX(nth(all, cnt, (int) (cnt * .85f)), .12f);
     float sign = light >= darker * .8f ? 1 : -1;
 
     float mid[3];
@@ -380,8 +435,9 @@ static void job(gpointer data, gpointer u G_GNUC_UNUSED) {
     }
 
     paint_tile(o, base);
+    g_print("tile\t%s\n", row[0]);
     // a soft shadow lifts the symbol off the glass
-    float *sh = g_new(float, NP);
+    float *sh = z->soft;
     for (int i = 0; i < NP; i++) t1[i] = w[i] * sign > 0 ? g[i] : 0;
     blur(t1, sh, 7);
     for (int y = 8; y < N; y++)
@@ -389,7 +445,6 @@ static void job(gpointer data, gpointer u G_GNUC_UNUSED) {
             int i = y * N + x;
             over(&o[i], 0, 0, 0, sh[i - 7 * N] * tile[i] * (style == TINTED ? .22f : .20f));
         }
-    g_free(sh);
     for (int y = 0; y < N; y++) {
         float v = 1 - .10f * clampf((y - ty0) / (float) (ty1 - ty0), 0, 1);
         for (int x = 0; x < N; x++) {
@@ -406,7 +461,6 @@ static void job(gpointer data, gpointer u G_GNUC_UNUSED) {
     }
     save(o, row[0]);
 out:
-    g_free(m); g_free(g); g_free(w); g_free(t1); g_free(p); g_free(o);
     g_strfreev(row);
 }
 
@@ -424,13 +478,14 @@ int main(int argc, char **argv) {
     for (int i = 0; i < 3; i++) tint[i] = c[i] / 255.f;
     outdir = argv[5];
     g_mkdir_with_parents(outdir, 0755);
-    Px *t = load(argv[4]);
-    if (!t) { g_printerr("cannot read %s\n", argv[4]); return 1; }
+    Px *t = g_new(Px, NP);
+    if (!load(argv[4], t)) { g_printerr("cannot read %s\n", argv[4]); return 1; }
     tile = g_new(float, NP);
     shape_of(t, tile);
     bounds(tile, &tx0, &ty0, &tx1, &ty1);
     g_free(t);
-    GThreadPool *pool = g_thread_pool_new(job, NULL, MIN(4, g_get_num_processors()), TRUE, NULL);
+    g_print("box\t%.4f %.4f %.4f %.4f\n", tx0 / (double) N, ty0 / (double) N, (tx1 + 1) / (double) N, (ty1 + 1) / (double) N);
+    GThreadPool *pool = g_thread_pool_new(job, NULL, CLAMP((int) g_get_num_processors() - 1, 1, 16), TRUE, NULL);
     char line[4096];
     while (fgets(line, sizeof line, stdin)) {
         g_strchomp(line);
@@ -439,5 +494,6 @@ int main(int argc, char **argv) {
         else g_strfreev(row);
     }
     g_thread_pool_free(pool, FALSE, TRUE);
-    return 0;
+    if (failed) g_printerr("mac-icon-style: %d icons were not made\n", failed);
+    return failed ? 3 : 0;
 }

@@ -1,0 +1,15 @@
+[Unit]
+Description=AirPods Native wear, battery and idle handoff
+PartOf=graphical-session.target
+After=airpods-native-observer.service
+Wants=airpods-native-observer.service
+
+[Service]
+ExecStart=/usr/bin/python3 -B -u %h/.local/lib/airpods-native/session.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=graphical-session.target

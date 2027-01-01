@@ -231,7 +231,7 @@ export const fileActions = {
             '/usr/bin/mac-force-quit',
         ];
         const binPath = candidates.find(p => GLib.file_test(p, GLib.FileTest.IS_EXECUTABLE));
-        launch([binPath || 'gnome-system-monitor']);
+        launch([binPath || 'mac-activity-monitor']);
     },
     'sleep': () => launch(['systemctl', 'suspend']),
     'restart': () => launch(['gnome-session-quit', '--reboot']),

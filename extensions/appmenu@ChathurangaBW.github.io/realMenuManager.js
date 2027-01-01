@@ -681,7 +681,7 @@ export class RealMenuManager {
                 objectPath ?? context.objectPath,
                 GTK_ACTIONS_INTERFACE,
                 'Activate',
-                new GLib.Variant('(sav@a{sv})', [name, [], new GLib.Variant('a{sv}', {})]),
+                new GLib.Variant('(sava{sv})', [name, [], {}]),
                 null,
                 Gio.DBusCallFlags.NONE,
                 5000,

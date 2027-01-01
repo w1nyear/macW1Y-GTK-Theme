@@ -275,10 +275,27 @@ static char *extract_single_archive(ArchState *s, const char *src_path, GError *
 typedef struct {
     char *full_path;
     char *arc_name;
+    char *link_target;
+    gboolean is_symlink;
 } CompressItem;
 
 static void collect_files_rec(const char *path, const char *base_parent, GPtrArray *list) {
-    if (g_file_test(path, G_FILE_TEST_IS_DIR)) {
+    struct stat st;
+    if (lstat(path, &st) != 0) return;
+    if (S_ISLNK(st.st_mode)) {
+        char buf[PATH_MAX];
+        ssize_t n = readlink(path, buf, sizeof(buf) - 1);
+        if (n < 0) return;
+        buf[n] = '\0';
+        CompressItem *ci = g_new0(CompressItem, 1);
+        ci->full_path = g_strdup(path);
+        size_t plen = strlen(base_parent);
+        const char *rel = (g_str_has_prefix(path, base_parent) && path[plen] == '/') ? (path + plen + 1) : path;
+        ci->arc_name = g_strdup(rel);
+        ci->link_target = g_strdup(buf);
+        ci->is_symlink = TRUE;
+        g_ptr_array_add(list, ci);
+    } else if (S_ISDIR(st.st_mode)) {
         GDir *dir = g_dir_open(path, 0, NULL);
         if (!dir) return;
         const char *name;
@@ -288,7 +305,7 @@ static void collect_files_rec(const char *path, const char *base_parent, GPtrArr
             g_free(child);
         }
         g_dir_close(dir);
-    } else if (g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
+    } else if (S_ISREG(st.st_mode)) {
         CompressItem *ci = g_new0(CompressItem, 1);
         ci->full_path = g_strdup(path);
         size_t plen = strlen(base_parent);
@@ -303,6 +320,7 @@ static void compress_item_free(gpointer p) {
     if (!ci) return;
     g_free(ci->full_path);
     g_free(ci->arc_name);
+    g_free(ci->link_target);
     g_free(ci);
 }
 
@@ -344,20 +362,27 @@ static gboolean compress_targets(ArchState *s, GError **err) {
         }
         CompressItem *ci = (CompressItem *)g_ptr_array_index(list, i);
         struct stat st;
-        if (stat(ci->full_path, &st) != 0) continue;
+        if (lstat(ci->full_path, &st) != 0) continue;
         struct archive_entry *entry = archive_entry_new();
         archive_entry_set_pathname(entry, ci->arc_name);
-        archive_entry_set_size(entry, st.st_size);
-        archive_entry_set_filetype(entry, AE_IFREG);
-        archive_entry_set_perm(entry, st.st_mode & 0777);
-        archive_write_header(a, entry);
-        int fd = open(ci->full_path, O_RDONLY);
-        if (fd >= 0) {
-            ssize_t len;
-            while ((len = read(fd, buf, sizeof(buf))) > 0) {
-                archive_write_data(a, buf, (size_t)len);
+        if (ci->is_symlink && ci->link_target) {
+            archive_entry_set_filetype(entry, AE_IFLNK);
+            archive_entry_set_symlink(entry, ci->link_target);
+            archive_entry_set_perm(entry, 0777);
+            archive_write_header(a, entry);
+        } else {
+            archive_entry_set_size(entry, st.st_size);
+            archive_entry_set_filetype(entry, AE_IFREG);
+            archive_entry_set_perm(entry, st.st_mode & 0777);
+            archive_write_header(a, entry);
+            int fd = open(ci->full_path, O_RDONLY);
+            if (fd >= 0) {
+                ssize_t len;
+                while ((len = read(fd, buf, sizeof(buf))) > 0) {
+                    archive_write_data(a, buf, (size_t)len);
+                }
+                close(fd);
             }
-            close(fd);
         }
         archive_entry_free(entry);
         post_progress(s, (double)(i + 1) / (double)total, ci->arc_name);

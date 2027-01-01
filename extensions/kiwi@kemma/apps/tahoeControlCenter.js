@@ -3562,11 +3562,17 @@ function _buildPanel() {
 
 
 
-    const circleSurf = _surf;
+    const circleSurf = actor => {
+        try {
+            if (actor?.has_style_class_name?.('tahoe-qs-on'))
+                return {c: [1, 1, 1], a: 1.0};
+        } catch (_) {}
+        return _surf();
+    };
     const stageSurf = () => {
         try {
             if (_isStageManagerActive())
-                return {c: [1, 1, 1], a: 0.35};
+                return {c: [1, 1, 1], a: 1.0};
         } catch (_) {}
         return _surf();
     };
@@ -5403,8 +5409,12 @@ function _syncStack(s, monitor) {
             } catch (_) {}
         }
     }
+    let colorH = 0;
+    for (const r of regions) {
+        colorH = (Math.imul(colorH, 31) + Math.round((r.tintR * 13 + r.tintG * 17 + r.tintB * 19 + r.baseStrength * 29) * 100)) | 0;
+    }
     const extraH = (((clip[0] || 0) * 73856093) ^ ((clip[1] || 0) * 19349663) ^
-        ((clip[2] || 0) * 83492791) ^ ((clip[3] || 0) * 2654435761) ^ (regions.length * 49979687)) | 0;
+        ((clip[2] || 0) * 83492791) ^ ((clip[3] || 0) * 2654435761) ^ (regions.length * 49979687) ^ colorH) | 0;
     if (s._lastExtraH !== extraH || s._lastRegionCount !== regions.length) {
         s._lastExtraH = extraH;
         s._lastRegionCount = regions.length;

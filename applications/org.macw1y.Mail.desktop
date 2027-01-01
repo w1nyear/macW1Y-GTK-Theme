@@ -1,0 +1,25 @@
+[Desktop Entry]
+Type=Application
+Name=Mail
+Name[ru]=Почта
+Name[uk]=Пошта
+Comment=Read and write email with iCloud, Google and other IMAP accounts
+Comment[ru]=Чтение и отправка почты через iCloud, Google и другие учётные записи IMAP
+Comment[uk]=Читання та надсилання пошти через iCloud, Google та інші облікові записи IMAP
+Exec=/usr/local/bin/mac-mail %U
+Icon=email
+Terminal=false
+Categories=GTK;Network;Email;
+Keywords=email;e-mail;imap;smtp;icloud;gmail;почта;письмо;пошта;лист;
+MimeType=x-scheme-handler/mailto;
+StartupNotify=true
+StartupWMClass=org.macw1y.Mail
+DBusActivatable=false
+X-GNOME-UsesNotifications=true
+Actions=new;
+
+[Desktop Action new]
+Name=New Message
+Name[ru]=Новое письмо
+Name[uk]=Новий лист
+Exec=/usr/local/bin/mac-mail mailto:

@@ -85,6 +85,54 @@ done
 # The installer persists the unwanted-extension state; repair is intentionally
 # left to an explicit maintenance run instead of the autostart path.
 
+# One-shot post-update migration after Plymouth boot update (runs inside user D-Bus session)
+POST_UPD_FLAG="$HOME/.cache/macw1y/post-update-pending"
+if [ -f "$POST_UPD_FLAG" ]; then
+    rm -f "$POST_UPD_FLAG" 2>/dev/null || true
+    # Migrate Dock favorites to new native macW1Y apps
+    _favs="$(gsettings get org.gnome.shell favorite-apps 2>/dev/null || true)"
+    _new_favs="$(printf '%s' "$_favs" | sed \
+        -e "s/'org\.gnome\.SystemMonitor\.desktop'/'org.macw1y.ActivityMonitor.desktop'/" \
+        -e "s/'net\.nokyan\.Resources\.desktop'/'org.macw1y.ActivityMonitor.desktop'/" \
+        -e "s/'org\.gnome\.clocks\.desktop'/'org.macw1y.Clock.desktop'/" \
+        -e "s/'org\.gnome\.Calculator\.desktop'/'org.macw1y.Calculator.desktop'/" \
+        -e "s/'thunderbird\.desktop'/'org.macw1y.Mail.desktop'/" \
+        -e "s/'thunderbird_thunderbird\.desktop'/'org.macw1y.Mail.desktop'/" \
+        -e "s/'org\.mozilla\.Thunderbird\.desktop'/'org.macw1y.Mail.desktop'/" \
+        -e "s/'org\.mozilla\.thunderbird\.desktop'/'org.macw1y.Mail.desktop'/")"
+    if [ -n "$_favs" ] && [ "$_favs" != "$_new_favs" ]; then
+        gsettings set org.gnome.shell favorite-apps "$_new_favs" 2>/dev/null || true
+    fi
+    # Disable GNOME built-in edge-tiling so Sequoia split-tiling is the single tiling UI
+    gsettings set org.gnome.mutter edge-tiling false 2>/dev/null || true
+    # Ensure Super+Alt+Escape Force Quit keybinding exists without clobbering custom shortcuts
+    python3 -c "
+import ast, subprocess
+schema = 'org.gnome.settings-daemon.plugins.media-keys'
+key = 'custom-keybindings'
+path = '/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/macw1y-force-quit/'
+cur = subprocess.check_output(['gsettings', 'get', schema, key], text=True).strip()
+items = ast.literal_eval(cur.replace('@as ', '')) if cur and cur != '@as []' else []
+if path not in items:
+    items.append(path)
+    subprocess.run(['gsettings', 'set', schema, key, str(items)], check=False)
+kb_schema = f'{schema}.custom-keybinding:{path}'
+subprocess.run(['gsettings', 'set', kb_schema, 'name', 'macW1Y Force Quit'], check=False)
+subprocess.run(['gsettings', 'set', kb_schema, 'command', '/usr/local/bin/mac-force-quit'], check=False)
+subprocess.run(['gsettings', 'set', kb_schema, 'binding', '<Super><Alt>Escape'], check=False)
+" 2>/dev/null || true
+    # Enable updated user systemd services/timers
+    systemctl --user daemon-reload 2>/dev/null || true
+    for _u in macw1y-sound-daemon.service macw1y-update-check.timer; do
+        [ -f "$HOME/.config/systemd/user/$_u" ] && systemctl --user enable --now "$_u" 2>/dev/null || true
+    done
+    # Refresh applications & Tahoe icon cache in background
+    (
+        [ -x /usr/local/bin/mac-sync-applications ] && /usr/local/bin/mac-sync-applications 2>/dev/null || true
+        [ -x /usr/local/bin/mac-tahoe-look ] && /usr/local/bin/mac-tahoe-look 2>/dev/null || true
+    ) >/dev/null 2>&1 &
+fi
+
 # Ensure bookmarks and favorite-apps in background so startup dock does not flicker/rebuild Trash twice
 (
     if [ -x /usr/local/bin/mac-generate-bookmarks.sh ]; then

@@ -640,6 +640,7 @@ static GtkWidget *tahoe_sheet(GtkWidget *from, const char *title, AdwPreferences
     adw_dialog_set_title(d, title);
     adw_dialog_set_content_width(d, width);
     gtk_widget_add_css_class(GTK_WIDGET(d), "tahoe-sheet");
+    gtk_widget_add_css_class(GTK_WIDGET(page), "tahoe-sheet-page");
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_box_append(GTK_BOX(box), GTK_WIDGET(page));
     gtk_widget_set_vexpand(GTK_WIDGET(page), TRUE);
@@ -706,17 +707,21 @@ static GtkWidget *tahoe_build_menubar(void) {
     return tahoe_page_finish(page, "menubar");
 }
 
-/* ------------------------------------------------------------------- Focus */
+#include "mac_tahoe_more.c"
+
 
 static GtkWidget *tahoe_build_focus(void) {
     AdwPreferencesPage *page = ADW_PREFERENCES_PAGE(adw_preferences_page_new());
     GSettings *n = tahoe_settings("org.gnome.desktop.notifications");
-    AdwPreferencesGroup *g = tahoe_group(page, NULL);
-    GtkWidget *row = adw_switch_row_new();
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), T_("Не беспокоить", "Do Not Disturb"));
-    adw_action_row_add_prefix(ADW_ACTION_ROW(row), tahoe_tile("focus", 26));
-    g_settings_bind(n, "show-banners", row, "active", G_SETTINGS_BIND_INVERT_BOOLEAN);
-    adw_preferences_group_add(g, row);
+    AdwPreferencesGroup *g;
+    if (!tahoe_focus_modes(page)) {
+        g = tahoe_group(page, NULL);
+        GtkWidget *row = adw_switch_row_new();
+        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), T_("Не беспокоить", "Do Not Disturb"));
+        adw_action_row_add_prefix(ADW_ACTION_ROW(row), tahoe_tile("focus", 26));
+        g_settings_bind(n, "show-banners", row, "active", G_SETTINGS_BIND_INVERT_BOOLEAN);
+        adw_preferences_group_add(g, row);
+    }
     g = tahoe_group(page, NULL);
     tahoe_nav_row(g, "notifications", T_("Уведомления приложений", "Application notifications"));
     return tahoe_page_finish(page, "focus");
@@ -1312,6 +1317,8 @@ static TahoePane TAHOE_PANES[] = {
     { "lockscreen", tahoe_build_lockscreen, NULL },
     { "password", tahoe_build_password, NULL },
     { "pointer", tahoe_build_mouse, NULL },
+    { "storage", tahoe_build_storage, NULL },
+    { "login", tahoe_build_login, NULL },
 };
 static TahoePane *tahoe_pane(const char *id) {
     for (gsize i = 0; id && i < G_N_ELEMENTS(TAHOE_PANES); i++)
@@ -1378,7 +1385,7 @@ static void tahoe_add_rows(AdwNavigationSplitView *sv, GtkListBox *list) {
     if (g_getenv("MAC_SETTINGS_OPEN_PANE"))
         for (int ms = 100; ms <= 700; ms += 300) g_timeout_add(ms, tahoe_open_env_later, sv);
 }
-static const char *const TAHOE_TUCKED[] = { "background", "mac-styling", "multitasking", "widgets", "color", "sharing", "applications", NULL };
+static const char *const TAHOE_TUCKED[] = { "background", "mac-styling", "multitasking", "widgets", "color", "sharing", "applications", "storage", "login", NULL };
 static void tahoe_tuck_row(GtkWidget *row, const char *id) {
     if (id && g_strv_contains(TAHOE_TUCKED, id)) gtk_widget_set_visible(row, FALSE);
     if (!g_strcmp0(id, "mouse") && !tahoe_has_touchpad()) gtk_widget_set_visible(row, FALSE);
@@ -1475,24 +1482,6 @@ static void tahoe_tile_rows(GtkWidget *w) {
     for (GtkWidget *c = gtk_widget_get_first_child(w); c; c = gtk_widget_get_next_sibling(c)) tahoe_tile_rows(c);
 }
 
-static void tahoe_storage(GtkWidget *w G_GNUC_UNUSED, gpointer d G_GNUC_UNUSED) {
-    /* the disk usage analyser, or the disk utility without it */
-    GList *all = g_app_info_get_all();
-    GAppInfo *found = NULL;
-    for (GList *l = all; l; l = l->next) {
-        const char *id = g_app_info_get_id(l->data);
-        if (!g_strcmp0(id, "org.gnome.baobab.desktop")) { found = l->data; break; }
-        if (!g_strcmp0(id, "org.gnome.DiskUtility.desktop")) found = l->data;
-    }
-    if (found) {
-        GAppLaunchContext *c = G_APP_LAUNCH_CONTEXT(gdk_display_get_app_launch_context(gdk_display_get_default()));
-        g_app_launch_context_unsetenv(c, "LD_PRELOAD");
-        g_app_info_launch(found, NULL, c, NULL);
-        g_object_unref(c);
-    }
-    g_list_free_full(all, g_object_unref);
-}
-
 /* Which panel is shown inside the content page. */
 static const char *tahoe_panel_in(GtkWidget *w) {
     const char *id = get_panel_id_from_widget(w);
@@ -1562,17 +1551,16 @@ static void tahoe_decorate(GtkWidget *root, const char *id) {
         if (os) adw_preferences_row_set_title(ADW_PREFERENCES_ROW(os), T_("Обновление ПО", "Software Update"));
         tahoe_move_row(os, g);
         if (own != os) tahoe_move_row(own, g);
-        GtkWidget *st = tahoe_nav_row(g, "storage", T_("Хранилище", "Storage"));
-        g_signal_handlers_disconnect_by_func(st, G_CALLBACK(tahoe_go_cb), (gpointer) "storage");
-        g_signal_connect(st, "activated", G_CALLBACK(tahoe_storage), NULL);
+        tahoe_nav_row(g, "storage", T_("Хранилище", "Storage"));
         g = ADW_PREFERENCES_GROUP(adw_preferences_group_new());
         adw_preferences_page_insert(page, g, 2);
         tahoe_move_row(time, g);
         tahoe_move_row(region, g);
-        tahoe_nav_row(g, "applications", T_("Объекты входа и расширения", "Login Items & Extensions"));
+        tahoe_nav_row(g, "login", T_("Объекты входа и расширения", "Login Items & Extensions"));
         tahoe_nav_row(g, "sharing", T_("Общий доступ", "Sharing"));
         tahoe_move_row(remote, g);
         tahoe_move_row(ssh, g);
+        tahoe_general_extra(g);
         if (users) gtk_widget_set_visible(users, FALSE); /* a pane of its own */
         GtkWidget *left = users ? gtk_widget_get_ancestor(users, ADW_TYPE_PREFERENCES_GROUP) : NULL;
         if (left && !adw_preferences_group_get_row(ADW_PREFERENCES_GROUP(left), 1)) gtk_widget_set_visible(left, FALSE);

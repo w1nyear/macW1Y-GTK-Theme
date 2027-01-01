@@ -1,0 +1,34 @@
+[package]
+name = "plasmapods"
+version = "0.1.0-beta.6"
+edition = "2024"
+default-run = "plasmapods"
+license = "AGPL-3.0-only"
+description = "AirPods controls for KDE Plasma 6"
+
+[features]
+lab-binding-readonly = []
+lab-supervised-scope = ["lab-binding-readonly"]
+lab-combined-control = ["lab-ca-write", "lab-listening-write"]
+lab-ca-write = ["lab-feature-readback", "lab-supervised-scope"]
+lab-feature-readback = ["lab-listening-modes", "lab-wear-projection", "lab-battery-projection", "lab-conversation-awareness"]
+lab-conversation-awareness = ["lab-binding-readonly"]
+lab-wear-projection = ["lab-binding-readonly"]
+lab-battery-projection = ["lab-binding-readonly"]
+lab-listening-modes = ["lab-binding-readonly"]
+lab-listening-write = ["lab-feature-readback", "lab-supervised-scope"]
+lab-bound-hd = ["lab-binding-readonly"]
+
+[dependencies]
+aes = { version = "0.9", features = ["zeroize"] }
+anyhow = "1"
+bluer = { version = "0.17", features = ["bluetoothd", "l2cap"] }
+futures-util = "0.3"
+rustix = { version = "1", default-features = false, features = ["pipe", "std", "net"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros","rt-multi-thread","sync","time","process","io-util","net","signal"] }
+tokio-stream = "0.1"
+zbus = { version = "6", default-features = false, features = ["tokio", "proxy", "object-manager"] }
+zeroize = "1"
