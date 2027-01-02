@@ -29,6 +29,52 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import { Animator } from './animator.js';
 
+// A GTK 3 drag source (the desktop icons) answers one reader at a time: a second
+// request made meanwhile, ours or the target application's, comes back empty.
+// So every dock reader shares one request, made only while the pointer is over the dock.
+function readDndText(mime) {
+    const shared = globalThis._macDndRead ??= { pending: null };
+    if (shared.pending)
+        return shared.pending;
+    const request = new Promise(resolve => {
+        const out = Gio.MemoryOutputStream.new_resizable();
+        const cancel = new Gio.Cancellable();
+        let timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
+            timer = 0;
+            cancel.cancel();
+            done('');
+            return GLib.SOURCE_REMOVE;
+        });
+        const done = text => {
+            if (timer)
+                GLib.source_remove(timer);
+            timer = 0;
+            if (shared.pending === request)
+                shared.pending = null;
+            resolve(text);
+        };
+        try {
+            const sel = global.display.get_selection();
+            sel.transfer_async(Meta.SelectionType.SELECTION_DND, mime, -1, out, cancel, (_s, res) => {
+                let text = '';
+                try {
+                    sel.transfer_finish(res);
+                    out.close(null);
+                    text = new TextDecoder().decode(out.steal_as_bytes().get_data());
+                } catch (_) {}
+                done(text);
+            });
+        } catch (_) {
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                done('');
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    });
+    shared.pending = request;
+    return request;
+}
+
 export default class DashAnimatorExtension extends Extension {
   enable() {
     this._settings = this.getSettings();
@@ -46,11 +92,6 @@ export default class DashAnimatorExtension extends Extension {
         }
       }, 500);
     }
-
-    global.display.connectObject(
-      'in-fullscreen-changed', () => this._onFullScreen(),
-      this
-    );
 
     this.animator.enable();
     this._connectThemeSettings();
@@ -906,9 +947,6 @@ export default class DashAnimatorExtension extends Extension {
     Main.xdndHandler.connectObject(
       'drag-begin', () => {
         this._activeDndUris = [];
-        this._readDndUris().then(uris => {
-          this._activeDndUris = uris;
-        });
       },
       'drag-end', () => {
         const uris = this._activeDndUris || [];
@@ -973,34 +1011,16 @@ export default class DashAnimatorExtension extends Extension {
     );
   }
 
-  _readDndUris() {
-    return new Promise(resolve => {
-      try {
-        const sel = global.display.get_selection();
-        const mimes = sel.get_mimetypes(Meta.SelectionType.SELECTION_DND);
-        if (!mimes.includes('text/uri-list')) {
-          resolve([]);
-          return;
-        }
-        const stream = Gio.MemoryOutputStream.new_resizable();
-        sel.transfer_async(Meta.SelectionType.SELECTION_DND, 'text/uri-list', -1, stream, null, (_obj, res) => {
-          try {
-            const success = sel.transfer_finish(res);
-            if (success) {
-              stream.close(null);
-              const bytes = stream.steal_as_bytes();
-              const text = new TextDecoder().decode(bytes.get_data());
-              const uris = text.split(/[\r\n]+/).map(u => u.trim()).filter(u => u.length > 0 && !u.startsWith('#'));
-              resolve(uris);
-              return;
-            }
-          } catch (_) {}
-          resolve([]);
-        });
-      } catch (_) {
-        resolve([]);
-      }
-    });
+  async _readDndUris() {
+    try {
+      const sel = global.display.get_selection();
+      if (!sel.get_mimetypes(Meta.SelectionType.SELECTION_DND).includes('text/uri-list'))
+        return [];
+      const text = await readDndText('text/uri-list');
+      return text.split(/[\r\n]+/).map(u => u.trim()).filter(u => u.length > 0 && !u.startsWith('#'));
+    } catch (_) {
+      return [];
+    }
   }
 
   _resolveAppIdFromUri(uri) {
@@ -1106,21 +1126,6 @@ export default class DashAnimatorExtension extends Extension {
   _endAnimation() {
     if (this.animator)
       this.animator._endAnimation();
-  }
-
-  _onFullScreen() {
-
-    const isFullscreen = global.display.get_monitor_in_fullscreen(
-      global.display.get_current_monitor()
-    );
-    if (isFullscreen) {
-      if (this.dashContainer && this.dashContainer._animateOut)
-        this.dashContainer._animateOut(0.1, 0);
-    } else {
-
-      if (this.dashContainer && this.dashContainer._animateIn)
-        this.dashContainer._animateIn(0.3, 0.1);
-    }
   }
 
   _startAnimation() {

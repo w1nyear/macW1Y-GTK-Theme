@@ -237,9 +237,9 @@ static void tahoe_init_css(void) {
         C "list.boxed-list > row image.lowres-icon, " C "list.boxed-list > row image.icon-dropshadow, " C "list.boxed-list > row image.normal-icons {"
         "  -gtk-icon-size: 26px; min-width: 26px; min-height: 26px; }\n"
         /* switch: 36x16 with a wide knob */
-        C "switch { min-width: 36px; min-height: 16px; padding: 0; border-radius: 9999px; border: none; background-color: alpha(@window_fg_color, 0.17); }\n"
+        C "switch { min-width: 36px; min-height: 16px; padding: 0; border-radius: 9999px; border: none; background-color: alpha(@window_fg_color, 0.10); }\n"
         C "switch:checked { background-color: @accent_bg_color; }\n"
-        C "switch > slider { min-width: 21px; min-height: 13px; margin: 1.5px -4.5px 1.5px 1.5px; padding: 0; border: none; border-radius: 9999px; background-color: #ffffff; transition: margin 200ms ease, background-color 200ms ease; box-shadow: 0 0.5px 1.5px rgba(0,0,0,0.25); }\n"
+        C "switch > slider { min-width: 21px; min-height: 13px; margin: 1.5px -4.5px 1.5px 1.5px; padding: 0; border: none; border-radius: 9999px; background-color: #ffffff; transition: margin 400ms cubic-bezier(0.3,1.25,0.5,1), background-color 200ms ease; box-shadow: 0 1px 7px rgba(0,0,0,0.10); }\n"
         C "switch:checked > slider { margin: 1.5px 1.5px 1.5px -4.5px; }\n"
         C "switch > image { min-width: 0; min-height: 0; -gtk-icon-size: 0px; padding: 0; margin: 0; }\n"
         /* popup button: the value and a small capsule with two chevrons */
@@ -329,6 +329,17 @@ static void tahoe_init_css(void) {
         C ".tahoe-wall-pic { border-radius: 6px; background-color: alpha(@window_fg_color, 0.08); }\n"
         C "button.tahoe-wall, " C "button.tahoe-wall:hover { background: none; background-color: transparent; border: none; box-shadow: none; padding: 0; min-width: 0; border-radius: 8px; }\n"
         C "button.tahoe-wall:hover .tahoe-wall-pic { filter: brightness(1.08); }\n"
+        /* Clock Appearance */
+        W "popover.tahoe-clock-pop.tahoe-clock-pop > contents { border-radius: 16px; padding: 10px; background-color: @popover_bg_color; border: 1px solid alpha(@window_fg_color, 0.14); box-shadow: 0 6px 22px rgba(0,0,0,0.28); }\n"
+        C ".tahoe-clock-tip { color: @popover_bg_color; }\n"
+        W "popover.tahoe-clock-pop list.tahoe-clock-card { margin: 0; border: none; box-shadow: none; border-radius: 9px; background-color: alpha(@window_fg_color, 0.05); }\n"
+        W "popover.tahoe-clock-pop list.tahoe-clock-card > row { min-height: 36px; padding: 0; margin: 0 10px; border-radius: 0; background: none; box-shadow: none; border: none; }\n"
+        W "popover.tahoe-clock-pop list.tahoe-clock-card > row:not(:last-child) { border-bottom: 1px solid alpha(@window_fg_color, 0.08); }\n"
+        W "popover.tahoe-clock-pop list.tahoe-clock-card > row label { font-size: 13px; font-weight: 400; }\n"
+        W "popover.tahoe-clock-pop list.tahoe-clock-card > row > box.header { min-height: 36px; margin: 0; padding: 0; }\n"
+        W ".tahoe-clock-fonts { margin: 11px 0; }\n"
+        W "button.tahoe-clock-font { padding: 0; min-width: 0; min-height: 0; border-radius: 5px; border: 2px solid transparent; background: none; box-shadow: none; }\n"
+        W "button.tahoe-clock-font.chosen { border-color: @accent_bg_color; }\n"
         C ".tahoe-wall-add { border-radius: 6px; background-color: alpha(@window_fg_color, 0.07); padding: 6px 0; }\n"
         );
 #undef C
@@ -346,6 +357,7 @@ static void tahoe_init_css(void) {
 /* ---------------------------------------------------------------- Dock page */
 
 #define TAHOE_STAGE "stage-manager@gnome-stage-manager"
+#define TAHOE_WIDGETS "desktop-widgets@r3nhick"
 #define TAHOE_LAMP "compiz-alike-magic-lamp-effect@hermes83.github.com"
 
 static GSettings *tahoe_settings(const char *id) {
@@ -354,15 +366,16 @@ static GSettings *tahoe_settings(const char *id) {
     GSettings *s = g_hash_table_lookup(cache, id);
     if (s) return s;
     GSettingsSchemaSource *src = g_settings_schema_source_get_default();
-    GSettingsSchema *schema = src ? g_settings_schema_source_lookup(src, id, TRUE) : NULL;
-    if (!schema) {
-        /* extensions keep their schemas in their own folder */
+    GSettingsSchema *schema = NULL;
+    {
+        /* an extension's own folder first: a copy in the system may be older */
         const char *uuid = g_str_has_suffix(id, "dash2dock-motion") ? "dash2dock-motion@unmade.space"
             : g_str_has_suffix(id, "compiz-alike-magic-lamp-effect") ? TAHOE_LAMP
             : g_str_has_suffix(id, "extensions.kiwi") ? "kiwi@kemma"
             : g_str_has_suffix(id, "macw1y-tahoe") ? "macw1y-tahoe@local"
             : g_str_has_suffix(id, "wack-lockscreen-clock") ? "wack-lockscreen-clock@rinzler69-wastaken.github.com"
             : g_str_has_suffix(id, "macw1y-hot-corners") ? "macw1y-hot-corners@local"
+            : g_str_has_suffix(id, "desktop-widgets-r3nhick") ? TAHOE_WIDGETS
             : g_str_has_suffix(id, "stage-manager") ? TAHOE_STAGE : NULL;
         if (uuid) {
             char *dir = g_build_filename(g_get_home_dir(), ".local/share/gnome-shell/extensions", uuid, "schemas", NULL);
@@ -374,11 +387,20 @@ static GSettings *tahoe_settings(const char *id) {
             }
         }
     }
+    if (!schema && src) schema = g_settings_schema_source_lookup(src, id, TRUE);
     if (!schema) return NULL;
     s = g_settings_new_full(schema, NULL, NULL);
     g_settings_schema_unref(schema);
     g_hash_table_insert(cache, g_strdup(id), s);
     return s;
+}
+static gboolean tahoe_has(GSettings *s, const char *key) {
+    GSettingsSchema *schema = NULL;
+    if (!s) return FALSE;
+    g_object_get(s, "settings-schema", &schema, NULL);
+    gboolean has = g_settings_schema_has_key(schema, key);
+    g_settings_schema_unref(schema);
+    return has;
 }
 static GSettings *tahoe_dock(void) { return tahoe_settings("org.gnome.shell.extensions.dash2dock-motion"); }
 
@@ -512,14 +534,15 @@ static void tahoe_autohide_changed(GObject *o, GParamSpec *ps G_GNUC_UNUSED, gpo
 
 /* Stage Manager is an extension of its own. It goes to the end of the list:
  * the shell reloads every extension listed after one that is switched off. */
-static gboolean tahoe_stage_on(GSettings *shell) {
+static gboolean tahoe_extension_on(GSettings *shell, const char *uuid) {
     char **on = g_settings_get_strv(shell, "enabled-extensions");
     char **off = g_settings_get_strv(shell, "disabled-extensions");
-    gboolean r = g_strv_contains((const char *const *)on, TAHOE_STAGE) && !g_strv_contains((const char *const *)off, TAHOE_STAGE);
+    gboolean r = g_strv_contains((const char *const *)on, uuid) && !g_strv_contains((const char *const *)off, uuid);
     g_strfreev(on);
     g_strfreev(off);
     return r;
 }
+static gboolean tahoe_stage_on(GSettings *shell) { return tahoe_extension_on(shell, TAHOE_STAGE); }
 static void tahoe_strv_set(GSettings *s, const char *key, const char *item, gboolean want) {
     char **old = g_settings_get_strv(s, key);
     if (g_strv_contains((const char *const *)old, item) != want) {
@@ -542,6 +565,100 @@ static void tahoe_stage_changed(GObject *o, GParamSpec *ps G_GNUC_UNUSED, gpoint
 static void tahoe_stage_from_settings(GSettings *shell, const char *key G_GNUC_UNUSED, gpointer row) {
     gboolean on = tahoe_stage_on(shell);
     if (adw_switch_row_get_active(ADW_SWITCH_ROW(row)) != on) adw_switch_row_set_active(ADW_SWITCH_ROW(row), on);
+}
+
+/* ------------------------------------------------------------------- widgets */
+
+static GtkWidget *tahoe_page_finish(AdwPreferencesPage *page, const char *id);
+static GtkWidget *tahoe_button_bar(AdwPreferencesPage *page);
+static GtkWidget *tahoe_button(const char *text);
+
+/* NULL when the widgets are not installed; a schema left by the widgets of 0.11 has other keys. */
+static GSettings *tahoe_widgets(void) {
+    char *own = g_build_filename(g_get_home_dir(), ".local/share/gnome-shell/extensions", TAHOE_WIDGETS, "extension.js", NULL);
+    gboolean here = g_file_test(own, G_FILE_TEST_EXISTS) || g_file_test("/usr/share/gnome-shell/extensions/" TAHOE_WIDGETS "/extension.js", G_FILE_TEST_EXISTS);
+    g_free(own);
+    GSettings *s = here ? tahoe_settings("org.gnome.shell.extensions.desktop-widgets-r3nhick") : NULL;
+    GSettingsSchema *schema = NULL;
+    if (s) g_object_get(s, "settings-schema", &schema, NULL);
+    gboolean ours = schema && g_settings_schema_has_key(schema, "widget-style");
+    if (schema) g_settings_schema_unref(schema);
+    return ours ? s : NULL;
+}
+static gboolean tahoe_widgets_on(void) {
+    GSettings *shell = tahoe_settings("org.gnome.shell");
+    return shell && tahoe_extension_on(shell, TAHOE_WIDGETS);
+}
+static void tahoe_widgets_set(gboolean want) {
+    GSettings *shell = tahoe_settings("org.gnome.shell");
+    if (!shell || want == tahoe_widgets_on()) return;
+    tahoe_strv_set(shell, "disabled-extensions", TAHOE_WIDGETS, FALSE);
+    tahoe_strv_set(shell, "enabled-extensions", TAHOE_WIDGETS, want);
+}
+static void tahoe_widgets_changed(GObject *o, GParamSpec *ps G_GNUC_UNUSED, gpointer d G_GNUC_UNUSED) {
+    tahoe_widgets_set(adw_switch_row_get_active(ADW_SWITCH_ROW(o)));
+}
+static void tahoe_widgets_from_settings(GSettings *shell G_GNUC_UNUSED, const char *key G_GNUC_UNUSED, gpointer row) {
+    gboolean on = tahoe_widgets_on();
+    if (adw_switch_row_get_active(ADW_SWITCH_ROW(row)) != on) adw_switch_row_set_active(ADW_SWITCH_ROW(row), on);
+}
+static gboolean tahoe_widgets_gallery_late(gpointer d G_GNUC_UNUSED) {
+    GSettings *s = tahoe_widgets();
+    if (s) { g_settings_set_boolean(s, "edit-mode", FALSE); g_settings_set_boolean(s, "edit-mode", TRUE); g_settings_sync(); }
+    return G_SOURCE_REMOVE;
+}
+/* The gallery belongs to the extension, which needs a moment to start. */
+static void tahoe_widgets_gallery(gboolean open) {
+    GSettings *s = tahoe_widgets();
+    if (!s) return;
+    if (!open) { if (g_settings_get_boolean(s, "edit-mode")) g_settings_set_boolean(s, "edit-mode", FALSE); return; }
+    gboolean was = tahoe_widgets_on();
+    tahoe_widgets_set(TRUE);
+    g_timeout_add(was ? 0 : 900, tahoe_widgets_gallery_late, NULL);
+}
+static void tahoe_widgets_edit(GtkWidget *b G_GNUC_UNUSED, gpointer d G_GNUC_UNUSED) { tahoe_widgets_gallery(TRUE); }
+
+/* "Widgets" of Desktop & Dock; also the whole Widgets page. */
+static void tahoe_widgets_group(AdwPreferencesPage *page) {
+    GSettings *s = tahoe_widgets(), *shell = tahoe_settings("org.gnome.shell");
+    if (!s || !shell) return;
+    AdwPreferencesGroup *g = tahoe_group(page, T_("Виджеты", "Widgets"));
+    GtkWidget *row = adw_switch_row_new(), *on = row;
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), T_("Виджеты", "Widgets"));
+    adw_switch_row_set_active(ADW_SWITCH_ROW(row), tahoe_widgets_on());
+    g_signal_connect(row, "notify::active", G_CALLBACK(tahoe_widgets_changed), NULL);
+    g_signal_connect_object(shell, "changed::enabled-extensions", G_CALLBACK(tahoe_widgets_from_settings), row, 0);
+    g_signal_connect_object(shell, "changed::disabled-extensions", G_CALLBACK(tahoe_widgets_from_settings), row, 0);
+    adw_preferences_group_add(g, row);
+
+    AdwPreferencesGroup *more = tahoe_group(page, NULL);
+    g_object_bind_property(on, "active", more, "sensitive", G_BINDING_SYNC_CREATE);
+    tahoe_switch(more, T_("Показывать виджеты на рабочем столе", "Show widgets on desktop"), s, "show-on-desktop");
+    tahoe_switch(more, T_("Показывать виджеты в Stage Manager", "Show widgets in Stage Manager"), s, "show-in-stage-manager");
+    static const char *const dim[] = { "auto", "always", "never", NULL };
+    const char *dimn[] = { T_("Автоматически", "Automatically"), T_("Всегда", "Always"), T_("Никогда", "Never"), NULL };
+    tahoe_combo(more, T_("Приглушать виджеты на рабочем столе", "Dim widgets on desktop"), s, "dim-widgets", dim, dimn);
+    static const char *const look[] = { "auto", "full", "dark", "clear", "tinted", NULL };
+    const char *lookn[] = { T_("Автоматически", "Automatic"), T_("Полноцветный", "Full-color"), T_("Тёмный", "Dark"),
+        T_("Прозрачный", "Clear"), T_("Тонированный", "Tinted"), NULL };
+    tahoe_combo(more, T_("Стиль виджетов", "Widget style"), s, "widget-style", look, lookn);
+
+    GtkWidget *edit = tahoe_button(T_("Править виджеты…", "Edit Widgets…"));
+    g_signal_connect(edit, "clicked", G_CALLBACK(tahoe_widgets_edit), NULL);
+    gtk_box_append(GTK_BOX(tahoe_button_bar(page)), edit);
+}
+static GtkWidget *get_widgets_page(void) {
+    static GtkWidget *nav = NULL;
+    if (nav) return nav;
+    AdwPreferencesPage *page = ADW_PREFERENCES_PAGE(adw_preferences_page_new());
+    tahoe_widgets_group(page);
+    if (!tahoe_widgets()) {
+        AdwPreferencesGroup *g = tahoe_group(page, NULL);
+        GtkWidget *row = adw_action_row_new();
+        adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), T_("Виджеты не установлены", "Widgets are not installed"));
+        adw_preferences_group_add(g, row);
+    }
+    return nav = tahoe_page_finish(page, "widgets");
 }
 
 static void tahoe_browser_changed(GObject *o, GParamSpec *ps G_GNUC_UNUSED, gpointer d G_GNUC_UNUSED) {
@@ -582,9 +699,6 @@ static void tahoe_browser_row(AdwPreferencesGroup *g) {
     adw_preferences_group_add(g, row);
 }
 
-static GtkWidget *tahoe_page_finish(AdwPreferencesPage *page, const char *id);
-static GtkWidget *tahoe_button_bar(AdwPreferencesPage *page);
-static GtkWidget *tahoe_button(const char *text);
 static void tahoe_dock_more(GtkWidget *b, gpointer s);
 static GtkWidget *tahoe_half_scale(const char *title, const char *lo, const char *hi, double min, double max, double step, GtkWidget **box_out) {
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0), *t = gtk_label_new(title);
@@ -673,6 +787,8 @@ static GtkWidget *get_tahoe_dock_page(void) {
         adw_preferences_group_add(g, row);
         tahoe_switch_inverted(g, T_("Показывать недавние приложения в Stage Manager", "Show recent apps in Stage Manager"), stage, "sidebar-auto-hide");
     }
+
+    tahoe_widgets_group(page);
 
     g = tahoe_group(page, NULL);
     tahoe_browser_row(g);

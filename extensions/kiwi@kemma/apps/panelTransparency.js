@@ -11,6 +11,7 @@ import GdkPixbuf from 'gi://GdkPixbuf';
 import Clutter from 'gi://Clutter';
 
 import { connectPaintSignal } from './blurPaintSignal.js';
+import { isRevealed, onChange as onRevealChange } from './menuBarReveal.js';
 
 let settings;
 let enabled = false;
@@ -25,6 +26,7 @@ let safetyIntervalId;
 let lastForcedAlpha = null;
 let lastFullscreenState = false;
 let overviewHiding = false;
+let revealDisconnect = null;
 let lastPanelColor = null;
 let noTransitionIdleId = 0;
 let colorFixIdleId = 0;
@@ -498,17 +500,7 @@ function restorePanelStyle() {
 }
 
 function _isFullscreenActive() {
-    try {
-        return global.workspace_manager
-            .get_active_workspace()
-            .list_windows()
-            .some(win =>
-                win.showing_on_its_workspace() &&
-                !win.is_hidden() &&
-                typeof win.is_fullscreen === 'function' && win.is_fullscreen());
-    } catch (_e) {
-        return false;
-    }
+    return isRevealed();
 }
 
 
@@ -787,6 +779,12 @@ function setupSignals() {
         })
     ];
 
+    revealDisconnect = onRevealChange(() => {
+        // The black look replaced the whole style
+        ownBackground = '';
+        checkWindowTouchingPanel();
+    });
+
     handleWindowSignals(true);
 
     windowSignals.push({
@@ -997,6 +995,8 @@ export function disable() {
     panel.remove_style_class_name('kiwi-panel-no-transition');
     clearForegroundContrast();
     restorePanelStyle();
+    revealDisconnect?.();
+    revealDisconnect = null;
 
     settings = null;
     originalStyle = null;

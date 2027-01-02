@@ -11,6 +11,7 @@
 #include <dirent.h>
 #include <sys/types.h>
 #include <sys/stat.h>
+#include <sys/inotify.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <stdint.h>
@@ -336,9 +337,23 @@ int main(void) {
     int touch_fd = open_touchpad_device();
     if (touch_fd < 0)
         fprintf(stderr, "[mac-touchpad-daemon] Waiting for a touchpad (Bluetooth pads may connect later)...\n");
-    while (touch_fd < 0) {
-        sleep(3);
-        touch_fd = open_touchpad_device();
+    if (touch_fd < 0) {
+        /* A computer without a touchpad sleeps here until a device is plugged in. */
+        int watch = inotify_init1(IN_CLOEXEC);
+        if (watch >= 0 && inotify_add_watch(watch, "/dev/input", IN_CREATE | IN_ATTRIB) < 0) {
+            close(watch);
+            watch = -1;
+        }
+        while ((touch_fd = open_touchpad_device()) < 0) {
+            char events[4096];
+            if (watch < 0) {
+                sleep(3);
+            } else if (read(watch, events, sizeof(events)) < 0 && errno != EINTR) {
+                close(watch);
+                watch = -1;
+            }
+        }
+        if (watch >= 0) close(watch);
     }
 
     uinput_fd = create_uinput_device();

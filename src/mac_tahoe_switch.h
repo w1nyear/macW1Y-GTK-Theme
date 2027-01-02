@@ -1,430 +1,262 @@
 #ifndef MAC_TAHOE_SWITCH_H
 #define MAC_TAHOE_SWITCH_H
 
+/* The switch of macOS 27. At rest: a 36x16 track with a 21x13 white knob, as
+ * measured on a System Settings screenshot. While it is pressed or moving the
+ * knob is a lens of clear glass, larger than the track, with the track seen
+ * through it. The curves below are read frame by frame (30 per second) from
+ * Apple's own recording of the control (WWDC25, session 284, 17:43). */
+
 #include <gtk/gtk.h>
 #include <adwaita.h>
 #include <math.h>
 
 typedef struct {
-    double pos;          /* 0.0 (OFF) .. 1.0 (ON) */
-    double pos_vel;
-    double start_pos;
-    double target_pos;
-    double glass_alpha;  /* 0.0 (white pill) .. 1.0 (enlarged Liquid Glass lens) */
-    double stretch_x;    /* -1.0 (left drag) .. +1.0 (right drag) */
-    double stretch_vel;
-    double squash;       /* 0.0 .. 0.35 height squash & width expand */
-    double squash_vel;
-    double drag_last_pos;
-    double drag_target_pos;
-    double drag_vel;
-    double drag_over;
-    gint64 drag_last_us;
-    gint64 last_tick_us;
-    gboolean dragging;
-    gboolean pressed;
-    gint64 anim_start_us;
-    guint anim_mode;     /* 0=idle, 1=click-morph, 2=release-fade */
-    guint tick_id;
     GtkWidget *widget;
+    guint tick_id;
+    gboolean pressed, dragging;
+    double pos;               /* 0 off .. 1 on, may go a little past the ends */
+    double from, to;          /* of the move */
+    gint64 move_us;           /* when the move began, 0: none */
+    double tint, tint_from;   /* colour of the track: 0 off .. 1 on */
+    double size, size_from;   /* 0 knob .. 1 lens */
+    double white, white_from; /* 1 white knob .. 0 clear glass */
+    gint64 glass_us;          /* when the knob began to grow or to shrink */
+    gboolean glass;           /* growing or grown */
+    double drag_from, drag_to;
+    double jelly, jelly_vel;  /* while it is dragged: + wider and lower */
+    gint64 last_us;
 } MacTahoeSwitchData;
 
 static void (*orig_switch_map)(GtkWidget *w) = NULL;
 static void (*orig_switch_unmap)(GtkWidget *w) = NULL;
 static void (*orig_switch_snapshot)(GtkWidget *w, GtkSnapshot *snapshot) = NULL;
 
-static const char *MAC_TAHOE_SWITCH_FRAG =
-    "uniform sampler2D u_source;\n"
-    "uniform vec4 u_lens;\n"        /* cx, cy, half_w, half_h in shader coords */
-    "uniform vec4 u_track_color;\n" /* r, g, b, a of active/inactive track */
-    "uniform float u_alpha;\n"
-    "uniform float u_pos;\n"        /* 0.0 (OFF/left) .. 1.0 (ON/right) */
-    "uniform float u_stretch;\n"    /* -1.25 .. +1.25 directional jelly stretch */
-    "uniform float u_squash;\n"     /* 0.0 .. 0.45 velocity/drag squash */
-    "float sdCapsule(vec2 p, vec2 b, float r) {\n"
-    "    vec2 q = abs(p) - b + vec2(r);\n"
-    "    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;\n"
-    "}\n"
-    "vec2 sdCapsuleDir(vec2 p, vec2 b, float r) {\n"
-    "    vec2 q = abs(p) - b + vec2(r);\n"
-    "    vec2 s = vec2(p.x < 0.0 ? -1.0 : 1.0, p.y < 0.0 ? -1.0 : 1.0);\n"
-    "    if (q.x > 0.0 && q.y > 0.0) return normalize(q) * s;\n"
-    "    return (q.x > q.y) ? vec2(s.x, 0.0) : vec2(0.0, s.y);\n"
-    "}\n"
-    "/* Желейна деформація простору: витягує бік, у який тягнуть, і помітно приплюскує висоту */\n"
-    "vec2 jellyWarp(vec2 p, vec2 b, float stretch, float squash) {\n"
-    "    float nx = clamp(p.x / max(b.x, 1.0), -1.6, 1.6);\n"
-    "    float sDir = (stretch >= 0.0) ? 1.0 : -1.0;\n"
-    "    float sMag = min(abs(stretch), 1.5);\n"
-    "    float pullSide = smoothstep(-0.35, 1.0, nx * sDir) * sMag;\n"
-    "    float waist = exp(-nx * nx * 1.6) * (sMag * 0.16 + squash * 0.18);\n"
-    "    float xScale = 1.0 + squash * 0.72 + pullSide * 1.15;\n"
-    "    float yScale = max(0.38, 1.0 - squash * 0.62 - pullSide * 0.34 - waist);\n"
-    "    return vec2(p.x / xScale, p.y / yScale);\n"
-    "}\n"
-    "vec3 sampleInnerScene(vec2 pt, vec2 bIn, float rIn, float dir, vec3 trackCol, vec3 shellCol) {\n"
-    "    vec2 pIn = pt - vec2(-dir * 3.5, 0.0);\n"
-    "    float dIn = sdCapsule(pIn, bIn, rIn);\n"
-    "    float inMask = 1.0 - smoothstep(-1.0, 1.0, dIn);\n"
-    "    vec3 innerFill = mix(trackCol * 0.90 + vec3(0.06), trackCol, 0.85);\n"
-    "    return mix(shellCol, innerFill, inMask);\n"
-    "}\n"
-    "void mainImage(out vec4 fragColor, in vec2 fragCoord, in vec2 resolution, in vec2 uv) {\n"
-    "    vec4 base = GskTexture(u_source, uv);\n"
-    "    vec2 pRaw = fragCoord - u_lens.xy;\n"
-    "    vec2 b = u_lens.zw;\n"
-    "    vec2 p = jellyWarp(pRaw, b, u_stretch, u_squash);\n"
-    "    float r = min(b.x, b.y);\n"
-    "    float d = sdCapsule(p, b, r);\n"
-    "    float feather = 1.0;\n"
-    "    float mask = (1.0 - smoothstep(-feather, feather, d)) * clamp(u_alpha, 0.0, 1.0);\n"
-    "    if (mask <= 0.001) { fragColor = base; return; }\n"
-    "    vec2 n2d = sdCapsuleDir(p, b, r);\n"
-    "    float bevelW = clamp(min(b.x, b.y) * 0.85, 5.0, 12.0);\n"
-    "    float depth = clamp(-d / bevelW, 0.0, 1.0);\n"
-    "    float u = 1.0 - depth;\n"
-    "    float slope = pow(u, 3.2) * 1.18;\n"
-    "    vec3 normal = vec3(n2d * sin(slope), cos(slope));\n"
-    "    vec3 refr = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.56);\n"
-    "    float dir = mix(-1.0, 1.0, clamp(u_pos, 0.0, 1.0));\n"
-    "    vec2 bIn = vec2(max(2.0, b.x * 0.62), max(2.0, b.y * 0.48));\n"
-    "    float rIn = min(bIn.x, bIn.y);\n"
-    "    vec3 trackCol = clamp(u_track_color.rgb, 0.0, 1.0);\n"
-    "    vec3 shellCol = vec3(0.11, 0.115, 0.128);\n"
-    "    /* Оптична рефракція Снеліуса: refr.xy спрямований всередину (-n2d), тому p + refrPull заломлює внутрішній фон вверх і вниз на краї лінзи */\n"
-    "    float edgeDamp = smoothstep(0.0, feather * 1.2, -d);\n"
-    "    vec2 refrPull = vec2(refr.x * 9.0, refr.y * 22.0) * edgeDamp;\n"
-    "    vec2 pRefr = p + refrPull;\n"
-    "    vec2 chOff = n2d * 1.35 * edgeDamp;\n"
-    "    float rC = sampleInnerScene(pRefr + chOff, bIn, rIn, dir, trackCol, shellCol).r;\n"
-    "    vec3 gC  = sampleInnerScene(pRefr,         bIn, rIn, dir, trackCol, shellCol);\n"
-    "    float bC = sampleInnerScene(pRefr - chOff, bIn, rIn, dir, trackCol, shellCol).b;\n"
-    "    vec3 glass = vec3(rC, gC.g, bC);\n"
-    "    /* Темна канавка розділення між центром і заломленими верхньою/нижньою дугами */\n"
-    "    float rimBand = smoothstep(0.0, 0.9, -d) * (1.0 - smoothstep(0.9, 2.2, -d));\n"
-    "    vec2 lightDir = normalize(vec2(-0.35, -0.94));\n"
-    "    float dirRim = pow(max(0.0, dot(n2d, lightDir)), 1.6) * 0.65 + pow(max(0.0, dot(n2d, -lightDir)), 2.2) * 0.35;\n"
-    "    float fresnel = pow(u, 3.0) * 0.18;\n"
-    "    vec3 rimTint = mix(vec3(0.90), mix(vec3(1.0), trackCol, 0.55), 0.55);\n"
-    "    glass += rimTint * (rimBand * (0.22 + dirRim * 0.45)) + vec3(1.0) * fresnel;\n"
-    "    vec4 outGlass = vec4(clamp(glass, 0.0, 1.0), 1.0);\n"
-    "    fragColor = mix(base, outGlass, mask);\n"
-    "}\n";
+#define MAC_SWITCH_FRAME (1000.0 / 30.0)
+/* one value for each frame of the recording */
+static const float MAC_SWITCH_MOVE[]   = { 0, .29f, .63f, .85f, .90f, .935f, .967f, 1.008f, 1.035f, 1.055f, 1.06f, 1.055f, 1.045f, 1.035f, 1.025f, 1.015f, 1.005f, 1 };
+static const float MAC_SWITCH_TALL[]   = { 0, .01f, .03f, .10f, .15f, .11f, .035f, -.01f, -.05f, -.076f, -.08f, -.076f, -.062f, -.035f, -.015f, -.005f, 0, 0 };
+static const float MAC_SWITCH_WIDE[]   = { 0, .01f, 0, -.07f, -.09f, -.075f, -.02f, .04f, .085f, .11f, .11f, .105f, .09f, .065f, .035f, .015f, .005f, 0 };
+static const float MAC_SWITCH_TINT[]   = { 0, .04f, .20f, .42f, .58f, .71f, .81f, .88f, .93f, .97f, 1 };
+static const float MAC_SWITCH_GROW[]   = { 0, .30f, .78f, .91f, .96f, 1 };
+static const float MAC_SWITCH_CLEAR[]  = { 0, .32f, .60f, .78f, .88f, .93f, .97f, 1 };
+static const float MAC_SWITCH_SHRINK[] = { 0, .51f, .73f, .87f, .93f, 1 };
+static const float MAC_SWITCH_WHITEN[] = { 0, .30f, .53f, .62f, .68f, .77f, .87f, .95f, 1 };
+#define MAC_SWITCH_AT(t, ms) mac_switch_curve(t, G_N_ELEMENTS(t), ms)
 
-static GskGLShader *mac_switch_get_shader(GtkWidget *w)
+static double mac_switch_curve(const float *v, int n, double ms)
 {
-    static GskGLShader *s_shader = NULL;
-    static gboolean s_tried = FALSE;
-    static gboolean s_compiled = FALSE;
-    if (!s_tried) {
-        s_tried = TRUE;
-        GBytes *bytes = g_bytes_new_static(MAC_TAHOE_SWITCH_FRAG, strlen(MAC_TAHOE_SWITCH_FRAG));
-        s_shader = gsk_gl_shader_new_from_bytes(bytes);
-        g_bytes_unref(bytes);
-    }
-    if (s_shader && !s_compiled) {
-        GtkNative *nat = gtk_widget_get_native(w);
-        GskRenderer *rend = nat ? gtk_native_get_renderer(nat) : NULL;
-        if (rend) {
-            GError *err = NULL;
-            if (gsk_gl_shader_compile(s_shader, rend, &err)) {
-                s_compiled = TRUE;
-            } else {
-                if (err) g_error_free(err);
-                g_clear_object(&s_shader);
-            }
-        }
-    }
-    return (s_shader && s_compiled) ? s_shader : NULL;
-}
-
-static void mac_switch_free_data(gpointer p)
-{
-    MacTahoeSwitchData *d = (MacTahoeSwitchData *)p;
-    if (!d) return;
-    if (d->tick_id && d->widget) {
-        gtk_widget_remove_tick_callback(d->widget, d->tick_id);
-        d->tick_id = 0;
-    }
-    g_free(d);
+    double x = ms / MAC_SWITCH_FRAME;
+    if (x <= 0) return v[0];
+    if (x >= n - 1) return v[n - 1];
+    int i = (int)x;
+    double t = x - i, a = v[MAX(i - 1, 0)], b = v[i], c = v[i + 1], d = v[MIN(i + 2, n - 1)];
+    return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 }
 
 static MacTahoeSwitchData *mac_switch_get_data(GtkWidget *w)
 {
     MacTahoeSwitchData *d = g_object_get_data(G_OBJECT(w), "mac_tahoe_switch_data");
-    if (!d) {
-        d = g_new0(MacTahoeSwitchData, 1);
-        d->widget = w;
-        gboolean active = gtk_switch_get_active(GTK_SWITCH(w));
-        d->pos = active ? 1.0 : 0.0;
-        d->target_pos = d->pos;
-        d->start_pos = d->pos;
-        g_object_set_data_full(G_OBJECT(w), "mac_tahoe_switch_data", d, mac_switch_free_data);
-    }
+    if (d) return d;
+    d = g_new0(MacTahoeSwitchData, 1);
+    d->widget = w;
+    d->pos = d->from = d->to = d->tint = gtk_switch_get_active(GTK_SWITCH(w)) ? 1.0 : 0.0;
+    d->white = 1.0;
+    g_object_set_data_full(G_OBJECT(w), "mac_tahoe_switch_data", d, g_free);
     return d;
 }
 
-static void mac_switch_step_spring(double *val, double *vel, double target, double k, double c, double dt)
+static void mac_switch_rest(MacTahoeSwitchData *d)
 {
-    double acc = k * (target - *val) - c * (*vel);
-    *vel += acc * dt;
-    *val += (*vel) * dt;
+    d->pos = d->from = d->tint = d->to;
+    d->size = d->jelly = d->jelly_vel = 0.0;
+    d->white = 1.0;
+    d->move_us = d->glass_us = d->last_us = 0;
+    d->glass = FALSE;
+}
+
+static void mac_switch_set_glass(MacTahoeSwitchData *d, gboolean on, gint64 now)
+{
+    if (d->glass == on) return;
+    d->glass = on;
+    d->glass_us = now;
+    d->size_from = d->size;
+    d->white_from = d->white;
 }
 
 static gboolean mac_switch_tick(GtkWidget *w, GdkFrameClock *fc, gpointer user_data)
 {
-    MacTahoeSwitchData *d = (MacTahoeSwitchData *)user_data;
-    gint64 now = fc ? gdk_frame_clock_get_frame_time(fc) : g_get_monotonic_time();
-    if (d->anim_start_us == 0) d->anim_start_us = now;
-    if (d->last_tick_us == 0) d->last_tick_us = now;
-    double dt = CLAMP((double)(now - d->last_tick_us) / 1000000.0, 0.001, 0.035);
-    d->last_tick_us = now;
-    double elapsed_ms = (double)(now - d->anim_start_us) / 1000.0;
+    MacTahoeSwitchData *d = user_data;
+    gint64 now = gdk_frame_clock_get_frame_time(fc);
+    double dt = d->last_us ? CLAMP((now - d->last_us) / 1e6, 0.0, 0.035) : 0.0;
+    d->last_us = now;
 
-    /* Під час перетягування: згладжене 1:1 слідування за курсором і повільніша, плавна пружина желе */
+    double moved = d->move_us ? MAX(0.0, (now - d->move_us) / 1000.0) : 1e6;
     if (d->dragging) {
-        d->pos += (d->drag_target_pos - d->pos) * MIN(1.0, dt * 28.0);
-        if (d->drag_last_us > 0 && (now - d->drag_last_us) > 55000) {
-            d->drag_vel *= 0.82;
-        }
-        double target_sx = CLAMP(d->drag_over * 1.15, -1.15, 1.15);
-        double target_sq = CLAMP(fabs(d->drag_vel) * 0.042 + fabs(d->drag_over) * 0.36, 0.0, 0.36);
-        mac_switch_step_spring(&d->stretch_x, &d->stretch_vel, target_sx, 175.0, 17.5, dt);
-        mac_switch_step_spring(&d->squash, &d->squash_vel, target_sq, 175.0, 18.0, dt);
+        double was = d->pos;
+        d->pos += (d->drag_to - d->pos) * (1.0 - exp(-dt * 45.0));
+        d->tint += ((d->pos >= 0.5 ? 1.0 : 0.0) - d->tint) * (1.0 - exp(-dt * 8.0));
+        double speed = dt > 0 ? fabs(d->pos - was) / dt : 0.0;
+        d->jelly_vel += ((CLAMP(speed * 0.02, 0.0, 0.11) - d->jelly) * 260.0 - d->jelly_vel * 16.0) * dt;
+        d->jelly += d->jelly_vel * dt;
     } else {
-        double target_stretch = 0.0;
-        double target_squash = 0.0;
-        if (d->anim_mode == 1) {
-            target_stretch = CLAMP(d->pos_vel * 0.035, -0.25, 0.25);
-            target_squash = CLAMP(fabs(d->pos_vel) * 0.022, 0.0, 0.12);
-        } else if (d->anim_mode == 2) {
-            target_stretch = CLAMP(d->pos_vel * 0.10, -0.85, 0.85);
-            target_squash = CLAMP(fabs(d->pos_vel) * 0.05, 0.0, 0.28);
+        d->jelly *= exp(-dt * 12.0);
+        if (d->move_us) {
+            d->pos = d->from + (d->to - d->from) * MAC_SWITCH_AT(MAC_SWITCH_MOVE, moved);
+            d->tint = d->tint_from + (d->to - d->tint_from) * MAC_SWITCH_AT(MAC_SWITCH_TINT, moved);
+            /* a click: the glass goes back to white once the knob has arrived */
+            if (!d->pressed && moved > 230.0) mac_switch_set_glass(d, FALSE, now);
+            if (moved > (G_N_ELEMENTS(MAC_SWITCH_MOVE) - 1) * MAC_SWITCH_FRAME) d->move_us = 0;
+        } else if (!d->pressed) {
+            mac_switch_set_glass(d, FALSE, now);
         }
-        mac_switch_step_spring(&d->stretch_x, &d->stretch_vel, target_stretch, 190.0, 16.5, dt);
-        mac_switch_step_spring(&d->squash, &d->squash_vel, target_squash, 190.0, 17.5, dt);
     }
 
-    if (d->anim_mode == 1) {
-        if (elapsed_ms < 90.0) {
-            d->glass_alpha = fmax(d->glass_alpha, CLAMP(elapsed_ms / 90.0, 0.0, 1.0));
-        } else if (elapsed_ms < 240.0) {
-            d->glass_alpha = 1.0;
-        } else {
-            double mt = CLAMP((elapsed_ms - 240.0) / 180.0, 0.0, 1.0);
-            d->glass_alpha = 1.0 - (1.0 - pow(1.0 - mt, 3.0));
-        }
-        if (elapsed_ms >= 40.0) {
-            mac_switch_step_spring(&d->pos, &d->pos_vel, d->target_pos, 220.0, 18.0, dt);
-            d->pos = CLAMP(d->pos, -0.06, 1.06);
-        }
-
-        gtk_widget_queue_draw(w);
-        gboolean pos_settled = fabs(d->pos - d->target_pos) < 0.004 && fabs(d->pos_vel) < 0.03;
-        gboolean jelly_settled = fabs(d->stretch_x) < 0.008 && fabs(d->stretch_vel) < 0.03 &&
-                                 fabs(d->squash) < 0.005 && fabs(d->squash_vel) < 0.03;
-        if (elapsed_ms >= 420.0 && pos_settled && jelly_settled) {
-            d->pos = d->target_pos;
-            d->pos_vel = 0.0;
-            d->stretch_x = 0.0;
-            d->stretch_vel = 0.0;
-            d->squash = 0.0;
-            d->squash_vel = 0.0;
-            d->glass_alpha = 0.0;
-            d->anim_mode = 0;
-            d->tick_id = 0;
-            d->last_tick_us = 0;
-            return G_SOURCE_REMOVE;
-        }
-        return G_SOURCE_CONTINUE;
-    } else if (d->anim_mode == 2) {
-        double t = CLAMP(elapsed_ms / 280.0, 0.0, 1.0);
-        double ease = 1.0 - pow(1.0 - t, 3.0);
-        mac_switch_step_spring(&d->pos, &d->pos_vel, d->target_pos, 210.0, 17.5, dt);
-        d->pos = CLAMP(d->pos, -0.06, 1.06);
-        d->glass_alpha = 1.0 - ease;
-        gtk_widget_queue_draw(w);
-        gboolean pos_settled = fabs(d->pos - d->target_pos) < 0.004 && fabs(d->pos_vel) < 0.03;
-        gboolean jelly_settled = fabs(d->stretch_x) < 0.008 && fabs(d->stretch_vel) < 0.03 &&
-                                 fabs(d->squash) < 0.005 && fabs(d->squash_vel) < 0.03;
-        if (t >= 1.0 && pos_settled && jelly_settled) {
-            d->pos = d->target_pos;
-            d->pos_vel = 0.0;
-            d->stretch_x = 0.0;
-            d->stretch_vel = 0.0;
-            d->squash = 0.0;
-            d->squash_vel = 0.0;
-            d->glass_alpha = 0.0;
-            d->anim_mode = 0;
-            d->tick_id = 0;
-            d->last_tick_us = 0;
-            return G_SOURCE_REMOVE;
-        }
-        return G_SOURCE_CONTINUE;
-    } else if (d->pressed) {
-        double t = CLAMP(elapsed_ms / 95.0, 0.0, 1.0);
-        d->glass_alpha = d->dragging ? 1.0 : (1.0 - pow(1.0 - t, 3.0));
-        gtk_widget_queue_draw(w);
-        gboolean jelly_active = d->dragging || fabs(d->stretch_x) > 0.006 || fabs(d->squash) > 0.004;
-        if (t >= 1.0 && !jelly_active) {
-            d->glass_alpha = 1.0;
-            d->stretch_x = 0.0;
-            d->squash = 0.0;
-            d->tick_id = 0;
-            d->last_tick_us = 0;
-            return G_SOURCE_REMOVE;
-        }
-        return G_SOURCE_CONTINUE;
+    double ms = d->glass_us ? MAX(0.0, (now - d->glass_us) / 1000.0) : 1e6;
+    if (d->glass) {
+        d->size = d->size_from + (1.0 - d->size_from) * MAC_SWITCH_AT(MAC_SWITCH_GROW, ms);
+        d->white = d->white_from * (1.0 - MAC_SWITCH_AT(MAC_SWITCH_CLEAR, ms));
+    } else {
+        d->size = d->size_from * (1.0 - MAC_SWITCH_AT(MAC_SWITCH_SHRINK, ms));
+        d->white = d->white_from + (1.0 - d->white_from) * MAC_SWITCH_AT(MAC_SWITCH_WHITEN, ms);
     }
+    gtk_widget_queue_draw(w);
 
+    if (d->dragging || d->move_us || fabs(d->jelly) > 0.002 || ms < 300.0) return G_SOURCE_CONTINUE;
+    if (!d->pressed) mac_switch_rest(d);
+    d->last_us = 0;
     d->tick_id = 0;
-    d->last_tick_us = 0;
     return G_SOURCE_REMOVE;
 }
 
-static void mac_switch_start_tick(GtkWidget *w, MacTahoeSwitchData *d, guint mode)
+static gint64 mac_switch_now(GtkWidget *w)
 {
-    d->anim_mode = mode;
-    d->anim_start_us = 0;
-    if (!d->tick_id) {
-        d->tick_id = gtk_widget_add_tick_callback(w, mac_switch_tick, d, NULL);
+    GdkFrameClock *fc = gtk_widget_get_frame_clock(w);
+    return fc ? gdk_frame_clock_get_frame_time(fc) : g_get_monotonic_time();
+}
+
+static void mac_switch_run(MacTahoeSwitchData *d)
+{
+    if (!d->tick_id) d->tick_id = gtk_widget_add_tick_callback(d->widget, mac_switch_tick, d, NULL);
+    gtk_widget_queue_draw(d->widget);
+}
+
+static void mac_switch_move_to(MacTahoeSwitchData *d, double to)
+{
+    gboolean still = FALSE;
+    g_object_get(gtk_widget_get_settings(d->widget), "gtk-enable-animations", &still, NULL);
+    d->to = to;
+    if (!still || !gtk_widget_get_mapped(d->widget)) {
+        mac_switch_rest(d);
+        gtk_widget_queue_draw(d->widget);
+        return;
     }
-    gtk_widget_queue_draw(w);
+    gint64 now = mac_switch_now(d->widget);
+    d->from = d->pos;
+    d->tint_from = d->tint;
+    d->move_us = now;
+    mac_switch_set_glass(d, TRUE, now);
+    mac_switch_run(d);
 }
 
 static void mac_switch_on_notify_active(GObject *obj, GParamSpec *pspec G_GNUC_UNUSED, gpointer user_data G_GNUC_UNUSED)
 {
-    GtkWidget *w = GTK_WIDGET(obj);
-    MacTahoeSwitchData *d = mac_switch_get_data(w);
-    gboolean active = gtk_switch_get_active(GTK_SWITCH(w));
-    double target = active ? 1.0 : 0.0;
-    if (d->dragging || d->pressed) return;
-    if (fabs(d->target_pos - target) > 0.01) {
-        d->start_pos = d->pos;
-        d->target_pos = target;
-        mac_switch_start_tick(w, d, 1);
-    }
+    MacTahoeSwitchData *d = mac_switch_get_data(GTK_WIDGET(obj));
+    double to = gtk_switch_get_active(GTK_SWITCH(obj)) ? 1.0 : 0.0;
+    if (!d->pressed && d->to != to) mac_switch_move_to(d, to);
 }
 
-static void mac_switch_drag_begin(GtkGestureDrag *gesture, double start_x G_GNUC_UNUSED, double start_y G_GNUC_UNUSED, gpointer user_data)
+/* x, y, width and height of the track inside the widget */
+static void mac_switch_track(GtkWidget *w, float *x, float *y, float *tw, float *th)
 {
-    GtkWidget *w = GTK_WIDGET(user_data);
-    if (!gtk_widget_get_sensitive(w)) return;
-    MacTahoeSwitchData *d = mac_switch_get_data(w);
+    int aw = gtk_widget_get_width(w), ah = gtk_widget_get_height(w);
+    *th = MIN(ah, 24);
+    *tw = MIN((float)aw, *th * 2.25f);
+    *x = (aw - *tw) * 0.5f;
+    *y = (ah - *th) * 0.5f;
+}
+
+static void mac_switch_drag_begin(GtkGestureDrag *gesture, double x G_GNUC_UNUSED, double y G_GNUC_UNUSED, gpointer user_data)
+{
+    MacTahoeSwitchData *d = mac_switch_get_data(user_data);
+    if (!gtk_widget_get_sensitive(d->widget)) return;
+    gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
     d->pressed = TRUE;
     d->dragging = FALSE;
-    d->drag_over = 0.0;
-    d->start_pos = d->pos;
-    d->drag_last_pos = d->pos;
-    d->drag_target_pos = d->pos;
-    d->drag_vel = 0.0;
-    d->drag_over = 0.0;
-    d->drag_last_us = g_get_monotonic_time();
-    d->pos_vel = 0.0;
-    gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
-    mac_switch_start_tick(w, d, 0);
+    mac_switch_set_glass(d, TRUE, mac_switch_now(d->widget));
+    mac_switch_run(d);
 }
 
-static void mac_switch_drag_update(GtkGestureDrag *gesture, double offset_x, double offset_y G_GNUC_UNUSED, gpointer user_data)
+static void mac_switch_drag_update(GtkGestureDrag *gesture G_GNUC_UNUSED, double dx, double dy G_GNUC_UNUSED, gpointer user_data)
 {
-    GtkWidget *w = GTK_WIDGET(user_data);
-    MacTahoeSwitchData *d = mac_switch_get_data(w);
-    if (!d->pressed) return;
-    if (!d->dragging && fabs(offset_x) > 3.0) {
+    MacTahoeSwitchData *d = mac_switch_get_data(user_data);
+    if (!d->pressed || (!d->dragging && fabs(dx) <= 3.0)) return;
+    if (!d->dragging) {
         d->dragging = TRUE;
-        gtk_gesture_set_state(GTK_GESTURE(gesture), GTK_EVENT_SEQUENCE_CLAIMED);
+        d->move_us = 0;
+        d->drag_from = d->pos;
     }
-    if (d->dragging) {
-        double aw = (double)MAX(48, gtk_widget_get_width(w));
-        double ah = (double)MAX(24, gtk_widget_get_height(w));
-        double tw = MIN(aw, 48.0);
-        double th = MIN(ah, 24.0);
-        double thumb_w = MAX((th - 6.0) + 8.0, tw * 0.56);
-        double travel = MAX(8.0, tw - thumb_w - 6.0);
-        double raw_pos = d->start_pos + offset_x / travel;
-        double clamped = CLAMP(raw_pos, 0.0, 1.0);
-        double over = CLAMP((raw_pos - clamped) * 0.45, -1.0, 1.0); /* плавне гнучке тягнення на краях */
-        d->drag_target_pos = clamped;
-        d->drag_over = over;
-        gint64 now = g_get_monotonic_time();
-        double dt = d->drag_last_us > 0 ? CLAMP((double)(now - d->drag_last_us) / 1000000.0, 0.012, 0.05) : 0.016;
-        double inst_vel = (clamped - d->drag_last_pos) / dt;
-        d->drag_vel = d->drag_vel * 0.72 + inst_vel * 0.28;
-        d->drag_last_pos = clamped;
-        d->drag_last_us = now;
-        d->glass_alpha = 1.0;
-        if (!d->tick_id)
-            mac_switch_start_tick(w, d, 0);
-        gtk_widget_queue_draw(w);
-    }
+    float x, y, tw, th;
+    mac_switch_track(d->widget, &x, &y, &tw, &th);
+    double raw = d->drag_from + dx / MAX(6.0, tw - th * 1.5), in = CLAMP(raw, 0.0, 1.0);
+    d->drag_to = in + CLAMP((raw - in) * 0.10, -0.12, 0.12); /* the ends give a little */
+    mac_switch_run(d);
 }
 
-static void mac_switch_drag_end(GtkGestureDrag *gesture G_GNUC_UNUSED, double offset_x G_GNUC_UNUSED, double offset_y G_GNUC_UNUSED, gpointer user_data)
+static void mac_switch_release(MacTahoeSwitchData *d, gboolean on)
 {
-    GtkWidget *w = GTK_WIDGET(user_data);
-    MacTahoeSwitchData *d = mac_switch_get_data(w);
-    if (!d->pressed) return;
-    d->pressed = FALSE;
+    gboolean was = gtk_switch_get_active(GTK_SWITCH(d->widget));
+    if (on != was) gtk_switch_set_active(GTK_SWITCH(d->widget), on);
+    d->pressed = d->dragging = FALSE;
+    /* a handler may have refused the change */
+    mac_switch_move_to(d, gtk_switch_get_active(GTK_SWITCH(d->widget)) ? 1.0 : 0.0);
+}
 
-    gboolean cur_active = gtk_switch_get_active(GTK_SWITCH(w));
-    gboolean next_active = d->dragging ? (d->pos >= 0.5) : !cur_active;
-    gboolean was_dragging = d->dragging;
-    d->dragging = FALSE;
-    d->drag_over = 0.0;
-
-    d->start_pos = d->pos;
-    d->target_pos = next_active ? 1.0 : 0.0;
-    if (next_active != cur_active) {
-        gtk_switch_set_active(GTK_SWITCH(w), next_active);
-    }
-    mac_switch_start_tick(w, d, was_dragging ? 2 : 1);
+static void mac_switch_drag_end(GtkGestureDrag *gesture G_GNUC_UNUSED, double dx G_GNUC_UNUSED, double dy G_GNUC_UNUSED, gpointer user_data)
+{
+    MacTahoeSwitchData *d = mac_switch_get_data(user_data);
+    if (d->pressed) mac_switch_release(d, d->dragging ? d->drag_to >= 0.5 : !gtk_switch_get_active(GTK_SWITCH(d->widget)));
 }
 
 static void mac_switch_drag_cancel(GtkGesture *gesture G_GNUC_UNUSED, GdkEventSequence *seq G_GNUC_UNUSED, gpointer user_data)
 {
-    GtkWidget *w = GTK_WIDGET(user_data);
-    MacTahoeSwitchData *d = mac_switch_get_data(w);
-    if (!d->pressed && !d->dragging) return;
-    d->pressed = FALSE;
-    d->dragging = FALSE;
-    d->drag_over = 0.0;
-    d->target_pos = gtk_switch_get_active(GTK_SWITCH(w)) ? 1.0 : 0.0;
-    mac_switch_start_tick(w, d, 2);
+    MacTahoeSwitchData *d = mac_switch_get_data(user_data);
+    if (d->pressed) mac_switch_release(d, gtk_switch_get_active(GTK_SWITCH(d->widget)));
 }
 
 static void mac_switch_ensure_bound(GtkWidget *w)
 {
-    if (!g_object_get_data(G_OBJECT(w), "mac_tahoe_switch_bound")) {
-        g_object_set_data(G_OBJECT(w), "mac_tahoe_switch_bound", GINT_TO_POINTER(1));
-        gtk_widget_add_css_class(w, "mac-tahoe-switch");
-        mac_switch_get_data(w);
-        gtk_widget_set_overflow(w, GTK_OVERFLOW_VISIBLE);
-        g_signal_connect(w, "notify::active", G_CALLBACK(mac_switch_on_notify_active), NULL);
-
-        /* Вимикаємо вбудовані GtkGesturePan / GtkGestureClick всередині GtkSwitch,
-           щоб вони не скасовували наш GtkGestureDrag при русі курсора з затиснутою ЛКМ */
-        GListModel *ctrls = gtk_widget_observe_controllers(w);
-        if (ctrls) {
-            guint n = g_list_model_get_n_items(ctrls);
-            for (guint i = 0; i < n; i++) {
-                GtkEventController *c = GTK_EVENT_CONTROLLER(g_list_model_get_item(ctrls, i));
-                if (GTK_IS_GESTURE_PAN(c) || GTK_IS_GESTURE_CLICK(c)) {
-                    gtk_event_controller_set_propagation_phase(c, GTK_PHASE_NONE);
-                }
-                g_object_unref(c);
-            }
-            g_object_unref(ctrls);
-        }
-
-        GtkGesture *drag = gtk_gesture_drag_new();
-        gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(drag), 1);
-        gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(drag), GTK_PHASE_CAPTURE);
-        g_signal_connect(drag, "drag-begin", G_CALLBACK(mac_switch_drag_begin), w);
-        g_signal_connect(drag, "drag-update", G_CALLBACK(mac_switch_drag_update), w);
-        g_signal_connect(drag, "drag-end", G_CALLBACK(mac_switch_drag_end), w);
-        g_signal_connect(drag, "cancel", G_CALLBACK(mac_switch_drag_cancel), w);
-        gtk_widget_add_controller(w, GTK_EVENT_CONTROLLER(drag));
+    if (g_object_get_data(G_OBJECT(w), "mac_tahoe_switch_bound")) return;
+    g_object_set_data(G_OBJECT(w), "mac_tahoe_switch_bound", GINT_TO_POINTER(1));
+    gtk_widget_add_css_class(w, "mac-tahoe-switch");
+    /* The track is drawn here: the one of the style sheet would show under it. */
+    static GtkCssProvider *bare = NULL;
+    if (!bare) {
+        bare = gtk_css_provider_new();
+        gtk_css_provider_load_from_string(bare, "switch.mac-tahoe-switch { background: none; border: none; box-shadow: none; }");
+        gtk_style_context_add_provider_for_display(gtk_widget_get_display(w), GTK_STYLE_PROVIDER(bare), 30000);
     }
+    mac_switch_get_data(w);
+    gtk_widget_set_overflow(w, GTK_OVERFLOW_VISIBLE);
+    g_signal_connect(w, "notify::active", G_CALLBACK(mac_switch_on_notify_active), NULL);
+
+    /* The gestures of GtkSwitch would cancel ours. */
+    GListModel *ctrls = gtk_widget_observe_controllers(w);
+    for (guint i = 0, n = g_list_model_get_n_items(ctrls); i < n; i++) {
+        GtkEventController *c = g_list_model_get_item(ctrls, i);
+        if (GTK_IS_GESTURE_PAN(c) || GTK_IS_GESTURE_CLICK(c)) gtk_event_controller_set_propagation_phase(c, GTK_PHASE_NONE);
+        g_object_unref(c);
+    }
+    g_object_unref(ctrls);
+
+    GtkGesture *drag = gtk_gesture_drag_new();
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(drag), 1);
+    gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(drag), GTK_PHASE_CAPTURE);
+    g_signal_connect(drag, "drag-begin", G_CALLBACK(mac_switch_drag_begin), w);
+    g_signal_connect(drag, "drag-update", G_CALLBACK(mac_switch_drag_update), w);
+    g_signal_connect(drag, "drag-end", G_CALLBACK(mac_switch_drag_end), w);
+    g_signal_connect(drag, "cancel", G_CALLBACK(mac_switch_drag_cancel), w);
+    gtk_widget_add_controller(w, GTK_EVENT_CONTROLLER(drag));
 }
 
 static void mac_switch_map(GtkWidget *w)
@@ -436,273 +268,153 @@ static void mac_switch_map(GtkWidget *w)
 static void mac_switch_unmap(GtkWidget *w)
 {
     MacTahoeSwitchData *d = g_object_get_data(G_OBJECT(w), "mac_tahoe_switch_data");
-    if (d && d->tick_id) {
-        gtk_widget_remove_tick_callback(w, d->tick_id);
+    if (d) {
+        if (d->tick_id) gtk_widget_remove_tick_callback(w, d->tick_id);
         d->tick_id = 0;
+        d->pressed = d->dragging = FALSE;
+        d->to = gtk_switch_get_active(GTK_SWITCH(w)) ? 1.0 : 0.0;
+        mac_switch_rest(d);
     }
     if (orig_switch_unmap) orig_switch_unmap(w);
+}
+
+/* ---- drawing ---- */
+static inline float mac_sw_step(float a, float b, float x)
+{
+    float t = CLAMP((x - a) / (b - a), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+/* distance to a capsule lying on the x axis: below zero inside */
+static inline float mac_sw_capsule(float x, float y, float hx, float hy)
+{
+    float r = MIN(hx, hy), qx = fabsf(x) - (hx - r), qy = fabsf(y) - (hy - r);
+    return hypotf(MAX(qx, 0.0f), MAX(qy, 0.0f)) + MIN(MAX(qx, qy), 0.0f) - r;
+}
+typedef struct { float r, g, b, a; } MacSwPx; /* premultiplied */
+static inline void mac_sw_over(MacSwPx *p, float r, float g, float b, float a)
+{
+    p->r = r * a + p->r * (1 - a); p->g = g * a + p->g * (1 - a);
+    p->b = b * a + p->b * (1 - a); p->a = a + p->a * (1 - a);
+}
+
+/* The track and the lens over it, as one picture. Everything is in the units
+ * of the widget; u is the height of the track. */
+static void mac_switch_lens(GtkWidget *w, GtkSnapshot *snapshot, const GdkRGBA *col, gboolean dark,
+                            float tx, float ty, float tw, float th, float cx, float hx, float hy, float white, float hue, float sens)
+{
+    float u = th, cy = ty + th * 0.5f, glass = 1.0f - white, tcx = tx + tw * 0.5f;
+    GtkNative *nat = gtk_widget_get_native(w);
+    GdkSurface *surf = nat ? gtk_native_get_surface(nat) : NULL;
+    float sc = (float)ceil(surf ? gdk_surface_get_scale(surf) : 1.0) * 2.0f, aa = 0.75f / sc;
+    int x0 = (int)floorf(MIN(tx, cx - hx) - 0.5f * u), x1 = (int)ceilf(MAX(tx + tw, cx + hx) + 0.5f * u);
+    int y0 = (int)floorf(MIN(ty, cy - hy) - 0.3f * u), y1 = (int)ceilf(MAX(ty + th, cy + hy) + 0.75f * u);
+    int pw = (int)((x1 - x0) * sc), ph = (int)((y1 - y0) * sc);
+    float *out = g_new(float, (gsize)pw * ph * 4), *o = out;
+    float r = col->red, g = col->green, b = col->blue, ta = col->alpha;
+    /* how far the track goes on beyond the left and the right end of the lens */
+    float goes_l = mac_sw_step(0.0f, 0.35f * u, (cx - hx) - tx), goes_r = mac_sw_step(0.0f, 0.35f * u, (tx + tw) - (cx + hx));
+    float rl = MIN(hx, hy), ax = hx - rl;
+
+    for (int iy = 0; iy < ph; iy++) for (int ix = 0; ix < pw; ix++, o += 4) {
+        float x = x0 + (ix + 0.5f) / sc, y = y0 + (iy + 0.5f) / sc, dx = x - cx, dy = y - cy;
+        float d = mac_sw_capsule(dx, dy, hx, hy), in = 1.0f - mac_sw_step(-aa, aa, d);
+        MacSwPx p = { 0, 0, 0, 0 };
+        if (in < 1.0f) {
+            /* the glass lets coloured light fall below it */
+            float s = mac_sw_capsule(dx, dy - 0.22f * u, hx, hy);
+            mac_sw_over(&p, r * 0.9f, g * 0.9f, b * 0.9f, glass * ta * 0.13f * (1.0f - mac_sw_step(-0.25f * u, 0.5f * u, s)));
+            float t = 1.0f - mac_sw_step(-aa, aa, mac_sw_capsule(x - tcx, dy, tw * 0.5f, th * 0.5f));
+            mac_sw_over(&p, r, g, b, t * ta);
+            mac_sw_over(&p, 0, 0, 0, t * 0.16f * glass * (1.0f - mac_sw_step(0.0f, 0.10f * u, d))); /* contact shadow */
+        }
+        if (in > 0.0f) {
+            MacSwPx q = { 0, 0, 0, 0 };
+            float e = -d;                                       /* depth below the edge */
+            float mx = CLAMP(dx, -ax, ax), nx = dx - mx;        /* away from the middle line */
+            float pull = 1.0f / (1.0f - 0.24f * glass * CLAMP((hy - 0.4f * u) / (0.235f * u), 0.0f, 1.0f));
+            float sx = mx + nx * pull, sy = dy * pull;
+            float t = 1.0f - mac_sw_step(-aa * 1.6f, aa * 1.6f, mac_sw_capsule(cx + sx - tcx, sy, tw * 0.5f, th * 0.5f));
+            /* where the track goes on, the round end of the lens bends it over the light band */
+            float rim = hy - 0.05f * u, core = 0.5f * u / pull, half = MAX(0.02f * u, (rim - core) * 0.5f);
+            float off = CLAMP((fabsf(dy) - (rim + core) * 0.5f) / half, -1.0f, 1.0f);
+            float tip = 0.40f * u + half * 1.6f * (1.0f - sqrtf(1.0f - off * off)), soft = 0.03f * u;
+            float side = goes_l * (1.0f - mac_sw_step(tip - soft, tip + soft, dx + hx)) + goes_r * (1.0f - mac_sw_step(tip - soft, tip + soft, hx - dx));
+            side = CLAMP(side, 0.0f, 1.0f) * glass;
+            t = MAX(t, side);
+            float lift = 1.0f + 0.06f * glass;
+            mac_sw_over(&q, 1, 1, 1, (dark ? 0.03f : 0.55f) * glass * (1.0f - t)); /* the band */
+            mac_sw_over(&q, MIN(r * lift, 1), MIN(g * lift, 1), MIN(b * lift, 1), t * ta);
+            mac_sw_over(&q, 1, 1, 1, 0.20f * (goes_l * (1.0f - mac_sw_step(0.0f, 0.40f * u, dx + hx)) + goes_r * (1.0f - mac_sw_step(0.0f, 0.40f * u, hx - dx))) * glass);
+            /* the edge: a dark line above, a light one below and at the sides */
+            float up = e < u && rl > 0 ? -dy / rl : 0.0f, line = 1.0f - mac_sw_step(0.035f * u, 0.085f * u, e);
+            float top = mac_sw_step(0.15f, 0.95f, up), low = mac_sw_step(-0.25f, 0.9f, -up);
+            mac_sw_over(&q, r * 0.55f, g * 0.55f, b * 0.55f, glass * line * top * (0.35f + 0.5f * ta));
+            mac_sw_over(&q, 1 - (1 - r) * hue, 1 - (1 - g) * hue, 1 - (1 - b) * hue, glass * line * low * 0.85f);
+            mac_sw_over(&q, 1, 1, 1, white);
+            p.r += (q.r - p.r) * in; p.g += (q.g - p.g) * in; p.b += (q.b - p.b) * in; p.a += (q.a - p.a) * in;
+        }
+        o[0] = p.r * sens; o[1] = p.g * sens; o[2] = p.b * sens; o[3] = p.a * sens;
+    }
+    GBytes *bytes = g_bytes_new_take(out, (gsize)pw * ph * 4 * sizeof(float));
+    GdkTexture *tex = gdk_memory_texture_new(pw, ph, GDK_MEMORY_R32G32B32A32_FLOAT_PREMULTIPLIED, bytes, (gsize)pw * 4 * sizeof(float));
+    g_bytes_unref(bytes);
+    gtk_snapshot_append_texture(snapshot, tex, &GRAPHENE_RECT_INIT(x0, y0, pw / sc, ph / sc));
+    g_object_unref(tex);
 }
 
 static void mac_switch_snapshot(GtkWidget *w, GtkSnapshot *snapshot)
 {
     mac_switch_ensure_bound(w);
     MacTahoeSwitchData *d = mac_switch_get_data(w);
-    int aw = gtk_widget_get_width(w);
-    int ah = gtk_widget_get_height(w);
-    if (aw <= 0 || ah <= 0) {
+    if (gtk_widget_get_width(w) <= 0 || gtk_widget_get_height(w) <= 0) {
         if (orig_switch_snapshot) orig_switch_snapshot(w, snapshot);
         return;
     }
+    float x, y, tw, th;
+    mac_switch_track(w, &x, &y, &tw, &th);
 
-    float tw = (float)MIN(aw, 48);
-    float th = (float)MIN(ah, 24);
-    float tx0 = ((float)aw - tw) * 0.5f;
-    float ty = ((float)ah - th) * 0.5f;
-    float tr = th * 0.5f;
+    gboolean dark = adw_style_manager_get_dark(adw_style_manager_get_default());
+    GdkRGBA on = { 0.0f, 0.478f, 1.0f, 1.0f }, ink;
+    G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+    gtk_style_context_lookup_color(gtk_widget_get_style_context(w), "accent_bg_color", &on);
+    G_GNUC_END_IGNORE_DEPRECATIONS
+    GtkWidget *parent = gtk_widget_get_parent(w); /* a switch that is on has white text of its own */
+    gtk_widget_get_color(parent ? parent : w, &ink);
+    if (ink.alpha > 0.1f) dark = ink.red + ink.green + ink.blue > 1.5f;
+    float off = dark ? 1.0f : 0.0f, off_a = 0.10f, k = (float)CLAMP(d->tint, 0.0, 1.0);
+    /* mixed premultiplied, so that the middle of the way is not dirty */
+    GdkRGBA col = { 0, 0, 0, off_a + (on.alpha - off_a) * k };
+    col.red = (off * off_a * (1 - k) + on.red * on.alpha * k) / col.alpha;
+    col.green = (off * off_a * (1 - k) + on.green * on.alpha * k) / col.alpha;
+    col.blue = (off * off_a * (1 - k) + on.blue * on.alpha * k) / col.alpha;
+    float sens = gtk_widget_is_sensitive(w) ? 1.0f : 0.5f;
 
-    GdkRGBA accent = { 0.204f, 0.780f, 0.349f, 1.0f };
-    AdwStyleManager *sm = adw_style_manager_get_default();
-    if (sm) {
-        GdkRGBA *sys_acc = adw_style_manager_get_accent_color_rgba(sm);
-        if (sys_acc) {
-            accent = *sys_acc;
-            gdk_rgba_free(sys_acc);
-        }
-    }
-    double p = CLAMP(d->pos, 0.0, 1.0);
-    double sens = gtk_widget_get_sensitive(w) ? 1.0 : 0.45;
-    GdkRGBA off_col = { 0.47f, 0.47f, 0.50f, (float)(0.42 * sens) };
-    GdkRGBA tr_col = {
-        (float)(off_col.red + (accent.red - off_col.red) * p),
-        (float)(off_col.green + (accent.green - off_col.green) * p),
-        (float)(off_col.blue + (accent.blue - off_col.blue) * p),
-        (float)(off_col.alpha + (sens - off_col.alpha) * p),
-    };
+    float pad = th * 1.5f / 16.0f, kw = th * 21.0f / 16.0f, kh = th * 13.0f / 16.0f;
+    float cx = x + pad + kw * 0.5f + (float)d->pos * (tw - kw - 2.0f * pad), cy = y + th * 0.5f;
 
-    float pad = 3.0f;
-    float thumb_h = th - pad * 2.0f;
-    float thumb_w = MAX(thumb_h + 8.0f, tw * 0.56f);
-    float travel = MAX(0.0f, tw - thumb_w - pad * 2.0f);
-    float tx = tx0 + pad + (float)p * travel;
-    float thumb_y = ty + pad;
-
-    float sq = (float)CLAMP(d->squash, 0.0, 0.42);
-    float sx = (float)CLAMP(d->stretch_x, -1.25, 1.25);
-    double ga = CLAMP(d->glass_alpha, 0.0, 1.0);
-    GskGLShader *shader = (ga > 0.01) ? mac_switch_get_shader(w) : NULL;
-
-    GtkSnapshot *target = shader ? gtk_snapshot_new() : snapshot;
-
-    /* Track pill (no outer shadow) */
-    GskRoundedRect track_rr;
-    gsk_rounded_rect_init_from_rect(&track_rr, &GRAPHENE_RECT_INIT(tx0, ty, tw, th), tr);
-    gtk_snapshot_push_rounded_clip(target, &track_rr);
-    gtk_snapshot_append_color(target, &tr_col, &GRAPHENE_RECT_INIT(tx0, ty, tw, th));
-    gtk_snapshot_pop(target);
-
-    /* White pill thumb (fades into Liquid Glass + squash/stretch during motion) */
-    if (ga < 0.99) {
-        double wa = (1.0 - ga) * sens;
-        float sc = 1.0f + 0.14f * (float)ga;
-        float w_cur = thumb_w * sc * (1.0f + sq * 0.70f + fabsf(sx) * 0.32f);
-        float h_cur = thumb_h * sc * (1.0f - sq * 0.38f - fabsf(sx) * 0.14f);
-        float x_cur = tx + (thumb_w - w_cur) * 0.5f + sx * 7.5f;
-        float y_cur = thumb_y + (thumb_h - h_cur) * 0.5f;
-        GskRoundedRect wr;
-        gsk_rounded_rect_init_from_rect(&wr, &GRAPHENE_RECT_INIT(x_cur, y_cur, w_cur, h_cur), h_cur * 0.5f);
-        gtk_snapshot_push_rounded_clip(target, &wr);
-        GdkRGBA wc = { 1.0f, 1.0f, 1.0f, (float)wa };
-        gtk_snapshot_append_color(target, &wc, &GRAPHENE_RECT_INIT(x_cur, y_cur, w_cur, h_cur));
-        gtk_snapshot_pop(target);
+    if (d->tick_id || d->size > 0.001 || d->white < 0.999) {
+        double ms = d->move_us && d->last_us ? (d->last_us - d->move_us) / 1000.0 : 1e6;
+        /* a short way shakes the glass less */
+        double way = MIN(1.0, fabs(d->to - d->from)) * d->size;
+        double wide = MAC_SWITCH_AT(MAC_SWITCH_WIDE, ms) * way + d->jelly, tall = MAC_SWITCH_AT(MAC_SWITCH_TALL, ms) * way - d->jelly * 0.75;
+        float s = (float)d->size;
+        float hx = (kw + (th * 1.96f - kw) * s) * 0.5f * (float)(1.0 + wide), hy = (kh + (th * 1.27f - kh) * s) * 0.5f * (float)(1.0 + tall);
+        mac_switch_lens(w, snapshot, &col, dark, x, y, tw, th, cx, hx, hy, (float)CLAMP(d->white, 0.0, 1.0), 0.45f * k, sens);
+        return;
     }
 
-    if (shader) {
-        GskRenderNode *bg_node = gtk_snapshot_free_to_node(target);
-        float gw = thumb_w + 10.0f * (float)ga;
-        float gh = th + 4.0f * (float)ga;
-        float cx = tx + thumb_w * 0.5f + sx * 5.0f;
-        float cy = ty + th * 0.5f;
-
-        graphene_rect_t shader_bounds = GRAPHENE_RECT_INIT(
-            MIN(-44.0f, cx - gw * 1.15f - 10.0f),
-            MIN(ty - 10.0f, cy - gh * 0.85f - 6.0f),
-            MAX(tw + 88.0f, gw * 2.3f + 24.0f),
-            MAX(th + 20.0f, gh * 1.7f + 12.0f)
-        );
-        GskShaderArgsBuilder *ab = gsk_shader_args_builder_new(shader, NULL);
-        graphene_vec4_t lens_vec;
-        graphene_vec4_init(&lens_vec,
-                           cx - shader_bounds.origin.x,
-                           cy - shader_bounds.origin.y,
-                           gw * 0.5f,
-                           gh * 0.5f);
-        graphene_vec4_t track_vec;
-        graphene_vec4_init(&track_vec,
-                           tr_col.red,
-                           tr_col.green,
-                           tr_col.blue,
-                           tr_col.alpha);
-        gsk_shader_args_builder_set_vec4(ab, 0, &lens_vec);
-        gsk_shader_args_builder_set_vec4(ab, 1, &track_vec);
-        gsk_shader_args_builder_set_float(ab, 2, (float)ga);
-        gsk_shader_args_builder_set_float(ab, 3, (float)p);
-        gsk_shader_args_builder_set_float(ab, 4, sx);
-        gsk_shader_args_builder_set_float(ab, 5, sq);
-        GBytes *args = gsk_shader_args_builder_free_to_args(ab);
-
-        gtk_snapshot_push_gl_shader(snapshot, shader, &shader_bounds, args);
-        if (bg_node) {
-            gtk_snapshot_append_node(snapshot, bg_node);
-            gsk_render_node_unref(bg_node);
-        }
-        gtk_snapshot_gl_shader_pop_texture(snapshot);
-        gtk_snapshot_pop(snapshot);
-        g_bytes_unref(args);
-    } else if (ga > 0.01) {
-        /* Universal Liquid Glass + Jelly Squash/Stretch + Snell Refraction (works on Vulkan, NGL, GL, Cairo) */
-        float gw = thumb_w + 10.0f * (float)ga;
-        float gh = th + 4.0f * (float)ga;
-        float cx = tx + thumb_w * 0.5f + sx * 3.5f;
-        float cy = ty + th * 0.5f;
-
-        float bx = gw * 0.5f;
-        float by = gh * 0.5f;
-        float br = fminf(bx, by);
-        float max_x_ext = bx * (1.0f + sq * 0.45f + fminf(fabsf(sx), 1.5f) * 0.52f) + 6.0f;
-        float max_y_ext = by + 6.0f;
-
-        int x0 = (int)floorf(cx - max_x_ext);
-        int y0 = (int)floorf(cy - max_y_ext);
-        int x1 = (int)ceilf(cx + max_x_ext);
-        int y1 = (int)ceilf(cy + max_y_ext);
-        int tex_scale = 2;
-        int pw = MAX(1, (x1 - x0) * tex_scale);
-        int ph = MAX(1, (y1 - y0) * tex_scale);
-
-        gsize byte_len = (gsize)pw * (gsize)ph * 4;
-        guint8 *buf = g_malloc0(byte_len);
-
-        float sDir = (sx >= 0.0f) ? 1.0f : -1.0f;
-        float sMag = fminf(fabsf(sx), 1.5f);
-        float dir = (float)(-1.0 + 2.0 * p);
-        float bInX = fmaxf(2.0f, bx * 0.62f);
-        float bInY = fmaxf(2.0f, by * 0.48f);
-        float rIn = fminf(bInX, bInY);
-        float bevelW = CLAMP(br * 0.85f, 5.0f, 12.0f);
-        float eta = 1.0f / 1.56f;
-        float ldx = -0.3492f, ldy = -0.9370f;
-
-        float trR = CLAMP(tr_col.red, 0.0f, 1.0f);
-        float trG = CLAMP(tr_col.green, 0.0f, 1.0f);
-        float trB = CLAMP(tr_col.blue, 0.0f, 1.0f);
-        float inR = (trR * 0.92f + 0.06f) * 0.15f + trR * 0.85f;
-        float inG = (trG * 0.92f + 0.06f) * 0.15f + trG * 0.85f;
-        float inB = (trB * 0.92f + 0.06f) * 0.15f + trB * 0.85f;
-        float shR = 0.11f, shG = 0.115f, shB = 0.128f;
-        float rimTintR = 0.90f * 0.45f + (1.0f * 0.45f + trR * 0.55f) * 0.55f;
-        float rimTintG = 0.90f * 0.45f + (1.0f * 0.45f + trG * 0.55f) * 0.55f;
-        float rimTintB = 0.90f * 0.45f + (1.0f * 0.45f + trB * 0.55f) * 0.55f;
-
-        for (int iy = 0; iy < ph; iy++) {
-            float py_raw = ((float)y0 + ((float)iy + 0.5f) / (float)tex_scale) - cy;
-            for (int ix = 0; ix < pw; ix++) {
-                float px_raw = ((float)x0 + ((float)ix + 0.5f) / (float)tex_scale) - cx;
-
-                /* Jelly warp: plump jelly stretch + volume-preserving vertical squash */
-                float nx = CLAMP(px_raw / fmaxf(bx, 1.0f), -1.6f, 1.6f);
-                float pull_t = CLAMP((nx * sDir + 0.35f) / 1.35f, 0.0f, 1.0f);
-                float pullSide = (pull_t * pull_t * (3.0f - 2.0f * pull_t)) * sMag;
-                float waist = expf(-nx * nx * 1.6f) * (sMag * 0.08f + sq * 0.10f);
-                float xScale = 1.0f + sq * 0.42f + pullSide * 0.48f;
-                float yScale = fmaxf(0.58f, 1.0f - sq * 0.34f - pullSide * 0.16f - waist);
-
-                float px = px_raw / xScale;
-                float py = py_raw / yScale;
-
-                /* Outer capsule SDF */
-                float qx = fabsf(px) - bx + br;
-                float qy = fabsf(py) - by + br;
-                float mq = fmaxf(qx, qy);
-                float d = (mq < 0.0f ? mq : 0.0f) + hypotf(fmaxf(qx, 0.0f), fmaxf(qy, 0.0f)) - br;
-
-                if (d >= 0.45f) continue;
-                float mt = CLAMP((d + 0.45f) / 0.90f, 0.0f, 1.0f);
-                float mask = (1.0f - mt * mt * (3.0f - 2.0f * mt)) * (float)ga;
-                if (mask <= 0.002f) continue;
-
-                /* Capsule normal */
-                float n2x, n2y;
-                float sx_sign = (px < 0.0f) ? -1.0f : 1.0f;
-                float sy_sign = (py < 0.0f) ? -1.0f : 1.0f;
-                if (qx > 0.0f && qy > 0.0f) {
-                    float ql = hypotf(qx, qy);
-                    n2x = (qx / ql) * sx_sign;
-                    n2y = (qy / ql) * sy_sign;
-                } else if (qx > qy) {
-                    n2x = sx_sign; n2y = 0.0f;
-                } else {
-                    n2x = 0.0f; n2y = sy_sign;
-                }
-
-                float depth = CLAMP(-d / bevelW, 0.0f, 1.0f);
-                float u = 1.0f - depth;
-                float slope = powf(u, 3.0f) * 1.18f;
-                float nxy = sinf(slope);
-                float nz = cosf(slope);
-
-                /* Snell refraction */
-                float k = 1.0f - eta * eta * (1.0f - nz * nz);
-                float fac = -eta * nz + sqrtf(fmaxf(0.0f, k));
-                float refrX = -fac * n2x * nxy;
-                float refrY = -fac * n2y * nxy;
-
-                float ed_t = CLAMP(-d / 0.45f, 0.0f, 1.0f);
-                float edgeDamp = ed_t * ed_t * (3.0f - 2.0f * ed_t);
-                float rpx = px + refrX * 9.0f * edgeDamp;
-                float rpy = py + refrY * 22.0f * edgeDamp;
-
-                /* Crystal-clear single-sample refraction (no chromatic blur) */
-                float sptx = rpx - (-dir * 3.5f);
-                float spty = rpy;
-                float iqx = fabsf(sptx) - bInX + rIn;
-                float iqy = fabsf(spty) - bInY + rIn;
-                float imq = fmaxf(iqx, iqy);
-                float id = (imq < 0.0f ? imq : 0.0f) + hypotf(fmaxf(iqx, 0.0f), fmaxf(iqy, 0.0f)) - rIn;
-                float it = CLAMP((id + 0.35f) / 0.70f, 0.0f, 1.0f);
-                float imask = 1.0f - it * it * (3.0f - 2.0f * it);
-                float outRGB[3] = {
-                    shR + (inR - shR) * imask,
-                    shG + (inG - shG) * imask,
-                    shB + (inB - shB) * imask
-                };
-
-                /* Crisp specular rim & clear glass fresnel */
-                float rt1 = CLAMP(-d / 0.45f, 0.0f, 1.0f);
-                float rt2 = CLAMP((-d - 0.55f) / 0.65f, 0.0f, 1.0f);
-                float rimBand = (rt1 * rt1 * (3.0f - 2.0f * rt1)) * (1.0f - (rt2 * rt2 * (3.0f - 2.0f * rt2)));
-                float dotL = n2x * ldx + n2y * ldy;
-                float dirRim = powf(fmaxf(0.0f, dotL), 1.6f) * 0.65f + powf(fmaxf(0.0f, -dotL), 2.2f) * 0.35f;
-                float fresnel = powf(u, 4.0f) * 0.10f;
-                float rimStrength = rimBand * (0.24f + dirRim * 0.50f);
-
-                float rCol = CLAMP(outRGB[0] + rimTintR * rimStrength + fresnel, 0.0f, 1.0f);
-                float gCol = CLAMP(outRGB[1] + rimTintG * rimStrength + fresnel, 0.0f, 1.0f);
-                float bCol = CLAMP(outRGB[2] + rimTintB * rimStrength + fresnel, 0.0f, 1.0f);
-
-                gsize idx = ((gsize)iy * (gsize)pw + (gsize)ix) * 4;
-                buf[idx + 0] = (guint8)(bCol * mask * 255.0f + 0.5f);
-                buf[idx + 1] = (guint8)(gCol * mask * 255.0f + 0.5f);
-                buf[idx + 2] = (guint8)(rCol * mask * 255.0f + 0.5f);
-                buf[idx + 3] = (guint8)(mask * 255.0f + 0.5f);
-            }
-        }
-
-        GBytes *bytes = g_bytes_new_take(buf, byte_len);
-        GdkTexture *tex = gdk_memory_texture_new(pw, ph, GDK_MEMORY_B8G8R8A8_PREMULTIPLIED, bytes, (gsize)pw * 4);
-        g_bytes_unref(bytes);
-        gtk_snapshot_append_texture(snapshot, tex, &GRAPHENE_RECT_INIT((float)x0, (float)y0, (float)(x1 - x0), (float)(y1 - y0)));
-        g_object_unref(tex);
-    }
+    GskRoundedRect rr;
+    if (sens < 1.0f) gtk_snapshot_push_opacity(snapshot, sens);
+    gsk_rounded_rect_init_from_rect(&rr, &GRAPHENE_RECT_INIT(x, y, tw, th), th * 0.5f);
+    gtk_snapshot_push_rounded_clip(snapshot, &rr);
+    gtk_snapshot_append_color(snapshot, &col, &rr.bounds);
+    gtk_snapshot_pop(snapshot);
+    gsk_rounded_rect_init_from_rect(&rr, &GRAPHENE_RECT_INIT(cx - kw * 0.5f, cy - kh * 0.5f, kw, kh), kh * 0.5f);
+    gtk_snapshot_append_outset_shadow(snapshot, &rr, &(GdkRGBA){ 0, 0, 0, 0.10f }, 0, th * 0.06f, 0, th * 0.45f);
+    gtk_snapshot_push_rounded_clip(snapshot, &rr);
+    gtk_snapshot_append_color(snapshot, &(GdkRGBA){ 1, 1, 1, 1 }, &rr.bounds);
+    gtk_snapshot_pop(snapshot);
+    if (sens < 1.0f) gtk_snapshot_pop(snapshot);
 }
 
 static void install_mac_tahoe_switch_hooks(void)

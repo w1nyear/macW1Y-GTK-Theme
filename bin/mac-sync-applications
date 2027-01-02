@@ -566,18 +566,21 @@ def resolve_icon(app_info, desktop_path, home):
                 if os.path.exists(cand):
                     return f"file://{cand}"
 
-    # 4. Gtk.IconTheme lookup
+    # 4. Gtk.IconTheme lookup (only when a graphical display is available)
     try:
         import gi
+        gi.require_version("Gdk", "3.0")
         gi.require_version("Gtk", "3.0")
-        from gi.repository import Gtk
-        theme = Gtk.IconTheme.get_default()
-        for k in all_keys:
-            info = theme.lookup_icon(k, 256, 0)
-            if info:
-                fn = info.get_filename()
-                if fn and os.path.exists(fn):
-                    return f"file://{fn}"
+        from gi.repository import Gdk, Gtk
+        if Gdk.Display.get_default() is not None:
+            theme = Gtk.IconTheme.get_default()
+            if theme is not None:
+                for k in all_keys:
+                    info = theme.lookup_icon(k, 256, 0)
+                    if info:
+                        fn = info.get_filename()
+                        if fn and os.path.exists(fn):
+                            return f"file://{fn}"
     except Exception:
         pass
 

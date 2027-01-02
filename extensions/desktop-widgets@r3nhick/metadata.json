@@ -1,18 +1,10 @@
 {
-  "description": "Desktop widgets for GNOME Shell in a grid layout: clock, binary clock, digital clock, calendar, weather, photos, notes, tasks, timers, battery rings, system monitor, screen time, GitHub activity, an MPRIS music player and Quick Toggles (Wi-Fi, Bluetooth, Do Not Disturb, dark style and more).",
+  "description": "The widgets of macOS 27 for the desktop: every widget with its sizes, settings and the widget gallery.",
   "name": "Desktop widgets",
   "settings-schema": "org.gnome.shell.extensions.desktop-widgets-r3nhick",
-  "shell-version": [
-    "46",
-    "47",
-    "48",
-    "49",
-    "50",
-    "51"
-  ],
-  "gettext-domain": "desktop-widgets@r3nhick",
-  "url": "https://github.com/r3nhick/desktop-widgets",
+  "shell-version": ["46", "47", "48", "49", "50", "51"],
+  "url": "https://github.com/w1nyear/macW1Y-GTK-Theme",
   "uuid": "desktop-widgets@r3nhick",
-  "version": 17,
-  "version-name": "2.4.1"
+  "version": 100,
+  "version-name": "27.0"
 }

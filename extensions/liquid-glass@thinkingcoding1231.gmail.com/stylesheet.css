@@ -165,6 +165,11 @@
     padding: 12px 6px 8px 6px !important;
 }
 
+.popup-menu-boxpointer.panel-menu .popup-menu-content:not(.datemenu-popover):not(.quick-settings),
+.popup-menu.panel-menu .popup-menu-content:not(.datemenu-popover):not(.quick-settings) {
+    padding: 5px 5px !important;
+}
+
 .appmenu-popup-menu .popup-menu-content {
     padding: 5px 5px !important;
 }

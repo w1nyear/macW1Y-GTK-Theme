@@ -627,7 +627,11 @@ export class ApplicationManager {
         return true;
     }
     _getMenuArrowConfig(metaWindow, rect, visW, visH) {
-
+        // Only the menu of the green button has an arrow; GTK says so right before opening it
+        if (!metaWindow._macTileMenu && GLib.get_monotonic_time() - (globalThis._macTileMenuAt ?? -1e12) < 800000)
+            metaWindow._macTileMenu = true;
+        if (metaWindow._macTileMenu)
+            return { side: 1, origin: 34 - rect.width / 2, base: 24, rise: 12, radius: 2, fillet: 3 };
         return { side: 0, origin: 0, base: 0, rise: 0, radius: 0, fillet: 0 };
     }
 

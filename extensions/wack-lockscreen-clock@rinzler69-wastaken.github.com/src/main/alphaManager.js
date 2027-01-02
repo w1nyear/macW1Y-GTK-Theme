@@ -206,6 +206,43 @@ export async function getWallpaperAlpha(params) {
 
 
 
+/**
+ * Where white would not be seen on this wallpaper, from 0 to 1.
+ *
+ * @returns {Promise<{clock: number, prompt: number, status: number}>}
+ */
+export async function getWallpaperBrightness({ uri, isColor, primaryColor, secondaryColor, shadingType }) {
+    const tone = ({ r, g, b }, from) => {
+        const light = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+        return Math.max(0, Math.min(1, (light - from) / 0.1));
+    };
+    // small text is lost earlier than large glass
+    const [GLASS, TEXT] = [0.74, 0.62];
+    if (isColor) {
+        const [top, bottom] = [parseHexColor(primaryColor), parseHexColor(secondaryColor)];
+        const low = shadingType === 1 ? bottom : top;
+        return { clock: tone(top, GLASS), prompt: tone(low, TEXT), status: tone(top, TEXT) };
+    }
+    const { targetFilePath } = await resolveWallpaperSource(uri);
+    const pixbuf = await loadScaledWallpaperPixbuf(targetFilePath, 256, 256, true);
+    const monitor = Main.layoutManager?.primaryMonitor ?? { width: 1920, height: 1080 };
+    const ratio = (pixbuf.get_width() / pixbuf.get_height()) / (monitor.width / monitor.height);
+    // the middle of the picture fills the screen
+    const [w, h] = [Math.min(1, 1 / ratio), Math.min(1, ratio)];
+    const at = (from, x1, x2, y1, y2) => {
+        const bounds = {
+            x1: (1 - w) / 2 + x1 * w, x2: (1 - w) / 2 + x2 * w,
+            y1: (1 - h) / 2 + y1 * h, y2: (1 - h) / 2 + y2 * h,
+        };
+        return tone(sampleRegionAverageColor(pixbuf, bounds) ?? { r: 0, g: 0, b: 0 }, from);
+    };
+    return {
+        clock: at(GLASS, 0.42, 0.58, 0.09, 0.26),
+        prompt: at(TEXT, 0.46, 0.54, 0.82, 0.96),
+        status: at(TEXT, 0.9, 1, 0, 0.035),
+    };
+}
+
 export async function getWallpaperPromptColor(params) {
     const {
         uri,

@@ -1031,7 +1031,6 @@ static gboolean mac_fix_textedit_window(gpointer user_data)
             "window.mac-textedit-window banner,\n"
             "window.mac-textedit-window banner > revealer {\n"
             "    min-height: 0px;\n"
-            "    max-height: 0px;\n"
             "    opacity: 0;\n"
             "    margin: 0px;\n"
             "    padding: 0px;\n"

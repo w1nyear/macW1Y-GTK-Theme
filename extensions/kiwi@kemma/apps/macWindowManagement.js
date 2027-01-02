@@ -13,6 +13,9 @@
 
 
 
+import { arrangeWindows } from './windowTiling.js';
+import { setRevealed } from './menuBarReveal.js';
+import * as Transition from './fullscreenTransition.js';
 import Meta from 'gi://Meta';
 import Clutter from 'gi://Clutter';
 import Cogl from 'gi://Cogl';
@@ -51,7 +54,7 @@ const _SEQUOIA_TILE_GAP = 8;
 const _SEQUOIA_EDGE_PX = 24;
 const _SEQUOIA_CORNER_PX = 64;
 
-function _computeSequoiaTileRect(zone, wa) {
+export function _computeSequoiaTileRect(zone, wa) {
     const g = _SEQUOIA_TILE_GAP;
     const x0 = wa.x + g;
     const y0 = wa.y + g;
@@ -94,7 +97,7 @@ function _detectSequoiaTileZone(px, py, wa, isNearMenubar) {
     if (py >= wa.y + wa.height - _SEQUOIA_EDGE_PX)
         return 'bottom';
     if (isNearMenubar)
-        return 'fullscreen';
+        return 'fill';
     return null;
 }
 
@@ -181,8 +184,23 @@ function _animateWindowFrameMorph(win, fromRect, toRect, duration = 220) {
     } catch (_) {}
 }
 
-function _applySequoiaTile(win, zone) {
+// The whole desktop between the menu bar and the Dock: no gaps and no round corners,
+// both stay in sight. Full screen on a desktop of its own is the green button's work.
+export function fillDesktop(win, from = null) {
+    if (!win || win.window_type !== Meta.WindowType.NORMAL || !win.can_maximize()) return false;
+    const old = from ?? win.get_frame_rect();
+    win._macFill = true;
+    win._macSequoiaTiled = false;
+    if (win.is_fullscreen()) win.unmake_fullscreen();
+    win.maximize();
+    const wa = Main.layoutManager.getWorkAreaForMonitor(win.get_monitor());
+    _animateWindowFrameMorph(win, old, wa, 240);
+    return true;
+}
+
+export function _applySequoiaTile(win, zone) {
     if (!win || !zone) return false;
+    if (zone === 'fill') return fillDesktop(win);
     try {
         const monitor = win.get_monitor?.() ?? Main.layoutManager.primaryIndex;
         const wa = Main.layoutManager.getWorkAreaForMonitor(monitor);
@@ -193,6 +211,26 @@ function _applySequoiaTile(win, zone) {
             if (fromRect && fromRect.width >= 200 && fromRect.height >= 150) {
                 win._macPreTileRect = { x: fromRect.x, y: fromRect.y, width: fromRect.width, height: fromRect.height };
             }
+        }
+        if (win.is_fullscreen()) {
+            // back on the desktop first: the menu bar and the Dock take their room there again
+            animateExitFullscreen(win, () => {
+                // once the Dock has slid back and its room is known
+                let [room, tries] = ['', 14];
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 110, () => {
+                    if (!win.get_compositor_private() || win.is_fullscreen())
+                        return GLib.SOURCE_REMOVE;
+                    const a = Main.layoutManager.getWorkAreaForMonitor(win.get_monitor());
+                    const now = [a.x, a.y, a.width, a.height].join();
+                    if (now !== room && --tries > 0) {
+                        room = now;
+                        return GLib.SOURCE_CONTINUE;
+                    }
+                    _applySequoiaTile(win, zone);
+                    return GLib.SOURCE_REMOVE;
+                });
+            });
+            return true;
         }
         win._macSequoiaTiled = true;
         if (win.maximized_horizontally || win.maximized_vertically)
@@ -322,7 +360,14 @@ function _restoreShrunkActors(animated = true) {
     _shrunkActors.clear();
 }
 
+let _panelDark = false;
+let _panelOwnStyle = null;
+
 function _setPanelSolidDarkStyle(enable) {
+    // Clearing a style that was never set wiped the transparent look of the bar
+    if (_panelDark === enable)
+        return;
+    _panelDark = enable;
     try {
         const panelBox = _getPanelBox();
         const panel = Main.panel;
@@ -333,6 +378,7 @@ function _setPanelSolidDarkStyle(enable) {
                 panelBox.set_style('background-color: #000000 !important; background: #000000 !important; border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.60) !important;');
             }
             if (panel) {
+                _panelOwnStyle = panel.get_style();
                 panel.set_style('background-color: #000000 !important; background: #000000 !important; background-gradient-direction: none !important;');
                 panel.remove_style_class_name('tahoe-ink-dark');
                 panel.add_style_class_name('tahoe-ink-light');
@@ -345,7 +391,7 @@ function _setPanelSolidDarkStyle(enable) {
                 panelBox.set_style('');
             }
             if (panel) {
-                panel.set_style('');
+                panel.set_style(_panelOwnStyle ?? '');
             }
             if (bmsBg) {
                 bmsBg.opacity = 255;
@@ -357,6 +403,7 @@ function _setPanelSolidDarkStyle(enable) {
                 panel.queue_redraw?.();
             }
         }
+        setRevealed(enable);
     } catch (_) {}
 }
 
@@ -405,7 +452,6 @@ export function animateEnterFullscreen(win, startRect = null) {
         height: mon.height,
     };
 
-    _destroyFullscreenAnimClone(win);
     win._justMaximizedFromDrag = Date.now();
     try {
         win.make_fullscreen();
@@ -444,8 +490,11 @@ export function animateEnterFullscreen(win, startRect = null) {
     }
 }
 
-function _startMenubarDockUnfullscreenAnim() {
+function _startMenubarDockUnfullscreenAnim(win) {
     _isUnfullscreenAnimating = true;
+    // The desktop slides in with its own menu bar and Dock
+    if (win._kiwi_slidesBack)
+        return;
 
     const panelBox = _getPanelBox();
     const panelHeight = _getPanelHeight();
@@ -470,27 +519,16 @@ function _startMenubarDockUnfullscreenAnim() {
     }
 }
 
-function _destroyFullscreenAnimClone(win) {
-    if (!win) return;
-    if (win._fullscreenAnimClone) {
-        try { win._fullscreenAnimClone.destroy(); } catch (_) {}
-        win._fullscreenAnimClone = null;
-    }
-    if (win._fullscreenAnimWrapper) {
-        try { win._fullscreenAnimWrapper.destroy(); } catch (_) {}
-        win._fullscreenAnimWrapper = null;
-    }
-}
-
 function _finishUnfullscreenTransition(win, onComplete = null, targetRect = null, animGen = null) {
     if (win && animGen !== null && win._macFsAnimGen !== animGen)
         return;
     _isUnfullscreenAnimating = false;
     if (win) {
         win._macExitingFullscreen = false;
-        _destroyFullscreenAnimClone(win);
+        // The next full screen starts from wherever the window is by then
+        win._macFullscreenFromRect = null;
         const actor = win.get_compositor_private();
-        if (actor && !actor.is_finalized?.()) {
+        if (actor && !actor.is_finalized?.() && !Transition.isRunning(actor)) {
             actor.opacity = 255;
             actor.translation_x = 0;
             actor.translation_y = 0;
@@ -518,9 +556,8 @@ function _finishUnfullscreenTransition(win, onComplete = null, targetRect = null
     _queueRecomputeFullscreen();
 }
 function _executeUnfullscreenShrinkAnimation(win, actor, fsRect, targetRect, callUnmakeFullscreen, onComplete = null) {
-    _startMenubarDockUnfullscreenAnim();
+    _startMenubarDockUnfullscreenAnim(win);
     const animGen = (win._macFsAnimGen = (win._macFsAnimGen || 0) + 1);
-    _destroyFullscreenAnimClone(win);
 
     if (callUnmakeFullscreen) {
         try {
@@ -547,6 +584,10 @@ function _executeUnfullscreenShrinkAnimation(win, actor, fsRect, targetRect, cal
         }
         return GLib.SOURCE_REMOVE;
     });
+
+    // The picture of the window is moved by fullscreenTransition
+    if (Transition.isEnabled())
+        return;
 
     try {
         const scaleX = fsRect.width / Math.max(1, targetRect.width);
@@ -756,12 +797,6 @@ function _onGrabOpBegin(_display, window, op) {
                     _animateWindowFrameMorph(_draggingWindow, fromRect, { x: tx, y: ty, width: pre.width, height: pre.height }, 200);
                 } catch (_) {}
             }
-            const frame = _draggingWindow.get_frame_rect();
-            if (_draggingWindow._fullscreenAnimWrapper) {
-                try {
-                    _draggingWindow._fullscreenAnimWrapper.set_position(frame.x, frame.y);
-                } catch (_) {}
-            }
             const menubarBottom = wa.y;
 
             if (!_dragLeftMenubar && py > menubarBottom + 24) {
@@ -771,15 +806,14 @@ function _onGrabOpBegin(_display, window, op) {
             const isNearMenubar = _dragLeftMenubar && !_draggingWindow._macExitingFullscreen && (frame.y <= menubarBottom + 14 || py <= menubarBottom + 16) && py >= 0;
             const zone = _detectSequoiaTileZone(px, py, wa, isNearMenubar);
 
-            if (zone === 'fullscreen') {
-                if (_snapTileZone !== 'fullscreen' || !_showingTilePreview) {
-                    _snapTileZone = 'fullscreen';
+            if (zone === 'fill') {
+                if (_snapTileZone !== 'fill' || !_showingTilePreview) {
+                    _snapTileZone = 'fill';
                     _snapTileRect = null;
                     _showingTilePreview = true;
                     _snapWindow = _draggingWindow;
                     try {
-                        const mon = Main.layoutManager.monitors[monitor] || Main.layoutManager.primaryMonitor;
-                        _showSequoiaPreview({ x: mon.x + 8, y: mon.y + 8, w: mon.width - 16, h: mon.height - 16 });
+                        _showSequoiaPreview({ x: wa.x + 8, y: wa.y + 8, w: wa.width - 16, h: wa.height - 16 });
                     } catch (_) {}
                 }
             } else if (zone) {
@@ -825,13 +859,12 @@ function _onGrabOpEnd(_display, window, _op) {
         const targetWin = _snapWindow || window || _draggingWindow;
         const zone = _snapTileZone;
         if (targetWin && targetWin.window_type === Meta.WindowType.NORMAL && !targetWin.is_destroyed?.()) {
-            const startRect = targetWin._macPreDragRect || targetWin.get_frame_rect?.();
             targetWin._macPreDragRect = null;
             GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
                 try {
                     if (targetWin.is_destroyed?.()) return GLib.SOURCE_REMOVE;
-                    if (zone === 'fullscreen') {
-                        animateEnterFullscreen(targetWin, startRect);
+                    if (zone === 'fill') {
+                        fillDesktop(targetWin);
                     } else if (zone) {
                         _applySequoiaTile(targetWin, zone);
                     }
@@ -872,7 +905,7 @@ function _onSizeChange(_wm, actor, whichChange, oldFrameRect) {
     }
 
     if (whichChange === Meta.SizeChange.UNFULLSCREEN) {
-        if (win._macExitingFullscreen || win._fullscreenAnimClone) {
+        if (win._macExitingFullscreen) {
             return;
         }
         _animateUnfullscreenFromSizeChange(win, actor, oldFrameRect);
@@ -891,6 +924,7 @@ function _onSizeChange(_wm, actor, whichChange, oldFrameRect) {
     } catch (_) {}
 
     if (whichChange === Meta.SizeChange.UNMAXIMIZE) {
+        win._macFill = false;
         _restoreShrunkActors(false);
         _queueRecomputeFullscreen();
         return;
@@ -1006,11 +1040,6 @@ function _startFullscreenWatcher() {
                     const targetX = px - _fsDragState.offsetX;
                     const targetY = py - _fsDragState.offsetY;
                     try { _fsDragState.win.move_frame(true, targetX, targetY); } catch (_) {}
-                    if (_fsDragState.win._fullscreenAnimWrapper) {
-                        try {
-                            _fsDragState.win._fullscreenAnimWrapper.set_position(targetX, targetY);
-                        } catch (_) {}
-                    }
                 }
             } else {
                 if (_fsDragState) {
@@ -1023,7 +1052,7 @@ function _startFullscreenWatcher() {
                             : menubarBottom + 16;
 
                         if (py <= snapY && py >= 0) {
-                            animateEnterFullscreen(win, win.get_frame_rect());
+                            fillDesktop(win);
                         }
                         _queueRecomputeFullscreen();
                     }
@@ -1256,14 +1285,40 @@ function _queueRecomputeFullscreen() {
     });
 }
 
+// The bar keeps its place among the struts while it slides in over a full-screen
+// window; read from where it is drawn, it gave the space to every window behind
+function _holdPanelStrut(hold) {
+    const box = _getPanelBox();
+    if (!box)
+        return;
+    delete box.get_transformed_position;
+    if (hold) {
+        box.get_transformed_position = function () {
+            const [x, y] = Object.getPrototypeOf(this).get_transformed_position.call(this);
+            return [x, y - this.translation_y];
+        };
+    }
+}
+
+function _activeSpaceIsFullscreen() {
+    const ws = global.workspace_manager?.get_active_workspace();
+    return !!ws?.list_windows().some(w => !w.minimized && w.is_fullscreen() &&
+        w.window_type === Meta.WindowType.NORMAL && w.get_monitor() === Main.layoutManager.primaryIndex);
+}
+
+// A full-screen space has no menu bar: it comes and goes with Mission Control
+function _followMissionControl() {
+    if (!Main.overview.visible)
+        return;
+    const shown = _activeSpaceIsFullscreen()
+        ? Math.min(1, Main.overview._overview.controls._stateAdjustment.value) : 1;
+    _getPanelBox().opacity = Math.round(255 * shown);
+}
+
 function _recomputeFullscreen() {
     let hasFS = false;
     try {
-        const ws = global.workspace_manager?.get_active_workspace();
-        if (ws) {
-            const windows = ws.list_windows?.() || [];
-            hasFS = windows.some(w => !w.minimized && w.is_fullscreen() && w.window_type === Meta.WindowType.NORMAL);
-        }
+        hasFS = _activeSpaceIsFullscreen();
         if (!hasFS) {
             hasFS = global.display.get_monitor_in_fullscreen(Main.layoutManager.primaryIndex);
         }
@@ -1294,7 +1349,9 @@ function _recomputeFullscreen() {
         _startFullscreenWatcher();
 
 
-        _hideDockAnimated();
+        // A fixed Dock follows the slide and hides by itself
+        if (_dockRevealed)
+            _hideDockAnimated();
 
 
         if (!Main.overview?.visible && !_isAnyPanelMenuOpen() && !_panelRevealed) {
@@ -1351,10 +1408,6 @@ function _recomputeFullscreen() {
             _panelRevealed = false;
             _panelHiding = false;
 
-            const dc = _getDockContainer();
-            if (dc && typeof dc._animateIn === 'function') {
-                try { dc._animateIn(0.3, 0.1); } catch (_) {}
-            }
             _dockRevealed = false;
         }
     }
@@ -1431,6 +1484,10 @@ function _exportWmDbus() {
                 return JSON.stringify(out);
             },
             TileFocusedWindow(action) {
+                if (action === 'menu') {
+                    globalThis._macTileMenuAt = GLib.get_monotonic_time();
+                    return true;
+                }
                 const win = global.display?.get_focus_window?.();
                 if (!win || !action) return false;
                 if (action === 'fullscreen') {
@@ -1451,6 +1508,8 @@ function _exportWmDbus() {
                     }
                     return false;
                 }
+                if (action.startsWith('arrange:'))
+                    return arrangeWindows(win, action.slice('arrange:'.length));
                 return _applySequoiaTile(win, action);
             },
         };
@@ -1519,24 +1578,23 @@ export function enable() {
                 panelBox.translation_y = 0;
             }
             _setPanelTrackFullscreen(false);
+            if (panelBox)
+                panelBox.visible = true;
+            _followMissionControl();
         })]);
-        _signals.push([Main.overview, Main.overview.connect('hiding', () => {
-            if (_hasFullscreen && !_isAnyPanelMenuOpen()) {
-                _cancelPanelHide();
-                _panelRevealed = false;
-                _panelHiding = false;
-                _setPanelSolidDarkStyle(false);
-                const panelBox = _getPanelBox();
-                if (panelBox) {
-                    panelBox.remove_all_transitions();
-                    panelBox.translation_y = 0;
-                    panelBox.visible = false;
-                }
-                _setPanelTrackFullscreen(true);
-                try { Main.layoutManager?._updateVisibility?.(); } catch (_) {}
-            }
+        const state = Main.overview._overview?.controls?._stateAdjustment;
+        if (state)
+            _signals.push([state, state.connect('notify::value', _followMissionControl)]);
+        _signals.push([Main.overview, Main.overview.connect('hidden', () => {
+            const panelBox = _getPanelBox();
+            panelBox?.remove_all_transitions();
+            if (_hasFullscreen && !_panelRevealed && panelBox)
+                panelBox.visible = false;
+            _setPanelTrackFullscreen(true);
+            if (panelBox)
+                panelBox.opacity = 255;
+            _queueRecomputeFullscreen();
         })]);
-        _signals.push([Main.overview, Main.overview.connect('hidden', () => _queueRecomputeFullscreen())]);
         _signals.push([Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => {
             if (_hasFullscreen)
                 _createEdgeTriggers();
@@ -1545,6 +1603,7 @@ export function enable() {
         console.warn(`[macWindowManagement] connect error: ${e}`);
     }
 
+    _holdPanelStrut(true);
     _queueRecomputeFullscreen();
     _enableGlobalWindowCorners();
 }
@@ -1783,6 +1842,7 @@ export function disable() {
     _enabled = false;
     _disableGlobalWindowCorners();
 
+    _holdPanelStrut(false);
     if (globalThis._macWindowManagement) {
         delete globalThis._macWindowManagement;
     }

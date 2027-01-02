@@ -656,6 +656,11 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
         this.setAccessibleName(this._getVisibleName());
     }
 
+    // file items have their own; a stack has only the name under it
+    _getVisibleName() {
+        return this.displayName ?? '';
+    }
+
     setAccessibleName(name) {}
 
     _setDragSource(widget) {
@@ -685,7 +690,7 @@ var desktopIconItem = class desktopIconItem extends SignalManager.SignalManager 
             let cr = new Cairo.Context(surf);
             cr.translate(border.left, border.top);
             this.container.draw(cr);
-            let itemnumber = this._desktopManager.getNumberOfSelectedItems();
+            let itemnumber = this._desktopManager.getStackFiles(this)?.length ?? this._desktopManager.getNumberOfSelectedItems();
             if (itemnumber > 1) {
                 Gdk.cairo_set_source_rgba(cr, new Gdk.RGBA({
                     red: this._desktopManager.selectColor.red,

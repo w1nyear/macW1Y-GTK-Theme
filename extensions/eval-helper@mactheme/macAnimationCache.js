@@ -339,7 +339,7 @@ class MacAnimationCacheEngine {
 
     _prewarmBlockedByUserActivity() {
         try {
-            if (Main.layoutManager?._startingUp)
+            if (Main.layoutManager?._startingUp || Main.layoutManager?._macStartupRevealActive)
                 return true;
             if (Main.overview?.visible)
                 return true;

@@ -6,13 +6,7 @@ import Gdm from 'gi://Gdm';
 import Gettext from 'gettext';
 import { WackCupertinoRestPrompt } from './cupertinoPrompt.js';
 import { CROSSFADE_TIME, NOTIF_BLUR_RADIUS, NOTIF_BLUR_NAME } from './constants.js';
-import { _logError, _setActorVisible, getAuthSubtitleText } from './mainUtils.js';
-
-let _RestPromptClass = WackCupertinoRestPrompt;
-import(`./cupertinoPrompt.js?t=${Date.now()}`).then(m => {
-    if (m?.WackCupertinoRestPrompt)
-        _RestPromptClass = m.WackCupertinoRestPrompt;
-}).catch(() => {});
+import { _logError, _setActorVisible, getAuthSubtitleText, onAuthMethodsChanged } from './mainUtils.js';
 
 const shellGettext = Gettext.domain('gnome-shell').gettext.bind(Gettext.domain('gnome-shell'));
 
@@ -59,7 +53,7 @@ export class CupertinoPromptManager {
             reactive: false,
         });
 
-        this.restPrompt = new (_RestPromptClass || WackCupertinoRestPrompt)(this._extension._dialog._user, this._extension);
+        this.restPrompt = new WackCupertinoRestPrompt(this._extension._dialog._user, this._extension);
         if (this._extension._lastPromptColor || this._extension._lastClockAlpha != null) {
             this.restPrompt.updateVisuals(this._extension._lastPromptColor, this._extension._lastClockAlpha);
         }
@@ -68,9 +62,10 @@ export class CupertinoPromptManager {
         this._extension._updateLockscreenMessage();
 
         if (!this.seat) {
-            const backend = this._extension.get_context ? this._extension.get_context().get_backend() : Clutter.get_default_backend();
+            const backend = global.stage.context?.get_backend() ?? global.backend;
             this.seat = backend.get_default_seat();
             this.seat.connectObject('notify::touch-mode', () => this.syncCupertinoHint(), this);
+            this._stopListening = onAuthMethodsChanged(() => this.syncCupertinoHint());
         }
         this.syncCupertinoHint();
     }

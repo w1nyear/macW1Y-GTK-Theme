@@ -191,6 +191,7 @@ if [ "${1:-}" = "--mac-update" ]; then
             for _lib in "$SRC_ROOT/lib/"*.so; do
                 [ -f "$HOME/.local/lib/$(basename "$_lib")" ] && cp -f --remove-destination "$_lib" "$HOME/.local/lib/"
             done
+            [ -d "$HOME/.config/autostart" ] && cp -f --remove-destination "$SRC_ROOT/autostart/libcanberra-login-sound.desktop" "$HOME/.config/autostart/" 2>/dev/null
             mkdir -p "$HOME/.local/share/applications"
             if [ -d "$SRC_ROOT/applications" ]; then
                 for _df in launchpad.desktop mac-app-launcher.desktop org.gnome.Settings.desktop \
@@ -1906,6 +1907,7 @@ install_sounds() {
     if [ -f "$SCRIPT_DIR/autostart/macw1y-login-sound.desktop" ]; then
         mkdir -p "$TARGET_HOME/.config/autostart"
         cp "$SCRIPT_DIR/autostart/macw1y-login-sound.desktop" "$TARGET_HOME/.config/autostart/"
+        cp "$SCRIPT_DIR/autostart/libcanberra-login-sound.desktop" "$TARGET_HOME/.config/autostart/"
         chown -R "${TARGET_USER}:${TARGET_USER}" "$TARGET_HOME/.config/autostart"
         log_success "macW1Y startup chime autostart entry added!"
     fi
@@ -2152,11 +2154,6 @@ install_extensions() {
     run_as_user gsettings set org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com shadow-radius 51.0 2>/dev/null || true
     run_as_user gsettings set org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com shadow-intensity 0.0 2>/dev/null || true
     run_as_user gsettings set org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com glass-blur-downscale 1 2>/dev/null || true
-    run_as_user gsettings set org.gnome.shell.extensions.desktop-widgets-r3nhick style-border-radius 35 2>/dev/null || true
-    run_as_user gsettings set org.gnome.shell.extensions.desktop-widgets-r3nhick blur-radius-px 1 2>/dev/null || true
-    run_as_user gsettings set org.gnome.shell.extensions.desktop-widgets-r3nhick tint-alpha-pct 20 2>/dev/null || true
-    run_as_user gsettings set org.gnome.shell.extensions.desktop-widgets-r3nhick style-shadow-size 30 2>/dev/null || true
-    run_as_user gsettings set org.gnome.shell.extensions.desktop-widgets-r3nhick show-panel-icon false 2>/dev/null || true
     # Dash2Dock Motion (Primary macW1Y Dock)
     run_as_user gsettings set org.gnome.shell.extensions.dash2dock-motion dash-max-icon-size 54 2>/dev/null || true
     run_as_user gsettings set org.gnome.shell.extensions.dash2dock-motion icon-size-fixed true 2>/dev/null || true
@@ -2838,6 +2835,19 @@ EOF_USR_SLICE
 # ------------------------------------------------------------------------------
 # GNOME Shell Desktop Transition Overlay with Watchdog Safety Guard
 # ------------------------------------------------------------------------------
+# RPM/Pacman: gnome-shell stays as packaged. A drop-in of the user's own service
+# prepares the overlay before the start and gives none if anything is unexpected.
+install_shell_startup() {
+    local target_user="${SUDO_USER:-$USER}" target_home dropin
+    target_home="$(getent passwd "$target_user" | cut -d: -f6)"
+    [ -n "$target_home" ] && [ -f "$SCRIPT_DIR/bin/mac-shell-startup" ] || return 0
+    dropin="$target_home/.config/systemd/user/org.gnome.Shell@.service.d"
+    mkdir -p "$target_home/.local/bin" "$dropin"
+    install -m 755 "$SCRIPT_DIR/bin/mac-shell-startup" "$target_home/.local/bin/mac-shell-startup"
+    install -m 644 "$SCRIPT_DIR/systemd/org.gnome.Shell-macw1y.conf" "$dropin/50-macw1y-startup.conf"
+    chown "$target_user:" "$target_home/.local/bin/mac-shell-startup" "$dropin" "$dropin/50-macw1y-startup.conf" 2>/dev/null || true
+}
+
 install_gnome_shell_overlay() {
     log_info "Installing GNOME Shell Desktop Transition Overlay with Safety Watchdog..."
     
@@ -2849,7 +2859,8 @@ install_gnome_shell_overlay() {
         if [ -x /usr/bin/gnome-shell.real ] && { [ ! -e /usr/bin/gnome-shell ] || grep -q 'GNOME Shell Launch Wrapper' /usr/bin/gnome-shell; }; then
             sudo install -m 755 /usr/bin/gnome-shell.real /usr/bin/gnome-shell
         fi
-        log_warning "Shell watchdog overlay is disabled on RPM/Pacman systems; the packaged executable is preserved."
+        log_info "The packaged gnome-shell is preserved; the wallpaper replaces its overview at login through a user service drop-in."
+        install_shell_startup
         return 0
     fi
 
@@ -3749,6 +3760,7 @@ EOF_CUR_THEME_UP
     fi
     if [ -f "$SCRIPT_DIR/autostart/macw1y-login-sound.desktop" ]; then
         sync_or_update_file "$SCRIPT_DIR/autostart/macw1y-login-sound.desktop" "$TARGET_HOME/.config/autostart/macw1y-login-sound.desktop" false
+        sync_or_update_file "$SCRIPT_DIR/autostart/libcanberra-login-sound.desktop" "$TARGET_HOME/.config/autostart/libcanberra-login-sound.desktop" false
     fi
     if [ -f "/usr/share/gdm/autostart/LoginWindow/libcanberra-ready-sound.desktop" ]; then
         sudo sed -i 's/^X-GNOME-Autostart-enabled=.*/X-GNOME-Autostart-enabled=false/' /usr/share/gdm/autostart/LoginWindow/libcanberra-ready-sound.desktop 2>/dev/null || true
@@ -4324,6 +4336,7 @@ run_clean_update() {
     rm -rf "$TARGET_HOME/.local/share/sounds/macW1Y"
     sudo rm -rf /usr/share/sounds/macW1Y 2>/dev/null || true
     rm -f "$TARGET_HOME/.config/autostart/macw1y-login-sound.desktop"
+    rm -f "$TARGET_HOME/.config/autostart/libcanberra-login-sound.desktop"
     sudo rm -f /usr/local/bin/mac-login-sound
     run_as_user gsettings set org.gnome.desktop.sound theme-name 'macW1Y' 2>/dev/null || true
 
@@ -4353,6 +4366,7 @@ run_clean_update() {
     sudo rm -f /var/tmp/mactheme-overlay-* /tmp/mactheme-overlay-* /tmp/disable-mactheme-overlay /etc/mactheme/disable-overlay 2>/dev/null || true
     sudo rm -f /etc/systemd/user/org.gnome.Shell@.service.d/mac-transition.conf* 2>/dev/null || true
     rm -f "$TARGET_HOME/.config/systemd/user/org.gnome.Shell@.service.d/mac-transition.conf*" 2>/dev/null || true
+    rm -f "$TARGET_HOME/.config/systemd/user/org.gnome.Shell@.service.d/50-macw1y-startup.conf" "$TARGET_HOME/.local/bin/mac-shell-startup" 2>/dev/null || true
     rm -f "$TARGET_HOME/.config/environment.d/10-gnome-shell-overlay.conf" 2>/dev/null || true
     
     sudo systemctl stop plymouth-verbose-logger.service 2>/dev/null || true

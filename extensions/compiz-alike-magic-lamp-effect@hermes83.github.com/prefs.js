@@ -36,38 +36,19 @@ export default class Prefs extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settingsData = new SettingsData(this.getSettings());
 
-        const fields = {
-            effectComboBox: this.addComboBox(settingsData.EFFECT),
-            durationSlider: this.addSlider(settingsData.DURATION, 100.0, 1000.0, 0),
-            xTilesSlider: this.addSlider(settingsData.X_TILES, 3.0, 50.0, 0),
-            yTilesSlider: this.addSlider(settingsData.Y_TILES, 3.0, 50.0, 0)
-        };
+        const duration = this.addSlider(settingsData.DURATION, 100.0, 1000.0, 0);
 
-        const group1 = Adw.PreferencesGroup.new();
-        group1.add(this.newRow("Effect", fields.effectComboBox));
-        group1.add(this.newRow("Duration (ms)", fields.durationSlider));
-
-        const group2 = Adw.PreferencesGroup.new();
-        group2.add(this.newRow("X Tiles", fields.xTilesSlider));
-        group2.add(this.newRow("Y Tiles", fields.yTilesSlider));
-
+        const group = Adw.PreferencesGroup.new();
+        group.add(this.newRow("Duration (ms)", duration));
         const page = Adw.PreferencesPage.new();
-        page.add(group1);
-        page.add(group2);
+        page.add(group);
 
         const header = this.findWidgetByType(window.get_content(), Adw.HeaderBar);
         if (header) {
             const resetButton = this.newResetButton();
             resetButton.connect('clicked', () => {
-                settingsData.EFFECT.set("default");
-                settingsData.DURATION.set(500.0);
-                settingsData.X_TILES.set(15.0);
-                settingsData.Y_TILES.set(20.0);
-
-                fields.effectComboBox.set_active(0);
-                fields.durationSlider.set_value(settingsData.DURATION.get());
-                fields.xTilesSlider.set_value(settingsData.X_TILES.get());
-                fields.yTilesSlider.set_value(settingsData.Y_TILES.get());
+                settingsData.DURATION.reset();
+                duration.set_value(settingsData.DURATION.get());
             });
 
             header.pack_start(resetButton);
@@ -109,46 +90,6 @@ export default class Prefs extends ExtensionPreferences {
         scale.set_size_request(400, 15);
 
         return scale;
-    }
-
-    addComboBox(settingsData) {
-        let gtkComboBoxText = new Gtk.ComboBoxText({hexpand: true, halign: Gtk.Align.END});
-        gtkComboBoxText.set_valign(Gtk.Align.CENTER);
-
-        let activeIndex = 0;
-        let activeValue = settingsData.get();
-        let values = ["default", "sine"];
-
-        for (let i = 0; i < values.length; i++) {
-            gtkComboBoxText.append_text(values[i]);
-            if (activeValue && activeValue == values[i]) {
-                activeIndex = i;
-            }
-        }
-
-        gtkComboBoxText.set_active(activeIndex);
-        gtkComboBoxText.connect('changed', (sw) => {
-            var newval = values[sw.get_active()];
-            if (newval != settingsData.get()) {
-                settingsData.set(newval);
-            }
-        });
-
-        return gtkComboBoxText;
-    }
-
-    addBooleanSwitch(settingsData) {
-        const gtkSwitch = new Gtk.Switch({hexpand: true, halign: Gtk.Align.END});
-        gtkSwitch.set_active(settingsData.get());
-        gtkSwitch.set_valign(Gtk.Align.CENTER);
-        gtkSwitch.connect('state-set', (sw) => {
-            var newval = sw.get_active();
-            if (newval != settingsData.get()) {
-                settingsData.set(newval);
-            }
-        });
-
-        return gtkSwitch;
     }
 
     findWidgetByType(parent, type) {

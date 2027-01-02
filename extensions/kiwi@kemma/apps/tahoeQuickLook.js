@@ -447,8 +447,9 @@ function _syncHbGlass(q, forceStatic = false) {
             minY = Math.min(minY, ry);
             maxX = Math.max(maxX, rx + rw);
             maxY = Math.max(maxY, ry + rh);
-            extraH = (extraH ^ (Math.round(rx) * 73856093) ^ (Math.round(ry) * 19349663) ^
-                (Math.round(rw) * 83492791) ^ (Math.round(rh) * 2654435761)) | 0;
+            extraH = (Math.imul(extraH, 31) + Math.imul(Math.round(rx), 73856093) +
+                Math.imul(Math.round(ry), 19349663) + Math.imul(Math.round(rw), 83492791) +
+                Math.imul(Math.round(rh), 2654435761)) | 0;
         }
         if (!regions.length) {
             if (s.bgActor.visible) s.bgActor.hide();

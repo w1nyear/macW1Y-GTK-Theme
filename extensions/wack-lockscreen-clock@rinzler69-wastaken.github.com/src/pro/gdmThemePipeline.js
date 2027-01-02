@@ -1,3 +1,4 @@
+import { clockLook } from '../main/clockFont.js';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -731,7 +732,11 @@ export class GdmThemeStore {
             shading_type: bg.get_enum('color-shading-type'),
             is_color: style === 0,
             clockFormat,
-            clockWeight: this._settings ? this._settings.get_string('clock-weight') : 'bold',
+            clockLook: clockLook(this._settings),
+            loginWindowList: this._settings?.settings_schema.has_key('login-window-list')
+                ? this._settings.get_boolean('login-window-list') : true,
+            passwordHints: this._settings?.settings_schema.has_key('show-password-hints')
+                ? this._settings.get_boolean('show-password-hints') : true,
             clockTint: this._settings ? this._settings.get_boolean('clock-tint') : false,
             statusCorner: this._settings ? this._settings.get_boolean('status-corner') : true,
             passwordIndicators: this._settings ? this._settings.get_boolean('password-indicators') : true,
@@ -801,6 +806,8 @@ export class GdmWallpaperView {
         for (const monitor of Main.layoutManager.monitors) {
             const container = new St.Widget({
                 x: monitor.x, y: monitor.y, width: monitor.width, height: monitor.height,
+                // a picture of another shape is wider than the monitor
+                clip_to_allocation: true,
                 effect: new Shell.BlurEffect({ name: 'blur' }),
             });
             container.get_effect('blur').set({ radius: 0, brightness: 1.0 });

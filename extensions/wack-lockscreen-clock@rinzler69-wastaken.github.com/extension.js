@@ -17,6 +17,7 @@ import {
     resetAnimationActors,
 } from './src/main/anims.js';
 import { WackClock } from './src/main/wackClock.js';
+import { adaptToWallpaper } from './src/main/brightWall.js';
 import { getWallpaperAlpha, getWallpaperPromptColor, clearCache, initCache, precacheSlideshow } from './src/main/alphaManager.js';
 import { WackLayout } from './src/main/layoutManager.js';
 import { NotificationManager } from './src/main/notificationManager.js';
@@ -46,43 +47,6 @@ import { ThemeManager } from './src/main/themeManager.js';
 import { CupertinoPromptManager } from './src/main/cupertinoPromptManager.js';
 import { UnlockDialogController } from './src/main/unlockDialogController.js';
 import { ScreenShieldCurtainManager } from './src/main/curtainManager.js';
-
-let _ClockLayoutManagerClass = ClockLayoutManager;
-let _AvatarManagerClass = AvatarManager;
-let _UnlockDialogControllerClass = UnlockDialogController;
-
-import(`./src/main/clockLayoutManager.js?t=${Date.now()}`).then(m => {
-    if (m?.ClockLayoutManager) {
-        _ClockLayoutManagerClass = m.ClockLayoutManager;
-        const ext = Main.extensionManager?.lookup('wack-lockscreen-clock@rinzler69-wastaken.github.com')?.stateObj;
-        if (ext && ext._dialog) {
-            ext._clockLayoutManager = new m.ClockLayoutManager(ext);
-            const lockDialogGroup = Main.screenShield?._lockDialogGroup || (Main.layoutManager?.uiGroup || null);
-            ext._clockLayoutManager.setup(ext._dialog, lockDialogGroup);
-        }
-    }
-}).catch(() => {});
-import(`./src/main/avatarManager.js?t=${Date.now()}`).then(m => {
-    if (m?.AvatarManager) {
-        _AvatarManagerClass = m.AvatarManager;
-        const ext = Main.extensionManager?.lookup('wack-lockscreen-clock@rinzler69-wastaken.github.com')?.stateObj;
-        if (ext && ext._dialog) {
-            ext._avatarManager = new m.AvatarManager(ext);
-            ext._avatarManager.setupCupertinoAvatarOverride();
-        }
-    }
-}).catch(() => {});
-import(`./src/main/unlockDialogController.js?t=${Date.now()}`).then(m => {
-    if (m?.UnlockDialogController) {
-        _UnlockDialogControllerClass = m.UnlockDialogController;
-        const ext = Main.extensionManager?.lookup('wack-lockscreen-clock@rinzler69-wastaken.github.com')?.stateObj;
-        if (ext && ext._dialog) {
-            const lockDialogGroup = Main.screenShield?._lockDialogGroup || (Main.layoutManager?.uiGroup || null);
-            ext._unlockDialogController = new m.UnlockDialogController(ext);
-            ext._unlockDialogController.install(ext._dialog, lockDialogGroup);
-        }
-    }
-}).catch(() => {});
 
 export default class WackLockscreenClockExtension extends Extension {
     get _promptActive() {
@@ -155,27 +119,6 @@ export default class WackLockscreenClockExtension extends Extension {
 
         this._loadSettings();
         initCache();
-
-        this._UnlockDialogControllerClass = UnlockDialogController;
-        import(`./src/main/unlockDialogController.js?t=${Date.now()}`).then(m => {
-            if (m?.UnlockDialogController) {
-                this._UnlockDialogControllerClass = m.UnlockDialogController;
-            }
-        }).catch(() => {});
-
-        this._AvatarManagerClass = AvatarManager;
-        import(`./src/main/avatarManager.js?t=${Date.now()}`).then(m => {
-            if (m?.AvatarManager) {
-                this._AvatarManagerClass = m.AvatarManager;
-            }
-        }).catch(() => {});
-
-        this._CupertinoPromptManagerClass = CupertinoPromptManager;
-        import(`./src/main/cupertinoPromptManager.js?t=${Date.now()}`).then(m => {
-            if (m?.CupertinoPromptManager) {
-                this._CupertinoPromptManagerClass = m.CupertinoPromptManager;
-            }
-        }).catch(() => {});
 
         if (Main.screenShield) {
             this._curtainManager = new ScreenShieldCurtainManager(this);
@@ -273,39 +216,13 @@ export default class WackLockscreenClockExtension extends Extension {
 
         this._themeManager = new ThemeManager(this);
         this._wallpaperManager = new WallpaperManager(this);
-        const ClmClass = this._ClockLayoutManagerClass || _ClockLayoutManagerClass || ClockLayoutManager;
-        this._clockLayoutManager = new ClmClass(this);
+        this._clockLayoutManager = new ClockLayoutManager(this);
         this._messageManager = new LockscreenMessageManager(this);
         this._promptStyling = new PromptStyling(this);
-        const AvClass = this._AvatarManagerClass || _AvatarManagerClass || AvatarManager;
-        this._avatarManager = new AvClass(this);
-        const CpClass = this._CupertinoPromptManagerClass || CupertinoPromptManager;
-        this._cupertinoPromptManager = new CpClass(this);
-        const ControllerClass = this._UnlockDialogControllerClass || _UnlockDialogControllerClass || UnlockDialogController;
-        this._unlockDialogController = new ControllerClass(this);
+        this._avatarManager = new AvatarManager(this);
+        this._cupertinoPromptManager = new CupertinoPromptManager(this);
+        this._unlockDialogController = new UnlockDialogController(this);
         this._notifManager = new NotificationManager(this);
-
-        import(`./src/main/clockLayoutManager.js?t=${Date.now()}`).then(m => {
-            if (m?.ClockLayoutManager && this._dialog === dialog) {
-                this._ClockLayoutManagerClass = m.ClockLayoutManager;
-                this._clockLayoutManager = new m.ClockLayoutManager(this);
-                this._clockLayoutManager.setup(dialog, lockDialogGroup);
-            }
-        }).catch(() => {});
-        import(`./src/main/avatarManager.js?t=${Date.now()}`).then(m => {
-            if (m?.AvatarManager && this._dialog === dialog) {
-                this._AvatarManagerClass = m.AvatarManager;
-                this._avatarManager = new m.AvatarManager(this);
-                this._avatarManager.setupCupertinoAvatarOverride();
-            }
-        }).catch(() => {});
-        import(`./src/main/unlockDialogController.js?t=${Date.now()}`).then(m => {
-            if (m?.UnlockDialogController && this._dialog === dialog) {
-                this._UnlockDialogControllerClass = m.UnlockDialogController;
-                this._unlockDialogController = new m.UnlockDialogController(this);
-                this._unlockDialogController.install(dialog, lockDialogGroup);
-            }
-        }).catch(() => {});
 
         try { this._themeManager.applyUserTheme(); } catch (e) { console.error(`[WACK] applyUserTheme: ${e}`); }
 
@@ -596,6 +513,8 @@ export default class WackLockscreenClockExtension extends Extension {
             'changed::lockscreen-wallpaper-enable', syncCustomWallpaper,
             'changed::lockscreen-wallpaper-path', syncCustomWallpaper,
             'changed::date-style', syncDateStyle,
+            ...['clock-font', 'clock-weight-level', 'show-large-clock'].flatMap(
+                key => [`changed::${key}`, () => this._clockLayoutManager?.syncLook()]),
             this
         );
     }
@@ -783,6 +702,11 @@ export default class WackLockscreenClockExtension extends Extension {
             vibrancyMode: this._settings?.get_string('prompt-vibrancy') ?? 'tonal',
         };
         const textLuminance = this._clock ? this._clock.getTextLuminance() : 1.0;
+
+        const ownPath = this._settings?.get_boolean('lockscreen-wallpaper-enable')
+            && this._settings.get_string('lockscreen-wallpaper-path');
+        await adaptToWallpaper(ownPath ? { uri: ownPath.startsWith('file://') ? ownPath : `file://${ownPath}` } : wallpaperParams,
+            () => ({ dialog: this._dialog, glass: this._clockLayoutManager?.glass }));
 
         if (uri && uri.toLowerCase().endsWith('.xml')) {
             precacheSlideshow(wallpaperParams).catch(err => {

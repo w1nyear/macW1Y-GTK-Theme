@@ -1,73 +1,61 @@
-# macW1Y 0.12 — Що нового
+# ChangeLog — macW1Y 0.12 (від `5fd076ff` до поточного стану)
 
-Порівняно з `24b95113` (останній білд на `main` до нового архіву від `redm00se`, `324` файли змінено, `+58265 / -743` рядків):
+## 1. Наші виправлення та QA-аудит (`done.txt` 1526–1538)
 
----
+### Віджети та галерея (`desktop-widgets@r3nhick`)
+- **Галерея віджетів** (`widgetGallery.js`):
+  - Піднято галерею над Dock (`dockClear = 96 * k`), вирівняно скляну підкладку `glass.place(x, y, w * k, h * k)` із повними нижніми кутами.
+  - Додано круглу кнопку закриття `✕` у верхньому правому куті, `Esc` у `captured-event`, захищений `Main.popModal` та гарантоване знищення `root` (`onComplete`/`onStopped`).
+  - Додано перетягування панелі мишею та тачпадом за будь-яку неінтерактивну область (`captured-event` + фільтр `_isInteractive()` + поріг `4 px`), щоб звичайні кліки по «Готово», `✕`, вкладках і прев'ю ніколи не перехоплювалися.
+  - Виправлено зникнення вікон без анімації: відкладено важкий `_show('all')` на `20 мс`, щоб `ease({opacity: 0, 280 мс})` на вікнах і плавний виїзд галереї (`opacity: 0 → 255` + `y`, `360 мс`) стартували з першого кадру.
+  - Прибрано ~3-секундне зависання пошуку після однієї літери: debounce `160 мс`, кеш іконок сайдбару (`_iconCache` із безпечним відкріпленням), пропуск зайвих перебудов сайдбару (`_lastSideKey`) та інкрементальний рендер результатів через `GLib.idle_add` (`_renderToken`).
+- **Мигання віджетів поверх вікон** (`extension.js`):
+  - Замінено відкладений idle `_restack()` на синхронний `_restackNow()` (із захистом від рекурсії), підключений до `restacked`, `child-added`, `child-removed` і `window-created`.
+  - Якщо `Desktop Icons 1` на мить опиняється вище за щойно створене вікно, `widget-layer` ставиться нижче за перше вікно — повністю прибрано мигання під час перемикання і відкриття програм.
 
-### Нові програми та функції macOS (з білда `redm00se`)
-- **Нова програма «Пошта» (`mac-mail`)**: повноцінний клієнт IMAP/SMTP у стилі Mail із macOS Tahoe (`src/mac_mail.c`, `src/mac_mail_*.h`, `bin/mac-mail`, `applications/org.macw1y.Mail.desktop`).
-  - Підтримка iCloud, Google, Yahoo, Outlook (через «Облікові записи в мережі» GNOME), паролі у звʼязці ключів, миттєве отримання листів (IMAP IDLE).
-  - Трьохпанельне вікно, розмови, категорії, фільтр/сортування, прапорці, VIP, правила, смарт-скриньки, імпорт/експорт mbox, чернетки та відкладене надсилання.
-  - Безпека: мережеві зображення вимкнені за замовчуванням, сценарії не виконуються.
-  - Вікно додавання другого облікового запису відкривається один раз поверх активного вікна, прибирає пробіли в паролях програм і показує відповідь сервера при помилці.
-- **Рідні C-програми macW1Y**: додано `mac-calculator`, `mac-notes` (із Math Notes), `mac-clock`, `mac-activity-monitor` (`src/mac_app.h`, `src/mac_math.h`, `src/mac_notes_math.h`, `src/mac_ink.h`, `bin/mac-*`, `applications/org.macw1y.*.desktop`).
-  - Колір системного акценту оновлюється наживо без перезапуску вікон (зокрема в «Калькуляторі», «Годиннику», «Нотатках», «Моніторингу системи» та Math Notes).
-- **Нові розділи «Параметрів» Tahoe (`control-center/mac_tahoe_more.c`)**:
-  - «Сховище» (смуга за категоріями, рекомендації, великі файли, очищення Кошика, усі томи).
-  - «Обʼєкти входу та розширення» та «Фокусування» (режими з розкладом у `macw1y-tahoe@local`).
-  - «Основні»: «Автозаповнення й паролі», «Диск запуску», «Time Machine».
-- **Mission Control**: додано модуль `extensions/eval-helper@mactheme/missionControl.js`.
-- **Плавні діалогові вікна / попередження (`src/mac_app.h`)**: додано CSS-анімації появи й закриття (`.ma-scrim` і `.ma-sheet`, `240ms cubic-bezier`) у Нотатках та спільних програмах.
-- **Liquid Glass перемикач вкладок у headerbar (`src/mac_tahoe_segments.h`, `src/mac_popover.c`)**:
-  - Плавний переїзд активної пілюлі по кліку; при утриманні ЛКМ (поріг `260 мс / 12 px`) пілюля перетворюється на збільшену скляну лінзу з перетягуванням.
-  - Переведено рендер у `GskGLShader` (`MAC_TAHOE_SEG_FRAG`) із реальною рефракцією Снелла й premultiplied-alpha клампом — без дублювання тексту.
+### Сповіщення, менюбар і Liquid Glass
+- **Центр повідомлень** (`kiwi@kemma/apps/tahoeNotifications.js`):
+  - Виправлено обрізання нижнього краю карток сповіщень (`_syncNcHeight()` враховує реальну висоту chrome `108 px` і padding списку `+24 px`, задано `max-height` для `scroll`).
+  - Увімкнено підтримку HTML/Pango та Markdown розмітки (`**bold**`, `*italic*`, `~~strike~~`, `` `code` ``) у спливаючих сповіщеннях (тостах) через `setLabelMarkup` (прибирає сирі теги на кшталт `<b>Ilya.nix</b>`).
+- **Quick Look** (`kiwi@kemma/apps/tahoeQuickLook.js`):
+  - Замінено XOR-хеш регіонів скла на rolling multiplicative hash (`Math.imul`), як у сповіщеннях (`1483`), щоб уникнути самознищення хешу.
+- **Ліві меню менюбара (Apple / AppMenu)** (`dconf/*.dconf`, `liquid-glass/dist/uiManager.js`):
+  - Приведено `panel-menu-corner-radius`, `menu-corner-radius`, `desktop-menu-corner-radius` до чітких `14 px` без `corner_smoothing` (`cse: 0`).
+- **Праві меню менюбара** (`liquid-glass/stylesheet.css`, `dist/panelMenuManager.js`):
+  - Зменшено внутрішні відступи з `12px 6px 8px 6px` до симетричних `5px 5px` (як у лівому `appmenu`; `dateMenu`/`quickSettings` не зачіпаються).
+  - Додано `_wrapPanelMenuGap()` / `_unwrapPanelMenuGap()` на `BoxPointer._reposition`, щоб усі праві й центральні меню (клавіатура, Telegram, Zoom тощо) відкривалися на `panelBottom + 4 px` (`y = 38`) замість налізання на панель (`-8..-9 px`).
+- **Меню звуку `airpods-native-sound`** (`airpods-native/gnome-extension/tray.js`):
+  - Прибрано дублюючу іконку/меню звуку з правого менюбара (`BatteryOsd`, сам handoff і керування AirPods у Control Center збережено).
+- **Анімація меню зміни мови** (`blur-my-shell@aunetx/components/mac_input_switcher_v11.js`):
+  - Додано плавне відкриття/закриття з `opacity` і `scale` для капсули біля курсора (`180 мс` / `150 мс`), переходу у фінальну пілюлю (`180 мс` / `160 мс`), `fadeAndDestroy()` (без миттєвого `destroy()`) і центрованого OSD (`180 мс` / `220 мс`).
+  - `_syncGlass()` масштабує `bgW`/`bgH` за `scale_x`/`scale_y`.
+- **Анімація зміни стилю іконок у Dock** (`macw1y-tahoe@local/extension.js`):
+  - Хвильова анімація внутрішніх `St.Icon` (`opacity`/`scale`) при перемиканні `icon-style`, `icon-style-mode`, `icon-tint` без зміни висоти `slab` і з пересинхронізацією лінз скла.
 
----
-
-### Вбудований AirPods Native Handoff
-- **Вбудовано `Redm00use/airpods-native` прямо в `macW1Y` (`airpods-native/`, 2.5 МБ, без `.git`)**: більше не потрібно окремо клонувати репозиторій.
-  - `bin/mac-airpods-handoff-setup` — лаунчер, що запускає вбудований `install.py` від звичайного користувача (`/usr/share/mactheme/airpods-native` або `<repo>/airpods-native`).
-  - `install.sh` — підключено копіювання `airpods-native/` та лаунчера в обох гілках (чиста інсталяція і `--mac-update`).
-  - Розширено сумісність на **AirPods Pro `0x2027`** (на додачу до `0x2024`) у `airpods-native/install.py`, `core/src/managed_provider.rs`, `session/session.py`, а також підказки пакетів для `apt-get`, `dnf` і `pacman`.
-  - Оновлено `shell-version` до `["50","51"]` у `metadata.json` обох копій розширення (`extensions/airpods-native@local.fedora` і `airpods-native/gnome-extension`).
-  - Перевірено наживо на Ubuntu (GNOME Shell 50.1, `rustc/cargo 1.93.1`): обидва сервіси `active (running)`, **`AirPods A2DP AAC confirmed`**, розширення `ACTIVE`. *(Фізичний handoff ПК ↔ iPhone, ANC і автопауза ще потребують ручної перевірки; правило WirePlumber `80-airpods-native-no-handsfree.conf` глобально вимикає HFP/HSP-мікрофон для всіх BT-гарнітур.)*
-
----
-
-### Liquid Glass, Dock, Центр сповіщень, Центр керування та Огляд
-- **Док (`dash2dock-motion@unmade.space`, `cupertino-dock-lite`, `liquid-glass/dist/dockManager.js`)**:
-  - Прибрано ривки ширини при `magnify` (`+12*(scale-1)` на крайніх іконках, deadband у `_stretchBackground()`, `this._hoverBox.hover` перед `has_allocation()` під час layout-проходів `items-allocated`).
-  - Відступ крапки запущеної програми піднято (`rest: 0.065 → 0.03`) і зафіксовано при `2x magnify`.
-  - Виправлено зникнення та відставання скляних лінз під час запуску/підстрибування іконок (`_ensureDockVisible()`, `_syncGlassLenses()`, перевірка `slideX < 0.999` замість `_dockState === 1 || 3`).
-  - Виправлено стрибки нижньої грані доку під час перемикання стилю іконок (`get_abs_allocation_vertices()` замість `get_transformed_size()`).
-  - Виправлено нерухому бірку (tooltip) над прикріпленими файлами й папками під час `magnify` (`Dash.DashItemContainer.prototype.updateLabelPosition`).
-  - **Підігнано заокруглення лінзи під іконками (`glass.frag` → `sdLens()`)**: замінено `R=0.56*h, n=2.6` на `R=0.75*h, n=3.15` (`rmse: 1.22 → 0.34 px`) і звужено AA-перо (`smoothstep(-0.75, 0.15, d)`), щоб скляний фон не вилазив за білий бордер на кутах при `magnify`.
-- **Меню менюбара / контекстні меню (`glass.frag`, `liquidEffect.js`, `uiManager.js`)**: вимкнено continuous squircle (`corner_smoothing_enabled = false`) для `panel-menu`, повернуто чисті кругові кути.
-- **Центр повідомлень (`tahoeNotifications.js`, `tahoeNotificationCard.js`)**:
-  - Виправлено розсинхрон скла під час слайду, надто темний тон (вирівняно під вхідні тости), обрізану кнопку закрити (перенесено всередину, іконка `window-close-symbolic`) та біле коло на першій картці (`tahoe-card-icon-tile`).
-  - **Виправлено XOR-самознищення хешу `extraH`** (`dxh ^ dxh === 0` при парній кількості карток із однаковим `r.x`), через яке скляний фон заморожувався посеред в'їзду. Замінено на rolling multiplicative hash + скидання `_lastExtraH` / `remove_all_transitions()` у `_destroyNC()`.
-- **Центр керування (`tahoeControlCenter.js`, `glass.frag`)**: активні 1×1 перемикачі (зокрема Stage Manager) тепер мають чисто білий фон (`#ffffff`) замість затемненого 35% білого.
-- **Огляд (`desktop-widgets@r3nhick/workspaceIntegration.js`, `appmenu/workspaceIndicator.js`)**:
-  - Віджети робочого столу плавно зникають і з'являються синхронно з Оглядом (`smoothstep` від `_stateAdjustment`).
-  - Кнопку `+` додавання робочого столу збільшено (`18×18` в `38×34px`) і перенесено у верхній правий кут екрану.
+### GTK3 / GTK4, теми та QA-прогін
+- **Заокруглення `titlebar` і тіла вікон у GTK3** (`bin/mac-build-theme`, усі 6 копій `gtk-3.0/macw1y-components.css`):
+  - Залишено `border-radius: 14px` на `decoration`/`.window-frame`, `14px 14px 0 0` без `border-bottom` на `headerbar`/`.titlebar` (`dialog`, `messagedialog`), і `0 0 14px 14px` на тілі `window.csd.background` / `dialog.csd` / `messagedialog.csd` — прибрано щілину під `titlebar` (наприклад, у `apport-gtk`).
+- **Помилки парсингу GTK4 CSS** (усі 7 копій `fixes4.css`): прибрано непідтримувані `!important` та `var(--accent-bg-color, ...)` у `alpha(...)` (`21 → 0` помилок).
+- **Помилки парсингу GTK3 CSS** (усі 4 копії `fixes3.css`, `bin/mac-build-theme`, `bin/mac-leftbar-wallpaper`, `gtk-3.0/gtk.css`): прибрано `!important`, обмежено `@import url("macw1y-leftbar.css");` лише GTK4, відновлено `gtk3_css_text` stub і `sync_sandbox_leftbar(...)` (`2 → 0` помилок).
+- **Текстовий редактор** (`src/mac_textedit.c`, перезібрано `lib/libmac_textedit.so`): видалено непідтримувану в GTK4 властивість `max-height: 0px;`.
+- **Повноекранний режим** (`kiwi@kemma/apps/macWindowManagement.js`): видалено мертві посилання `_destroyFullscreenAnimClone` / `_fullscreenAnimClone` / `_fullscreenAnimWrapper` (`test_cross_distro_and_wizard.py`: `22/22 OK`).
+- **`bin/mac-sync-applications`**: додано перевірку `Gdk.Display.get_default() is not None` перед `Gtk.IconTheme.get_default()` (прибрано `4×` `gtk_icon_theme_get_for_screen` assertion на безекранному старті).
+- **`tests/test_mail_net.py`**: додано `shutdown()` / `server_close()` для мок-серверів у `tearDownClass` (виправлено `SIGABRT` exit `134 → 0`, `7/7 OK`).
+- **`config/extensions.lock.json`**: оновлено хеші для `kiwi@kemma`, `liquid-glass@thinkingcoding1231.gmail.com`, `desktop-widgets@r3nhick`, `blur-my-shell@aunetx` (`mac-extension-guard verify`, `test_safety_regressions.py` `9/9 OK`, `mac-i18n-verify` — повний PASS `21/21`).
 
 ---
 
-### Встановлення, оновлення та системні фікси
-- **Повне й сумісне з `<=0.11` оновлення (`install.sh`, `bin/mac-update-checker`, `bin/mac-ensure-extensions.sh`, `dependencies/*`)**:
-  - Додано перевірку й довстановлення відсутніх пакетів до ребуту (`verify_and_install_deps()`), зокрема `sqlite`.
-  - `--mac-update` оновлено до повного in-place оновлення (overlay, `libmac_settings.so`, теми, іконки, шрифти, `.desktop`, systemd user-юніти, `post-update-pending` міграції).
-- **Приховано дублюючі системні програми**: `net.nokyan.Resources` (на користь `org.macw1y.ActivityMonitor.desktop`) і **Thunderbird** (на користь `org.macw1y.Mail.desktop`) через `Hidden=true` та міграцію `favorite-apps` (самі deb-пакети не видаляються через залежність від `ubuntu-desktop`).
-- **Виправлено запуск `Text Editor` і `Disk Utility` через D-Bus**: додано встановлення враперів `bin/gnome-text-editor` і `bin/gnome-disks` у гілці чистого встановлення `install.sh`.
-- **Виправлено архіватор `mac-archive-utility` (`src/mac_archive_utility.c`)**: коректна обробка симлінків через `lstat()` і `AE_IFLNK` (прибрано дублювання й помилку розпакування `The file is not a directory`).
-- **Очищення Steam-обгорток (`bin/steam`, видалено `bin/mac-steam-shader-optimizer`)**:
-  - Видалено `bin/mac-steam-shader-optimizer` (містив `rm -rf` для `anv_*`/`mesa_shader_cache_sf` та підміну `fossilize_replay`).
-  - У `bin/steam` прибрано виклик `mac-steam-shader-optimizer`, примусове вимкнення VSync/FPS-лімітів, старий шлях `$HOME/MACTHEMEFILES` і `FOSSILIZE_THREADS=4`. Маршрутизація GPU (RTX/Intel) та `NVAPI` залишені.
-  - Збережено `MESA_SHADER_CACHE_MAX_SIZE=2G`, `__GL_SHADER_DISK_CACHE=1`, `__GL_SHADER_DISK_CACHE_SKIP_CLEANUP=1` (вони запобігають очищенню кешу драйверами).
+## 2. Зміни з нового білда redm00se (`done.txt` 1485–1525)
 
----
-
-### Відкочені експерименти та примітки
-- **Штучний відступ з боків збільшеного доку (`halfExtra`, `1463`)**: спочатку додавалось вирівнювання ширини біля країв доку, але на запит користувача відкочено в `1477` — біля Finder/Кошика док знову акуратно звужується без порожніх полів.
-- **Steam `fossilize_replay` обгортка / VSync-вимкнення / CS2-перевірка**: повністю прибрано (`1474`, `1484`).
-- **Візуальна перевірка після перелогіну**: частина останніх правок розширень і `glass.frag` (зокрема `sdLens` та rolling hash сповіщень) потребує одного перелогіну для остаточного завантаження в живий GNOME Shell; `glslangValidator` у системі не встановлений.
+- **Звук входу** (`1485`): грає один раз (через `macw1y-tahoe@local`).
+- **Екран блокування macOS 27** (`1486`) і налаштування.
+- **Швидший вхід і старт без огляду GNOME** (`1489`, `1492`, `1500`, `1501`): порядок запуску розширень, `mac-shell-startup`, `gnome-shell-overlay/ui/layout.js`.
+- **Stage Manager як у macOS** (`1493`), **Mission Control і перемикання столів** (`1516`), **кілька моніторів** (`1517`).
+- **Меню зеленої кнопки й тайлінг вікон** (`1494`).
+- **Мініатюра знімка екрана та перетягування в будь-яку програму** (`1495`, `1504`), **файли зі столу в будь-яку програму** (`1502`).
+- **Буфер обміну** (`1496`), **закр. програми у Dock** (`1497`), **Dock не заважає drag** (`1503`), **підстрибування іконок** (`1521`).
+- **Віджети macOS 27 з нуля** (`1505–1509`): `extensions/desktop-widgets@r3nhick`, віджети в NC, «Параметри → Віджети».
+- **Тумблери macOS 27 з живим склом** (`1510–1512`) у C-застосунках, менюбарі та темі.
+- **Повноекранний режим і вигляд менюбара** (`1514`, `1515`), **анімації «Джин», згортання та відкриття вікон** (`1518–1520`).
+- **Оновлення меню, Центру керування, Центру сповіщень, першого кадру меню** (`1522–1525`).
+- **AirPods повернення на ПК після сповіщення на iPhone** (`1488`), **служба тачпада** (`1491`), **ядро «Фото» на Rust** (`1513`).

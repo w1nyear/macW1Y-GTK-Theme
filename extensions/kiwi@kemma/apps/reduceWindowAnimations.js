@@ -7,8 +7,10 @@ import { isOverlay } from './overlayWindows.js';
 
 
 
-const OPEN_DURATION = 220;
-const OPEN_SCALE_FROM = 0.92;
+// On recordings of macOS the first visible frame is opaque and at 0.989 of the
+// size already, two frames later the window stands: it snaps into place
+const OPEN_DURATION = 90;
+const OPEN_SCALE_FROM = 0.98;
 const CLOSE_DURATION = 160;
 const CLOSE_SCALE_TO = 0.93;
 const OVERLAY_FADE_MS = 180;
@@ -66,12 +68,12 @@ export function enable() {
             } else if (forOpening) {
                 actor.scale_x = OPEN_SCALE_FROM;
                 actor.scale_y = OPEN_SCALE_FROM;
-                actor.opacity = 0;
+                actor.opacity = 255;
                 params.scale_x = 1;
                 params.scale_y = 1;
                 params.opacity = 255;
                 params.duration = OPEN_DURATION;
-                params.mode = Clutter.AnimationMode.EASE_OUT_CUBIC;
+                params.mode = Clutter.AnimationMode.EASE_OUT_EXPO;
             } else {
                 params.scale_x = CLOSE_SCALE_TO;
                 params.scale_y = CLOSE_SCALE_TO;

@@ -7,6 +7,7 @@ import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Background from 'resource:///org/gnome/shell/ui/background.js';
 import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
 import Mtk from 'gi://Mtk';
@@ -20,6 +21,9 @@ import * as EndSessionLook from './endSessionLook.js';
 import { t } from './mac_i18n.js';
 import { MacAnimationCache } from './macAnimationCache.js';
 import { installAirPods } from './macAirPods.js';
+import { enableStyleOrder, disableStyleOrder } from './styleOrder.js';
+import { enableLeanTheme, disableLeanTheme } from './leanTheme.js';
+import { enableLoginOrder, disableLoginOrder } from './loginOrder.js';
 
 // GNOME 51 keeps input controllers in these fields; older shells keep booleans.
 function setMenuMuted(boxPointer, key, muted) {
@@ -277,6 +281,9 @@ class OverviewWallpaperManager {
     }
 }
 
+// On recordings of macOS a menu is there in one frame and fades out in place
+const MENU_CLOSE_MS = 200;
+
 class MacMenuHoverGlide {
     constructor(menu) {
         this._menu = menu;
@@ -293,7 +300,6 @@ class MacMenuHoverGlide {
         if (!this._menuOpenSignalId) {
             this._menuOpenSignalId = this._menu.connectObject('open-state-changed', (_m, open) => {
                 if (open) {
-                    this._animateMenuOpen();
                     this._ensurePill();
                     this._updateItems();
                     const activeChild = this._findActiveChild();
@@ -301,7 +307,6 @@ class MacMenuHoverGlide {
                         this._glideTo(activeChild);
                     }
                 } else {
-                    this._animateMenuClose();
                     this._hidePill(true);
                 }
             }, this);
@@ -340,70 +345,6 @@ class MacMenuHoverGlide {
         }
         const src = this._menu?.sourceActor;
         return !!(src && Main.panel?.contains?.(src));
-    }
-
-    _animateMenuOpen() {
-        const box = this._menu?.box;
-        if (!box || !box.ease) return;
-        try {
-            box.remove_all_transitions();
-            if (this._isMenubarMenu()) {
-                box.set_pivot_point(0.5, 0.0);
-                box.opacity = 0;
-                box.translation_y = -6;
-                box.scale_x = 0.98;
-                box.scale_y = 0.72;
-                box.ease({
-                    opacity: 255,
-                    translation_y: 0,
-                    scale_x: 1.0,
-                    scale_y: 1.0,
-                    duration: 165,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                });
-            } else {
-                box.set_pivot_point(0.5, 0.5);
-                box.opacity = 0;
-                box.translation_y = 0;
-                box.scale_x = 0.92;
-                box.scale_y = 0.92;
-                box.ease({
-                    opacity: 255,
-                    scale_x: 1.0,
-                    scale_y: 1.0,
-                    duration: 170,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                });
-            }
-        } catch (_) {}
-    }
-
-    _animateMenuClose() {
-        const box = this._menu?.box;
-        if (!box || !box.ease) return;
-        try {
-            box.remove_all_transitions();
-            if (this._isMenubarMenu()) {
-                box.set_pivot_point(0.5, 0.0);
-                box.ease({
-                    opacity: 0,
-                    translation_y: -8,
-                    scale_x: 0.985,
-                    scale_y: 0.92,
-                    duration: 120,
-                    mode: Clutter.AnimationMode.EASE_IN_QUAD,
-                });
-            } else {
-                box.set_pivot_point(0.5, 0.5);
-                box.ease({
-                    opacity: 0,
-                    scale_x: 0.94,
-                    scale_y: 0.94,
-                    duration: 120,
-                    mode: Clutter.AnimationMode.EASE_IN_QUAD,
-                });
-            }
-        } catch (_) {}
     }
 
     _scheduleMenuResize() {
@@ -647,6 +588,12 @@ class MacMenuHoverGlide {
 
 export default class EvalHelper extends Extension {
     enable() {
+        try {
+            enableLeanTheme();
+            enableLoginOrder();
+        } catch (error) {
+            console.error('[EvalHelper] theme:', error);
+        }
         // Log in to the desktop, as macOS does, not to the overview
         if (Main.layoutManager._startingUp && !Main.sessionMode.isGreeter) {
             const hadOverview = Main.sessionMode.hasOverview;
@@ -1008,6 +955,9 @@ export default class EvalHelper extends Extension {
             hasTouchpad: MacSetupWizard.hasTouchpadGestures()
         });
 
+
+        if (!Main.sessionMode?.isGreeter)
+            enableStyleOrder();
 
         const _isGreeterOrLock = !!(Main.sessionMode?.isGreeter || Main.sessionMode?.currentMode === 'gdm' || Main.sessionMode?.currentMode === 'unlock-dialog');
         if (!_isGreeterOrLock && MacSetupWizard.getSetupWizardFlag()) {
@@ -4795,12 +4745,13 @@ void main() {
                     let bgUri = 'file:///usr/share/backgrounds/GoldenGate_Day.jpg';
                     try {
                         const bgSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.background' });
-                        const uri = bgSettings.get_string('picture-uri-dark') || bgSettings.get_string('picture-uri');
+                        const dark = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' }).get_string('color-scheme') === 'prefer-dark';
+                        const uri = bgSettings.get_string(dark ? 'picture-uri-dark' : 'picture-uri') || bgSettings.get_string('picture-uri');
                         if (uri && uri !== '') bgUri = uri;
                     } catch (_) {}
 
                     const coverStyle = 'background-color: #000000;';
-                    const wallpaperStyle = `background-color: #000000; background-image: url("${bgUri}"); background-size: cover; background-position: center;`;
+                    const wallpaperStyle = `background-image: url("${bgUri}"); background-size: cover; background-position: center;`;
                     if (!lm._coverPane) {
                         lm._coverPane = new St.Widget({
                             name: 'macStartupCoverPane',
@@ -4824,10 +4775,14 @@ void main() {
                         lm._coverPane.show?.();
                     }
                     // One wallpaper per monitor, as on the desktop behind it.
-                    for (const c of lm._coverPane.get_children().filter(c => c.name === 'macCoverMonitor')) c.destroy();
-                    for (const m of lm.monitors) {
+                    // mac-shell-startup has already put them there before the first frame.
+                    const covers = lm._coverPane.get_children().filter(c => c.name === 'macCoverMonitor');
+                    const covered = covers.length === lm.monitors.length && lm.monitors.every(m =>
+                        covers.some(c => c.x === m.x && c.y === m.y && c.width === m.width && c.height === m.height));
+                    if (!covered) covers.forEach(c => c.destroy());
+                    for (const m of covered ? [] : lm.monitors) {
                         lm._coverPane.add_child(new St.Widget({
-                            name: 'macCoverMonitor', style: wallpaperStyle,
+                            name: 'macCoverMonitor', clip_to_allocation: true, style: wallpaperStyle,
                             x: m.x, y: m.y, width: m.width, height: m.height,
                         }));
                     }
@@ -4959,6 +4914,52 @@ void main() {
 
                 this._origStartupAnimationSession = Main.layoutManager._startupAnimationSession;
                 this._macSessionRevealPromise = null;
+                // Paint the whole desktop once, practically invisible, before it is
+                // revealed: the first frame of the glass, icons and windows is the slow one
+                // and would otherwise eat the beginning of the animation. Then wait until
+                // the main loop has nothing else to do.
+                const warmUp = async lm => {
+                    const nearly = actor => {
+                        actor.remove_all_transitions();
+                        actor.show();
+                        actor.opacity = 1;
+                    };
+                    const children = lm.uiGroup.get_children();
+                    for (const dc of children.filter(c => c.name === 'dashtodockContainer')) {
+                        const position = (dc._dock || dc).position;
+                        dc.translation_x = position === St.Side.RIGHT ? -dc.width : 0;
+                        dc.translation_y = position === St.Side.BOTTOM ? -(dc.height + (dc._macExtraEdge || 0)) : 0;
+                        for (const child of dc.get_children()) child.opacity = 255;
+                        nearly(dc);
+                    }
+                    for (const actor of children.filter(c => c.name === 'liquid-glass-bg-actor' || c.name === 'iconsContainer'))
+                        nearly(actor);
+                    if (lm.panelBox) {
+                        lm.panelBox.translation_y = 0;
+                        nearly(lm.panelBox);
+                    }
+                    for (const actor of global.window_group?.get_children() ?? []) {
+                        if (actor !== lm._backgroundGroup && actor.visible) nearly(actor);
+                    }
+                    try { global._liquidGlassDockSync?.(); } catch (_) {}
+
+                    await new Promise(resolve => {
+                        const began = GLib.get_monotonic_time();
+                        let last = began, calm = 0;
+                        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+                            const now = GLib.get_monotonic_time();
+                            calm = now - last < 30000 ? calm + 1 : 0;
+                            last = now;
+                            if (calm >= 12 || now - began > 1500000) {
+                                resolve();
+                                return GLib.SOURCE_REMOVE;
+                            }
+                            global.stage.queue_redraw();
+                            return GLib.SOURCE_CONTINUE;
+                        });
+                    });
+                };
+
                 const runMacStartupSession = () => {
                     if (this._macSessionRevealPromise)
                         return this._macSessionRevealPromise;
@@ -4970,14 +4971,15 @@ void main() {
                     suppressStartupOverview();
 
                     this._macSessionRevealPromise = (async () => {
-                        const deadline = GLib.get_monotonic_time() + 2500000;
+                        const began = GLib.get_monotonic_time();
                         let stableSince = 0;
-                        while (GLib.get_monotonic_time() < deadline) {
+                        // While extensions are still loading an animation would only stutter
+                        while (GLib.get_monotonic_time() < began + (lm._macExtensionsLoading ? 6000000 : 2500000)) {
                             const now = GLib.get_monotonic_time();
                             const enabled = uuid => Main.extensionManager?._enabledExtensions?.includes(uuid) || Main.extensionManager?.lookup(uuid)?.state === 1;
                             const children = lm.uiGroup.get_children();
                             const windows = global.window_group?.get_children() ?? [];
-                            const ready = lm.panelBox &&
+                            const ready = lm.panelBox && !lm._macExtensionsLoading &&
                                 (!enabled('dash2dock-motion@unmade.space') || children.some(c => c.name === 'dashtodockContainer' && c.height > 0)) &&
                                 (!enabled('desktop-widgets@r3nhick') || [...windows, ...(lm._backgroundGroup?.get_children() ?? [])].some(c => c.has_style_class_name?.('widget-layer') && c.get_children().length > 0)) &&
                                 (!enabled('ding@rastersoft.com') || windows.some(c => {
@@ -4986,7 +4988,7 @@ void main() {
                                 }));
                             if (!ready) stableSince = 0;
                             else if (!stableSince) stableSince = now;
-                            else if (now - stableSince >= 250000) break;
+                            else if (now - stableSince >= 100000) break;
                             await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
                                 resolve();
                                 return GLib.SOURCE_REMOVE;
@@ -5018,6 +5020,7 @@ void main() {
 
                         // Optional dock, glass and widget readiness must not delay login.
                         lm._macDockRevealActive = true;
+                        try { await warmUp(lm); } catch (e) { logError(e); }
 
                         if (lm._macDockChildAddedId) {
                             try { lm.uiGroup.disconnect(lm._macDockChildAddedId); } catch (_) {}
@@ -5179,6 +5182,14 @@ void main() {
                         if (lm._coverPane) {
                             const cover = lm._coverPane;
                             lm._coverPane = null;
+                            // Only the picture may fade: black under it would darken the screen
+                            // halfway, and so would a monitor whose background is still hidden.
+                            try { cover.set_style?.('background-color: transparent;'); } catch (_) {}
+                            for (const manager of lm._bgManagers ?? []) {
+                                manager.backgroundActor?.remove_all_transitions();
+                                manager.backgroundActor?.set({visible: true, opacity: 255});
+                            }
+                            try { global.window_group.remove_clip(); } catch (_) {}
                             for (const topActor of [lm.panelBox, ...dockContainers, ...glassActors]) {
                                 if (topActor && topActor.get_parent?.() === lm.uiGroup) {
                                     try { lm.uiGroup.set_child_above_sibling(topActor, cover); } catch (_) {}
@@ -5194,10 +5205,6 @@ void main() {
                                 },
                             });
                         }
-
-                        try {
-                            GLib.spawn_command_line_async('/usr/local/bin/mac-login-sound');
-                        } catch (_) {}
 
                         if (lm._systemBackground) {
                             try { lm._systemBackground.destroy(); } catch (_) {}
@@ -5227,9 +5234,6 @@ void main() {
                         try { global._liquidGlassDockSync?.(); } catch (_) {}
                         lm._macRevealStarted = false;
                         lm._startingUp = false;
-                        // Shell's _startupAnimationComplete is bypassed: undo its primary-monitor clip.
-                        try { lm._showSecondaryBackgrounds?.(); } catch (_) {}
-                        try { global.window_group.remove_clip(); } catch (_) {}
                         try { lm.emit?.('startup-complete'); } catch (_) {}
                     })();
                     return this._macSessionRevealPromise;
@@ -5399,6 +5403,9 @@ void main() {
                 const now = GLib.get_monotonic_time();
                 const idleUs = global.backend.get_core_idle_monitor().get_idletime() * 1000;
                 const last = this._lastGcAt ?? 0;
+                // Not during the appearance of the desktop after login
+                if (Main.layoutManager._startingUp || Main.layoutManager._macStartupRevealActive)
+                    return GLib.SOURCE_CONTINUE;
                 if (idleUs < 1200000 || now - last < 40000000 || now - idleUs < last)
                     return GLib.SOURCE_CONTINUE;
                 if (Main.overview.animationInProgress || this._gcSession?.InhibitedActions & 8 ||
@@ -5707,7 +5714,7 @@ void main() {
                     }
 
 
-                    this._closeTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+                    this._closeTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
                         this._closeTimeoutId = 0;
                         finalizeClose();
                         return GLib.SOURCE_REMOVE;
@@ -5726,8 +5733,8 @@ void main() {
                             bg.remove_all_transitions();
                             bg.ease({
                                 opacity: 0,
-                                duration: 70,
-                                mode: Clutter.AnimationMode.EASE_IN_QUAD,
+                                duration: MENU_CLOSE_MS,
+                                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                                 onComplete: () => {
                                     bg._isClosingAnimation = false;
                                     bg.hide();
@@ -5744,8 +5751,8 @@ void main() {
 
                     this.ease({
                         opacity: 0,
-                        duration: 70,
-                        mode: Clutter.AnimationMode.EASE_IN_QUAD,
+                        duration: MENU_CLOSE_MS,
+                        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                         onComplete: finalizeClose
                     });
                 };
@@ -6359,6 +6366,9 @@ void main() {
     }
 
     disable() {
+        disableStyleOrder();
+        disableLoginOrder();
+        try { disableLeanTheme(); } catch (error) { console.error('[EvalHelper] theme:', error); }
         try {
             const attention = Main.windowAttentionHandler;
             global.display.disconnectObject(attention);
@@ -7693,6 +7703,75 @@ void main() {
                 glass._macOrigin = [fr.x, fr.y];
                 return glass;
             };
+
+            // A picture of a window (screenshot, strip of Stage Manager, thumbnail in the
+            // dock) is painted from the window alone, and its see-through sidebar came out
+            // empty. Put what is seen behind the sidebar into the window while it poses.
+            const behindSidebar = (actor, ent) => {
+                const bg = ent?.bgActor;
+                if (!bg?.visible || ent._destroyed || ent._syncing || bg.get_parent() !== global.window_group ||
+                    actor.get_parent() !== global.window_group || actor.scale_x !== 1 || actor.scale_y !== 1)
+                    return null;
+                const fr = actor.meta_window.get_frame_rect();
+                const sw = ent._sideW;
+                if (!(sw > 0) || bg.x !== fr.x || bg.y !== fr.y)
+                    return null;
+                const covers = [];
+                for (let a = actor; a; a = a.get_next_sibling()) covers.push(a);
+                for (let a = global.window_group.get_next_sibling(); a; a = a.get_next_sibling()) covers.push(a);
+                const seen = covers.filter(a => a.visible && a.opacity > 0).map(a => [a, a.opacity]);
+                ent._syncing = true;
+                let content = null;
+                for (const [a] of seen) { a.freeze_notify(); a.opacity = 0; }
+                try {
+                    content = global.stage.paint_to_content(
+                        new Mtk.Rectangle({x: fr.x, y: fr.y, width: sw, height: fr.height}),
+                        actor.get_resource_scale?.() || 1, global.stage.get_color_state(), Clutter.PaintFlag.NO_CURSORS);
+                } finally {
+                    for (const [a, opacity] of seen) { a.opacity = opacity; a.thaw_notify(); }
+                    ent._syncing = false;
+                }
+                return content && {texture: content.get_texture(), x: fr.x, y: fr.y, width: sw, height: fr.height};
+            };
+            // The two layers together, the left corners of the lower one cut like the window's
+            const withSidebar = (actor, clip, upper, lower) => {
+                const over = upper.get_texture();
+                const [w, h] = [over.get_width(), over.get_height()];
+                const from = clip ?? new Mtk.Rectangle({x: actor.x, y: actor.y, width: actor.width, height: actor.height});
+                const k = w / from.width;
+                const context = global.stage.context.get_backend().get_cogl_context();
+                const texture = Cogl.Texture2D.new_with_size(context, w, h);
+                const target = Cogl.Offscreen.new_with_texture(texture);
+                target.orthographic(0, 0, w, h, 0, 1);
+                target.clear4f(Cogl.BufferBit.COLOR, 0, 0, 0, 0);
+                const below = Cogl.Pipeline.new(context);
+                below.set_layer_texture(0, lower.texture);
+                const size = `vec2(${lower.width.toFixed(1)}, ${lower.height.toFixed(1)})`;
+                below.add_snippet(Cogl.Snippet.new(Cogl.SnippetHook.FRAGMENT, '', `
+                    vec2 p = cogl_tex_coord0_in.st * ${size};
+                    vec2 d = max(vec2(21.0 - p.x, 21.0 - min(p.y, ${size}.y - p.y)), vec2(0.0));
+                    cogl_color_out *= clamp(21.5 - length(d), 0.0, 1.0);`));
+                const x = (lower.x - from.x) * k, y = (lower.y - from.y) * k;
+                target.draw_rectangle(below, x, y, x + lower.width * k, y + lower.height * k);
+                const above = Cogl.Pipeline.new(context);
+                above.set_layer_texture(0, over);
+                target.draw_rectangle(above, 0, 0, w, h);
+                // drawn now: the picture is read before the next frame
+                target.flush();
+                return Clutter.TextureContent.new_from_texture(texture, null);
+            };
+            const paintWindow = Meta.WindowActor.prototype.paint_to_content;
+            Meta.WindowActor.prototype.paint_to_content = function (clip) {
+                const upper = paintWindow.call(this, clip);
+                try {
+                    const lower = upper && behindSidebar(this, lbEntries.get(this.meta_window));
+                    return lower ? withSidebar(this, clip, upper, lower) : upper;
+                } catch (e) {
+                    console.warn(`[EvalHelper] sidebar picture: ${e}`);
+                    return upper;
+                }
+            };
+            this._cornerCleanups.push(() => { Meta.WindowActor.prototype.paint_to_content = paintWindow; });
 
             const untrackLb = (win) => {
                 const ent = lbEntries.get(win);

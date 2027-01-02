@@ -558,8 +558,10 @@ class LaunchSubprocess {
             if (is_wayland_compositor() && (Main.layoutManager.monitors.length != 0)) {
                 // This ensures that, if the DING window isn't detected in three seconds
                 // after launch, the desktop will be killed and, thus, relaunched again.
+                // At login the shell itself is busy for longer than that.
+                const patience = Main.layoutManager._startingUp || Main.layoutManager._macStartupRevealActive ? 15000 : 3000;
                 this._waiting_for_windows = Main.layoutManager.monitors.length;
-                this._launch_timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 3000, () => {
+                this._launch_timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, patience, () => {
                     this._launch_timer = 0;
                     this.subprocess.force_exit();
                     return false;

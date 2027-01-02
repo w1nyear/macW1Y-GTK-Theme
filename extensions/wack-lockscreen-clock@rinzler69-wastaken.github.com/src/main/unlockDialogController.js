@@ -12,13 +12,8 @@ import {
 } from './constants.js';
 import { applyClockAnimation, applyPromptAnimation } from './anims.js';
 import { _setActorVisible, getAuthSubtitleText } from './mainUtils.js';
+import { dressPrompt } from './promptLook.js';
 import { LockscreenMenuBarManager } from './lockscreenMenuBar.js';
-
-let _LockscreenMenuBarManagerClass = LockscreenMenuBarManager;
-import(`./lockscreenMenuBar.js?t=${Date.now()}`).then(m => {
-    if (m?.LockscreenMenuBarManager)
-        _LockscreenMenuBarManagerClass = m.LockscreenMenuBarManager;
-}).catch(() => {});
 
 export class UnlockDialogController {
     constructor(extension) {
@@ -40,6 +35,18 @@ export class UnlockDialogController {
         if (!authPrompt) return;
 
         if (this._extension._lockscreenMode === 'cupertino') {
+            try {
+                const dialog = this._extension._dialog;
+                dressPrompt(authPrompt, {
+                    holder: dialog,
+                    above: this._extension._wallpaperManager?.customWallpaperOverlay ?? dialog._backgroundGroup,
+                    getWallpaper: () => this._extension._wallpaperManager?.customWallpaperOverlay ?? dialog._backgroundGroup,
+                    getUser: () => dialog._user,
+                    getHints: () => this._extension._settings?.get_boolean('show-password-hints') ?? true,
+                });
+            } catch (e) {
+                console.error(`[WACK] password field: ${e}`);
+            }
             if (this._extension._avatarManager) {
                 this._extension._avatarManager.setupCupertinoAvatarOverride();
             } else if (authPrompt._userWell) {
@@ -146,8 +153,7 @@ export class UnlockDialogController {
 
         if (!this._menuBarManager) {
             try {
-                const MBClass = _LockscreenMenuBarManagerClass || LockscreenMenuBarManager;
-                this._menuBarManager = new MBClass(this._extension);
+                this._menuBarManager = new LockscreenMenuBarManager(this._extension);
                 this._menuBarManager.setup();
             } catch (e) {
                 console.error(`[WACK] LockscreenMenuBarManager setup error: ${e}\n${e.stack}`);
@@ -614,7 +620,7 @@ export class UnlockDialogController {
                         if (nameLabel) {
                             nameLabel.opacity = 255;
                             nameLabel.visible = true;
-                            nameLabel.translation_y = Math.round(-10 * progress);
+                            nameLabel.translation_y = 0;
                         }
                     }
                 }

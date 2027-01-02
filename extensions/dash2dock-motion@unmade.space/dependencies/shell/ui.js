@@ -10,6 +10,9 @@ export * as Overview from 'resource:///org/gnome/shell/ui/overview.js';
 export * as OverviewControls from 'resource:///org/gnome/shell/ui/overviewControls.js';
 let _pointerWatcherMod = null;
 try {
+    // Gone since GNOME 51; a failed import would leave an error in the log at every login
+    const Gio = (await import('gi://Gio')).default;
+    Gio.resources_get_info('/org/gnome/shell/ui/pointerWatcher.js', 0);
     _pointerWatcherMod = await import('resource:///org/gnome/shell/ui/pointerWatcher.js');
 } catch (_) {
     const GLib = (await import('gi://GLib')).default;

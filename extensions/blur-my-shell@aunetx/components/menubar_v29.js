@@ -80,68 +80,6 @@ function getSystemAccentColor() {
     }
 }
 
-function createMacToggleSwitch(initialState, onToggle) {
-    let state = Boolean(initialState);
-    const accent = getSystemAccentColor();
-
-    const switchBtn = new St.Button({
-        style_class: 'mac-cc-switch-btn',
-        style: 'width: 44px !important; height: 22px !important; padding: 0 !important; margin: 0 !important; background: transparent !important; background-color: transparent !important; border: none !important; box-shadow: none !important;',
-        reactive: true,
-        can_focus: true,
-        x_align: Clutter.ActorAlign.END,
-        y_align: Clutter.ActorAlign.CENTER,
-    });
-
-    const track = new St.Widget({
-        style_class: 'mac-cc-switch-track',
-        style: `width: 44px !important; height: 22px !important; border-radius: 11px !important; background-color: ${state ? accent : 'rgba(255, 255, 255, 0.22)'} !important;`,
-        clip_to_allocation: true,
-        width: 44,
-        height: 22,
-    });
-    switchBtn.set_child(track);
-
-    const thumb = new St.Widget({
-        style_class: 'mac-cc-switch-thumb',
-        style: 'width: 24px !important; height: 18px !important; border-radius: 9px !important; background-color: #ffffff !important; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25) !important;',
-        x: 2,
-        y: 2,
-        width: 24,
-        height: 18,
-        translation_x: state ? 16 : 0,
-    });
-    track.add_child(thumb);
-
-    const updateVisuals = (newState, animate = true) => {
-        state = newState;
-        const curAccent = getSystemAccentColor();
-        track.style = `width: 44px !important; height: 22px !important; border-radius: 11px !important; background-color: ${state ? curAccent : 'rgba(255, 255, 255, 0.22)'} !important;`;
-        const targetTransX = state ? 16 : 0;
-        if (animate) {
-            thumb.ease({
-                translation_x: targetTransX,
-                duration: 180,
-                mode: Clutter.AnimationMode.EASE_OUT_QUAD,
-            });
-        } else {
-            thumb.translation_x = targetTransX;
-        }
-    };
-
-    switchBtn.connect('clicked', () => {
-        const newState = !state;
-        updateVisuals(newState, true);
-        if (onToggle) onToggle(newState);
-    });
-
-    return {
-        actor: switchBtn,
-        getState: () => state,
-        setState: (val, animate = false) => updateVisuals(val, animate),
-    };
-}
-
 function getBluetoothDeviceIcon(iconName, deviceName) {
     const name = (deviceName || '').toLowerCase();
     const icon = (iconName || '').toLowerCase();

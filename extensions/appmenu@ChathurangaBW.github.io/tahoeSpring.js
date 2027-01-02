@@ -11,6 +11,11 @@ const SMOOTH = [0.245, 0.248, 0.155, 1.012]; // damping 1, never goes over
 
 export const PANEL = {ms: 310, curve: BOUNCY};
 export const LIST = {ms: 240, curve: BOUNCY};
+// Notification Center on a recording of macOS 26, 2.6 px off over 520 px: it
+// travels opaque, with a response of 0.29 s coming and 0.24 s going
+const SLIDE = [0.253, 0.359, 0.11, 1.066];
+export const SLIDE_IN = {ms: 395, curve: SLIDE};
+export const SLIDE_OUT = {ms: 330, curve: SLIDE};
 export const CALM = {ms: 360, curve: SMOOTH};
 
 /**
@@ -18,7 +23,7 @@ export const CALM = {ms: 360, curve: SMOOTH};
  *
  * @param {Clutter.Actor} actor
  * @param {object} params properties to ease, delay, onComplete, onStopped
- * @param {object} spring PANEL, LIST or CALM
+ * @param {object} spring PANEL, LIST, CALM, SLIDE_IN or SLIDE_OUT
  */
 export function springTo(actor, params, spring = PANEL) {
     const [x1, y1, x2, y2] = spring.curve;

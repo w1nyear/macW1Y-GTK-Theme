@@ -12,9 +12,13 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { adjustAnimationTime } from 'resource:///org/gnome/shell/misc/animationUtils.js';
 import { createWindowCornerEffect, setCornerFloatUniform } from './macWindowManagement.js';
 
-export const TRANSITION_MS = 520;
-const SWITCH_MS = 480;
-const OVERVIEW_MS = 360;
+// Measured frame by frame on recordings of macOS 26 and 27. Spaces move on an
+// overdamped spring (rates 8 and 31 per second), Mission Control on a critical
+// one (23); each curve is within 1 % of its spring.
+export const TRANSITION_MS = 650;
+const SPACE_CURVE = [0.188, 0.238, 0.08, 1.0];
+const OVERVIEW_MS = 300;
+const OVERVIEW_CURVE = [0.229, 0.18, 0.156, 0.988];
 const CLIENT_WAIT_MS = 450;
 const CORNER_PX = 20;
 const SNAPSHOT_FADE_MS = 160;
@@ -30,8 +34,20 @@ let _origStateEase = null;
 const lerp = (a, b, t) => a + (b - a) * t;
 
 export function applyCurve(timeline) {
+    _setCurve(timeline, SPACE_CURVE);
+}
+
+function _setCurve(timeline, [x1, y1, x2, y2]) {
     timeline.set_cubic_bezier_progress(
-        new Graphene.Point({ x: 0.4, y: 0.0 }), new Graphene.Point({ x: 0.1, y: 1.0 }));
+        new Graphene.Point({ x: x1, y: y1 }), new Graphene.Point({ x: x2, y: y2 }));
+}
+
+export function isEnabled() {
+    return !!_origPrepare;
+}
+
+export function isRunning(actor) {
+    return _transitions.has(actor);
 }
 
 // The running workspace slide takes the duration and curve of the window
@@ -321,18 +337,21 @@ function _patchStockTimings() {
                 slide.set_from(position);
                 group.progress = position;
             }
-            slide?.set_duration(adjustAnimationTime(SWITCH_MS));
-            slide?.set_cubic_bezier_progress(
-                new Graphene.Point({ x: 0.3, y: 0.1 }), new Graphene.Point({ x: 0.1, y: 1.0 }));
+            slide?.set_duration(adjustAnimationTime(TRANSITION_MS));
+            if (slide)
+                applyCurve(slide);
         }
     };
 
     const state = Main.overview._overview.controls._stateAdjustment;
     _origStateEase = state.ease;
     state.ease = function (value, params) {
-        return _origStateEase.call(this, value, {
-            ...params, duration: Math.max(params.duration ?? 0, OVERVIEW_MS), mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+        _origStateEase.call(this, value, {
+            ...params, duration: OVERVIEW_MS, mode: Clutter.AnimationMode.LINEAR,
         });
+        const transition = this.get_transition('value');
+        if (transition)
+            _setCurve(transition, OVERVIEW_CURVE);
     };
 }
 

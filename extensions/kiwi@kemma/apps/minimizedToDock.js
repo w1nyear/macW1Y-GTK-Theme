@@ -68,12 +68,17 @@ function _captureSnapshot(win) {
         height: frame.height,
     });
 
+    // another animation may hold the window transparent at this very moment
+    const opacity = actor.opacity;
+    actor.opacity = 255;
     try {
         const content = actor.paint_to_content(clip);
         if (content)
             return { content, width: frame.width, height: frame.height };
     } catch (_) {
 
+    } finally {
+        actor.opacity = opacity;
     }
     return null;
 }

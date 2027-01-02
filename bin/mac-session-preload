@@ -1,64 +1,258 @@
 #!/usr/bin/env python3
 """
-mac-session-preload — ARSO-style background page-cache & shader preloader for macW1Y.
-Warms GNOME Shell, GTK4, libadwaita, macW1Y overlays, and theme/shader files into
-RAM page cache during GDM display-manager startup so login reveal is instant.
-"""
-import glob
-import os
-import pwd
+mac-session-preload: reads the files of the desktop into memory while the login screen is up.
 
-PRELOAD_GLOBS = [
-    "/usr/bin/gnome-shell",
-    "/usr/bin/gnome-shell.real",
+After every login it notes which parts of which files the session has used, in the order
+the programs started. At the next boot these parts are read in advance, so after the
+password the shell and the autostart programs do not wait for the disk.
+"""
+import ctypes
+import glob
+import mmap
+import os
+import stat
+import sys
+import time
+
+LIST = os.environ.get("MACW1Y_PRELOAD_LIST", "/var/cache/macw1y/session-files")
+MAX_BYTES = 1200 * 1024 * 1024
+SETTLE = 45            # seconds after the shell has started
+PAGE = mmap.PAGESIZE
+GAP = 32               # pages: smaller holes are read along with the rest
+
+# For the first boot, before anything has been noted
+FIRST = [
+    "/usr/bin/gnome-shell*",
+    "/usr/lib*/gnome-shell/*.so",
+    "/usr/lib*/mutter-*/*.so*",
     "/usr/lib*/libgtk-4.so*",
     "/usr/lib*/libadwaita-1.so*",
     "/usr/lib/*/libgtk-4.so*",
     "/usr/lib/*/libadwaita-1.so*",
     "/usr/local/lib/libmac*.so",
-    "/usr/share/mactheme/gnome-shell-overlay/ui/layout.js",
-    "/usr/share/gnome-shell/gnome-shell-theme.gresource",
-    "/usr/share/themes/macW1Y-Dark/gtk-4.0/*.css",
 ]
+# Read and closed again, so they are not among the mapped files of a program
+READ_ONCE = [
+    "/usr/share/mactheme/gnome-shell-overlay",
+    "/usr/share/gnome-shell",
+    "/usr/share/themes/macW1Y-Dark/gnome-shell",
+    "/usr/share/themes/macW1Y-Dark/gtk-4.0",
+    "~/.local/share/gnome-shell/extensions",
+    "~/.themes/macW1Y-Dark/gnome-shell",
+    "~/.config/gtk-4.0",
+    "~/.config/dconf",
+]
+SKIP_DIRS = {"locale", "po", ".git", "__pycache__", "node_modules"}
 
-MAX_TOTAL_BYTES = 256 * 1024 * 1024  # Cap at 256 MB page cache warmup
+libc = ctypes.CDLL(None, use_errno=True)
+libc.mmap.restype = ctypes.c_void_p
+libc.mmap.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_int,
+                      ctypes.c_int, ctypes.c_long]
+libc.munmap.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+libc.mincore.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_char_p]
 
 
-def warm_file(path, budget):
+def remote_mounts():
+    """Mounts that can hang or that belong to a user: never touched from here."""
+    found = []
     try:
-        st = os.stat(path)
-        if not os.path.isfile(path) or st.st_size <= 0 or st.st_size > budget:
-            return 0
-        with open(path, "rb") as f:
-            while f.read(1024 * 1024):
-                pass
-        return st.st_size
+        with open("/proc/self/mounts") as f:
+            for line in f:
+                _, where, kind = line.split()[:3]
+                if kind.startswith(("fuse", "nfs", "cifs", "smb", "9p", "autofs", "ceph")):
+                    found.append(where.replace("\\040", " ").rstrip("/") + "/")
     except OSError:
+        pass
+    return tuple(found)
+
+
+def open_regular(path):
+    """A descriptor and the size; a pipe or a device in place of the file is refused."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
+    except (OSError, ValueError):
+        return -1, 0
+    st = os.fstat(fd)
+    if stat.S_ISREG(st.st_mode) and st.st_size > 0:
+        return fd, st.st_size
+    os.close(fd)
+    return -1, 0
+
+
+def budget():
+    """A third of the free memory at most, so small machines do not swap."""
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return min(MAX_BYTES, int(line.split()[1]) * 1024 // 3)
+    except (OSError, ValueError):
+        pass
+    return MAX_BYTES // 4
+
+
+def warm(entries):
+    left = budget()
+    remote = remote_mounts()
+    done = 0
+    for path, parts in entries:
+        if remote and path.startswith(remote):
+            continue
+        fd, size = open_regular(path)
+        if fd < 0:
+            continue
+        try:
+            for start, length in parts or [(0, size)]:
+                length = min(length, size - start)
+                if length <= 0:
+                    continue
+                if length > left:
+                    return done
+                # read() and not only a hint: the kernel cuts long hints short
+                end = start + length
+                while start < end:
+                    got = len(os.pread(fd, min(end - start, 1 << 20), start))
+                    if not got:
+                        break
+                    start += got
+                    left -= got
+                    done += got
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+    return done
+
+
+def load_list():
+    entries = []
+    try:
+        with open(LIST, encoding="utf-8", errors="surrogateescape") as f:
+            for line in f:
+                spans, _, path = line.rstrip("\n").partition("\t")
+                try:
+                    parts = [tuple(int(n) * PAGE for n in s.split("+")) for s in spans.split(",")]
+                except ValueError:
+                    continue
+                if path.startswith("/") and all(len(p) == 2 for p in parts):
+                    entries.append((path, parts))
+    except OSError:
+        pass
+    return entries
+
+
+def in_memory(path):
+    """The parts of the file that are in memory now, as (first page, pages)."""
+    fd, size = open_regular(path)
+    if fd < 0:
+        return []
+    try:
+        pages = (size + PAGE - 1) // PAGE
+        where = libc.mmap(None, size, mmap.PROT_READ, mmap.MAP_SHARED, fd, 0)
+        if where in (None, ctypes.c_void_p(-1).value):
+            return []
+        vec = ctypes.create_string_buffer(pages)
+        failed = libc.mincore(where, size, vec)
+        libc.munmap(where, size)
+        if failed:
+            return []
+    finally:
+        os.close(fd)
+    spans = []
+    for n, flag in enumerate(vec.raw[:pages]):
+        if not flag & 1:
+            continue
+        if spans and n - spans[-1][1] <= GAP:
+            spans[-1][1] = n + 1
+        else:
+            spans.append([n, n + 1])
+    return [(a, b - a) for a, b in spans]
+
+
+def processes(uid):
+    """Programs of the user, the oldest first."""
+    found = []
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            if os.stat(f"/proc/{pid}").st_uid != uid:
+                continue
+            with open(f"/proc/{pid}/stat") as f:
+                name, rest = f.read().split("(", 1)[1].rsplit(")", 1)
+            found.append((int(rest.split()[19]), pid, name))
+        except (OSError, ValueError, IndexError):
+            continue
+    return sorted(found)
+
+
+def find_session():
+    """The user whose shell is running; the login screen has a system account."""
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            uid = os.stat(f"/proc/{pid}").st_uid
+            if 1000 <= uid < 60000:
+                with open(f"/proc/{pid}/comm") as f:
+                    if f.read().startswith("gnome-shell"):
+                        return uid
+        except OSError:
+            continue
+    return None
+
+
+def learn(uid):
+    import pwd
+    home = pwd.getpwuid(uid).pw_dir.rstrip("/")
+    allowed = ("/usr/", "/opt/", "/etc/", "/var/lib/flatpak/", home + "/")
+    remote = remote_mounts()
+    paths = {}
+    for _, pid, _ in processes(uid):
+        try:
+            with open(f"/proc/{pid}/maps", errors="surrogateescape") as f:
+                for line in f:
+                    cells = line.rstrip("\n").split(None, 5)
+                    if len(cells) == 6:
+                        paths.setdefault(cells[5])
+        except OSError:
+            continue
+    for pattern in [home + "/.cache/mesa_shader_cache*", *READ_ONCE]:
+        for top in glob.glob(pattern.replace("~", home, 1)):
+            for base, dirs, files in os.walk(top):
+                dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+                for name in files:
+                    paths.setdefault(os.path.join(base, name))
+    lines = []
+    left = MAX_BYTES
+    for path in paths:
+        if not path.startswith(allowed) or (remote and path.startswith(remote)) or "\n" in path:
+            continue
+        spans = in_memory(path)
+        size = sum(n for _, n in spans) * PAGE
+        if not spans or size > left:
+            continue
+        left -= size
+        lines.append(",".join(f"{a}+{n}" for a, n in spans) + "\t" + path + "\n")
+    if not lines:
         return 0
+    os.makedirs(os.path.dirname(LIST), mode=0o755, exist_ok=True)
+    fresh = LIST + ".new"
+    fd = os.open(fresh, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with open(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.writelines(lines)
+    os.replace(fresh, LIST)
+    return MAX_BYTES - left
 
 
 def main():
-    budget = MAX_TOTAL_BYTES
-    for pattern in PRELOAD_GLOBS:
-        for path in sorted(glob.glob(pattern)):
-            if budget <= 0:
-                return 0
-            budget -= warm_file(path, budget)
-
-    # Warm primary desktop user's shader & theme caches dynamically (no hardcoded username)
-    for pw in pwd.getpwall():
-        if pw.pw_uid >= 1000 and pw.pw_uid < 65000 and os.path.isdir(pw.pw_dir):
-            user_globs = [
-                os.path.join(pw.pw_dir, ".cache/mesa_shader_cache*/*"),
-                os.path.join(pw.pw_dir, ".nv/GLCache/*/*"),
-                os.path.join(pw.pw_dir, ".config/gtk-4.0/*.css"),
-            ]
-            for pattern in user_globs:
-                for path in glob.glob(pattern)[:64]:
-                    if budget <= 0:
-                        return 0
-                    budget -= warm_file(path, budget)
-            break
+    began = time.monotonic()
+    entries = load_list() or [(p, None) for g in FIRST for p in sorted(glob.glob(g))]
+    done = warm(entries)
+    print(f"{done >> 20} MB of {len(entries)} files read in {time.monotonic() - began:.1f} s", flush=True)
+    if "--once" in sys.argv:
+        return 0
+    del entries
+    while (uid := find_session()) is None:
+        time.sleep(5)
+    time.sleep(SETTLE)
+    print(f"{learn(uid) >> 20} MB noted for the next start", flush=True)
     return 0
 
 

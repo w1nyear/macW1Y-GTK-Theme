@@ -587,9 +587,9 @@
 
 .wack-time,
 .unlock-dialog-clock-time.wack-time {
-    font-family: 'Default Rounded', sans-serif !important;
-    font-size: 128px !important;
-    font-weight: 600 !important;
+    font-family: 'Default Display', sans-serif !important;
+    font-size: 134px !important;
+    font-weight: 700 !important;
     letter-spacing: -4px !important;
     padding: 0 !important;
     padding-top: 0 !important;
@@ -603,9 +603,10 @@
 
 /* ── Cupertino Auth Prompt Widget Alignment ── */
 .login-dialog .wack-cupertino-prompt .user-widget.vertical {
-    spacing: 4px !important;
+    spacing: 13px !important;
     x-align: center !important;
-    margin-bottom: 2px !important;
+    margin: 0 !important;
+    padding: 0 !important;
 }
 
 .login-dialog .wack-cupertino-prompt .user-widget.vertical .user-icon,
@@ -661,27 +662,26 @@
 
 .login-dialog .wack-cupertino-prompt .login-dialog-prompt-entry {
     font-family: 'Default', default, system-ui, sans-serif, sans-serif !important;
-    font-size: 14px !important;
-    padding: 4px 14px !important;
+    font-size: 12px !important;
+    padding: 4px 13px !important;
     border-radius: 9999px !important;
     border: none !important;
-    background-color: rgba(236, 236, 236, 0.22) !important;
+    background-color: transparent !important;
     color: #ffffff !important;
-    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55) !important;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6) !important;
-    min-width: 180px !important;
-    max-width: 210px !important;
-    width: 210px !important;
-    margin-right: 42px !important;
-    height: 32px !important;
-    margin-top: 4px !important;
-    margin-bottom: 0px !important;
+    box-shadow: none !important;
+    min-width: 124px !important;
+    max-width: 124px !important;
+    width: 124px !important;
+    height: 18px !important;
+    min-height: 18px !important;
+    margin: 0 !important;
 }
 
 .login-dialog .wack-cupertino-prompt .login-dialog-prompt-entry StLabel.hint-text {
-    color: rgba(255, 255, 255, 0.70) !important;
+    color: rgba(255, 255, 255, 0.42) !important;
     font-weight: 500 !important;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6) !important;
+    padding-left: 2px !important;
+    text-shadow: none !important;
 }
 
 .login-dialog .wack-cupertino-prompt .wack-gdm-auth-subtitle {
@@ -703,6 +703,29 @@
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7) !important;
 }
 
+
+/* The same sizes as on the lock screen */
+.login-dialog .wack-cupertino-prompt .wack-avatar-well,
+.login-dialog .wack-cupertino-prompt .user-widget.vertical .user-icon,
+.login-dialog .wack-cupertino-prompt .wack-avatar-well .user-icon {
+    min-width: 48px !important;
+    max-width: 48px !important;
+    min-height: 48px !important;
+    max-height: 48px !important;
+    width: 48px !important;
+    height: 48px !important;
+    icon-size: 48px !important;
+    padding: 0 !important;
+    border: none !important;
+    margin: 0 !important;
+}
+
+.login-dialog .wack-cupertino-prompt .user-widget.vertical .user-widget-label {
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+}
 
 /* Cleanly hide accessibility and session buttons at bottom of GDM */
 .login-dialog-bottom-button-group,
@@ -1632,3 +1655,26 @@
   color: #ffffff !important;
 }
 
+
+/* On a wallpaper too bright for white text */
+#panel.wack-bright-status .wack-lock-status-button,
+#panel.wack-bright-status .wack-lock-status-button StIcon,
+#panel.wack-bright-status .wack-lock-status-button StLabel,
+#panel.wack-bright-status .wack-lock-status-button StDrawingArea,
+#panel.wack-bright-status .wack-lock-language {
+    color: rgba(0, 0, 0, 0.82) !important;
+    text-shadow: none !important;
+    icon-shadow: none !important;
+}
+
+.wack-bright-prompt .user-widget.vertical .user-widget-label,
+.wack-bright-prompt .wack-cupertino-hint StLabel,
+.wack-bright-prompt .login-dialog-message {
+    color: rgba(0, 0, 0, 0.82) !important;
+    text-shadow: none !important;
+}
+
+.wack-bright-prompt .wack-prompt-help {
+    border-color: rgba(0, 0, 0, 0.5);
+    color: rgba(0, 0, 0, 0.55);
+}

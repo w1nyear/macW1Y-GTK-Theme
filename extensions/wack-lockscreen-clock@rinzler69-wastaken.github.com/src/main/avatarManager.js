@@ -1,3 +1,5 @@
+import Clutter from 'gi://Clutter';
+
 export class AvatarManager {
     constructor(extension) {
         this._extension = extension;

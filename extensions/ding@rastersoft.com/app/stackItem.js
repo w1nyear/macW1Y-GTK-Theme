@@ -58,7 +58,16 @@ var stackItem = class extends desktopIconItem.desktopIconItem {
     }
 
     _doButtonOnePressed(event, shiftPressed, controlPressed) {
-        this._desktopManager.onToggleStackUnstackThisTypeClicked(this.attributeContentType);
+        // it opens when the button is let go: until then it may still be dragged away
+        this._pressed = true;
+        this._desktopManager.unselectAll();
+    }
+
+    _doButtonOneReleased(event) {
+        if (this._pressed && (this._desktopManager.dragItem !== this)) {
+            this._desktopManager.onToggleStackUnstackThisTypeClicked(this.attributeContentType);
+        }
+        this._pressed = false;
     }
 
     setSelected() {

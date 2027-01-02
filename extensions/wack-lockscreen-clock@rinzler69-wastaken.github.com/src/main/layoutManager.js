@@ -1,10 +1,10 @@
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
-import { CUPERTINO_PROMPT_VERTICAL_FRACTION } from './constants.js';
 
 const NOTIF_MIN_TOP_MARGIN_FRACTION = 0.1;
 const MESSAGE_PROMPT_GAP = 48;
 const SWITCH_USER_MARGIN = 24;
+export const AVATAR_TO_BOTTOM = 184;
 
 export const WackLayout = GObject.registerClass(
 class WackLayout extends Clutter.LayoutManager {
@@ -47,17 +47,8 @@ class WackLayout extends Clutter.LayoutManager {
 
         if (this._extension._lockscreenMode === 'cupertino') {
 
-            const restPrompt = this._extension._cupertinoRestPrompt;
-            const userWell = restPrompt?._userWell;
-
-            let wellH = userWell?.get_height() ?? 0;
-            if (wellH === 0) {
-                const [, , , preferredH] = userWell ? userWell.get_preferred_size() : [0, 0, 0, 0];
-                wellH = preferredH > 0 ? preferredH : stackHeight;
-            }
-
-            const anchorH = Math.floor(wellH * 1.3);
-            stackY = Math.floor(height * CUPERTINO_PROMPT_VERTICAL_FRACTION) - anchorH;
+            // macOS keeps the avatar at this distance from the bottom on every screen
+            stackY = Math.floor(height - AVATAR_TO_BOTTOM);
         } else {
             stackY = Math.min(
                 Math.floor(height / 3.0),

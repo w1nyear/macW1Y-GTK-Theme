@@ -342,6 +342,8 @@ restore_ui() {
     rm -f "$TARGET_HOME/.config/systemd/user/mac-monitor-persist.service"
     rm -f "$TARGET_HOME/.local/bin/mac-monitor-persist"
     rm -f "$TARGET_HOME/.config/systemd/user/org.gnome.Shell@.service.d/mac-transition.conf*"
+    rm -f "$TARGET_HOME/.config/systemd/user/org.gnome.Shell@.service.d/50-macw1y-startup.conf" "$TARGET_HOME/.local/bin/mac-shell-startup"
+    rm -rf "$TARGET_HOME/.cache/macw1y/shell-startup"
     run_as_user update-desktop-database "$TARGET_HOME/.local/share/applications" 2>/dev/null || true
 
     log_success "Користувацький інтерфейс GNOME повністю повернено до стандарту!"
@@ -444,6 +446,7 @@ restore_system() {
     sudo systemctl disable mac-update-boot.service mac-session-preload.service 2>/dev/null || true
     sudo rm -f /etc/systemd/system/mac-update-boot.service /etc/systemd/system/mac-session-preload.service
     sudo rm -f /usr/local/bin/mac-update-checker /usr/local/bin/mac-session-preload /usr/local/bin/mac-fast-startup
+    sudo rm -f /var/cache/macw1y/session-files
     sudo rm -f /etc/systemd/sleep.conf.d/99-macw1y-fast-startup.conf
     sudo rm -f /etc/sudoers.d/99-mac-boot-config /usr/local/bin/mac-boot-config
     sudo systemctl unmask NetworkManager-wait-online.service 2>/dev/null || true

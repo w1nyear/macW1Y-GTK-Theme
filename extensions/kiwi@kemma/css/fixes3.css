@@ -90,7 +90,7 @@ popover.menu modelbutton:hover,
 menuitem:hover,
 .menuitem:hover {
   background-color: alpha(currentColor, 0.14);
-  color: inherit !important;
-  border-radius: 8px !important;
-  box-shadow: none !important;
+  color: inherit;
+  border-radius: 8px;
+  box-shadow: none;
 }

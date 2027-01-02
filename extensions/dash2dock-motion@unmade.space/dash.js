@@ -36,6 +36,52 @@ import {
 
 
 
+// A GTK 3 drag source (the desktop icons) answers one reader at a time: a second
+// request made meanwhile, ours or the target application's, comes back empty.
+// So every dock reader shares one request, made only while the pointer is over the dock.
+function readDndText(mime) {
+    const shared = globalThis._macDndRead ??= { pending: null };
+    if (shared.pending)
+        return shared.pending;
+    const request = new Promise(resolve => {
+        const out = Gio.MemoryOutputStream.new_resizable();
+        const cancel = new Gio.Cancellable();
+        let timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
+            timer = 0;
+            cancel.cancel();
+            done('');
+            return GLib.SOURCE_REMOVE;
+        });
+        const done = text => {
+            if (timer)
+                GLib.source_remove(timer);
+            timer = 0;
+            if (shared.pending === request)
+                shared.pending = null;
+            resolve(text);
+        };
+        try {
+            const sel = global.display.get_selection();
+            sel.transfer_async(Meta.SelectionType.SELECTION_DND, mime, -1, out, cancel, (_s, res) => {
+                let text = '';
+                try {
+                    sel.transfer_finish(res);
+                    out.close(null);
+                    text = new TextDecoder().decode(out.steal_as_bytes().get_data());
+                } catch (_) {}
+                done(text);
+            });
+        } catch (_) {
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                done('');
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    });
+    shared.pending = request;
+    return request;
+}
+
 const DASH_ANIMATION_TIME = Dash.DASH_ANIMATION_TIME ?? 200;
 const DASH_VISIBILITY_TIMEOUT = 3;
 
@@ -779,20 +825,11 @@ export const DockDash = GObject.registerClass({
                     : (mimes.includes('x-special/gnome-copied-files') ? 'x-special/gnome-copied-files' : null);
                 if (sel && mime) {
                     this._forceCleanupDragPlaceholder();
-                    const out = Gio.MemoryOutputStream.new_resizable();
-                    sel.transfer_async(Meta.SelectionType.SELECTION_DND, mime, -1, out, null, (_s, res) => {
-                        try {
-                            sel.transfer_finish(res);
-                            out.close(null);
-                            const bytes = out.steal_as_bytes();
-                            const text = new TextDecoder().decode(bytes.get_data());
-                            const uris = this._extractDropFilePaths({ text }, null);
-                            if (uris.length > 0)
-                                this._handleDroppedPaths(uris, sx, sy);
-                        } catch (e) {
-                            console.warn(`[dash2dock] DND transfer failed: ${e}`);
-                        }
-                    });
+                    readDndText(mime).then(text => {
+                        const uris = this._extractDropFilePaths({ text }, null);
+                        if (uris.length > 0)
+                            this._handleDroppedPaths(uris, sx, sy);
+                    }).catch(e => console.warn(`[dash2dock] DND transfer failed: ${e}`));
                     return true;
                 }
             } catch (_) {}

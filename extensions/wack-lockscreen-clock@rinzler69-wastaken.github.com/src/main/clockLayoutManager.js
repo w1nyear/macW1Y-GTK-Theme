@@ -1,3 +1,4 @@
+import { clockLook } from './clockFont.js';
 import Clutter from 'gi://Clutter';
 import Pango from 'gi://Pango';
 import St from 'gi://St';
@@ -12,6 +13,7 @@ import {
     centerClockLabel,
 } from './constants.js';
 import { getHintTextStyle } from './colorUtils.js';
+import { GlassText } from './glassText.js';
 
 export class ClockLayoutManager {
     constructor(extension) {
@@ -24,6 +26,14 @@ export class ClockLayoutManager {
         this.overflowLabel = null;
         this.hintText = '';
         this.overflowActive = false;
+    }
+
+    /** The font and the weight of the clock, or whether there is one at all, from the settings. */
+    syncLook() {
+        this._extension._dialog?._clock?.setWeight?.(clockLook(this._extension._settings));
+        if (this.clockWrapper)
+            this.clockWrapper.visible = this.timeLabel?._wackLook?.shown ?? true;
+        this.glass?.sync();
     }
 
     setup(dialog, lockDialogGroup) {
@@ -46,9 +56,7 @@ export class ClockLayoutManager {
         }
         if (this.timeLabel) {
             this.timeLabel.add_style_class_name('wack-time');
-            this.timeLabel.set_style("color: #ffffff !important; font-family: 'Default Rounded', sans-serif !important; font-size: 128px !important; font-weight: 600 !important; text-align: center !important; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.42) !important; letter-spacing: -4px !important; margin: 0 !important; padding: 0 !important;");
-            if (this.timeLabel.clutter_text)
-                this.timeLabel.clutter_text.font_name = "Default Rounded Semi-Bold 128px";
+            this.syncLook();
             this.timeLabel.ensure_style();
         }
 
@@ -57,7 +65,16 @@ export class ClockLayoutManager {
         centerClockLabel(timeLabel, this.clockWrapper);
         centerClockLabel(dateLabel, this.clockWrapper);
 
+        try {
+            this.glass = new GlassText(timeLabel, dateLabel, () =>
+                this._extension._wallpaperManager?.customWallpaperOverlay ?? dialog._backgroundGroup);
+            this.clockWrapper.add_child(this.glass);
+        } catch (e) {
+            console.error(`[WACK] glass clock error: ${e}`);
+        }
+
         this.positionClock();
+        this.syncLook();
 
         this.hintContainer = new Clutter.Actor();
         lockDialogGroup.add_child(this.hintContainer);
@@ -126,7 +143,7 @@ export class ClockLayoutManager {
         dateLabel.ensure_style();
         const [, dateHeight] = dateLabel.get_preferred_height(-1) || [0, 36];
         const effectiveDateH = Math.max(42, Math.ceil(dateHeight));
-        const timeY = Math.max(10, effectiveDateH - 28);
+        const timeY = Math.max(10, effectiveDateH - 36);
 
         const oldDateConstraint = dateLabel.get_constraint('wack-clock-center-x');
         if (oldDateConstraint) {
@@ -170,6 +187,7 @@ export class ClockLayoutManager {
         wrapper.set_position(monitorX, topY);
         wrapper.set_size(monitorWidth, timeY + effectiveTimeH + 20);
         wrapper.set_pivot_point(0.5, 0.5);
+        this.glass?.sync();
     }
 
     positionHint() {
@@ -233,6 +251,10 @@ export class ClockLayoutManager {
             }
             this.hintContainer.destroy();
             this.hintContainer = null;
+        }
+        if (this.glass) {
+            this.glass.destroy();
+            this.glass = null;
         }
         if (this.clockWrapper) {
             if (this.dateLabel)

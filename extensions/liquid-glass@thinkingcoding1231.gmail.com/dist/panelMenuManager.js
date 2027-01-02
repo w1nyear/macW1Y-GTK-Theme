@@ -1,12 +1,43 @@
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import GLib from 'gi://GLib';
+import St from 'gi://St';
 import { UIManager } from './uiManager.js?v=fix3';
 
 
 
 
 const PANEL_MENU_PREFIX = 'panel-menu';
+const PANEL_MENU_GAP_PX = 4;
+
+function _wrapPanelMenuGap(menu) {
+    const bp = menu?._boxPointer;
+    if (!bp || bp._macw1yOrigReposition || typeof bp._reposition !== 'function')
+        return;
+    const orig = bp._reposition;
+    bp._macw1yOrigReposition = orig;
+    bp._reposition = function(allocationBox) {
+        orig.call(this, allocationBox);
+        if (this._arrowSide !== St.Side.TOP || !Main.panel?.visible)
+            return;
+        const src = this._sourceActor;
+        if (!src || !(Main.panel._rightBox?.contains(src) || Main.panel._centerBox?.contains(src)))
+            return;
+        const [, panelY] = Main.panel.get_transformed_position();
+        const minY = Math.round(panelY + Main.panel.height) + PANEL_MENU_GAP_PX;
+        if (allocationBox.y1 < minY) {
+            allocationBox.set_origin(allocationBox.x1, minY);
+        }
+    };
+}
+
+function _unwrapPanelMenuGap(menu) {
+    const bp = menu?._boxPointer;
+    if (!bp || !bp._macw1yOrigReposition)
+        return;
+    bp._reposition = bp._macw1yOrigReposition;
+    delete bp._macw1yOrigReposition;
+}
 
 const LEGACY_KEYS = {
     keyboard: 'enable-keyboard-menu-glass',
@@ -196,6 +227,7 @@ export class PanelMenuManager {
             if (wanted.has(menu))
                 continue;
             this._menus.delete(menu);
+            _unwrapPanelMenuGap(menu);
             if (menu._liquidGlassUIManager === entry.manager) {
                 menu._liquidGlassUIManager = null;
             }
@@ -219,6 +251,7 @@ export class PanelMenuManager {
             try {
                 manager = new UIManager(this._path, this._settings, this._logger, button, false, 'enable-extra-menu-glass', PANEL_MENU_PREFIX, `menu:${name}`);
                 manager.setup();
+                _wrapPanelMenuGap(menu);
                 this._menus.set(menu, { name, manager });
                 menu._liquidGlassUIManager = manager;
             }
@@ -284,6 +317,7 @@ export class PanelMenuManager {
         });
 
         for (const [menu, { name, manager }] of this._menus) {
+            _unwrapPanelMenuGap(menu);
             if (menu._liquidGlassUIManager === manager) {
                 menu._liquidGlassUIManager = null;
             }

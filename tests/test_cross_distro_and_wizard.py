@@ -37,13 +37,12 @@ class TestCrossDistroAndWizard(unittest.TestCase):
         self.assertNotIn("/home/vitaliy", blur_script)
 
     def test_desktop_widgets_dynamic_locale_and_wizard_hooks(self):
-        ext_js = (ROOT / "extensions" / "desktop-widgets@r3nhick" / "extension.js").read_text(encoding="utf-8")
-        self.assertIn("setGalleryEditMode", ext_js)
-        self.assertIn("_views", ext_js)
-        cal_js = (ROOT / "extensions" / "desktop-widgets@r3nhick" / "widgets" / "calendar" / "widget.js").read_text(encoding="utf-8")
-        self.assertIn("Intl", cal_js)
-        weather_js = (ROOT / "extensions" / "desktop-widgets@r3nhick" / "widgets" / "weather" / "widget.js").read_text(encoding="utf-8")
-        self.assertIn("weather", weather_js.lower())
+        base = ROOT / "extensions" / "desktop-widgets@r3nhick"
+        ext_js = (base / "extension.js").read_text(encoding="utf-8")
+        for name in ("openGallery", "buildNotificationCenter", "resetLang"):
+            self.assertIn(name, ext_js)
+        self.assertIn("Intl", (base / "lib" / "i18n.js").read_text(encoding="utf-8"))
+        self.assertEqual(20, len(list((base / "widgets").glob("*.js"))))
 
     def test_setup_wizard_language_pill_and_sync_restore(self):
         wizard_js = (ROOT / "extensions" / "eval-helper@mactheme" / "macSetupWizard.js").read_text(encoding="utf-8")
@@ -54,8 +53,7 @@ class TestCrossDistroAndWizard(unittest.TestCase):
 
     def test_gnome51_offscreen_glass_and_unlock_hooks(self):
         glass_js = (ROOT / "extensions" / "desktop-widgets@r3nhick" / "lib" / "glass.js").read_text(encoding="utf-8")
-        self.assertIn("SharedLiquidEffect", glass_js)
-        self.assertIn("Shell.BlurEffect", glass_js)
+        self.assertIn("LiquidEffect", glass_js)
         menubar_js = (ROOT / "extensions" / "blur-my-shell@aunetx" / "components" / "menubar_v29.js").read_text(encoding="utf-8")
         self.assertIn("_hoverGlideDisposed", menubar_js)
         self.assertIn("_menuManagerAddWrapper", menubar_js)

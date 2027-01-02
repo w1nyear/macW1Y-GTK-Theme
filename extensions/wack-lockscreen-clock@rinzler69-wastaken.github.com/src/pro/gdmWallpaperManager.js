@@ -1,3 +1,4 @@
+import { adaptToWallpaper } from '../main/brightWall.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
@@ -173,6 +174,10 @@ export class GdmWallpaperManager {
 
 
         this._gdm._promptStyling.applyTheme(theme);
+        const { uri, is_color: isColor, primary_color: primaryColor, secondary_color: secondaryColor,
+            shading_type: shadingType } = theme.meta ?? {};
+        adaptToWallpaper({ uri: theme.image ?? uri, isColor, primaryColor, secondaryColor, shadingType },
+            () => ({ dialog: this._gdm._dialog, glass: this._gdm._clockManager?.glass }));
 
 
         if (this._gdm._clockManager) {

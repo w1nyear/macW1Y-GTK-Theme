@@ -5,7 +5,6 @@ import Shell from 'gi://Shell';
 import GLib from 'gi://GLib';
 import Meta from 'gi://Meta';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-import { CornerEffect } from '../effects/corner.js';
 
 function primaryModifier(mask) {
     if (mask & Clutter.ModifierType.MOD1_MASK)
@@ -181,6 +180,23 @@ function _notifyDialogsInputSwitched() {
     }
 }
 
+// Smooth open/close animations for caret capsule and centered OSD.
+const SLIDE_MS = 100;        // linear, no matter how many languages it jumps over
+const CARET_IN_MS = 180;
+const CARET_IN_OPACITY = 0;
+const CARET_OUT_MS = 150;
+const CARET_STAY_MS = 1050;  // after the last switch
+const SINGLE_IN_MS = 180;
+const SINGLE_OUT_MS = 160;
+const SINGLE_STAY_MS = 430;
+const ROW_MS = 200;          // the highlighted rows cross-fade, nothing slides
+const OSD_IN_MS = 180;
+const OSD_STAY_MS = 1130;
+const OSD_OUT_MS = 220;
+
+const CARET_LABEL = 'font-weight: 600; font-size: 12px; text-align: center; padding: 0; margin: 0; color: ';
+const OSD_LABEL = 'font-weight: 500; font-size: 18px; letter-spacing: -0.4px; text-align: center; padding: 0; margin: 0; color: ';
+
 const _UID = Math.floor(Math.random() * 100000000);
 
 export const MacInputSourcePopup = GObject.registerClass({
@@ -234,25 +250,32 @@ export const MacInputSourcePopup = GObject.registerClass({
 
         const N = this._items.length;
         const M = 3;
-        const W_pill = 32;
-        const H_pill = 22;
-        const H_capsule = 28;
-        const G = 2;
+        const W_pill = 30;
+        const H_pill = 23;
+        const H_capsule = 29;
+        const G = 0;
+        const CARET_GAP = 2;
 
 
         const W_capsule = 2 * M + N * W_pill + (N - 1) * G;
 
-        const monitor = Main.layoutManager.currentMonitor || Main.layoutManager.primaryMonitor;
-        const caretCenterX = this._caretInfo.x + Math.round(this._caretInfo.w / 2);
+        // The screen with the caret, which need not be the one with the pointer.
+        const { x: cx, y: cy } = this._caretInfo;
+        const monitor = Main.layoutManager.monitors.find(m =>
+            cx >= m.x && cx < m.x + m.width && cy >= m.y && cy < m.y + m.height)
+            || Main.layoutManager.currentMonitor || Main.layoutManager.primaryMonitor;
+        this._monitor = monitor;
+        const caretCenterX = cx + Math.round(this._caretInfo.w / 2);
         let pillScreenX = Math.round(caretCenterX - W_pill / 2);
 
         const caretY = this._caretInfo.y;
         let capsuleY = 0;
-        if (caretY - H_capsule - 8 >= monitor.y + 35) {
-            capsuleY = caretY - H_capsule - 8;
-        } else {
-            capsuleY = caretY + this._caretInfo.h + 8;
-        }
+        // Right under the caret; above it only when the screen ends below.
+        const below = caretY + this._caretInfo.h + CARET_GAP;
+        if (below + H_capsule <= monitor.y + monitor.height - 10)
+            capsuleY = below;
+        else
+            capsuleY = caretY - H_capsule - CARET_GAP;
 
 
         const minPillX = monitor.x + 10 + M + (N - 1) * (W_pill + G);
@@ -271,13 +294,13 @@ export const MacInputSourcePopup = GObject.registerClass({
         this._capsuleH = H_capsule;
         this._gap = G;
 
-        const initialPillRelX = M + this._currentIndex * (W_pill + G);
+        const initialPillRelX = M + this._nextIndex * (W_pill + G);
         const initialCapsuleX = this._pillScreenX - initialPillRelX;
 
 
         this._capsuleBox = new St.Widget({
-            style: 'background-color: transparent !important; ' +
-                   'border-radius: 14px !important; ' +
+            style: 'background-color: rgba(40, 38, 39, 0.66) !important; ' +
+                   'border-radius: 14.5px !important; ' +
                    'border: 1px solid rgba(255, 255, 255, 0.16) !important; ' +
                    'box-shadow: none !important; ' +
                    'padding: 0 !important; margin: 0 !important;',
@@ -285,19 +308,19 @@ export const MacInputSourcePopup = GObject.registerClass({
             height: H_capsule,
             x: initialCapsuleX,
             y: capsuleY,
-            opacity: 0,
-            scale_x: 0.94,
-            scale_y: 0.94,
+            opacity: CARET_IN_OPACITY,
+            scale_x: 0.86,
+            scale_y: 0.86,
         });
         this._capsuleBox.set_pivot_point(0.5, 0.5);
         this.add_child(this._capsuleBox);
         this._targetBox = this._capsuleBox;
-        this._targetCornerRadius = 14.0;
+        this._targetCornerRadius = 14.5;
 
 
         const accent = getSystemAccentColor();
         this._orangePill = new St.Widget({
-            style: `background-color: ${accent}; border-radius: 11px; padding: 0 !important; margin: 0 !important;`,
+            style: `background-color: ${accent}; border-radius: 11.5px; padding: 0 !important; margin: 0 !important;`,
             width: W_pill,
             height: H_pill,
             x: initialPillRelX,
@@ -308,12 +331,9 @@ export const MacInputSourcePopup = GObject.registerClass({
 
         this._labels = [];
         this._items.forEach((item, i) => {
-            const isSelected = (i === this._currentIndex);
             const lbl = new St.Label({
-                text: getShortLabel(item),
-                style: isSelected
-                    ? 'color: #ffffff; font-weight: 700; font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,0.35); text-align: center; padding: 0 !important; margin: 0 !important;'
-                    : 'color: rgba(255, 255, 255, 0.55); font-weight: 600; font-size: 13px; text-align: center; padding: 0 !important; margin: 0 !important;',
+                text: getShortLabel(item).toUpperCase(),
+                style: `${CARET_LABEL}${i === this._nextIndex ? '#ffffff' : 'rgba(255, 255, 255, 0.85)'};`,
                 x: M + i * (W_pill + G),
                 y: 0,
                 width: W_pill,
@@ -332,32 +352,74 @@ export const MacInputSourcePopup = GObject.registerClass({
         const targetPillRelX = this._margin + index * (this._pillW + this._gap);
         const targetCapsuleX = this._pillScreenX - targetPillRelX;
 
+        this._capsuleBox.remove_transition('x');
+        this._orangePill.remove_transition('x');
         if (animate) {
             this._capsuleBox.ease({
                 x: targetCapsuleX,
-                opacity: 255,
-                scale_x: 1.0,
-                scale_y: 1.0,
-                duration: 180,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC
+                duration: SLIDE_MS,
+                mode: Clutter.AnimationMode.LINEAR,
             });
             this._orangePill.ease({
                 x: targetPillRelX,
-                duration: 180,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC
+                duration: SLIDE_MS,
+                mode: Clutter.AnimationMode.LINEAR,
             });
         } else {
             this._capsuleBox.x = targetCapsuleX;
-            this._capsuleBox.opacity = 255;
-            this._capsuleBox.scale_x = 1.0;
-            this._capsuleBox.scale_y = 1.0;
             this._orangePill.x = targetPillRelX;
         }
 
         this._labels.forEach((lbl, i) => {
-            lbl.style = (i === index)
-                ? 'color: #ffffff; font-weight: 700; font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,0.35); text-align: center; padding: 0 !important; margin: 0 !important;'
-                : 'color: rgba(255, 255, 255, 0.55); font-weight: 600; font-size: 13px; text-align: center; padding: 0 !important; margin: 0 !important;';
+            lbl.style = `${CARET_LABEL}${i === index ? '#ffffff' : 'rgba(255, 255, 255, 0.85)'};`;
+        });
+    }
+
+    // Cross-fade the capsule into the single chosen-letter pill.
+    _showSingle() {
+        const box = this._capsuleBox;
+        const pill = new St.Widget({
+            style: `background-color: ${getSystemAccentColor()}; border-radius: 11.5px; padding: 0; margin: 0;`,
+            width: this._pillW,
+            height: this._pillH,
+            x: this._pillScreenX,
+            y: box.y + this._margin,
+            opacity: 0,
+            scale_x: 0.7,
+            scale_y: 0.7,
+        });
+        pill.set_pivot_point(0.5, 0.5);
+        const lbl = new St.Label({
+            text: getShortLabel(this._items[this._selectedIndex]).toUpperCase(),
+            style: `${CARET_LABEL}#ffffff;`,
+            width: this._pillW,
+            height: this._pillH,
+        });
+        lbl.clutter_text.x_align = Clutter.ActorAlign.CENTER;
+        lbl.clutter_text.y_align = Clutter.ActorAlign.CENTER;
+        pill.add_child(lbl);
+        this._singlePill = pill;
+        this.add_child(pill);
+        box.remove_transition('opacity');
+        box.remove_transition('scale-x');
+        box.remove_transition('scale-y');
+        box.ease({
+            opacity: 0,
+            scale_x: 0.9,
+            scale_y: 0.9,
+            duration: CARET_OUT_MS,
+            mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            onComplete: () => {
+                box.hide();
+                this._glass?.hide();
+            },
+        });
+        pill.ease({
+            opacity: 255,
+            scale_x: 1,
+            scale_y: 1,
+            duration: SINGLE_IN_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
         });
     }
 
@@ -365,93 +427,85 @@ export const MacInputSourcePopup = GObject.registerClass({
         const N = this._items.length;
 
 
-        this._paddingX = 6;
-        this._paddingY = 6;
-        this._itemH = 36;
-        this._gap = 3;
-        this._osdW = 232;
+        this._paddingX = 20;
+        this._paddingY = 20;
+        this._itemH = 60;
+        this._gap = 0;
+
+        // The widest name decides the width, with 48 px on either side.
+        this._labels = this._items.map((item, i) => {
+            const lbl = new St.Label({
+                text: getOsdLabel(item),
+                style: `${OSD_LABEL}${i === this._nextIndex ? 'rgba(255, 255, 255, 0.88)' : 'rgba(255, 255, 255, 0.66)'};`,
+            });
+            this.add_child(lbl);
+            return lbl;
+        });
+        const textW = Math.max(...this._labels.map(l => l.get_preferred_width(-1)[1]));
+        this._osdW = Math.max(200, Math.ceil(textW) + 96);
 
         const osdH = 2 * this._paddingY + N * this._itemH + (N - 1) * this._gap;
         this._osdH = osdH;
 
         const monitor = Main.layoutManager.currentMonitor || Main.layoutManager.primaryMonitor;
+        this._monitor = monitor;
         this._osdX = monitor.x + Math.round((monitor.width - this._osdW) / 2);
-        this._osdY = monitor.y + Math.round((monitor.height - osdH) / 2);
+        this._osdY = monitor.y + Math.round(monitor.height * 0.46 - osdH / 2);
 
 
         this._osdBox = new St.Widget({
-            style: 'background-color: transparent !important; ' +
-                   'border-radius: 21px !important; ' +
-                   'border: 1px solid rgba(255, 255, 255, 0.30) !important; ' +
-                   'box-shadow: 0 8px 18px rgba(0, 0, 0, 0.16) !important; ' +
+            style: 'background-color: rgba(30, 24, 26, 0.55) !important; ' +
+                   'border-radius: 25px !important; ' +
+                   'border: none !important; ' +
+                   'box-shadow: none !important; ' +
                    'padding: 0 !important; margin: 0 !important;',
             width: this._osdW,
             height: osdH,
             x: this._osdX,
             y: this._osdY,
             opacity: 0,
-            scale_x: 0.94,
-            scale_y: 0.94,
+            scale_x: 0.92,
+            scale_y: 0.92,
         });
         this._osdBox.set_pivot_point(0.5, 0.5);
         this.add_child(this._osdBox);
         this._targetBox = this._osdBox;
-        this._targetCornerRadius = 21.0;
+        this._targetCornerRadius = 25.0;
 
 
         const pillW = this._osdW - 2 * this._paddingX;
-        this._selectionPill = new St.Widget({
-            style: 'background-color: rgba(255, 255, 255, 0.26) !important; ' +
-                   'border-radius: 15px !important; ' +
-                   'border: 1px solid rgba(255, 255, 255, 0.20) !important; ' +
-                   'box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15) !important; ' +
-                   'padding: 0 !important; margin: 0 !important;',
-            width: pillW,
-            height: this._itemH,
-            x: this._paddingX,
-            y: this._paddingY + this._currentIndex * (this._itemH + this._gap),
-        });
-        this._osdBox.add_child(this._selectionPill);
-
-
-        this._labels = [];
-        this._items.forEach((item, i) => {
-            const isSelected = (i === this._currentIndex);
-            const lbl = new St.Label({
-                text: getOsdLabel(item),
-                style: isSelected
-                    ? 'color: #ffffff; font-weight: 600; font-size: 16px; text-align: center; padding: 0 !important; margin: 0 !important;'
-                    : 'color: rgba(255, 255, 255, 0.75); font-weight: 500; font-size: 16px; text-align: center; padding: 0 !important; margin: 0 !important;',
-                x: this._paddingX,
-                y: this._paddingY + i * (this._itemH + this._gap),
+        this._rows = this._labels.map((lbl, i) => {
+            const y = this._paddingY + i * (this._itemH + this._gap);
+            const row = new St.Widget({
+                style: 'background-color: rgba(255, 255, 255, 0.11) !important; ' +
+                       'border-radius: 10px !important; border: none !important; ' +
+                       'box-shadow: none !important; padding: 0 !important; margin: 0 !important;',
                 width: pillW,
                 height: this._itemH,
+                x: this._paddingX,
+                y,
+                opacity: i === this._nextIndex ? 255 : 0,
             });
+            this._osdBox.add_child(row);
+            this.remove_child(lbl);
+            lbl.set_position(this._paddingX, y);
+            lbl.set_size(pillW, this._itemH);
             lbl.clutter_text.x_align = Clutter.ActorAlign.CENTER;
             lbl.clutter_text.y_align = Clutter.ActorAlign.CENTER;
             this._osdBox.add_child(lbl);
-            this._labels.push(lbl);
+            return row;
         });
     }
 
     _setOsdPosition(index, animate = true) {
-        if (!this._selectionPill) return;
-
-        const targetY = this._paddingY + index * (this._itemH + this._gap);
-        if (animate) {
-            this._selectionPill.ease({
-                y: targetY,
-                duration: 180,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
-        } else {
-            this._selectionPill.y = targetY;
-        }
-
-        this._labels.forEach((lbl, i) => {
-            lbl.style = (i === index)
-                ? 'color: #ffffff; font-weight: 600; font-size: 16px; text-align: center; padding: 0 !important; margin: 0 !important;'
-                : 'color: rgba(255, 255, 255, 0.75); font-weight: 500; font-size: 16px; text-align: center; padding: 0 !important; margin: 0 !important;';
+        this._rows?.forEach((row, i) => {
+            const opacity = i === index ? 255 : 0;
+            row.remove_transition('opacity');
+            if (animate)
+                row.ease({ opacity, duration: ROW_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD });
+            else
+                row.opacity = opacity;
+            this._labels[i].style = `${OSD_LABEL}${i === index ? 'rgba(255, 255, 255, 0.88)' : 'rgba(255, 255, 255, 0.66)'};`;
         });
     }
 
@@ -475,7 +529,7 @@ export const MacInputSourcePopup = GObject.registerClass({
 
             this._syncGlass = () => {
                 if (!this._glass || !this._targetBox) return;
-                if (!this.visible || this.opacity <= 0) {
+                if (!this.visible || this.opacity <= 0 || this._singlePill) {
                     if (this._glass.visible) this._glass.hide();
                     return;
                 }
@@ -498,11 +552,13 @@ export const MacInputSourcePopup = GObject.registerClass({
                     ty = this._targetBox.y;
                 }
 
-                const monitor = Main.layoutManager.currentMonitor || Main.layoutManager.primaryMonitor;
+                const monitor = this._monitor;
+                const sx = this._targetBox.scale_x ?? 1;
+                const sy = this._targetBox.scale_y ?? 1;
                 const localX = Math.round(tx - monitor.x);
                 const localY = Math.round(ty - monitor.y);
-                const bgW = Math.round(w);
-                const bgH = Math.round(h);
+                const bgW = Math.max(1, Math.round(w * sx));
+                const bgH = Math.max(1, Math.round(h * sy));
 
                 const effOpacity = Math.round(this._targetBox.opacity * (this.opacity / 255));
                 this._glass.opacity = effOpacity;
@@ -524,8 +580,8 @@ export const MacInputSourcePopup = GObject.registerClass({
                 this._glass.setResolution(monitor.width, monitor.height);
                 this._glass.setIsDock(false);
                 this._glass.setTintColor(0.0, 0.0, 0.0);
-                this._glass.setTintStrength(0.05);
-                this._glass.setBlurRadius(2.0);
+                this._glass.setTintStrength(this._osdBox ? 0.35 : 0.05);
+                this._glass.setBlurRadius(this._osdBox ? 40.0 : 8.0);
                 this._glass.setCornerRadius(this._targetCornerRadius);
                 this._glass.setGlassGeometry(localX, localY, bgW, bgH);
 
@@ -541,23 +597,30 @@ export const MacInputSourcePopup = GObject.registerClass({
         }
 
 
-        if (this._osdBox) {
+        if (this._capsuleBox) {
+            this._capsuleBox.ease({
+                opacity: 255,
+                scale_x: 1,
+                scale_y: 1,
+                duration: CARET_IN_MS,
+                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            });
+        } else if (this._osdBox) {
             this._osdBox.ease({
                 opacity: 255,
-                scale_x: 1.0,
-                scale_y: 1.0,
-                duration: 180,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC
+                scale_x: 1,
+                scale_y: 1,
+                duration: OSD_IN_MS,
+                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
             });
         }
 
-
-        this._select(this._nextIndex, true);
+        this._select(this._nextIndex, false);
         try { this._items[this._selectedIndex]?.activate(true); } catch (_) {}
         _notifyDialogsInputSwitched();
 
 
-        this._scheduleFade(1000);
+        this._scheduleFade();
 
         return true;
     }
@@ -590,7 +653,7 @@ export const MacInputSourcePopup = GObject.registerClass({
         try { this._items[this._selectedIndex]?.activate(true); } catch (_) {}
         _notifyDialogsInputSwitched();
 
-        this._scheduleFade(1000);
+        this._scheduleFade();
     }
 
     _keyPressHandler(keysym, action) {
@@ -667,27 +730,43 @@ export const MacInputSourcePopup = GObject.registerClass({
         return Clutter.EVENT_STOP;
     }
 
-    _onQuickRelease() {
-        this._popModal();
-        const delay = this._capsuleBox ? 1200 : 700;
-        this._scheduleFade(delay);
-    }
-
     _finish() {
         this._popModal();
-        const delay = this._capsuleBox ? 800 : 250;
-        this._scheduleFade(delay);
     }
 
-    _scheduleFade(delayMs) {
-        if (this._fadeTimeoutId) {
+    _scheduleFade() {
+        if (this._fadeTimeoutId)
             GLib.source_remove(this._fadeTimeoutId);
-            this._fadeTimeoutId = 0;
-        }
 
-        this._fadeTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delayMs, () => {
+        const stay = this._capsuleBox ? CARET_STAY_MS : OSD_STAY_MS;
+        this._fadeTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, stay, () => {
             this._fadeTimeoutId = 0;
-            this.fadeAndDestroy();
+            if (!this._capsuleBox) {
+                this.fadeAndDestroy();
+                return GLib.SOURCE_REMOVE;
+            }
+            this._isDestroying = true;  // the next switch opens a new capsule
+            this._showSingle();
+            this._fadeTimeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SINGLE_STAY_MS, () => {
+                this._fadeTimeoutId = 0;
+                const pill = this._singlePill;
+                if (pill) {
+                    pill.remove_transition('opacity');
+                    pill.remove_transition('scale-x');
+                    pill.remove_transition('scale-y');
+                    pill.ease({
+                        opacity: 0,
+                        scale_x: 0.86,
+                        scale_y: 0.86,
+                        duration: SINGLE_OUT_MS,
+                        mode: Clutter.AnimationMode.EASE_IN_QUAD,
+                        onComplete: () => this.destroy(),
+                    });
+                } else {
+                    this.destroy();
+                }
+                return GLib.SOURCE_REMOVE;
+            });
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -713,28 +792,22 @@ export const MacInputSourcePopup = GObject.registerClass({
 
         this._popModal();
 
-        const duration = 180;
-        const mode = Clutter.AnimationMode.EASE_OUT_QUAD;
+        const target = this._singlePill || this._capsuleBox || this._osdBox || this;
+        const duration = this._singlePill
+            ? SINGLE_OUT_MS
+            : (this._capsuleBox ? CARET_OUT_MS : OSD_OUT_MS);
+        const endScale = this._singlePill ? 0.86 : (this._capsuleBox ? 0.9 : 0.92);
 
-
-        const target = this._capsuleBox || this._osdBox;
-        if (target) {
-            target.ease({
-                scale_x: 0.94,
-                scale_y: 0.94,
-                opacity: 0,
-                duration: duration,
-                mode: mode,
-            });
-        }
-
-        this.ease({
+        target.remove_transition('opacity');
+        target.remove_transition('scale-x');
+        target.remove_transition('scale-y');
+        target.ease({
             opacity: 0,
-            duration: duration,
-            mode: mode,
-            onComplete: () => {
-                this.destroy();
-            }
+            scale_x: endScale,
+            scale_y: endScale,
+            duration,
+            mode: Clutter.AnimationMode.EASE_IN_QUAD,
+            onComplete: () => this.destroy(),
         });
     }
 
@@ -869,9 +942,11 @@ export class MacInputSwitcher {
         Object.defineProperty(im, '_cursorRect', {
             get: () => currentRect,
             set: (v) => {
+                // Apps repeat the same caret when the layout changes.
+                const moved = !v || !currentRect || v.x !== currentRect.x || v.y !== currentRect.y;
                 currentRect = v;
                 im._cursorRectTime = v ? GLib.get_monotonic_time() : 0;
-                if (this._activePopup) {
+                if (moved && this._activePopup) {
                     this._activePopup.fadeAndDestroy();
                 }
             },

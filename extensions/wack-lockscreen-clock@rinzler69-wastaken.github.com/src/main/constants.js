@@ -8,7 +8,7 @@ export const HINT_TIMEOUT = 4;
 export const CROSSFADE_TIME = 500;
 
 
-export const DATETIME_TOP_FRACTION = 0.07;
+export const DATETIME_TOP_FRACTION = 0.095;
 export const HINT_VERTICAL_FRACTION = 0.875;
 export const HINT_NOTIF_MARGIN = 16;
 export const FADE_OUT_SCALE = 0.3;
@@ -118,22 +118,14 @@ export function getPrettyDate(style = 'full', wallClock = null, explicitLocale =
         undefined;
 
     if (style === 'short') {
-        if (!overrideLoc) {
-            const clock = wallClock ?? (_cachedWallClock ??= new GnomeDesktop.WallClock({ time_only: false }));
-            if (clock) {
-                const now = GLib.DateTime.new_now_local();
-                const full = clock.string_for_datetime(now, 0, true, true, false);
-
-                const datePart = full ? full.split('\u2002')[0].trim() : '';
-                if (datePart)
-                    return datePart;
-            }
-        }
-
-        const dtf = new Intl.DateTimeFormat(targetLocale, { weekday: 'short', month: 'short', day: 'numeric' });
-        return dtf.format(new Date());
+        // as in macOS: "Fri 1 Jan", "Пт 1 янв" — no commas and no dots
+        const text = new Intl.DateTimeFormat(targetLocale, { weekday: 'short', month: 'short', day: 'numeric' })
+            .format(new Date())
+            .replace(/[.,،]/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+        return text.charAt(0).toLocaleUpperCase(targetLocale) + text.slice(1);
     }
-
 
     const dtf = new Intl.DateTimeFormat(targetLocale, { weekday: 'long', month: 'long', day: 'numeric' });
     const parts = dtf.formatToParts(new Date());

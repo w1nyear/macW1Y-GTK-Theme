@@ -491,7 +491,15 @@ export function getPromptShadowAlpha(visualStateOrLightness) {
     return clamp01(Math.max(PROMPT_SHADOW_FLOOR, Math.min(PROMPT_SHADOW_ROOF, shadowAlpha)));
 }
 
+let brightPrompt = false;
+/** Dark text, see brightWall.js, has no dark glow. */
+export function setBrightPrompt(bright) {
+    brightPrompt = bright;
+}
+
 export function getUserLabelStyle(visualStateOrLightness) {
+    if (brightPrompt)
+        return 'text-shadow: none;';
     const rawAlpha = getUserLabelShadowAlpha(visualStateOrLightness);
     const shadowAlpha = Math.max(0.75, rawAlpha);
     return `text-shadow: 0 2px 10px rgba(0, 0, 0, ${shadowAlpha.toFixed(3)});`;

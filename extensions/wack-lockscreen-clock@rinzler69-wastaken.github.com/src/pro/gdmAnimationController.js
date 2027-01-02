@@ -2,7 +2,8 @@ import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import { WackCupertinoRestPrompt } from '../main/cupertinoPrompt.js';
-import { getAuthSubtitleText } from '../main/mainUtils.js';
+import { getPromptNoteText } from '../main/mainUtils.js';
+import { dressPrompt } from '../main/promptLook.js';
 import { _log, _setActorVisible, GDM_CROSSFADE_DURATION } from './gdmUtils.js';
 
 export class GdmAnimationController {
@@ -386,18 +387,15 @@ export class GdmAnimationController {
         authPrompt.set_pivot_point(0, 0);
         authPrompt.add_style_class_name('wack-cupertino-prompt');
 
-        for (const btnActor of [authPrompt._defaultButtonWell, authPrompt._nextButton]) {
-            if (!btnActor) continue;
-            btnActor.visible = false;
-            btnActor.opacity = 0;
-            if (!btnActor._wackHideNextId) {
-                btnActor._wackHideNextId = btnActor.connect('notify::visible', () => {
-                    if (btnActor.visible && authPrompt.has_style_class_name('wack-cupertino-prompt')) {
-                        btnActor.visible = false;
-                        btnActor.opacity = 0;
-                    }
-                });
-            }
+        const wallpaper = this._gdm._wallpaperManager?.view?._group;
+        if (wallpaper) {
+            dressPrompt(authPrompt, {
+                holder: wallpaper.get_parent(),
+                above: wallpaper,
+                getWallpaper: () => this._gdm._wallpaperManager?.view?._group,
+                getUser: () => this._gdm._dialog?._user,
+                getHints: () => this._gdm._currentWallpaperMetadata?.passwordHints ?? true,
+            });
         }
 
         if (authPrompt._message) {
@@ -433,13 +431,13 @@ export class GdmAnimationController {
             if (!authPrompt._wackHintLabel) {
                 authPrompt._wackHintLabel = new St.Label({
                     style_class: 'wack-gdm-auth-subtitle',
-                    text: getAuthSubtitleText(selectedUser),
+                    text: getPromptNoteText(selectedUser),
                     x_align: Clutter.ActorAlign.CENTER,
                     y_align: Clutter.ActorAlign.CENTER,
                 });
                 authPrompt._inputWell.add_child(authPrompt._wackHintLabel);
             } else {
-                authPrompt._wackHintLabel.text = getAuthSubtitleText(selectedUser);
+                authPrompt._wackHintLabel.text = getPromptNoteText(selectedUser);
                 authPrompt._wackHintLabel.remove_style_class_name('wack-gdm-auth-subtitle-warning');
                 authPrompt._wackHintLabel.visible = true;
                 authPrompt._wackHintLabel.opacity = 255;
@@ -461,11 +459,15 @@ export class GdmAnimationController {
                 if (authPrompt._wackHintLabel) {
                     if (message && message.trim().length > 0) {
                         authPrompt._wackHintLabel.text = message;
-                        authPrompt._wackHintLabel.add_style_class_name('wack-gdm-auth-subtitle-warning');
+                        // 3 is an error; a password hint is no reason for red
+                        if (type === 3)
+                            authPrompt._wackHintLabel.add_style_class_name('wack-gdm-auth-subtitle-warning');
+                        else
+                            authPrompt._wackHintLabel.remove_style_class_name('wack-gdm-auth-subtitle-warning');
                         authPrompt._wackHintLabel.visible = true;
                         authPrompt._wackHintLabel.opacity = 255;
                     } else {
-                        authPrompt._wackHintLabel.text = getAuthSubtitleText(selectedUser);
+                        authPrompt._wackHintLabel.text = getPromptNoteText(selectedUser);
                         authPrompt._wackHintLabel.remove_style_class_name('wack-gdm-auth-subtitle-warning');
                     }
                 }
@@ -477,7 +479,7 @@ export class GdmAnimationController {
             promptEntry._wackTextChangeId = promptEntry.clutter_text.connect('text-changed', () => {
                 if (authPrompt._wackHintLabel &&
                     authPrompt._wackHintLabel.has_style_class_name('wack-gdm-auth-subtitle-warning')) {
-                    authPrompt._wackHintLabel.text = getAuthSubtitleText(selectedUser);
+                    authPrompt._wackHintLabel.text = getPromptNoteText(selectedUser);
                     authPrompt._wackHintLabel.remove_style_class_name('wack-gdm-auth-subtitle-warning');
                 }
             });

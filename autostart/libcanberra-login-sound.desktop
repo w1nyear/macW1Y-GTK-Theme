@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=GNOME Login Sound
+Comment=Off: the macW1Y chime plays once, see macw1y-tahoe@local
+Exec=/usr/bin/true
+Hidden=true

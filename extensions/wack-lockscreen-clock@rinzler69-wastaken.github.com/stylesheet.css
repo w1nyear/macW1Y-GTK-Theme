@@ -18,10 +18,10 @@
 
 .wack-time,
 .unlock-dialog-clock-time.wack-time {
-    font-family: 'Default Rounded', sans-serif !important;
+    font-family: 'Default Display', sans-serif !important;
     color: #ffffff !important;
-    font-size: 128px !important;
-    font-weight: 600 !important;
+    font-size: 134px !important;
+    font-weight: 700 !important;
     letter-spacing: -4px !important;
     padding: 0 !important;
     padding-top: 0 !important;
@@ -113,34 +113,34 @@
     border-radius: 6px !important;
 }
 
-.wack-lockscreen-battery {
-    margin: 0 !important;
-    padding: 0 6px !important;
-    height: 34px !important;
+.wack-lock-status {
+    spacing: 2px;
+    margin-right: 6px;
 }
 
-.wack-battery-box {
-    spacing: 6px;
-    padding: 0 4px;
+.wack-lock-status-button {
+    padding: 0 8px;
+    height: 24px;
+    border-radius: 7px;
+    color: rgba(255, 255, 255, 0.95);
+    transition-duration: 120ms;
 }
 
-.wack-battery-label {
-    font-family: 'Default', default, system-ui, sans-serif, sans-serif !important;
-    font-size: 14px !important;
-    font-weight: 600 !important;
-    color: rgba(255, 255, 255, 0.95) !important;
-    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45) !important;
+.wack-lock-status-button:hover,
+.wack-lock-status-button:focus {
+    background-color: rgba(255, 255, 255, 0.14);
 }
 
-.wack-battery-icon {
-    width: 27px !important;
-    height: 16px !important;
-    margin: 0 !important;
-    padding: 0 !important;
+.wack-lock-status-button StIcon {
+    icon-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
-.wack-cc-icon {
-    icon-size: 18px !important;
+.wack-lock-language {
+    spacing: 5px;
+    font-family: 'Default', system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 
 #panel.unlock-screen .panel-button StIcon,
@@ -1351,3 +1351,102 @@
   color: #ffffff !important;
 }
 
+
+/* ── The lower part as in macOS ──────────────────────────────────────────── */
+
+.wack-cupertino-rest .wack-avatar-well .user-icon,
+.unlock-dialog .wack-cupertino-prompt .user-widget.vertical .user-icon {
+    icon-size: 48px !important;
+    box-shadow: 0 1px 8px rgba(0, 0, 0, 0.35) !important;
+}
+
+.wack-cupertino-rest .user-widget.vertical,
+.unlock-dialog .wack-cupertino-prompt .user-widget.vertical {
+    spacing: 13px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.wack-cupertino-rest .login-dialog-prompt-layout,
+.unlock-dialog .wack-cupertino-prompt .login-dialog-prompt-layout {
+    padding-top: 0 !important;
+}
+
+.unlock-dialog .user-widget.vertical .user-widget-label {
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5) !important;
+}
+
+.wack-cupertino-hint {
+    font-size: 12px !important;
+    margin-top: 6px !important;
+}
+
+.wack-glass-prompt .login-dialog-input-well {
+    margin-top: 7px !important;
+}
+
+.wack-glass-prompt .login-dialog-prompt-entry {
+    background-color: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    color: #ffffff !important;
+    font-size: 12px !important;
+    height: 18px !important;
+    min-height: 18px !important;
+    padding: 4px 13px !important;
+    min-width: 124px !important;
+    max-width: 124px !important;
+    width: 124px !important;
+    margin: 0 !important;
+}
+
+.wack-glass-prompt .login-dialog-prompt-entry StLabel.hint-text {
+    color: rgba(255, 255, 255, 0.42) !important;
+    font-weight: 500 !important;
+    padding-left: 2px !important;
+    text-shadow: none !important;
+}
+
+.wack-prompt-help {
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid rgba(255, 255, 255, 0.62);
+    border-radius: 11px;
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.62);
+    background-color: transparent;
+}
+
+.wack-prompt-help:hover {
+    color: #ffffff;
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+/* On a wallpaper too bright for white text */
+#panel.wack-bright-status .wack-lock-status-button,
+#panel.wack-bright-status .wack-lock-status-button StIcon,
+#panel.wack-bright-status .wack-lock-status-button StLabel,
+#panel.wack-bright-status .wack-lock-status-button StDrawingArea,
+#panel.wack-bright-status .wack-lock-language {
+    color: rgba(0, 0, 0, 0.82) !important;
+    text-shadow: none !important;
+    icon-shadow: none !important;
+}
+
+.wack-bright-prompt .user-widget.vertical .user-widget-label,
+.wack-bright-prompt .wack-cupertino-hint StLabel,
+.wack-bright-prompt .login-dialog-message {
+    color: rgba(0, 0, 0, 0.82) !important;
+    text-shadow: none !important;
+}
+
+.wack-bright-prompt .wack-prompt-help {
+    border-color: rgba(0, 0, 0, 0.5);
+    color: rgba(0, 0, 0, 0.55);
+}

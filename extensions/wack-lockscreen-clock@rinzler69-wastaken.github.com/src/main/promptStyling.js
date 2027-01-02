@@ -179,6 +179,13 @@ export class PromptStyling {
         const color = entry._wackColor;
         if (!color)
             return;
+        if (entry._wackGlass) {
+            // real glass lies behind it
+            entry.set_style(entry._wackOriginalStyle);
+            this._lastPromptColor = color;
+            this.updatePromptMessageStyle(color);
+            return;
+        }
 
         const keyFocus = global.stage ? global.stage.key_focus : null;
         const textActor = entry.clutter_text ?? null;

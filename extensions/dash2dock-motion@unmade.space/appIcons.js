@@ -73,7 +73,7 @@ function getRunningProcessComms() {
     if (_cachedRunningComms && (now - _cachedCommsTime < 1500000))
         return _cachedRunningComms;
 
-    const comms = new Set();
+    const comms = new Map();
     try {
         const dir = Gio.File.new_for_path('/proc');
         const enumerator = dir.enumerate_children('standard::name', Gio.FileQueryInfoFlags.NONE, null);
@@ -84,7 +84,7 @@ function getRunningProcessComms() {
                 try {
                     const [ok, comm] = GLib.file_get_contents(`/proc/${name}/comm`);
                     if (ok)
-                        comms.add(new TextDecoder().decode(comm).trim());
+                        comms.set(new TextDecoder().decode(comm).trim(), Number(name));
                 } catch (_) {}
             }
         }
@@ -92,6 +92,30 @@ function getRunningProcessComms() {
     _cachedRunningComms = comms;
     _cachedCommsTime = now;
     return comms;
+}
+
+// Reading the name of every process takes about 30 ms. Icons that ask one after another
+// share the answer, and an app that was found once is then checked by its own process.
+function forgetProcessComms() {
+    if (GLib.get_monotonic_time() - _cachedCommsTime > 300000)
+        _cachedRunningComms = null;
+}
+
+const _backgroundPids = new Map();
+
+function isProcessRunning(key, names) {
+    if (isPidAlive(_backgroundPids.get(key)))
+        return true;
+    _backgroundPids.delete(key);
+    const comms = getRunningProcessComms();
+    for (const name of names) {
+        const pid = comms.get(name);
+        if (pid && isPidAlive(pid)) {
+            _backgroundPids.set(key, pid);
+            return true;
+        }
+    }
+    return false;
 }
 
 export function isPidAlive(pid) {
@@ -156,16 +180,13 @@ export function isAppRunningInBackground(app, windowsCount, trackedPids = null) 
         return false;
 
     if (base.includes('telegram')) {
-        const comms = getRunningProcessComms();
-        return comms.has('telegram-deskto') || comms.has('Telegram');
+        return isProcessRunning('telegram', ['telegram-deskto', 'Telegram']);
     }
     if (base.includes('steam')) {
-        const comms = getRunningProcessComms();
-        return comms.has('steam') || comms.has('steamwebhelper');
+        return isProcessRunning('steam', ['steam', 'steamwebhelper']);
     }
     if (base.includes('discord')) {
-        const comms = getRunningProcessComms();
-        return comms.has('Discord') || comms.has('discord');
+        return isProcessRunning('discord', ['Discord', 'discord']);
     }
 
     return false;
@@ -311,7 +332,10 @@ export const DockAbstractAppIcon = GObject.registerClass({
             const icon = this.icon._iconBin;
             this._signalsHandler.removeWithLabel(Labels.URGENT_WINDOWS);
             if (this.urgent) {
-                if (Docking.DockManager.settings.danceUrgentApplications &&
+                // the icon jumps like on macOS; shaking it as well tore it off its glass
+                const jumps = Main.extensionManager.lookup(
+                    'cupertino-dock-lite@rinzler69-wastaken.github.com')?.stateObj?.urgent_bounce;
+                if (Docking.DockManager.settings.danceUrgentApplications && !jumps &&
                     notificationsMonitor.enabled) {
                     icon.set_pivot_point(0.5, 0.5);
                     this.iconAnimator.addAnimation(icon, 'wiggle');
@@ -473,7 +497,7 @@ export const DockAbstractAppIcon = GObject.registerClass({
             this._bgWatcherId = 0;
             if (!this.running || this.windowsCount > 0)
                 return GLib.SOURCE_REMOVE;
-            _cachedRunningComms = null;
+            forgetProcessComms();
             const stillRunning = isAppRunningInBackground(this.app, this.windowsCount);
             if (!stillRunning) {
                 this.running = false;
@@ -494,7 +518,7 @@ export const DockAbstractAppIcon = GObject.registerClass({
 
     _updateRunningState() {
         if (this.windowsCount === 0)
-            _cachedRunningComms = null;
+            forgetProcessComms();
         this.running = isAppRunningInBackground(this.app, this.windowsCount);
         if (this.running && this.windowsCount === 0)
             this._startBackgroundWatcher(150);
@@ -2685,7 +2709,7 @@ export function positionItemLabel(item) {
 
 export function itemShowLabel() {
     /* eslint-disable no-invalid-this */
-    if (!this._labelText || !this.label.get_stage())
+    if (!this._labelText || !this.label?.get_stage())
         return;
 
     try {

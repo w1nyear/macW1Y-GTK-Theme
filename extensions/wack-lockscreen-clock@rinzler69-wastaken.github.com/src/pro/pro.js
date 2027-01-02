@@ -17,6 +17,8 @@ import { GdmAvatarManager } from './gdmAvatarManager.js';
 import { GdmAnimationController } from './gdmAnimationController.js';
 import { GdmPowerButtons } from './gdmPowerButtons.js';
 import { PasswordIndicators, connectFailureShake } from '../main/passwordField.js';
+import { clockLook } from '../main/clockFont.js';
+import { AVATAR_TO_BOTTOM } from '../main/layoutManager.js';
 import { LockscreenMenuBarManager } from '../main/lockscreenMenuBar.js';
 
 const MESSAGE_PROMPT_GAP = 48;
@@ -1031,6 +1033,12 @@ export class GdmManager {
                 : true
         );
         this._powerButtons.setEnabled(systemActions);
+        const listUsers = this._wallpaperManager?.themeStore?.defaultTheme()?.meta?.loginWindowList;
+        if (this._gdmSettings === undefined && listUsers !== undefined) {
+            this._gdmSettings = new Gio.Settings({ schema_id: 'org.gnome.login-screen' });
+            if (this._gdmSettings.get_boolean('disable-user-list') === listUsers)
+                this._gdmSettings.set_boolean('disable-user-list', !listUsers);
+        }
 
         const statusCorner = meta?.lockscreenMode !== 'wack' && (meta?.statusCorner ?? (this._settings ? this._settings.get_boolean('status-corner') : true));
         if (statusCorner)
@@ -1049,7 +1057,7 @@ export class GdmManager {
 
         const clock = this._clockManager?.clock;
         if (clock) {
-            const clockWeight = meta?.clockWeight ?? (this._settings ? this._settings.get_string('clock-weight') : 'bold');
+            const clockWeight = meta?.clockLook ?? clockLook(this._settings);
             this._clockManager.setWeight(clockWeight);
 
             if (meta?.clockFormat !== undefined) {
@@ -1343,9 +1351,8 @@ export class GdmManager {
         const userWell = restPrompt?._userWell;
         const wellH = userWell ? (userWell.get_preferred_size()[3] || 0) : 0;
         const [, , promptW, promptH] = authPrompt.get_preferred_size();
-        const bottomMargin = 55;
-        const effPromptH = promptH > 0 ? promptH : 160;
-        const targetTopY = Math.max(50, Math.floor(h - effPromptH - bottomMargin));
+        // the same place as on the lock screen
+        const targetTopY = Math.max(50, Math.floor(h - AVATAR_TO_BOTTOM));
         const currentY = authPrompt.y || 0;
         authPrompt.translation_x = Math.floor(w / 2 - promptW / 2) - (authPrompt.x || 0);
         authPrompt.translation_y = targetTopY - currentY;

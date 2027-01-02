@@ -94,7 +94,7 @@ export class GdmPromptStyling {
     }
 
     applyPromptEntryBackground(entry, color) {
-        if (!entry)
+        if (!entry || entry._wackGlass)
             return;
 
         const authPrompt = this._gdm._dialog?._authPrompt;

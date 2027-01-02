@@ -1403,7 +1403,6 @@ export class WorkspaceIndicatorController {
         Main.panel.remove_transition('height');
         Main.layoutManager.panelBox.height = PANEL_NORMAL_HEIGHT;
         Main.panel.height = PANEL_NORMAL_HEIGHT;
-        Main.layoutManager.panelBox.opacity = 255;
         Main.layoutManager.panelBox.translation_y = 0;
 
 
@@ -1500,7 +1499,6 @@ export class WorkspaceIndicatorController {
         Main.panel.remove_transition('height');
         Main.layoutManager.panelBox.height = PANEL_NORMAL_HEIGHT;
         Main.panel.height = PANEL_NORMAL_HEIGHT;
-        Main.layoutManager.panelBox.opacity = 255;
         Main.layoutManager.panelBox.translation_y = 0;
 
         if (this._stateAdjustment) {

@@ -373,103 +373,6 @@ class QuickSpawn {
     }
 }
 
-// Every new widget is compared with every rule. The Dock brings one set of
-// rules for each edge of the screen, and only one edge is in use.
-class DockRules {
-    constructor(changed) {
-        this._sheets = new Map();
-        this._inject = new InjectionManager();
-        const sheets = this._sheets;
-        this._inject.overrideMethod(St.Theme.prototype, 'unload_stylesheet', original => function (file) {
-            const lean = sheets.get(file.get_uri());
-            if (lean)
-                original.call(this, lean);
-            original.call(this, file);
-        });
-        const source = Gio.SettingsSchemaSource.get_default();
-        const dir = `${GLib.get_user_data_dir()}/gnome-shell/extensions/dash2dock-motion@unmade.space/schemas`;
-        try {
-            const schema = Gio.SettingsSchemaSource.new_from_directory(dir, source, false)
-                .lookup('org.gnome.shell.extensions.dash2dock-motion', true);
-            this._settings = new Gio.Settings({settings_schema: schema});
-            this._settings.connectObject('changed::dock-position', changed, this);
-        } catch {}
-    }
-
-    // The sheet to load in place of the given one
-    lean(file) {
-        if (!this._settings || !file.get_uri().includes('/dash2dock-motion@'))
-            return file;
-        const side = ['top', 'right', 'bottom', 'left'][this._settings.get_enum('dock-position')];
-        const [, bytes] = file.load_contents(null);
-        const other = new RegExp(`#dashtodockContainer\\.(?!${side}\\b)(top|right|bottom|left)\\b`);
-        const base = file.get_parent().get_uri();
-        const css = new TextDecoder().decode(bytes).replace(/\/\*[^]*?\*\//g, '')
-            .replace(/([^{}]+)\{([^{}]*)\}/g, (rule, names, body) => {
-                const kept = names.split(',').filter(n => !other.test(n));
-                return kept.length ? `${kept.join(',')}{${body}}` : '';
-            })
-            .replace(/url\(\s*["']?(?!\w+:|\/)([^"')]+)["']?\s*\)/g, `url("${base}/$1")`);
-        const path = `${GLib.get_user_cache_dir()}/macw1y/dock-${side}.css`;
-        GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o755);
-        GLib.file_set_contents(path, css);
-        const lean = Gio.File.new_for_path(path);
-        this._sheets.set(file.get_uri(), lean);
-        return lean;
-    }
-
-    restore(theme) {
-        const sheets = [...this._sheets];
-        this._sheets.clear();
-        for (const [uri, lean] of sheets) {
-            theme.unload_stylesheet(lean);
-            theme.load_stylesheet(Gio.File.new_for_uri(uri));
-        }
-    }
-
-    destroy() {
-        this.restore(St.ThemeContext.get_for_stage(global.stage).get_theme());
-        this._inject.clear();
-        this._settings?.disconnectObject(this);
-    }
-}
-
-class LeanTheme {
-    constructor() {
-        this._context = St.ThemeContext.get_for_stage(global.stage);
-        this._dock = new DockRules(() => {
-            this._dock.restore(this._context.get_theme());
-            this._trim();
-        });
-        this._id = this._context.connect('changed', () => this._trim());
-        this._trim();
-    }
-
-    _trim() {
-        const theme = this._context.get_theme();
-        if (!theme?.default_stylesheet || !theme.application_stylesheet)
-            return;
-        try {
-            // Our theme is a whole one: the default one below it only doubles the rules
-            if (!theme.application_stylesheet.get_uri().includes('/macW1Y'))
-                return;
-            const lean = new St.Theme({application_stylesheet: theme.application_stylesheet});
-            const sheets = theme.get_custom_stylesheets().map(file => this._dock.lean(file));
-            for (const file of new Map(sheets.map(f => [f.get_uri(), f])).values())
-                lean.load_stylesheet(file);
-            this._context.set_theme(lean);
-        } catch (e) {
-            console.warn(`[macw1y-tahoe] theme: ${e.message}`);
-        }
-    }
-
-    destroy() {
-        this._context.disconnect(this._id);
-        this._dock.destroy();
-        Main.loadTheme();
-    }
-}
-
 // A desktop slides with everything that is on it. Desktop icons hide their
 // window from the window list, and the menu bar comes back only when the slide
 // from a full-screen window is over, so both used to pop in at the end.
@@ -529,15 +432,20 @@ class SpaceContents {
     }
 
     _menuBars(slide, monitor) {
-        const full = g => g.workspace.list_windows().some(w => w.get_monitor() === monitor.index && w.is_fullscreen());
+        const full = g => g.workspace._macWasFullscreen || g.workspace.list_windows().some(w => w.get_monitor() === monitor.index && w.is_fullscreen());
         const groups = slide._workspaceGroups;
         // Between two desktops the menu bar stands still.
         if (!groups.some(full))
             return;
         const box = Main.layoutManager.panelBox;
         for (const group of groups) {
-            if (full(group))
+            if (full(group)) {
+                // A full-screen space has no wallpaper, only black
+                group._background?.add_child(new St.Widget({
+                    style: 'background-color: black;', width: monitor.width, height: monitor.height,
+                }));
                 continue;
+            }
             group.add_child(new Clutter.Clone({source: box, width: monitor.width, height: Main.panel.height}));
         }
         // The Dock goes down and comes up along with the slide, not after it.
@@ -546,12 +454,13 @@ class SpaceContents {
         const follow = () => {
             const p = Math.max(0, Math.min(groups.length - 1, slide.progress));
             const at = Math.floor(p);
-            const part = shown[at] + ((shown[at + 1] ?? shown[at]) - shown[at]) * (p - at);
-            dock._slider.remove_all_transitions();
-            dock._slider.slide_x = part;
+            dock.followSlide(shown[at] + ((shown[at + 1] ?? shown[at]) - shown[at]) * (p - at));
         };
-        if (dock?._slider && !dock._autohideIsEnabled)
+        if (dock?.followSlide && dock.has_style_class_name('fixed')) {
             slide.connect('notify::progress', follow);
+            slide.connect('destroy', () => dock.endSlide());
+            follow();
+        }
         this._slides = (this._slides ?? 0) + 1;
         box.opacity = 0;
         slide.connect('destroy', () => {
@@ -571,8 +480,10 @@ class Look {
         this._s = settings;
         this._ui = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._bg = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
-        for (const key of ['highlight-color', 'folder-color', 'icon-style', 'icon-style-mode', 'icon-tint', 'sidebar-icon-size', 'tint-windows', 'scroll-bars', 'scroll-click'])
+        for (const key of ['highlight-color', 'folder-color', 'sidebar-icon-size', 'tint-windows', 'scroll-bars', 'scroll-click'])
             settings.connectObject(`changed::${key}`, () => this._queue(), this);
+        for (const key of ['icon-style', 'icon-style-mode', 'icon-tint'])
+            settings.connectObject(`changed::${key}`, () => this._queue(150, true), this);
         this._ui.connectObject('changed::accent-color', () => this._queue(),
             // The theme switcher replaces gtk.css, so this goes after it.
             'changed::color-scheme', () => this._queue(2500), this);
@@ -585,15 +496,105 @@ class Look {
         this._queue(4000);
     }
 
-    _queue(delay = 150) {
+    _dockIcons() {
+        const out = [];
+        try {
+            const dc = Main.layoutManager.uiGroup.get_children().find(c => c.get_name?.() === 'dashtodockContainer');
+            const dash = dc?.dash || dc?._dock?.dash;
+            for (const item of dash?._box?.get_children?.() ?? []) {
+                const icon = item?.child?.icon?.icon || item?.child?.icon;
+                if (icon && typeof icon.ease === 'function')
+                    out.push(icon);
+            }
+            const apps = dash?._showAppsIcon?.icon?.icon || dash?._showAppsIcon?.icon;
+            if (apps && typeof apps.ease === 'function')
+                out.push(apps);
+        } catch (_) {}
+        return out;
+    }
+
+    _animateIconsOut() {
+        const icons = this._dockIcons();
+        if (!icons.length)
+            return;
+        this._animatedIcons = icons;
+        icons.forEach((icon, i) => {
+            try {
+                icon.remove_all_transitions();
+                icon.set_pivot_point(0.5, 0.5);
+                icon.ease({
+                    opacity: 55,
+                    scale_x: 0.86,
+                    scale_y: 0.86,
+                    duration: 160,
+                    delay: Math.min(i * 8, 120),
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
+                });
+            } catch (_) {}
+        });
+        if (this._animSafetyId)
+            GLib.source_remove(this._animSafetyId);
+        this._animSafetyId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2600, () => {
+            this._animSafetyId = 0;
+            this._animateIconsIn();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _animateIconsIn() {
+        if (this._animSafetyId) {
+            GLib.source_remove(this._animSafetyId);
+            this._animSafetyId = 0;
+        }
+        const icons = this._animatedIcons?.length ? this._animatedIcons : this._dockIcons();
+        this._animatedIcons = null;
+        icons.forEach((icon, i) => {
+            try {
+                if (icon.is_finalized?.())
+                    return;
+                icon.remove_all_transitions();
+                icon.set_pivot_point(0.5, 0.5);
+                icon.ease({
+                    opacity: 255,
+                    scale_x: 1.0,
+                    scale_y: 1.0,
+                    duration: 300,
+                    delay: Math.min(i * 10, 140),
+                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                    onComplete: i === icons.length - 1 ? () => {
+                        try { global._liquidGlassDockSync?.(); } catch (_) {}
+                    } : undefined,
+                });
+            } catch (_) {}
+        });
+    }
+
+    _queue(delay = 150, animate = false) {
+        if (animate)
+            this._animatePending = true;
         if (this._timer)
             GLib.source_remove(this._timer);
         this._timer = GLib.timeout_add(GLib.PRIORITY_LOW, delay, () => {
             this._timer = 0;
+            const doAnim = !!this._animatePending;
+            this._animatePending = false;
             const tool = [`${GLib.get_home_dir()}/.local/bin/mac-tahoe-look`, '/usr/local/bin/mac-tahoe-look']
                 .find(p => GLib.file_test(p, GLib.FileTest.IS_EXECUTABLE));
-            if (tool)
-                Gio.Subprocess.new([tool], Gio.SubprocessFlags.NONE);
+            if (tool) {
+                if (doAnim)
+                    this._animateIconsOut();
+                try {
+                    const proc = Gio.Subprocess.new([tool], Gio.SubprocessFlags.NONE);
+                    if (doAnim) {
+                        proc.wait_async(null, () => {
+                            this._animateIconsIn();
+                        });
+                    }
+                } catch (_) {
+                    if (doAnim)
+                        this._animateIconsIn();
+                }
+            }
             return GLib.SOURCE_REMOVE;
         });
     }
@@ -601,6 +602,19 @@ class Look {
     destroy() {
         if (this._timer)
             GLib.source_remove(this._timer);
+        if (this._animSafetyId) {
+            GLib.source_remove(this._animSafetyId);
+            this._animSafetyId = 0;
+        }
+        for (const icon of this._animatedIcons ?? []) {
+            try {
+                if (!icon.is_finalized?.()) {
+                    icon.remove_all_transitions();
+                    icon.set({opacity: 255, scale_x: 1.0, scale_y: 1.0});
+                }
+            } catch (_) {}
+        }
+        this._animatedIcons = null;
         this._s.disconnectObject(this);
         Shell.AppSystem.get_default().disconnectObject(this);
         this._ui.disconnectObject(this);
@@ -679,7 +693,7 @@ export default class Tahoe extends Extension {
     enable() {
         this._settings = this.getSettings();
         globalThis._macTahoeSettings = this._settings;
-        this._parts = [QuickSpawn, LeanTheme, Appearance, MenuBar, Clock, VolumeFeedback, StartupSound, SpaceContents, Look, Focus].map(Part => {
+        this._parts = [QuickSpawn, Appearance, MenuBar, Clock, VolumeFeedback, StartupSound, SpaceContents, Look, Focus].map(Part => {
             try {
                 return new Part(this._settings);
             } catch (e) {

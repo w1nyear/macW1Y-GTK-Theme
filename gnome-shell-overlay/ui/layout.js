@@ -802,6 +802,8 @@ export const LayoutManager = GObject.registerClass({
                 GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
                     this._startupAnimationSession().then(() => mark('reveal-complete')).catch(logError).finally(() => {
                         this._macStartupRevealActive = false;
+                        this._coverPane?.destroy();
+                        this._coverPane = null;
                     });
                     return GLib.SOURCE_REMOVE;
                 });
@@ -882,7 +884,8 @@ export const LayoutManager = GObject.registerClass({
         if (!Main.sessionMode.isGreeter) {
             try {
                 const bgSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.background' });
-                const uri = bgSettings.get_string('picture-uri-dark') || bgSettings.get_string('picture-uri');
+                const dark = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' }).get_string('color-scheme') === 'prefer-dark';
+                const uri = bgSettings.get_string(dark ? 'picture-uri-dark' : 'picture-uri') || bgSettings.get_string('picture-uri');
                 if (uri && uri !== '') bgUri = uri;
             } catch (_) {}
         }
@@ -892,7 +895,7 @@ export const LayoutManager = GObject.registerClass({
             name: 'macStartupCoverPane',
             style: Main.sessionMode.isGreeter
                 ? 'background-color: transparent;'
-                : `background-color: #000000; background-image: url("${bgUri}"); background-size: cover; background-position: center;`,
+                : 'background-color: #000000;',
             opacity: Main.sessionMode.isGreeter ? 0 : 255,
             x: 0,
             y: 0,
@@ -900,6 +903,16 @@ export const LayoutManager = GObject.registerClass({
             height: screenH,
             reactive: true,
         });
+        // One picture per monitor, exactly as the desktop behind it draws them
+        if (!Main.sessionMode.isGreeter) {
+            for (const m of this.monitors) {
+                this._coverPane.add_child(new St.Widget({
+                    name: 'macCoverMonitor', clip_to_allocation: true,
+                    style: `background-image: url("${bgUri}"); background-size: cover; background-position: center;`,
+                    x: m.x, y: m.y, width: m.width, height: m.height,
+                }));
+            }
+        }
         this.uiGroup.add_child(this._coverPane);
         this.uiGroup.set_child_above_sibling(this._coverPane, null);
 
@@ -1250,17 +1263,64 @@ export const LayoutManager = GObject.registerClass({
         }
     }
 
+    // Paint the whole desktop once, practically invisible, before it is
+    // revealed: the first frame of the glass, icons and windows is the slow one
+    // and would otherwise eat the beginning of the animation. Then wait until
+    // the main loop has nothing else to do.
+    async _macWarmUp() {
+        const nearly = actor => {
+            actor.remove_all_transitions();
+            actor.show();
+            actor.opacity = 1;
+        };
+        const children = this.uiGroup.get_children();
+        for (const dc of children.filter(c => c.name === 'dashtodockContainer')) {
+            const position = (dc._dock || dc).position;
+            dc.translation_x = position === St.Side.RIGHT ? -dc.width : 0;
+            dc.translation_y = position === St.Side.BOTTOM ? -(dc.height + (dc._macExtraEdge || 0)) : 0;
+            for (const child of dc.get_children()) child.opacity = 255;
+            nearly(dc);
+        }
+        for (const actor of children.filter(c => c.name === 'liquid-glass-bg-actor' || c.name === 'iconsContainer'))
+            nearly(actor);
+        if (this.panelBox) {
+            this.panelBox.translation_y = 0;
+            nearly(this.panelBox);
+        }
+        for (const actor of global.window_group?.get_children() ?? []) {
+            if (actor !== this._backgroundGroup && actor.visible) nearly(actor);
+        }
+        try { global._liquidGlassDockSync?.(); } catch (_) {}
+
+        await new Promise(resolve => {
+            const began = GLib.get_monotonic_time();
+            let last = began, calm = 0;
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+                const now = GLib.get_monotonic_time();
+                calm = now - last < 30000 ? calm + 1 : 0;
+                last = now;
+                if (calm >= 12 || now - began > 1500000) {
+                    resolve();
+                    return GLib.SOURCE_REMOVE;
+                }
+                global.stage.queue_redraw();
+                return GLib.SOURCE_CONTINUE;
+            });
+        });
+    }
+
     async _startupAnimationSession() {
         // The desktop stage is already visible. Keep the reveal actors hidden
         // until the enabled desktop components have had time to populate.
-        const deadline = GLib.get_monotonic_time() + 2500000;
+        const began = GLib.get_monotonic_time();
         let stableSince = 0;
-        while (GLib.get_monotonic_time() < deadline) {
+        // While extensions are still loading an animation would only stutter
+        while (GLib.get_monotonic_time() < began + (this._macExtensionsLoading ? 6000000 : 2500000)) {
             const now = GLib.get_monotonic_time();
             const enabled = uuid => Main.extensionManager?._enabledExtensions?.includes(uuid) || Main.extensionManager?.lookup(uuid)?.state === 1;
             const children = this.uiGroup.get_children();
             const windows = global.window_group?.get_children() ?? [];
-            const ready = this.panelBox &&
+            const ready = this.panelBox && !this._macExtensionsLoading &&
                 (!enabled('dash2dock-motion@unmade.space') || children.some(c => c.name === 'dashtodockContainer' && c.height > 0)) &&
                 (!enabled('desktop-widgets@r3nhick') || [...windows, ...(this._backgroundGroup?.get_children() ?? [])].some(c => c.has_style_class_name?.('widget-layer') && c.get_children().length > 0)) &&
                 (!enabled('ding@rastersoft.com') || windows.some(c => {
@@ -1269,7 +1329,7 @@ export const LayoutManager = GObject.registerClass({
                 }));
             if (!ready) stableSince = 0;
             else if (!stableSince) stableSince = now;
-            else if (now - stableSince >= 250000) break;
+            else if (now - stableSince >= 100000) break;
             await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => {
                 resolve();
                 return GLib.SOURCE_REMOVE;
@@ -1303,6 +1363,11 @@ export const LayoutManager = GObject.registerClass({
         // Reveal as soon as the desktop is prepared. Optional extensions and
         // their glass surfaces finish independently without a startup barrier.
         this._macDockRevealActive = true;
+        if (this._macRevealHoldId) {
+            global.stage.disconnect(this._macRevealHoldId);
+            this._macRevealHoldId = 0;
+        }
+        try { await this._macWarmUp(); } catch (e) { logError(e); }
 
         if (this._macBgChildAddedId && this._backgroundGroup) {
             try { this._backgroundGroup.disconnect(this._macBgChildAddedId); } catch (_) {}
@@ -1316,10 +1381,6 @@ export const LayoutManager = GObject.registerClass({
 
         const DURATION = 850;
         const MODE = Clutter.AnimationMode.EASE_IN_OUT_CUBIC;
-        if (this._macRevealHoldId) {
-            global.stage.disconnect(this._macRevealHoldId);
-            this._macRevealHoldId = 0;
-        }
         this._macRevealStarted = true;
 
         // DING draws file icons in a separate desktop window on Wayland.
@@ -1498,6 +1559,14 @@ export const LayoutManager = GObject.registerClass({
         if (this._coverPane) {
             const cover = this._coverPane;
             this._coverPane = null;
+            // Only the picture may fade: black under it would darken the screen
+            // halfway, and so would a monitor whose background is still hidden.
+            try { cover.set_style?.('background-color: transparent;'); } catch (_) {}
+            for (const manager of this._bgManagers ?? []) {
+                manager.backgroundActor?.remove_all_transitions();
+                manager.backgroundActor?.set({visible: true, opacity: 255});
+            }
+            try { global.window_group.remove_clip(); } catch (_) {}
             for (const topActor of [this.panelBox, ...dockContainers, ...glassActors]) {
                 if (topActor && topActor.get_parent?.() === this.uiGroup) {
                     try { this.uiGroup.set_child_above_sibling(topActor, cover); } catch (_) {}
@@ -1580,7 +1649,8 @@ export const LayoutManager = GObject.registerClass({
     }
 
     _startupAnimationComplete() {
-        if (this._coverPane) {
+        // The reveal that follows fades the cover out itself
+        if (this._coverPane && !this._macStartupRevealActive) {
             this._coverPane.destroy();
             this._coverPane = null;
         }

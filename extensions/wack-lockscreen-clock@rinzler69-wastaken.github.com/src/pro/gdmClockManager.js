@@ -8,6 +8,7 @@ import {
     centerClockLabel,
 } from '../main/constants.js';
 import { GDM_DATETIME_TOP_FRACTION } from './gdmUtils.js';
+import { GlassText } from '../main/glassText.js';
 
 export class GdmClockManager {
     constructor(gdmManager) {
@@ -57,12 +58,12 @@ export class GdmClockManager {
 
         this.clock = new WackClock();
         const metadata = this._gdm._currentWallpaperMetadata;
-        const dateStyle = metadata?.dateStyle ?? 'full';
+        const dateStyle = metadata?.dateStyle ?? 'short';
         const userLocale = dialog?._user?.get_language() || metadata?.userLocale || null;
         this.clock.setDateStyle(dateStyle);
         this.clock.setLocale(userLocale);
-        if (metadata?.clockWeight !== undefined && typeof this.clock.setWeight === 'function')
-            this.clock.setWeight(metadata.clockWeight);
+        if (metadata?.clockLook !== undefined && typeof this.clock.setWeight === 'function')
+            this.clock.setWeight(metadata.clockLook);
         if (metadata?.clockFormat !== undefined && typeof this.clock.setClockFormat === 'function')
             this.clock.setClockFormat(metadata.clockFormat);
         if (metadata?.clockTint !== undefined && typeof this.clock.setTint === 'function')
@@ -74,7 +75,7 @@ export class GdmClockManager {
 
 
         if (typeof this.clock.setWeight === 'function')
-            this.clock.setWeight('600');
+            this.clock.setWeight(metadata?.clockLook);
         if (typeof this.clock.setLetterSpacing === 'function')
             this.clock.setLetterSpacing(-6);
         if (typeof this.clock.setColonRise === 'function')
@@ -114,9 +115,6 @@ export class GdmClockManager {
         dateLabel.visible = true;
         dateLabel.opacity = 255;
         timeLabel.add_style_class_name('wack-time');
-        timeLabel.set_style("color: #ffffff !important; font-family: 'Default Rounded', sans-serif !important; font-size: 128px !important; font-weight: 600 !important; text-align: center !important; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.42) !important; letter-spacing: -4px !important; margin: 0 !important; padding: 0 !important;");
-        if (timeLabel.clutter_text)
-            timeLabel.clutter_text.font_name = "Default Rounded Semi-Bold 128px";
         timeLabel.ensure_style();
         timeLabel.visible = true;
         timeLabel.opacity = 255;
@@ -134,6 +132,15 @@ export class GdmClockManager {
             this.positionClock();
         }, this);
 
+        try {
+            this.glass = new GlassText(timeLabel, dateLabel, () => {
+                return this._gdm._wallpaperManager?.view?._group ?? dialog?._backgroundGroup ?? Main.layoutManager._backgroundGroup;
+            });
+            this.clockWrapper.add_child(this.glass);
+        } catch (e) {
+            console.error(`[WACK/GDM] glass clock error: ${e}`);
+        }
+
         this.positionClock();
 
         if (Main.panel?.statusArea?.dateMenu) {
@@ -144,6 +151,8 @@ export class GdmClockManager {
     }
 
     teardown() {
+        this.glass?.destroy();
+        this.glass = null;
 
         if (this.timeLabel) {
             this.timeLabel.disconnectObject(this);
@@ -199,10 +208,12 @@ export class GdmClockManager {
 
         const topY = monitor.y + Math.floor(h * GDM_DATETIME_TOP_FRACTION);
         this.clock._dateOutput.ensure_style();
+        // forget the size set last time, or that is what it measures
+        this.clock._dateOutput.set_size(-1, -1);
         const rawDateH = this.clock._dateOutput.get_preferred_height(-1)[1];
         const preferredDateH = (rawDateH > 0 && rawDateH < 500) ? rawDateH : 36;
         const effectiveDateH = Math.max(42, Math.min(80, Math.ceil(preferredDateH)));
-        const timeY = Math.max(10, effectiveDateH - 28);
+        const timeY = Math.max(10, effectiveDateH - 36);
 
         const oldDateConstraint = this.clock._dateOutput.get_constraint('wack-clock-center-x');
         if (oldDateConstraint) {
@@ -247,9 +258,8 @@ export class GdmClockManager {
         this.clockWrapper.set_position(startX, topY);
         this.clockWrapper.set_pivot_point(0.5, 0.5);
         this.clockWrapper.opacity = 255;
-        this.clockWrapper.visible = true;
-
-
+        this.clockWrapper.visible = this.timeLabel?._wackLook?.shown ?? true;
+        this.glass?.sync();
     }
 
     isPointInsideClock(_stageX, _stageY) {
@@ -285,15 +295,11 @@ export class GdmClockManager {
         }
     }
 
-    setWeight(weight) {
-
-
-        if (typeof this.clock?.setWeight === 'function') {
-            this.clock.setWeight('600');
-        }
-        if (this.timeLabel?.clutter_text) {
-            this.timeLabel.clutter_text.font_name = "Default Rounded Semi-Bold 128px";
-        }
+    /** @param {string} look - see clockLook() */
+    setWeight(look) {
+        this.clock?.setWeight(look);
+        if (this.glass)
+            this.positionClock();
     }
 
     setTint(tint) {

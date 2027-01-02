@@ -85,6 +85,52 @@ function _parseUriListText(text) {
     return out;
 }
 
+// A GTK 3 drag source (the desktop icons) answers one reader at a time: a second
+// request made meanwhile, ours or the target application's, comes back empty.
+// So every dock reader shares one request, made only while the pointer is over the dock.
+function readDndText(mime) {
+    const shared = globalThis._macDndRead ??= { pending: null };
+    if (shared.pending)
+        return shared.pending;
+    const request = new Promise(resolve => {
+        const out = Gio.MemoryOutputStream.new_resizable();
+        const cancel = new Gio.Cancellable();
+        let timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
+            timer = 0;
+            cancel.cancel();
+            done('');
+            return GLib.SOURCE_REMOVE;
+        });
+        const done = text => {
+            if (timer)
+                GLib.source_remove(timer);
+            timer = 0;
+            if (shared.pending === request)
+                shared.pending = null;
+            resolve(text);
+        };
+        try {
+            const sel = global.display.get_selection();
+            sel.transfer_async(Meta.SelectionType.SELECTION_DND, mime, -1, out, cancel, (_s, res) => {
+                let text = '';
+                try {
+                    sel.transfer_finish(res);
+                    out.close(null);
+                    text = new TextDecoder().decode(out.steal_as_bytes().get_data());
+                } catch (_) {}
+                done(text);
+            });
+        } catch (_) {
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                done('');
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    });
+    shared.pending = request;
+    return request;
+}
+
 function _readSelectionDndUris() {
     if (_readingDndSelection)
         return;
@@ -94,20 +140,13 @@ function _readSelectionDndUris() {
         const mime = mimes.includes('text/uri-list')
             ? 'text/uri-list'
             : (mimes.includes('x-special/gnome-copied-files') ? 'x-special/gnome-copied-files' : null);
-        if (!sel || !mime) return;
+        if (!mime) return;
         _readingDndSelection = true;
-        const out = Gio.MemoryOutputStream.new_resizable();
-        sel.transfer_async(Meta.SelectionType.SELECTION_DND, mime, -1, out, null, (_s, res) => {
+        readDndText(mime).then(text => {
             _readingDndSelection = false;
-            try {
-                sel.transfer_finish(res);
-                out.close(null);
-                const bytes = out.steal_as_bytes();
-                const text = new TextDecoder().decode(bytes.get_data());
-                const parsed = _parseUriListText(text);
-                if (parsed.length > 0)
-                    _activeDndPaths = parsed;
-            } catch (_) {}
+            const parsed = _parseUriListText(text);
+            if (parsed.length > 0)
+                _activeDndPaths = parsed;
         });
     } catch (_) {
         _readingDndSelection = false;
@@ -1505,6 +1544,7 @@ export function enable() {
 
     globalThis._macDockStacksPinPath = pinPath;
     globalThis._macDockStacksHover = _setHoverState;
+    globalThis._macDockStacksOver = _isPointOverDock;
     globalThis._macDockStacksGetHoverIndex = () => _hoverInsertIndex;
     globalThis._macDockStacksPinDropped = _dropPathsAt;
 
@@ -1539,12 +1579,11 @@ export function enable() {
             _dndSignals.push([dnd, dnd.connect('dnd-enter', () => {
                 _activeDndPaths = [];
                 _lastDockDnd = null;
-                _readSelectionDndUris();
             })]);
             _dndSignals.push([dnd, dnd.connect('dnd-position-change', (_d, x, y) => {
-                if (_activeDndPaths.length === 0)
-                    _readSelectionDndUris();
                 if (_isPointOverDock(x, y)) {
+                    if (_activeDndPaths.length === 0)
+                        _readSelectionDndUris();
                     _lastDockDnd = { x, y, ts: GLib.get_monotonic_time() };
                     _setHoverState(x, y, true);
                 } else {
@@ -1641,6 +1680,7 @@ export function disable() {
     delete globalThis._macDockStacksPinAt;
     delete globalThis._macDockStacksPinPath;
     delete globalThis._macDockStacksHover;
+    delete globalThis._macDockStacksOver;
     delete globalThis._macDockStacksGetHoverIndex;
     delete globalThis._macDockStacksPinDropped;
     for (const info of [..._docks])

@@ -1,3 +1,4 @@
+import { DEFAULT_LOOK, parseLook } from './clockFont.js';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -58,7 +59,7 @@ export const WackClock = GObject.registerClass(
 
 
 
-            const backend = this.get_context ? this.get_context().get_backend() : Clutter.get_default_backend();
+            const backend = global.stage.context?.get_backend() ?? global.backend;
             this._seat = backend.get_default_seat();
             this._seat.connectObject('notify::touch-mode',
                 this._updateHint.bind(this), this);
@@ -79,7 +80,7 @@ export const WackClock = GObject.registerClass(
                 () => { this._updateDate(); return GLib.SOURCE_CONTINUE; });
 
             this._dateStyle = 'full';
-            this._weight = '600';
+            this._look = parseLook(DEFAULT_LOOK);
             this._tint = false;
             this._alpha = 0.85;
             this._promptColor = null;
@@ -155,10 +156,16 @@ export const WackClock = GObject.registerClass(
 
 
 
+        // GNOME 50 and newer: the hint of the chosen way to log in
+        selectAuthHint(hint) {
+            this._authHint = hint;
+            this._updateHint();
+        }
+
         _updateHint() {
-            this._hint.text = this._seat.touch_mode
+            this._hint.text = this._authHint || (this._seat.touch_mode
                 ? shellGettext('Swipe up to unlock')
-                : shellGettext('Click or press a key to unlock');
+                : shellGettext('Click or press a key to unlock'));
         }
 
 
@@ -169,8 +176,9 @@ export const WackClock = GObject.registerClass(
             return 1.0;
         }
 
+        /** @param {string} weight - see clockLook() */
         setWeight(weight) {
-            this._weight = weight || '600';
+            this._look = parseLook(weight);
             this._applyTextStyle();
         }
 
@@ -190,15 +198,15 @@ export const WackClock = GObject.registerClass(
         _applyTextStyle() {
             const timeColor = '#ffffff';
             const dateColor = '#ffffff';
-            const font = "font-family: 'Default Rounded', sans-serif !important;";
-            const weight = `font-weight: ${this._weight || '600'} !important;`;
+            // the label only keeps the place, GlassText draws it in the font that was chosen
+            this._time._wackLook = this._look;
+            const font = "font-family: 'Default Display', sans-serif !important;";
+            const weight = 'font-weight: 700 !important;';
             const timeShadow = 'text-shadow: 0 1px 10px rgba(0, 0, 0, 0.42) !important;';
             const dateShadow = 'text-shadow: 0 1px 10px rgba(0, 0, 0, 0.42) !important;';
             const letterSpacing = (this._letterSpacing != null)
                 ? ` letter-spacing: ${this._letterSpacing}px !important;` : '';
-            this._time.set_style(`color: ${timeColor} !important; ${font} ${weight} font-size: 128px !important; ${timeShadow}${letterSpacing} margin: 0 !important; padding: 0 !important;`);
-            if (this._time.clutter_text)
-                this._time.clutter_text.font_name = 'Default Rounded Semi-Bold 128px';
+            this._time.set_style(`color: ${timeColor} !important; ${font} ${weight} font-size: 134px !important; ${timeShadow}${letterSpacing} margin: 0 !important; padding: 0 !important;`);
             this._dateOutput.set_style(`color: ${dateColor} !important; font-family: 'Default Display', default, system-ui, sans-serif, sans-serif !important; font-size: 28px !important; font-weight: 600 !important; text-align: center !important; margin-bottom: 0px !important; padding: 4px 8px !important; ${dateShadow}`);
 
             this._applyColonMarkup();
@@ -255,6 +263,7 @@ export const WackClock = GObject.registerClass(
             this._inColonMarkup = true;
             try {
                 clutterText.set_markup(markup);
+                label._wackMarkup = markup;
                 this._colonAppliedRise = rise;
                 this._colonAppliedText = text;
             } catch (e) {

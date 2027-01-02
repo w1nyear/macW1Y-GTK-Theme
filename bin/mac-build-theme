@@ -1035,7 +1035,7 @@ preferencesgroup > box > box.header button.flat label {{
 }}
 
 /* =========================================================================
- * 4. Toggle Switches (macW1Y Tahoe Oval Capsule Switches — Zero Outer Shadow)
+ * 4. Toggle Switches (macOS 27: a 36x16 track with a 21x13 knob)
  * ========================================================================= */
 switch,
 headerbar switch,
@@ -1049,18 +1049,18 @@ preferencesgroup switch {{
   margin-top: 0;
   margin-bottom: 0;
   border-radius: {g["switch_radius"]}px;
-  background-color: {"rgba(255, 255, 255, 0.16)" if is_dark else "rgba(0, 0, 0, 0.14)"};
+  background-color: {"rgba(255, 255, 255, 0.10)" if is_dark else "rgba(0, 0, 0, 0.10)"};
   background-image: none;
   border-style: none;
   box-shadow: none;
   outline-style: none;
-  transition: background-color 200ms ease-out, opacity 200ms ease-out;
+  transition: background-color 300ms ease-out, opacity 200ms ease-out;
 }}
 
 switch:hover,
 adwswitchrow switch:hover,
 list.boxed-list row switch:hover {{
-  background-color: {"rgba(255, 255, 255, 0.22)" if is_dark else "rgba(0, 0, 0, 0.19)"};
+  background-color: {"rgba(255, 255, 255, 0.10)" if is_dark else "rgba(0, 0, 0, 0.10)"};
 }}
 
 switch:checked,
@@ -1075,7 +1075,7 @@ list.boxed-list row switch:checked {{
 switch:checked:hover,
 adwswitchrow switch:checked:hover,
 list.boxed-list row switch:checked:hover {{
-  background-color: color-mix(in srgb, @accent_bg_color 85%, white);
+  background-color: @accent_bg_color;
 }}
 
 switch:disabled,
@@ -1083,7 +1083,7 @@ adwswitchrow switch:disabled,
 list.boxed-list row switch:disabled {{
   filter: none;
   opacity: 0.55;
-  background-color: {"rgba(255, 255, 255, 0.12)" if is_dark else "rgba(0, 0, 0, 0.10)"};
+  background-color: {"rgba(255, 255, 255, 0.10)" if is_dark else "rgba(0, 0, 0, 0.10)"};
   box-shadow: none;
 }}
 
@@ -1106,28 +1106,35 @@ list.boxed-list row switch > slider,
 preferencespage switch > slider,
 preferencesgroup switch > slider,
 switch slider {{
-  min-width: 18px;
-  min-height: 18px;
-  margin: 3px;
+  min-width: 21px;
+  min-height: 13px;
+  margin: 1.5px -4.5px 1.5px 1.5px;
   padding: 0;
   border-radius: {g["switch_radius"]}px;
   background-color: #ffffff;
   background-image: none;
   border-style: none;
-  box-shadow: none;
-  transition: margin {e["transition_switch"]},
-              min-width {e["transition_switch"]},
-              min-height {e["transition_switch"]},
-              background-color 200ms ease;
+  box-shadow: 0 1px 7px rgba(0, 0, 0, 0.10);
+  transition: margin 400ms cubic-bezier(0.3, 1.25, 0.5, 1), background-color 200ms ease;
+}}
+
+switch > image {{
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  -gtk-icon-size: 0;
 }}
 
 switch:checked > slider,
+switch:checked:focus > slider,
+headerbar switch:checked > slider,
 adwswitchrow switch:checked > slider,
 list.boxed-list row switch:checked > slider,
+preferencespage switch:checked > slider,
+preferencesgroup switch:checked > slider,
 switch:checked slider {{
-  background-color: #ffffff;
-  background-image: none;
-  box-shadow: none;
+  margin: 1.5px 1.5px 1.5px -4.5px;
 }}
 
 switch:disabled > slider,
@@ -1136,24 +1143,15 @@ adwswitchrow switch:disabled > slider,
 adwswitchrow switch:checked:disabled > slider {{
   filter: none;
   opacity: 1.0;
-  background-color: #ffffff;
-  background-image: none;
-  box-shadow: none;
 }}
 
-switch:not(:checked):active > slider,
-switch:not(:checked) > slider:active,
-adwswitchrow switch:not(:checked):active > slider,
-switch:checked:active > slider,
-switch:checked > slider:active,
-adwswitchrow switch:checked:active > slider {{
-  min-width: 20px;
-  min-height: 18px;
-  margin: 3px 2px;
-  background-color: rgba(255, 255, 255, 0.32);
-  background-image: none;
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  box-shadow: none;
+/* pressed: clear glass over the track */
+switch:active > slider,
+switch > slider:active,
+adwswitchrow switch:active > slider,
+list.boxed-list row switch:active > slider {{
+  background-color: rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 1px 7px rgba(0, 0, 0, 0.10);
 }}
 
 /* Native Liquid Glass hooked switches draw their own track & thumb in mac_tahoe_switch.h */
@@ -3826,16 +3824,24 @@ window:not(.desktopwindow),
   color: {c["window_fg"]};
 }}
 
-window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen),
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > decoration,
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > decoration-overlay,
-dialog.csd:not(.maximized):not(.fullscreen),
 dialog.csd:not(.maximized):not(.fullscreen) > decoration,
-messagedialog.csd:not(.maximized):not(.fullscreen),
 messagedialog.csd:not(.maximized):not(.fullscreen) > decoration,
-.background.csd:not(.desktopwindow):not(.maximized):not(.fullscreen),
 .window-frame:not(.maximized):not(.fullscreen) {{
   border-radius: {g["window_radius"]}px;
+}}
+
+window.csd.background:not(.desktopwindow):not(.popup):not(.maximized):not(.fullscreen),
+dialog.csd:not(.maximized):not(.fullscreen),
+dialog.csd.background:not(.maximized):not(.fullscreen),
+messagedialog.csd:not(.maximized):not(.fullscreen),
+messagedialog.csd.background:not(.maximized):not(.fullscreen),
+.background.csd:not(.desktopwindow):not(.popup):not(.maximized):not(.fullscreen) {{
+  border-top-left-radius: 0px;
+  border-top-right-radius: 0px;
+  border-bottom-left-radius: {g["window_radius"]}px;
+  border-bottom-right-radius: {g["window_radius"]}px;
 }}
 
 /* Unified macW1Y Titlebar for all GTK3 system apps & crash/modal dialogs */
@@ -3845,6 +3851,8 @@ headerbar.titlebar,
 headerbar.titlebar:backdrop,
 headerbar.default-decoration,
 headerbar.default-decoration:backdrop,
+.csd headerbar.default-decoration,
+.csd headerbar.default-decoration:backdrop,
 .titlebar,
 .titlebar:backdrop,
 .titlebar:not(headerbar),
@@ -3854,8 +3862,12 @@ window headerbar.titlebar,
 window headerbar.titlebar:backdrop,
 dialog headerbar,
 dialog headerbar:backdrop,
+dialog .titlebar,
+dialog .titlebar:backdrop,
 messagedialog headerbar,
-messagedialog headerbar:backdrop {{
+messagedialog headerbar:backdrop,
+messagedialog .titlebar,
+messagedialog .titlebar:backdrop {{
   min-height: 42px;
   padding-top: 0;
   padding-bottom: 0;
@@ -3878,7 +3890,9 @@ messagedialog headerbar:backdrop {{
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) headerbar,
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) .titlebar,
 dialog.csd:not(.maximized):not(.fullscreen) headerbar,
-messagedialog.csd:not(.maximized):not(.fullscreen) headerbar {{
+dialog.csd:not(.maximized):not(.fullscreen) .titlebar,
+messagedialog.csd:not(.maximized):not(.fullscreen) headerbar,
+messagedialog.csd:not(.maximized):not(.fullscreen) .titlebar {{
   border-top-left-radius: {g["window_radius"]}px;
   border-top-right-radius: {g["window_radius"]}px;
   border-bottom-left-radius: 0px;
@@ -3903,9 +3917,10 @@ switch {{
   min-height: {d["switch_height"]}px;
   padding: 0;
   border-radius: {g["switch_radius"]}px;
-  background-color: {"rgba(255, 255, 255, 0.16)" if is_dark else "rgba(0, 0, 0, 0.14)"};
+  background-color: {"rgba(255, 255, 255, 0.10)" if is_dark else "rgba(0, 0, 0, 0.10)"};
   border: none;
   box-shadow: none;
+  font-size: 0;
 }}
 
 switch:checked {{
@@ -3913,13 +3928,26 @@ switch:checked {{
 }}
 
 switch slider {{
-  min-width: 28px;
-  min-height: 18px;
-  margin: 3px;
+  min-width: 21px;
+  min-height: 13px;
+  margin: 1.5px -4.5px 1.5px 1.5px;
   border-radius: {g["switch_radius"]}px;
   background-color: #ffffff;
   border: none;
-  box-shadow: none;
+  box-shadow: 0 1px 7px rgba(0, 0, 0, 0.10);
+  transition: margin 400ms cubic-bezier(0.3, 1.25, 0.5, 1);
+}}
+
+switch:checked slider {{
+  margin: 1.5px 1.5px 1.5px -4.5px;
+}}
+
+switch image {{
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  color: transparent;
 }}
 
 /* GTK 3 Sliders (Scales) */
@@ -4750,11 +4778,15 @@ def place_master_imports(file_path):
     content = re.sub(r"/\* macW1Y Global Component Master Overrides \(SSOT\) \*/\s*\n?", "", content)
     content = re.sub(r"/\* Auto-generated by mac-leftbar-wallpaper[\s\S]*$", "", content)
 
-    # Place tokens at the very top, and components + leftbar at the very bottom
+    # Place tokens at the very top, and components (+ leftbar on GTK4 only) at the very bottom
     new_content = "@import url(\"macw1y-tokens.css\");\n" + content.lstrip()
     if not new_content.endswith("\n"):
         new_content += "\n"
-    new_content += "\n/* macW1Y Global Component Master Overrides (SSOT) */\n@import url(\"macw1y-components.css\");\n@import url(\"macw1y-leftbar.css\");\n"
+    is_gtk3 = ("gtk-3.0" in file_path.replace("\\", "/"))
+    if is_gtk3:
+        new_content += "\n/* macW1Y Global Component Master Overrides (SSOT) */\n@import url(\"macw1y-components.css\");\n"
+    else:
+        new_content += "\n/* macW1Y Global Component Master Overrides (SSOT) */\n@import url(\"macw1y-components.css\");\n@import url(\"macw1y-leftbar.css\");\n"
 
     with open(file_path, "w", encoding="utf-8") as f:
         f.write(new_content)

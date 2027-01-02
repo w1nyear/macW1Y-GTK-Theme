@@ -448,8 +448,7 @@ const DockedDash = GObject.registerClass({
 
 
 
-        this.connect('notify::allocation',
-            Main.layoutManager._queueUpdateRegions.bind(Main.layoutManager));
+        this.connect('notify::allocation', () => this._syncStrut());
 
 
 
@@ -476,6 +475,8 @@ const DockedDash = GObject.registerClass({
 
         this._glassSlab = new Glass.GlassSlab(
             this.dash, this, DockManager.settings);
+
+        this._presetEdges();
 
 
 
@@ -526,17 +527,24 @@ const DockedDash = GObject.registerClass({
 
     _untrackDock() {
         Main.layoutManager.untrackChrome(this);
+        this._dropStrut();
     }
 
     _trackDock() {
         if (DockManager.settings.dockFixed) {
             if (this.get_parent())
                 Main.layoutManager.removeChrome(this);
-            Main.layoutManager.addChrome(this, {
-                trackFullscreen: false,
-                affectsStruts: true,
-            });
+            Main.layoutManager.addChrome(this, {trackFullscreen: false});
+            this._strut ??= new Clutter.Actor({name: 'dashtodockStrut', opacity: 0});
+            if (!this._strut.get_parent()) {
+                Main.layoutManager.addChrome(this._strut, {
+                    trackFullscreen: false,
+                    affectsStruts: true,
+                });
+            }
+            this._syncStrut();
         } else {
+            this._dropStrut();
             if (this.get_parent())
                 Main.layoutManager.removeChrome(this);
             Main.layoutManager.addChrome(this);
@@ -544,6 +552,31 @@ const DockedDash = GObject.registerClass({
 
 
         this._resetPosition();
+    }
+
+    // The place windows leave for the Dock. It is an actor of its own: as the
+    // strut followed the sliding Dock, every frame changed the work area, laid
+    // the windows out again and restarted the animation of the Dock itself.
+    _syncStrut() {
+        if (!this._strut?.get_parent()) {
+            Main.layoutManager._queueUpdateRegions();
+            return;
+        }
+        if (DockManager.settings.manualhide) {
+            this._strut.set_size(0, 0);
+        } else if (this._slider.slide_x === 1) {
+            const [x, y] = this.get_transformed_position();
+            const [width, height] = this.get_transformed_size();
+            if ([x, y, width, height].every(Number.isFinite)) {
+                this._strut.set_position(Math.round(x), Math.round(y));
+                this._strut.set_size(Math.round(width), Math.round(height));
+            }
+        }
+    }
+
+    _dropStrut() {
+        this._strut?.destroy();
+        this._strut = null;
     }
 
     _initialize() {
@@ -586,6 +619,7 @@ const DockedDash = GObject.registerClass({
             GLib.source_remove(this._fullscreenBarrierIdleId);
             this._fullscreenBarrierIdleId = 0;
         }
+        this._dropStrut();
         this._magnifier.destroy();
         this._magnifier = null;
         this._glassSlab.destroy();
@@ -599,6 +633,9 @@ const DockedDash = GObject.registerClass({
         this.dash.destroy();
         this._intellihide.destroy();
         this._themeManager.destroy();
+        if (this._edgesId)
+            GLib.source_remove(this._edgesId);
+        this._edgesId = 0;
 
         if (this._marginLater) {
             Utils.laterRemove(this._marginLater);
@@ -1029,7 +1066,27 @@ const DockedDash = GObject.registerClass({
         }
     }
 
+    // While desktops slide, the Dock is part of the desktop that owns it and
+    // stands where the slide puts it; nothing else may move it then.
+    followSlide(shown) {
+        if (!this._inSlide) {
+            this._inSlide = true;
+            this.dash.iconAnimator.start();
+        }
+        this._removeAnimations();
+        this._slider.slide_x = shown;
+    }
+
+    endSlide() {
+        if (!this._inSlide || this._isDestroyed)
+            return;
+        this._inSlide = false;
+        this._updateDashVisibility();
+    }
+
     _animateIn(time, delay) {
+        if (this._inSlide)
+            return;
         if (this._intellihideIsEnabled)
             this._disableUnredirect();
         this._dockState = State.SHOWING;
@@ -1061,6 +1118,8 @@ const DockedDash = GObject.registerClass({
     }
 
     _animateOut(time, delay) {
+        if (this._inSlide)
+            return;
         this._dockState = State.HIDING;
 
         try { globalThis._liquidGlassDockSync?.(); } catch (_e) {}
@@ -1523,6 +1582,36 @@ const DockedDash = GObject.registerClass({
 
 
 
+
+    // The icons sit in eight containers, one inside the other. St marks each of them as
+    // the first and then as the last child some time after the icons are in, and every mark
+    // makes it style all the icons again: 14 times, a quarter of a second at login. Marks
+    // that are there already cost nothing, so they are set while the dock is still empty.
+    _presetEdges() {
+        const edges = ['first-child', 'last-child'];
+        const marked = [];
+        for (let actor = this.dash._box; actor && actor !== this; actor = actor.get_parent()) {
+            const parent = actor.get_parent();
+            if (!(actor instanceof St.Widget) || !(parent instanceof St.Widget))
+                continue;
+            const shown = parent.get_children().filter(child => child.visible);
+            edges.forEach((edge, i) => {
+                if (shown.at(-i) === actor && !actor.has_style_pseudo_class(edge)) {
+                    actor.add_style_pseudo_class(edge);
+                    marked.push([actor, parent, edge, i]);
+                }
+            });
+        }
+        // Something may still be put beside them before St looks
+        this._edgesId = GLib.idle_add(GLib.PRIORITY_LOW, () => {
+            this._edgesId = 0;
+            for (const [actor, parent, edge, i] of marked) {
+                if (parent.get_children().filter(child => child.visible).at(-i) !== actor)
+                    actor.remove_style_pseudo_class(edge);
+            }
+            return GLib.SOURCE_REMOVE;
+        });
+    }
 
     _optionalScrollWorkspaceSwitch() {
         const isEnabled = () =>

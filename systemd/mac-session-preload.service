@@ -1,15 +1,20 @@
 [Unit]
-Description=macW1Y ARSO Session & Shader Page-Cache Preloader
+Description=macW1Y: read the desktop into memory while the login screen is up
 After=local-fs.target
-Before=display-manager.service
-Wants=local-fs.target
+RequiresMountsFor=/var/cache /home
 
 [Service]
-Type=oneshot
+Type=simple
 ExecStart=/usr/local/bin/mac-session-preload
-Nice=0
+CacheDirectory=macw1y
+# The login screen itself goes first
 IOSchedulingClass=best-effort
-RemainAfterExit=no
+IOSchedulingPriority=7
+Nice=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateNetwork=yes
 
 [Install]
 WantedBy=multi-user.target

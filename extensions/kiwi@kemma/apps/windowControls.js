@@ -12,6 +12,7 @@ import Clutter from 'gi://Clutter';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import { isRevealed, onChange as onRevealChange } from './menuBarReveal.js';
 
 let controlsIndicator = null;
 let _extension = null;
@@ -38,6 +39,8 @@ class WindowControlsIndicator extends PanelMenu.Button {
             else if (key === 'show-window-controls-fullscreen-only') this._updateVisibility();
         });
 
+
+        this._revealDisconnect = onRevealChange(() => this._updateVisibility());
 
         this._wmSettings = new Gio.Settings({ schema_id: 'org.gnome.desktop.wm.preferences' });
         const parsed = this._parseButtonLayout(this._wmSettings.get_string('button-layout'));
@@ -633,7 +636,7 @@ class WindowControlsIndicator extends PanelMenu.Button {
         const fullscreenOnly = this._settings.get_boolean('show-window-controls-fullscreen-only');
         this.visible = !Main.overview.visible && focusWindow &&
             this._settings.get_boolean('show-window-controls') &&
-            (fullscreenOnly ? isFullscreen : (isMaximized || isFullscreen));
+            (isFullscreen ? isRevealed() : !fullscreenOnly && isMaximized);
 
 
         if (this.visible !== wasVisible || isMaximized !== wasMaximized) {
@@ -797,6 +800,7 @@ class WindowControlsIndicator extends PanelMenu.Button {
     }
 
     destroy() {
+        this._revealDisconnect();
         if (this._focusWindowSignal) global.display.disconnect(this._focusWindowSignal);
         if (this._settingsChangedId) this._settings.disconnect(this._settingsChangedId);
         if (this._wmLayoutChangedId) this._wmSettings.disconnect(this._wmLayoutChangedId);

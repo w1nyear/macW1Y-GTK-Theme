@@ -24,6 +24,7 @@ const Gdk = imports.gi.Gdk;
 const Gio = imports.gi.Gio;
 const GioUnix = imports.gi.GioUnix;
 const ByteArray = imports.byteArray;
+const System = imports.system;
 
 const FileItem = imports.fileItem;
 const stackItem = imports.stackItem;
@@ -524,50 +525,7 @@ var DesktopManager = class {
             const jsonStr = this._desktopWidgetsSettings.get_string('layout-json');
             if (!jsonStr) return [];
             const data = JSON.parse(jsonStr);
-            const widgets = data.widgets || [];
-            const gap = 15;
-            const CELL_SIZE = 190;
-            const MINI_CELL_SIZE = 120;
-            const WIDGET_CELL_SIZES = {
-                main: CELL_SIZE,
-                mini: MINI_CELL_SIZE,
-                compact: { width: CELL_SIZE, height: MINI_CELL_SIZE },
-            };
-            const WIDGET_SIZE_SHAPES = {
-                minismall: [1, 1, 'mini'],
-                mini: [2, 1, 'mini'],
-                portraitmini: [1, 2, 'mini'],
-                minilarge: [2, 2, 'mini'],
-                compact: [2, 1, 'compact'],
-                small: [1, 1, 'main'],
-                medium: [2, 1, 'main'],
-                portrait: [1, 2, 'main'],
-                large: [2, 2, 'main'],
-                tall: [2, 4, 'main'],
-                wide: [4, 2, 'main'],
-                huge: [4, 4, 'main'],
-            };
-            const rects = [];
-            for (const w of widgets) {
-                const shape = WIDGET_SIZE_SHAPES[w.size] || [1, 1, 'main'];
-                const [cols, rows, family] = shape;
-                const base = WIDGET_CELL_SIZES[family] || CELL_SIZE;
-                let width, height;
-                if (typeof base === 'object') {
-                    width = cols * base.width + (cols - 1) * gap;
-                    height = rows * base.height + (rows - 1) * gap;
-                } else {
-                    width = cols * base + (cols - 1) * gap;
-                    height = rows * base + (rows - 1) * gap;
-                }
-                rects.push({
-                    x: w.x,
-                    y: w.y,
-                    w: width,
-                    h: height,
-                });
-            }
-            return rects;
+            return (data.version === 27 ? data.widgets ?? [] : []).filter(w => w.w > 0 && w.h > 0).map(w => ({x: w.x, y: w.y, w: w.w, h: w.h}));
         } catch (e) {
             return [];
         }
@@ -736,6 +694,21 @@ var DesktopManager = class {
             this.dragHotspotY = 0;
             return GLib.SOURCE_REMOVE;
         });
+        this._releaseDragContext();
+    }
+
+    // GTK 3 drops the data of the *current* drag when the context of a finished one is
+    // freed, and the collector may free it in the middle of the next drag: the target
+    // application then gets nothing. So it is freed here, while nothing is being dragged.
+    _releaseDragContext() {
+        for (const delay of [60, 700]) {
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
+                if (!this._draggedItems) {
+                    System.gc();
+                }
+                return GLib.SOURCE_REMOVE;
+            });
+        }
     }
 
     onDragDataReceived(context, xDestination, yDestination, selection, info, forceLocal, forceCopy) {
@@ -833,8 +806,22 @@ var DesktopManager = class {
         DesktopIconsUtil.writeTextFileToDesktop(body, filename, dropCoordinates);
     }
 
+    /**
+     * The files gathered under a stack, or null when the item is not one
+     *
+     * @param {object} item an icon of the desktop
+     */
+    getStackFiles(item) {
+        if (!item || !item.isStackMarker || !this._allFileList) {
+            return null;
+        }
+        return this._allFileList.filter(f => !f.isSpecial && !f.isDirectory && !f._isValidDesktopFile &&
+            (f.attributeContentType === item.attributeContentType));
+    }
+
     fillDragDataGet(info) {
-        let fileList = this.getCurrentSelection(false);
+        const stack = this.getStackFiles(this.dragItem);
+        let fileList = stack ?? this.getCurrentSelection(false);
         if (fileList == null) {
             return null;
         }
@@ -855,7 +842,7 @@ var DesktopManager = class {
         let data = '';
         for (let fileItem of fileList) {
             data += fileItem.uri;
-            if (info === Enums.DndTargetInfo.GNOME_ICON_LIST) {
+            if (!stack && info === Enums.DndTargetInfo.GNOME_ICON_LIST) {
                 let coordinates = fileItem.getCoordinates();
                 if (coordinates != null) {
                     data += `\r${coordinates[0]}:${coordinates[1]}:${coordinates[2] - coordinates[0] + 1}:${coordinates[3] - coordinates[1] + 1}`;

@@ -8,16 +8,24 @@ window:not(.desktopwindow),
   color: #ffffff;
 }
 
-window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen),
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > decoration,
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) > decoration-overlay,
-dialog.csd:not(.maximized):not(.fullscreen),
 dialog.csd:not(.maximized):not(.fullscreen) > decoration,
-messagedialog.csd:not(.maximized):not(.fullscreen),
 messagedialog.csd:not(.maximized):not(.fullscreen) > decoration,
-.background.csd:not(.desktopwindow):not(.maximized):not(.fullscreen),
 .window-frame:not(.maximized):not(.fullscreen) {
   border-radius: 14px;
+}
+
+window.csd.background:not(.desktopwindow):not(.popup):not(.maximized):not(.fullscreen),
+dialog.csd:not(.maximized):not(.fullscreen),
+dialog.csd.background:not(.maximized):not(.fullscreen),
+messagedialog.csd:not(.maximized):not(.fullscreen),
+messagedialog.csd.background:not(.maximized):not(.fullscreen),
+.background.csd:not(.desktopwindow):not(.popup):not(.maximized):not(.fullscreen) {
+  border-top-left-radius: 0px;
+  border-top-right-radius: 0px;
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 14px;
 }
 
 /* Unified macW1Y Titlebar for all GTK3 system apps & crash/modal dialogs */
@@ -27,6 +35,8 @@ headerbar.titlebar,
 headerbar.titlebar:backdrop,
 headerbar.default-decoration,
 headerbar.default-decoration:backdrop,
+.csd headerbar.default-decoration,
+.csd headerbar.default-decoration:backdrop,
 .titlebar,
 .titlebar:backdrop,
 .titlebar:not(headerbar),
@@ -36,8 +46,12 @@ window headerbar.titlebar,
 window headerbar.titlebar:backdrop,
 dialog headerbar,
 dialog headerbar:backdrop,
+dialog .titlebar,
+dialog .titlebar:backdrop,
 messagedialog headerbar,
-messagedialog headerbar:backdrop {
+messagedialog headerbar:backdrop,
+messagedialog .titlebar,
+messagedialog .titlebar:backdrop {
   min-height: 42px;
   padding-top: 0;
   padding-bottom: 0;
@@ -60,7 +74,9 @@ messagedialog headerbar:backdrop {
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) headerbar,
 window.csd:not(.desktopwindow):not(.maximized):not(.fullscreen) .titlebar,
 dialog.csd:not(.maximized):not(.fullscreen) headerbar,
-messagedialog.csd:not(.maximized):not(.fullscreen) headerbar {
+dialog.csd:not(.maximized):not(.fullscreen) .titlebar,
+messagedialog.csd:not(.maximized):not(.fullscreen) headerbar,
+messagedialog.csd:not(.maximized):not(.fullscreen) .titlebar {
   border-top-left-radius: 14px;
   border-top-right-radius: 14px;
   border-bottom-left-radius: 0px;
@@ -81,13 +97,14 @@ window.desktopwindow decoration {
 
 /* GTK 3 Switches */
 switch {
-  min-width: 48px;
-  min-height: 24px;
+  min-width: 36px;
+  min-height: 16px;
   padding: 0;
   border-radius: 9999px;
-  background-color: rgba(255, 255, 255, 0.16);
+  background-color: rgba(255, 255, 255, 0.10);
   border: none;
   box-shadow: none;
+  font-size: 0;
 }
 
 switch:checked {
@@ -95,13 +112,26 @@ switch:checked {
 }
 
 switch slider {
-  min-width: 28px;
-  min-height: 18px;
-  margin: 3px;
+  min-width: 21px;
+  min-height: 13px;
+  margin: 1.5px -4.5px 1.5px 1.5px;
   border-radius: 9999px;
   background-color: #ffffff;
   border: none;
-  box-shadow: none;
+  box-shadow: 0 1px 7px rgba(0, 0, 0, 0.10);
+  transition: margin 400ms cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+
+switch:checked slider {
+  margin: 1.5px 1.5px 1.5px -4.5px;
+}
+
+switch image {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  color: transparent;
 }
 
 /* GTK 3 Sliders (Scales) */

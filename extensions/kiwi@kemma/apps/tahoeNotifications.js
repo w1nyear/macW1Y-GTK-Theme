@@ -38,8 +38,10 @@ import { applyGradientBlurFade } from './gradientBlurFade.js?v=gbf_v3';
 import {getPanelInk, watchInk} from './tahoeInk.js';
 import {closeAllCenters} from './centerManager.js';
 import {dismissible} from './dismiss.js';
+import {springTo, SLIDE_IN, SLIDE_OUT} from './tahoeSpring.js';
 import {
     buildNotificationCard,
+    setLabelMarkup,
 } from './tahoeNotificationCard.js?v=notif_v16';
 import { t, tf } from './mac_i18n.js';
 
@@ -220,10 +222,8 @@ const TOAST_Y_PAD = 12;
 const TOAST_ICON = 36;
 const TOAST_SPACING = 10;
 const TOAST_MAX = 4;
-const TOAST_ANIM_MS = 770;
 const TOAST_TIMEOUT_MS = 6000;
 const TOAST_TIMEOUT_CRITICAL_MS = 10000;
-const TOAST_GONE_MS = 790;
 const TOAST_PILL_CORNER = 40;
 
 let _ = (m) => m;
@@ -431,18 +431,15 @@ function _makeMacCard(item, onCloseCb, width = NC_W - 40) {
             const card = data.banner;
             card.remove_all_transitions();
 
-            card.ease({
+            springTo(card, {
                 translation_x: 480,
-                opacity: 0,
-                duration: 220,
-                mode: Clutter.AnimationMode.EASE_IN_CUBIC,
                 onComplete: () => {
                     try { item.n.destroy(2); } catch (_) {}
                     try { card.destroy(); } catch (_) {}
                     if (onCloseCb) onCloseCb();
                     _rebuild();
                 },
-            });
+            }, SLIDE_OUT);
         },
         onClick: () => {
             try { _activate(item); } catch (_) {}
@@ -463,12 +460,9 @@ function _clearAll() {
 
     kids.forEach((card, i) => {
         card.remove_all_transitions();
-        card.ease({
+        springTo(card, {
             translation_x: 480,
-            opacity: 0,
             delay: i * 35,
-            duration: 220,
-            mode: Clutter.AnimationMode.EASE_IN_CUBIC,
             onComplete: () => {
                 try { card.destroy(); } catch (_) {}
                 remaining--;
@@ -493,7 +487,7 @@ function _clearAll() {
                     }
                 }
             },
-        });
+        }, SLIDE_OUT);
     });
 }
 
@@ -555,10 +549,14 @@ const TOAST_INK_RED = '#ff453a';
 
 
 function _toastLabel(text, spec) {
+    const raw = _clampText(text, spec.max ?? 96);
     const l = new St.Label({
-        text: _clampText(text, spec.max ?? 96),
         x_expand: !!spec.expand,
     });
+    if (spec.markup)
+        setLabelMarkup(l, raw);
+    else
+        l.text = raw;
     try { l.clutter_text.set_line_wrap(!spec.ellip); } catch (_) {}
     if (spec.ellip)
         l.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
@@ -589,6 +587,8 @@ function _ensureToastBox() {
         _toastBox.set_position(
             monitor.x + monitor.width - TOAST_W - TOAST_X_PAD,
             monitor.y + panelH + TOAST_Y_PAD);
+        // A banner travels opaque: it must not cross a monitor standing to the right
+        _toastBox.set_clip(-60, -60, TOAST_W + 60 + TOAST_X_PAD, monitor.height);
         _toastBox.set_name('tahoe-toast-area');
         Main.layoutManager.uiGroup.add_child(_toastBox);
         return true;
@@ -765,7 +765,7 @@ function _makeToastCard(item, noglass = false) {
         rowA.add_child(_toastLabel(`⚠ ${t('urgent', 'ТЕРМІНОВО')}`, {color: TOAST_INK_RED, size: 13, weight: 700, max: 28, expand: true}));
     } else if (summary || appName) {
         // As on macOS: the icon names the app, the first line is the title
-        rowA.add_child(_toastLabel(summary || appName, {color: '#ffffff', size: 13, weight: 700, max: 110, expand: true, ellip: true}));
+        rowA.add_child(_toastLabel(summary || appName, {color: '#ffffff', size: 13, weight: 700, max: 110, expand: true, ellip: true, markup: true}));
     } else {
         const dummy = new St.Widget({x_expand: true});
         rowA.add_child(dummy);
@@ -780,12 +780,12 @@ function _makeToastCard(item, noglass = false) {
 
     let summaryLabel = null;
     if (summary && isCritical) {
-        summaryLabel = _toastLabel(summary, {color: '#ffffff', size: 13, weight: 700, max: 110});
+        summaryLabel = _toastLabel(summary, {color: '#ffffff', size: 13, weight: 700, max: 110, markup: true});
         textCol.add_child(summaryLabel);
     }
     let bodyLabel = null;
     if (body) {
-        bodyLabel = _toastLabel(body, {color: 'rgba(255, 255, 255, 0.90)', size: 13, weight: 400, max: 170});
+        bodyLabel = _toastLabel(body, {color: 'rgba(255, 255, 255, 0.90)', size: 13, weight: 400, max: 220, markup: true});
         textCol.add_child(bodyLabel);
     }
 
@@ -1130,18 +1130,15 @@ function _dismissToast(slot) {
     _toastLifeStop(slot);
     try {
         slot.remove_all_transitions();
-        slot.ease({
+        springTo(slot, {
             translation_x: TOAST_W + 30,
-            opacity: 0,
-            duration: 250,
-            mode: Clutter.AnimationMode.EASE_IN_CUBIC,
             onComplete: () => {
                 if (!slot._merging) {
                     _toastClearTimers(slot);
                     _destroyToastSlot(slot, false);
                 }
             },
-        });
+        }, SLIDE_OUT);
     } catch (_) {
         _destroyToastSlot(slot, false);
     }
@@ -1162,11 +1159,7 @@ function _destroyToastSlot(slot, glide = true) {
             for (const b of below) {
                 try {
                     b.translation_y = h + TOAST_SPACING;
-                    b.ease({
-                        translation_y: 0,
-                        duration: TOAST_ANIM_MS,
-                        mode: Clutter.AnimationMode.EASE_OUT_QUINT,
-                    });
+                    springTo(b, {translation_y: 0}, SLIDE_IN);
                 } catch (_) {}
             }
         }
@@ -1238,18 +1231,15 @@ function _showToast(item) {
 
     try {
         slot.translation_x = TOAST_W + 30;
-        slot.opacity = 0;
+        slot.opacity = 255;
         slot._content.opacity = 255;
         slot.remove_all_transitions();
-        slot.ease({
+        springTo(slot, {
             translation_x: 0,
-            opacity: 255,
-            duration: 280,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
             onComplete: () => {
                 slot._entered = true;
             },
-        });
+        }, SLIDE_IN);
     } catch (_) {
         try {
             slot.translation_x = 0;
@@ -2457,6 +2447,11 @@ function _syncNcHeight(p) {
         const screenBottom = monitor ? (monitor.y + monitor.height) : 800;
         const maxH = Math.max(200, screenBottom - startY - 20);
 
+        const chromeH = 108; // head (25) + spacing (20) + editFooter (33) + panel padding (28)
+        if (p.scroll) {
+            p.scroll.style = `max-height: ${Math.max(80, maxH - chromeH)}px; -st-vfade-offset: 0px;`;
+        }
+
         let listH = 0;
         if (p.list) {
             const [, lh] = p.list.get_preferred_height(W - 28);
@@ -2469,14 +2464,13 @@ function _syncNcHeight(p) {
                 const actualH = Math.max(kh, kid.height || 0, 54);
                 sumH += actualH + (i > 0 ? 10 : 0);
             }
-            listH = Math.max(lh || 0, sumH);
+            listH = Math.max(lh || 0, sumH + 24); // include list top/bottom padding (10 + 12)
         }
-        const neededH = Math.max(70, listH + 70);
+        if (p.widgets)
+            listH += Math.max(0, p.widgets.height) + 16;
+        const [, boxPrefH] = p.box.get_preferred_height(W);
+        const neededH = Math.max(70, Math.ceil(boxPrefH || 0), listH + chromeH);
         const targetH = Math.min(maxH, neededH);
-
-        if (p.scroll) {
-            p.scroll.style = `max-height: ${maxH - 60}px; -st-vfade-offset: 0px;`;
-        }
 
         p.box.min_height = 0;
         p.panelBg.min_height = 0;
@@ -2487,6 +2481,7 @@ function _syncNcHeight(p) {
             onUpdate: () => {
                 try {
                     p.panelBg.set_size(p.box.width, p.box.height);
+                    p.widgets?._place();
                     for (const s of p.stacks) {
                         if (s.kind === 'cards')
                             _syncCards(p, monitor, s);
@@ -3099,6 +3094,7 @@ function _buildPanel(merges = null) {
         reactive: true,
         x: monitor.x, y: monitor.y,
         width: monitor.width, height: monitor.height,
+        clip_to_allocation: true,
     });
     overlay._tahoeNCOverlay = true;
     overlay.connect('button-press-event', (actor, event) => {
@@ -3198,7 +3194,9 @@ function _buildPanel(merges = null) {
         x_expand: true,
         y_expand: false,
     });
-    scroll.add_child(list);
+    const stream = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true, y_expand: false, style: 'padding-bottom: 12px;'});
+    stream.add_child(list);
+    scroll.add_child(stream);
     box.add_child(scroll);
 
     const editFooter = new St.BoxLayout({
@@ -3221,9 +3219,10 @@ function _buildPanel(merges = null) {
             editWidgetsBtn.set_style(editWidgetsBtn.hover ? EDIT_PILL_HOVER : EDIT_PILL_STYLE);
         } catch (_) {}
     });
-    editWidgetsBtn.connect('clicked', async () => {
-        try { _close(true); } catch (_) {}
-        await _openWidgetGallery();
+    editWidgetsBtn.visible = !!_widgetController();
+    editWidgetsBtn.connect('clicked', () => {
+        try { closeNC(); } catch (_) {}
+        _openWidgetGallery('nc');
     });
     editFooter.add_child(editWidgetsBtn);
     box.add_child(editFooter);
@@ -3241,6 +3240,8 @@ function _buildPanel(merges = null) {
         box,
         panelBg,
         list,
+        stream,
+        widgets: null,
         scroll,
         editWidgetsBtn,
         gbfEffect,
@@ -3252,6 +3253,7 @@ function _buildPanel(merges = null) {
         _closing: false,
     };
     _nc = p;
+    _showNcWidgets(p);
 
     try {
         p.inkUnwatch = watchInk(() => _applyNcInk());
@@ -3266,6 +3268,7 @@ function _buildPanel(merges = null) {
                 panelBg.set_size(box.width, box.height);
             } catch (_) {}
             try {
+                p.widgets?._place();
                 for (const s of p.stacks) {
                     if (s.kind === 'cards')
                         _syncCards(p, monitor, s);
@@ -3285,6 +3288,7 @@ function _buildPanel(merges = null) {
         if (vadj) {
             const vadjId = vadj.connect('notify::value', () => {
                 try {
+                    p.widgets?._place();
                     for (const s of p.stacks || []) {
                         if (s.kind === 'cards')
                             _syncCards(p, monitor, s);
@@ -3432,31 +3436,23 @@ function _buildPanel(merges = null) {
     try {
         box.set_pivot_point(1.0, 0.0);
         box.translation_x = 480;
-        box.opacity = 0;
+        box.opacity = 255;
         panelBg.set_pivot_point(1.0, 0.0);
         panelBg.translation_x = 480;
-        panelBg.opacity = 0;
+        panelBg.opacity = 255;
         for (const s of p.stacks) {
             s.bgActor.opacity = 0;
             s.bgActor.visible = false;
             s.bgActor.translation_x = 0;
             s.bgActor.translation_y = 0;
         }
-        box.ease({
+        springTo(box, {
             translation_x: 0,
-            opacity: 255,
-            duration: 300,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
             onComplete: () => {
                 try { _ncSettle(p); } catch (_) {}
             },
-        });
-        panelBg.ease({
-            translation_x: 0,
-            opacity: 255,
-            duration: 300,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-        });
+        }, SLIDE_IN);
+        springTo(panelBg, {translation_x: 0}, SLIDE_IN);
     } catch (_) {
         try {
             box.translation_x = 0;
@@ -3688,33 +3684,20 @@ export function closeNC(immediate = false) {
                     if (!bg || (typeof bg.is_finalized === 'function' && bg.is_finalized()))
                         continue;
                     bg.remove_all_transitions();
-                    bg.ease({
-                        translation_x: slideOffset,
-                        opacity: 0,
-                        duration: 180,
-                        mode: Clutter.AnimationMode.EASE_IN_CUBIC,
-                    });
+                    springTo(bg, {translation_x: slideOffset}, SLIDE_OUT);
                 } catch (_) {}
             }
         } catch (_) {}
         try {
-            p.panelBg.ease({
-                translation_x: slideOffset,
-                opacity: 0,
-                duration: 180,
-                mode: Clutter.AnimationMode.EASE_IN_CUBIC,
-            });
+            springTo(p.panelBg, {translation_x: slideOffset}, SLIDE_OUT);
         } catch (_) {}
         try {
-            p.box.ease({
+            springTo(p.box, {
                 translation_x: slideOffset,
-                opacity: 0,
-                duration: 180,
-                mode: Clutter.AnimationMode.EASE_IN_CUBIC,
                 onComplete: () => {
                     _destroyNC(p);
                 },
-            });
+            }, SLIDE_OUT);
         } catch (_) {
             _destroyNC(p);
         }
@@ -3897,21 +3880,43 @@ function _getDesktopWidgetsSettings() {
     }
 }
 
-async function _openWidgetGallery() {
+// The widgets of the desktop-widgets extension, while it is on.
+function _widgetController() {
+    const ext = Main.extensionManager?.lookup?.('desktop-widgets@r3nhick');
+    return ext?.stateObj?._controller ?? null;
+}
+function _openWidgetGallery(target = 'desktop') {
     try {
-        if (globalThis.__macWidgetGallery?.open) {
-            await globalThis.__macWidgetGallery.open();
-            return;
-        }
-        const galUri = `${resolveExtUri('desktop-widgets@r3nhick', 'widgetGallery.js')}?v=${Date.now()}`;
-        const { WidgetGallery } = await import(galUri);
-        const dwExt = Main.extensionManager?.lookup?.('desktop-widgets@r3nhick');
-        const ctrl = dwExt?.stateObj?._controller || null;
-        const gal = new WidgetGallery(ctrl);
-        globalThis.__macWidgetGallery = gal;
-        await gal.open();
+        _widgetController()?.openGallery(target);
     } catch (e) {
-        console.warn(`[tahoe-nc] _openWidgetGallery error: ${e}`);
+        console.warn(`[tahoe-nc] widget gallery: ${e}`);
+    }
+}
+// The widgets under the notifications, as in the Notification Center of macOS.
+function _showNcWidgets(p) {
+    const ctrl = _widgetController();
+    try {
+        p.widgets?.destroy();
+        p.widgets = null;
+        if (!ctrl)
+            return;
+        const column = ctrl.buildNotificationCenter(() => {
+            if (_nc === p && !p._closing)
+                _showNcWidgets(p);
+        });
+        if (!column.get_n_children()) {
+            column.destroy();
+        } else {
+            column.x_align = Clutter.ActorAlign.CENTER;
+            column.x_expand = true;
+            column.y_align = Clutter.ActorAlign.START;
+            p.widgets = column;
+            column.connect('destroy', () => { if (p.widgets === column) p.widgets = null; });
+            p.stream.add_child(column);
+        }
+        _syncNcHeight(p);
+    } catch (e) {
+        console.warn(`[tahoe-nc] widgets: ${e}`);
     }
 }
 

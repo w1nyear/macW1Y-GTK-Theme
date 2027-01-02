@@ -60,6 +60,15 @@ class Net(unittest.TestCase):
     def tearDownClass(cls):
         cls.p.kill()
         cls.p.wait()
+        for x in getattr(cls, 's', ()):
+            try:
+                x.shutdown()
+            except Exception:
+                pass
+            try:
+                x.server_close()
+            except Exception:
+                pass
         cls.out.close()
         cls.tmp.cleanup()
 

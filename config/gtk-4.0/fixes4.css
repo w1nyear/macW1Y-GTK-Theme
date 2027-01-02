@@ -463,21 +463,21 @@ window.mac-settings-window togglebutton.background-preview-button,
 window.mac-settings-window #default_toggle,
 window.mac-settings-window #dark_toggle,
 button.background-preview-button {
-  min-width: 0px !important;
-  min-height: 0px !important;
-  padding: 3px !important;
-  margin: 0px !important;
-  border-radius: 13px !important;
-  border-top-left-radius: 13px !important;
-  border-top-right-radius: 13px !important;
-  border-bottom-left-radius: 13px !important;
-  border-bottom-right-radius: 13px !important;
-  background: transparent !important;
-  background-color: transparent !important;
-  background-image: none !important;
-  border: none !important;
-  box-shadow: none !important;
-  outline: none !important;
+  min-width: 0px;
+  min-height: 0px;
+  padding: 3px;
+  margin: 0px;
+  border-radius: 13px;
+  border-top-left-radius: 13px;
+  border-top-right-radius: 13px;
+  border-bottom-left-radius: 13px;
+  border-bottom-right-radius: 13px;
+  background: transparent;
+  background-color: transparent;
+  background-image: none;
+  border: none;
+  box-shadow: none;
+  outline: none;
 }
 
 window.mac-settings-window list.boxed-list row button.background-preview-button:hover,
@@ -485,10 +485,10 @@ window.mac-settings-window button.background-preview-button:hover,
 window.mac-settings-window #default_toggle:hover,
 window.mac-settings-window #dark_toggle:hover,
 button.background-preview-button:hover {
-  border-radius: 13px !important;
-  background: transparent !important;
-  background-color: transparent !important;
-  box-shadow: 0 0 0 2px alpha(var(--accent-bg-color, @accent_bg_color), 0.55) !important;
+  border-radius: 13px;
+  background: transparent;
+  background-color: transparent;
+  box-shadow: 0 0 0 2px alpha(@accent_bg_color, 0.55);
 }
 
 window.mac-settings-window list.boxed-list row button.background-preview-button:checked,
@@ -499,9 +499,9 @@ window.mac-settings-window #default_toggle:checked,
 window.mac-settings-window #dark_toggle:checked,
 button.background-preview-button:checked,
 button.background-preview-button:checked:hover {
-  border-radius: 13px !important;
-  background: transparent !important;
-  background-color: transparent !important;
-  box-shadow: 0 0 0 3px var(--accent-bg-color, @accent_bg_color) !important;
+  border-radius: 13px;
+  background: transparent;
+  background-color: transparent;
+  box-shadow: 0 0 0 3px @accent_bg_color;
 }
 

@@ -7,7 +7,8 @@ Ensures that:
 1. Applications not installed on the system (e.g. Steam, Telegram, Chrome, Antigravity, OpenCode)
    are never pinned to the dock.
 2. Stale or phantom .desktop files in ~/.local/share/applications/ are removed.
-3. Essential macW1Y base dock applications are always present and properly ordered:
+3. On the first run only, the macW1Y base dock applications are present and ordered
+   (later the dock is the user's: what they unpin stays unpinned after a login):
    - Finder (org.gnome.Nautilus.desktop)
    - Launchpad (launchpad.desktop)
    - Default Browser (Chrome, Firefox, Brave, Chromium, Edge, Opera)
@@ -229,14 +230,32 @@ def write_favorites_to_gsettings(favs):
     except Exception as e:
         print(f"Error updating favorite-apps: {e}", file=sys.stderr)
 
+def layout_marker():
+    base = os.environ.get('XDG_CONFIG_HOME') or os.path.expanduser('~/.config')
+    return os.path.join(base, 'macw1y', 'dock-layout-done')
+
+def remember_layout():
+    marker = layout_marker()
+    try:
+        os.makedirs(os.path.dirname(marker), exist_ok=True)
+        with open(marker, 'w', encoding='utf-8'):
+            pass
+    except OSError as e:
+        print(f"mac-sanitize-favorites: cannot write {marker}: {e}", file=sys.stderr)
+
 def main():
+    # At login the dock is never filled up again, whether or not the marker is there yet
+    args = [a for a in sys.argv[1:] if a != '--login']
+    at_login = len(args) != len(sys.argv) - 1
+    first_run = not at_login and not os.path.exists(layout_marker())
+
     # 1. Clean stale .desktop files in ~/.local/share/applications/
     clean_stale_local_desktops()
 
     # 2. Get input favorites
     input_favs = []
-    if len(sys.argv) > 1 and sys.argv[1].strip():
-        arg_val = sys.argv[1].strip()
+    if args and args[0].strip():
+        arg_val = args[0].strip()
         try:
             input_favs = ast.literal_eval(arg_val)
         except Exception:
@@ -245,9 +264,11 @@ def main():
     current_favs = read_favorites_from_gsettings()
 
     # Combine input and current favorites while preserving order and uniqueness
+    # The installer hands over the dock as it was before it loaded the defaults
+    source = current_favs + input_favs if first_run else (input_favs or current_favs)
     combined_favs = []
     seen = set()
-    for item in (current_favs + input_favs):
+    for item in source:
         if item and item not in seen:
             combined_favs.append(item)
             seen.add(item)
@@ -264,9 +285,10 @@ def main():
 
     # Ensure Launchpad at pos 1
     launchpad = 'launchpad.desktop'
-    if launchpad in valid_favs:
+    if first_run and launchpad in valid_favs:
         valid_favs.remove(launchpad)
-    valid_favs.insert(1, launchpad)
+    if launchpad not in valid_favs:
+        valid_favs.insert(1, launchpad)
 
     # Check if a browser is present
     known_browsers = {
@@ -275,7 +297,7 @@ def main():
         'microsoft-edge.desktop', 'opera.desktop', 'org.gnome.Epiphany.desktop'
     }
     has_browser = any(b in valid_favs for b in known_browsers)
-    if not has_browser:
+    if first_run and not has_browser:
         best_browser = find_best_browser()
         if best_browser:
             valid_favs.insert(2, best_browser)
@@ -286,7 +308,7 @@ def main():
         'org.gnome.Console.desktop', 'com.gexperts.Tilix.desktop', 'Alacritty.desktop', 'kitty.desktop'
     }
     has_terminal = any(t in valid_favs for t in known_terminals)
-    if not has_terminal:
+    if first_run and not has_terminal:
         best_terminal = find_best_terminal()
         if best_terminal:
             # Insert after browser (pos 3 or pos 2)
@@ -295,9 +317,10 @@ def main():
 
     # Ensure Settings at the end
     settings = 'org.gnome.Settings.desktop'
-    if settings in valid_favs:
-        valid_favs.remove(settings)
-    valid_favs.append(settings)
+    if first_run:
+        if settings in valid_favs:
+            valid_favs.remove(settings)
+        valid_favs.append(settings)
 
     # 5. Write back only if changed
     if valid_favs != current_favs:
@@ -307,6 +330,7 @@ def main():
         write_favorites_to_gsettings(valid_favs)
     else:
         print(f"mac-sanitize-favorites: favorite-apps already optimal ({len(valid_favs)} items).")
+    remember_layout()
 
 if __name__ == '__main__':
     main()

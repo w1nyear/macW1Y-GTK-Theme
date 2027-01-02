@@ -202,10 +202,10 @@ static MacStylingData state = {
     .menu_shadow_blur = 51,
     .menu_shadow_strength = 30,
 
-    .widget_radius = 35,
-    .widget_blur = 1,
-    .widget_tint = 20,
-    .widget_shadow = 30,
+    .widget_radius = 28,
+    .widget_blur = 40,
+    .widget_tint = 0,
+    .widget_shadow = 12,
 
     .dock_sigma = 1,
     .dock_radius = 28,
@@ -384,25 +384,27 @@ static void load_config(void) {
                 state.menu_shadow_strength = 30;
 
 
-            if (json_object_has_member(obj, "widget_radius"))
+            /* the values of the widgets of 0.12 and before were for another look */
+            gboolean new_widgets = json_object_has_member(obj, "widget_look");
+            if (new_widgets && json_object_has_member(obj, "widget_radius"))
                 state.widget_radius = (int)json_object_get_int_member(obj, "widget_radius");
             else
-                state.widget_radius = 35;
+                state.widget_radius = 28;
 
-            if (json_object_has_member(obj, "widget_blur"))
+            if (new_widgets && json_object_has_member(obj, "widget_blur"))
                 state.widget_blur = (int)json_object_get_int_member(obj, "widget_blur");
             else
-                state.widget_blur = 1;
+                state.widget_blur = 40;
 
-            if (json_object_has_member(obj, "widget_tint"))
+            if (new_widgets && json_object_has_member(obj, "widget_tint"))
                 state.widget_tint = (int)json_object_get_int_member(obj, "widget_tint");
             else
-                state.widget_tint = 20;
+                state.widget_tint = 0;
 
-            if (json_object_has_member(obj, "widget_shadow"))
+            if (new_widgets && json_object_has_member(obj, "widget_shadow"))
                 state.widget_shadow = (int)json_object_get_int_member(obj, "widget_shadow");
             else
-                state.widget_shadow = 30;
+                state.widget_shadow = 12;
 
 
             if (json_object_has_member(obj, "dock_tint")) {
@@ -638,6 +640,7 @@ static void save_styling_json(void) {
         "  \"menu_blur\": %d,\n"
         "  \"menu_shadow_blur\": %d,\n"
         "  \"menu_shadow_strength\": %d,\n"
+        "  \"widget_look\": 27,\n"
         "  \"widget_blur\": %d,\n"
         "  \"widget_tint\": %d,\n"
         "  \"widget_shadow\": %d,\n"
@@ -1378,12 +1381,6 @@ static void apply_widget_settings(void) {
     g_settings_set_int(dw, "tint-alpha-pct", state.widget_tint);
     g_settings_set_int(dw, "style-shadow-size", state.widget_shadow);
 
-    /* Enforce unified Liquid Glass parameters onto widgets base glass layer */
-    g_settings_set_int(dw, "refract-scale", state.liquid_refraction);
-    g_settings_set_int(dw, "refract-thickness", (state.liquid_refraction > 0) ? (int)round((double)state.liquid_refraction * 0.35) : 0);
-    g_settings_set_int(dw, "refract-ior-x100", (int)round((1.0 + ((double)state.liquid_refraction / 100.0)) * 100.0));
-    g_settings_set_int(dw, "chroma-strength-pct", state.liquid_chroma);
-    g_settings_set_int(dw, "spec-strength-pct", 0);
     g_object_unref(dw);
 }
 
@@ -9747,586 +9744,10 @@ static void configure_toolbar_views_recursive(GtkWidget *widget, gboolean is_sid
 
 
 
-#define DW_SCHEMA "org.gnome.shell.extensions.desktop-widgets-r3nhick"
-
-static void ensure_dw_extension_enabled(void) {
-    GSettingsSchemaSource *src = g_settings_schema_source_get_default();
-    if (!src || !g_settings_schema_source_lookup(src, "org.gnome.shell", TRUE)) return;
-    GSettings *shell_settings = g_settings_new("org.gnome.shell");
-    if (!shell_settings) return;
-    char **enabled = g_settings_get_strv(shell_settings, "enabled-extensions");
-    gboolean found = FALSE;
-    if (enabled) {
-        for (int i = 0; enabled[i] != NULL; i++) {
-            if (g_strcmp0(enabled[i], "desktop-widgets@r3nhick") == 0) {
-                found = TRUE;
-                break;
-            }
-        }
-    }
-    if (!found) {
-        int len = enabled ? g_strv_length(enabled) : 0;
-        char **new_enabled = g_new0(char *, len + 2);
-        for (int i = 0; i < len; i++) new_enabled[i] = g_strdup(enabled[i]);
-        new_enabled[len] = g_strdup("desktop-widgets@r3nhick");
-        new_enabled[len + 1] = NULL;
-        g_settings_set_strv(shell_settings, "enabled-extensions", (const char * const *)new_enabled);
-        g_strfreev(new_enabled);
-    }
-    if (enabled) g_strfreev(enabled);
-    g_object_unref(shell_settings);
-}
-
-static GSettings *get_dw_settings(void) {
-    ensure_dw_extension_enabled();
-    static GSettings *dw_settings = NULL;
-    if (!dw_settings) {
-        GSettingsSchemaSource *src = g_settings_schema_source_get_default();
-        if (src && g_settings_schema_source_lookup(src, DW_SCHEMA, TRUE)) {
-            dw_settings = g_settings_new(DW_SCHEMA);
-            if (dw_settings) {
-
-                g_settings_set_boolean(dw_settings, "use-custom-widget-theme", FALSE);
-                g_settings_set_int(dw_settings, "appearance", 2);
-            }
-        }
-    }
-    return dw_settings;
-}
-
-static GtkWidget *g_dw_edit_mode_row = NULL;
-
-
-static void dw_set_edit_mode(gboolean active) {
-    GSettings *s = get_dw_settings();
-    if (!s) return;
-    g_settings_set_boolean(s, "edit-mode", active);
-    if (g_dw_edit_mode_row)
-        adw_switch_row_set_active(ADW_SWITCH_ROW(g_dw_edit_mode_row), active);
-}
-
-
-static gboolean dw_settings_window_close_cb(GtkWindow *win, gpointer user_data) {
-    (void)win; (void)user_data;
-    dw_set_edit_mode(FALSE);
-    return FALSE;
-}
-
-static void dw_attach_settings_close_handler(AdwNavigationSplitView *sv) {
-    if (!sv) return;
-    GtkWidget *win = gtk_widget_get_ancestor(GTK_WIDGET(sv), GTK_TYPE_WINDOW);
-    if (!win) return;
-    if (g_object_get_data(G_OBJECT(win), "mac-dw-close-connected")) return;
-    g_signal_connect(win, "close-request", G_CALLBACK(dw_settings_window_close_cb), NULL);
-    g_object_set_data(G_OBJECT(win), "mac-dw-close-connected", GINT_TO_POINTER(1));
-}
-
-void init_dw_edit_mode(void *widget, gpointer data) {
-    (void)data;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    g_dw_edit_mode_row = GTK_WIDGET(widget);
-    in_init = 1;
-    adw_switch_row_set_active(ADW_SWITCH_ROW(widget), g_settings_get_boolean(s, "edit-mode"));
-    in_init = 0;
-}
-
-void on_dw_edit_mode_changed(void *widget, void *pspec, gpointer data) {
-    (void)pspec; (void)data;
-    if (in_init) return;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    gboolean active = adw_switch_row_get_active(ADW_SWITCH_ROW(widget));
-    g_settings_set_boolean(s, "edit-mode", active);
-}
-
+/* The Widgets page is in mac_tahoe.c. */
 static void schedule_update_panel_headerbar(AdwNavigationSplitView *split_view);
-static AdwNavigationView *global_widgets_nav_view = NULL;
-static AdwToastOverlay *global_widgets_picker_toast_overlay = NULL;
-G_MODULE_EXPORT void on_widgets_nav_view_popped(AdwNavigationView *nv, AdwNavigationPage *page, gpointer user_data);
-
-static const char *get_default_widget_size(const char *type) {
-    if (!type) return "small";
-    if (g_strcmp0(type, "applauncher") == 0 ||
-        g_strcmp0(type, "binaryclock") == 0 ||
-        g_strcmp0(type, "photos") == 0 ||
-        g_strcmp0(type, "battery") == 0 ||
-        g_strcmp0(type, "music") == 0 ||
-        g_strcmp0(type, "todo") == 0 ||
-        g_strcmp0(type, "github") == 0 ||
-        g_strcmp0(type, "screentime") == 0 ||
-        g_strcmp0(type, "notes") == 0 ||
-        g_strcmp0(type, "lava") == 0 ||
-        g_strcmp0(type, "stopwatch") == 0 ||
-        g_strcmp0(type, "folder") == 0 ||
-        g_strcmp0(type, "timer") == 0) {
-        return "medium";
-    }
-    return "small";
-}
-
-static void add_widget_to_desktop(GtkWidget *widget, const char *type, const char *label) {
-    g_print("macW1Y: add_widget_to_desktop type=%s, label=%s\n", type ? type : "null", label ? label : "null");
-    ensure_dw_extension_enabled();
-    dw_set_edit_mode(TRUE);
-
-    GSettings *s = get_dw_settings();
-    if (!s || !type) return;
-
-    char *json_str = g_settings_get_string(s, "layout-json");
-    JsonParser *parser = json_parser_new();
-    const char *initial = (json_str && *json_str) ? json_str : "{\"version\":3,\"widgets\":[]}";
-    if (!json_parser_load_from_data(parser, initial, -1, NULL)) {
-        json_parser_load_from_data(parser, "{\"version\":3,\"widgets\":[]}", -1, NULL);
-    }
-
-    JsonNode *root = json_parser_get_root(parser);
-    if (!root || !JSON_NODE_HOLDS_OBJECT(root)) {
-        if (json_str) g_free(json_str);
-        g_object_unref(parser);
-        return;
-    }
-
-    JsonObject *root_obj = json_node_get_object(root);
-    if (!json_object_has_member(root_obj, "version")) {
-        json_object_set_int_member(root_obj, "version", 3);
-    }
-
-    JsonArray *widgets_arr = NULL;
-    if (json_object_has_member(root_obj, "widgets")) {
-        widgets_arr = json_object_get_array_member(root_obj, "widgets");
-    }
-    if (!widgets_arr) {
-        widgets_arr = json_array_new();
-        json_object_set_array_member(root_obj, "widgets", widgets_arr);
-    }
-
-    guint count = json_array_get_length(widgets_arr);
-    gint64 now_ms = g_get_real_time() / 1000;
-    char *widget_id = g_strdup_printf("%s-%" G_GINT64_FORMAT, type, now_ms);
-
-    JsonObject *w_obj = json_object_new();
-    json_object_set_string_member(w_obj, "id", widget_id);
-    json_object_set_string_member(w_obj, "type", type);
-    json_object_set_string_member(w_obj, "size", get_default_widget_size(type));
-    json_object_set_int_member(w_obj, "x", 24 + ((count % 8) * 30));
-    json_object_set_int_member(w_obj, "y", 80 + ((count % 8) * 30));
-    json_object_set_object_member(w_obj, "data", json_object_new());
-    json_object_set_array_member(w_obj, "stack", json_array_new());
-    json_object_set_boolean_member(w_obj, "pinned", FALSE);
-
-    json_array_add_object_element(widgets_arr, w_obj);
-
-    JsonGenerator *gen = json_generator_new();
-    json_generator_set_root(gen, root);
-    gsize out_len = 0;
-    char *out_str = json_generator_to_data(gen, &out_len);
-    if (out_str) {
-        g_settings_set_string(s, "layout-json", out_str);
-        g_free(out_str);
-    }
-
-    g_object_unref(gen);
-    g_object_unref(parser);
-    if (json_str) g_free(json_str);
-    g_free(widget_id);
-
-
-    AdwToastOverlay *toast_overlay = global_widgets_picker_toast_overlay;
-    if (!toast_overlay && widget && GTK_IS_WIDGET(widget)) {
-        GtkWidget *anc = gtk_widget_get_ancestor(widget, ADW_TYPE_TOAST_OVERLAY);
-        if (anc) toast_overlay = ADW_TOAST_OVERLAY(anc);
-    }
-    if (toast_overlay) {
-        char *toast_msg = g_strdup_printf(mac_tr("widget_added_toast_fmt", "Widget \"%s\" added to desktop"), label ? label : type);
-        AdwToast *toast = adw_toast_new(toast_msg);
-        adw_toast_set_timeout(toast, 2);
-        adw_toast_overlay_add_toast(toast_overlay, toast);
-        g_free(toast_msg);
-    }
-}
-
-G_MODULE_EXPORT void on_dw_add_clock(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "clock", mac_tr("widget_clock", "Analog Clock")); }
-G_MODULE_EXPORT void on_dw_add_digitalclock(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "digitalclock", mac_tr("widget_digitalclock", "Digital Clock")); }
-G_MODULE_EXPORT void on_dw_add_binaryclock(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "binaryclock", mac_tr("widget_binaryclock", "Binary Clock")); }
-G_MODULE_EXPORT void on_dw_add_calendar(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "calendar", mac_tr("widget_calendar", "Calendar")); }
-G_MODULE_EXPORT void on_dw_add_weather(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "weather", mac_tr("widget_weather", "Weather")); }
-G_MODULE_EXPORT void on_dw_add_photos(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "photos", mac_tr("widget_photos", "Photos")); }
-G_MODULE_EXPORT void on_dw_add_battery(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "battery", mac_tr("widget_battery", "Battery Level")); }
-G_MODULE_EXPORT void on_dw_add_music(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "music", mac_tr("widget_music", "Music Player")); }
-G_MODULE_EXPORT void on_dw_add_todo(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "todo", mac_tr("widget_todo", "To-Do List")); }
-G_MODULE_EXPORT void on_dw_add_github(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "github", mac_tr("widget_github", "GitHub Activity")); }
-G_MODULE_EXPORT void on_dw_add_screentime(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "screentime", mac_tr("widget_screentime", "Screen Time")); }
-G_MODULE_EXPORT void on_dw_add_system(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "system", mac_tr("widget_system", "System Monitor")); }
-G_MODULE_EXPORT void on_dw_add_notes(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "notes", mac_tr("widget_notes", "Notes")); }
-G_MODULE_EXPORT void on_dw_add_pomodoro(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "pomodoro", mac_tr("widget_pomodoro", "Pomodoro Timer")); }
-G_MODULE_EXPORT void on_dw_add_lava(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "lava", mac_tr("widget_lava", "Lava Lamp")); }
-G_MODULE_EXPORT void on_dw_add_stopwatch(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "stopwatch", mac_tr("widget_stopwatch", "Stopwatch")); }
-G_MODULE_EXPORT void on_dw_add_folder(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "folder", mac_tr("widget_folder", "Quick Folder")); }
-G_MODULE_EXPORT void on_dw_add_timer(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "timer", mac_tr("widget_timer", "Countdown Timer")); }
-G_MODULE_EXPORT void on_dw_add_applauncher(void *b, gpointer d) { (void)d; add_widget_to_desktop(GTK_WIDGET(b), "applauncher", mac_tr("widget_applauncher", "App Launcher")); }
-
-G_MODULE_EXPORT void on_widgets_picker_shown(AdwNavigationPage *page, gpointer user_data) {
-    (void)page; (void)user_data;
-    g_print("macW1Y: widgets_picker shown -> turning edit mode ON\n");
-    dw_set_edit_mode(TRUE);
-}
-
-G_MODULE_EXPORT void on_widgets_picker_hidden(AdwNavigationPage *page, gpointer user_data) {
-    (void)page; (void)user_data;
-    g_print("macW1Y: widgets_picker hidden -> turning edit mode OFF\n");
-    dw_set_edit_mode(FALSE);
-}
-
-G_MODULE_EXPORT void on_widgets_nav_view_popped(AdwNavigationView *nv, AdwNavigationPage *page, gpointer user_data) {
-    (void)nv; (void)user_data;
-    if (!page || !ADW_IS_NAVIGATION_PAGE(page)) return;
-    const char *tag = adw_navigation_page_get_tag(page);
-    g_print("macW1Y: widgets nav page popped, tag=%s\n", tag ? tag : "null");
-    if (tag && g_strcmp0(tag, "widgets_picker") == 0) {
-        dw_set_edit_mode(FALSE);
-    }
-    if (g_last_split_view) {
-        schedule_update_panel_headerbar(g_last_split_view);
-    }
-}
-
-G_MODULE_EXPORT void on_dw_add_widgets_clicked(void *button, gpointer data) {
-    (void)data;
-    g_print("macW1Y: on_dw_add_widgets_clicked invoked!\n");
-    ensure_dw_extension_enabled();
-    dw_set_edit_mode(TRUE);
-
-    AdwNavigationView *nv = global_widgets_nav_view;
-    if (button && GTK_IS_WIDGET(button)) {
-        GtkWidget *ancestor = gtk_widget_get_ancestor(GTK_WIDGET(button), ADW_TYPE_NAVIGATION_VIEW);
-        if (ancestor) nv = ADW_NAVIGATION_VIEW(ancestor);
-    }
-    if (nv) {
-        adw_navigation_view_push_by_tag(nv, "widgets_picker");
-        if (button && GTK_IS_WIDGET(button)) {
-            GtkWidget *sv = gtk_widget_get_ancestor(GTK_WIDGET(button), ADW_TYPE_NAVIGATION_SPLIT_VIEW);
-            if (sv) {
-                schedule_update_panel_headerbar(ADW_NAVIGATION_SPLIT_VIEW(sv));
-                dw_attach_settings_close_handler(ADW_NAVIGATION_SPLIT_VIEW(sv));
-            }
-        }
-        if (g_last_split_view) {
-            schedule_update_panel_headerbar(g_last_split_view);
-            dw_attach_settings_close_handler(g_last_split_view);
-        }
-    } else {
-        g_warning("macW1Y: on_dw_add_widgets_clicked could not find navigation view!");
-    }
-}
-
-G_MODULE_EXPORT void on_dw_arrange_clicked(void *button, gpointer data) {
-    (void)button; (void)data;
-    g_print("macW1Y: on_dw_arrange_clicked invoked!\n");
-    GSettings *s = get_dw_settings();
-    if (s) {
-        g_settings_set_boolean(s, "arrange-widgets", TRUE);
-    }
-}
-
-void init_dw_gap(void *widget, gpointer data) {
-    (void)data;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    in_init = 1;
-    int gap = g_settings_get_int(s, "widget-gap");
-    gtk_range_set_value(GTK_RANGE(widget), gap);
-    in_init = 0;
-}
-
-void on_dw_gap_changed(void *widget, gpointer data) {
-    (void)data;
-    if (in_init) return;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    int gap = (int)round(gtk_range_get_value(GTK_RANGE(widget)));
-    g_settings_set_int(s, "widget-gap", gap);
-}
-
-void init_dw_pause_fullscreen(void *widget, gpointer data) {
-    (void)data;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    in_init = 1;
-    adw_switch_row_set_active(ADW_SWITCH_ROW(widget), g_settings_get_boolean(s, "pause-animations-fullscreen"));
-    in_init = 0;
-}
-
-void on_dw_pause_fullscreen_changed(void *widget, void *pspec, gpointer data) {
-    (void)pspec; (void)data;
-    if (in_init) return;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    gboolean active = adw_switch_row_get_active(ADW_SWITCH_ROW(widget));
-    g_settings_set_boolean(s, "pause-animations-fullscreen", active);
-}
-
-void init_dw_panel_icon(void *widget, gpointer data) {
-    (void)data;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    in_init = 1;
-    adw_switch_row_set_active(ADW_SWITCH_ROW(widget), g_settings_get_boolean(s, "show-panel-icon"));
-    in_init = 0;
-}
-
-void on_dw_panel_icon_changed(void *widget, void *pspec, gpointer data) {
-    (void)pspec; (void)data;
-    if (in_init) return;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    gboolean active = adw_switch_row_get_active(ADW_SWITCH_ROW(widget));
-    g_settings_set_boolean(s, "show-panel-icon", active);
-}
-
-void init_dw_theme(void *widget, gpointer data) {
-    (void)data;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    in_init = 1;
-    char *theme = g_settings_get_string(s, "widget-theme-unified");
-    guint idx = 0;
-    if (theme && g_ascii_strcasecmp(theme, "light") == 0) {
-        idx = 1;
-    }
-    g_free(theme);
-    adw_combo_row_set_selected(ADW_COMBO_ROW(widget), idx);
-    in_init = 0;
-}
-
-void on_dw_theme_changed(void *widget, void *pspec, gpointer data) {
-    (void)pspec; (void)data;
-    if (in_init) return;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    guint sel = adw_combo_row_get_selected(ADW_COMBO_ROW(widget));
-    const char *theme = (sel == 1) ? "light" : "dark";
-    g_settings_set_boolean(s, "use-custom-widget-theme", TRUE);
-    g_settings_set_boolean(s, "use-same-theme-for-both", TRUE);
-    g_settings_set_string(s, "widget-theme-unified", theme);
-}
-
-void init_dw_border_radius(void *widget, gpointer data) {
-    (void)data;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    in_init = 1;
-    int radius = g_settings_get_int(s, "style-border-radius");
-    gtk_range_set_value(GTK_RANGE(widget), radius);
-    in_init = 0;
-}
-
-void on_dw_border_radius_changed(void *widget, gpointer data) {
-    (void)data;
-    if (in_init) return;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    int radius = (int)round(gtk_range_get_value(GTK_RANGE(widget)));
-    g_settings_set_int(s, "style-border-radius", radius);
-    state.widget_radius = radius;
-    schedule_json_save();
-}
-
-void init_dw_opacity(void *widget, gpointer data) {
-    (void)data;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    in_init = 1;
-    double op = g_settings_get_double(s, "style-widget-opacity");
-    gtk_range_set_value(GTK_RANGE(widget), round(op * 100.0));
-    in_init = 0;
-}
-
-void on_dw_opacity_changed(void *widget, gpointer data) {
-    (void)data;
-    if (in_init) return;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    double val = gtk_range_get_value(GTK_RANGE(widget));
-    g_settings_set_double(s, "style-widget-opacity", val / 100.0);
-}
-
-void init_dw_use_custom_accent(void *widget, gpointer data) {
-    (void)data;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    in_init = 1;
-    adw_switch_row_set_active(ADW_SWITCH_ROW(widget), g_settings_get_boolean(s, "style-use-custom-accent"));
-    in_init = 0;
-}
-
-void on_dw_use_custom_accent_changed(void *widget, void *pspec, gpointer data) {
-    (void)pspec; (void)data;
-    if (in_init) return;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    gboolean active = adw_switch_row_get_active(ADW_SWITCH_ROW(widget));
-    g_settings_set_boolean(s, "style-use-custom-accent", active);
-}
-
-void init_dw_clock_seconds(void *widget, gpointer data) {
-    (void)data;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    in_init = 1;
-    adw_switch_row_set_active(ADW_SWITCH_ROW(widget), g_settings_get_boolean(s, "digitalclock-show-seconds"));
-    in_init = 0;
-}
-
-void on_dw_clock_seconds_changed(void *widget, void *pspec, gpointer data) {
-    (void)pspec; (void)data;
-    if (in_init) return;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    gboolean active = adw_switch_row_get_active(ADW_SWITCH_ROW(widget));
-    g_settings_set_boolean(s, "digitalclock-show-seconds", active);
-    g_settings_set_boolean(s, "clock-smooth-seconds", active);
-}
-
-void init_dw_battery_percent(void *widget, gpointer data) {
-    (void)data;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    in_init = 1;
-    adw_switch_row_set_active(ADW_SWITCH_ROW(widget), g_settings_get_boolean(s, "battery-show-percent"));
-    in_init = 0;
-}
-
-void on_dw_battery_percent_changed(void *widget, void *pspec, gpointer data) {
-    (void)pspec; (void)data;
-    if (in_init) return;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    gboolean active = adw_switch_row_get_active(ADW_SWITCH_ROW(widget));
-    g_settings_set_boolean(s, "battery-show-percent", active);
-}
-
-void init_dw_music_browsers(void *widget, gpointer data) {
-    (void)data;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    in_init = 1;
-    adw_switch_row_set_active(ADW_SWITCH_ROW(widget), g_settings_get_boolean(s, "music-ignore-browsers"));
-    in_init = 0;
-}
-
-void on_dw_music_browsers_changed(void *widget, void *pspec, gpointer data) {
-    (void)pspec; (void)data;
-    if (in_init) return;
-    GSettings *s = get_dw_settings();
-    if (!s || !widget) return;
-    gboolean active = adw_switch_row_get_active(ADW_SWITCH_ROW(widget));
-    g_settings_set_boolean(s, "music-ignore-browsers", active);
-}
-
-static void bind_widgets_configurator_settings(GtkBuilder *builder) {
-    GSettings *s = get_dw_settings();
-    if (!s || !builder) return;
-
-    GObject *w;
-    #define BIND_SWITCH(id, key) \
-        if ((w = gtk_builder_get_object(builder, id))) { \
-            g_settings_bind(s, key, w, "active", G_SETTINGS_BIND_DEFAULT); \
-        }
-    #define BIND_SPIN(id, key) \
-        if ((w = gtk_builder_get_object(builder, id))) { \
-            g_settings_bind(s, key, w, "value", G_SETTINGS_BIND_DEFAULT); \
-        }
-    #define BIND_ENTRY(id, key) \
-        if ((w = gtk_builder_get_object(builder, id))) { \
-            g_settings_bind(s, key, w, "text", G_SETTINGS_BIND_DEFAULT); \
-        }
-
-
-    BIND_SWITCH("cfg_digitalclock_show_seconds", "digitalclock-show-seconds");
-    BIND_SWITCH("cfg_digitalclock_smooth_seconds", "digitalclock-smooth-seconds");
-    BIND_SWITCH("cfg_clock_smooth_seconds", "clock-smooth-seconds");
-    BIND_SWITCH("cfg_digitalclock_show_ampm", "digitalclock-show-ampm");
-    BIND_SWITCH("cfg_binaryclock_use_accent", "binaryclock-use-accent-color");
-
-
-    BIND_SPIN("cfg_calendar_lookahead_row", "calendar-lookahead");
-    BIND_SWITCH("cfg_calendar_use_accent", "calendar-use-accent-color");
-    BIND_SWITCH("cfg_calendar_show_page_dots", "calendar-show-page-dots");
-
-
-    BIND_SWITCH("cfg_weather_use_accent", "weather-use-accent-color");
-    BIND_SWITCH("cfg_weather_show_page_dots", "weather-show-page-dots");
-
-
-    BIND_SPIN("cfg_battery_slot_count_row", "battery-slot-count");
-    BIND_SWITCH("cfg_battery_show_percent", "battery-show-percent");
-    BIND_SWITCH("cfg_battery_use_accent", "battery-use-accent-color");
-
-
-    BIND_SWITCH("cfg_music_ignore_browsers", "music-ignore-browsers");
-    BIND_ENTRY("cfg_music_custom_app_entry", "music-custom-app");
-
-
-    BIND_SWITCH("cfg_system_page_indicator_accent", "system-page-indicator-accent");
-    BIND_SWITCH("cfg_system_show_page_dashes", "system-show-page-dashes");
-
-
-    BIND_ENTRY("cfg_custom_photo_entry", "custom-photo");
-
-
-    BIND_SPIN("cfg_pomodoro_work_row", "pomodoro-work-minutes");
-    BIND_SPIN("cfg_pomodoro_short_break_row", "pomodoro-short-break-minutes");
-    BIND_SPIN("cfg_pomodoro_long_break_row", "pomodoro-long-break-minutes");
-    BIND_SPIN("cfg_pomodoro_sessions_row", "pomodoro-sessions-before-long-break");
-
-
-    BIND_SPIN("cfg_notes_title_size_row", "notes-title-font-size");
-    BIND_SPIN("cfg_notes_content_size_row", "notes-content-font-size");
-
-
-    BIND_ENTRY("cfg_github_username_entry", "github-username");
-    BIND_SWITCH("cfg_github_use_green", "github-use-green");
-
-
-    BIND_ENTRY("cfg_folder_file_manager_entry", "folder-file-manager");
-    BIND_SWITCH("cfg_folder_show_names", "folder-show-names");
-
-
-    BIND_SPIN("cfg_screentime_retention_row", "screentime-retention-days");
-    BIND_SWITCH("cfg_screentime_show_nav_buttons", "screentime-show-nav-buttons");
-
-
-    BIND_SWITCH("cfg_lava_use_accent", "lava-use-accent-color");
-
-    #undef BIND_SWITCH
-    #undef BIND_SPIN
-    #undef BIND_ENTRY
-}
-
-G_MODULE_EXPORT void on_dw_advanced_clicked(void *button, gpointer data) {
-    (void)data;
-    g_print("macW1Y: on_dw_advanced_clicked invoked!\n");
-    AdwNavigationView *nv = global_widgets_nav_view;
-    if (button && GTK_IS_WIDGET(button)) {
-        GtkWidget *ancestor = gtk_widget_get_ancestor(GTK_WIDGET(button), ADW_TYPE_NAVIGATION_VIEW);
-        if (ancestor) nv = ADW_NAVIGATION_VIEW(ancestor);
-    }
-    if (nv) {
-        adw_navigation_view_push_by_tag(nv, "widgets_configurator");
-        if (button && GTK_IS_WIDGET(button)) {
-            GtkWidget *sv = gtk_widget_get_ancestor(GTK_WIDGET(button), ADW_TYPE_NAVIGATION_SPLIT_VIEW);
-            if (sv) {
-                schedule_update_panel_headerbar(ADW_NAVIGATION_SPLIT_VIEW(sv));
-            }
-        }
-        if (g_last_split_view) {
-            schedule_update_panel_headerbar(g_last_split_view);
-        }
-    } else {
-        g_warning("macW1Y: on_dw_advanced_clicked could not find navigation view!");
-    }
-}
+static GtkWidget *get_widgets_page(void);
+static void tahoe_widgets_gallery(gboolean open);
 
 static void find_list_boxes_recursive(GtkWidget *widget, GList **list)
 {
@@ -10429,43 +9850,6 @@ static char *mac_get_localized_ui_path(const char *basename)
     }
 
     return NULL;
-}
-
-static GtkWidget *get_widgets_page(void)
-{
-    static GtkWidget *widgets_page = NULL;
-    if (widgets_page) return widgets_page;
-
-    GtkBuilder *builder = gtk_builder_new();
-    char *path_to_use = mac_get_localized_ui_path("cc-widgets-panel.ui");
-
-    GError *error = NULL;
-    gboolean loaded = FALSE;
-    if (path_to_use) {
-        loaded = gtk_builder_add_from_file(builder, path_to_use, &error);
-        g_free(path_to_use);
-    }
-
-    if (loaded) {
-        widgets_page = GTK_WIDGET(gtk_builder_get_object(builder, "widgets_page"));
-        global_widgets_nav_view = ADW_NAVIGATION_VIEW(gtk_builder_get_object(builder, "widgets_nav_view"));
-        global_widgets_picker_toast_overlay = ADW_TOAST_OVERLAY(gtk_builder_get_object(builder, "widgets_picker_toast_overlay"));
-        if (global_widgets_nav_view) {
-            adw_navigation_view_set_animate_transitions(global_widgets_nav_view, FALSE);
-            g_signal_connect(global_widgets_nav_view, "popped", G_CALLBACK(on_widgets_nav_view_popped), NULL);
-        }
-        bind_widgets_configurator_settings(builder);
-        if (widgets_page) {
-            g_object_ref(widgets_page);
-        }
-    } else {
-        if (error) {
-            g_warning("macW1Y: Failed to load cc-widgets-panel.ui: %s", error->message);
-            g_error_free(error);
-        }
-    }
-    g_object_unref(builder);
-    return widgets_page;
 }
 
 static void on_interface_color_scheme_changed(GSettings *settings, const gchar *key, gpointer user_data) {
@@ -11020,7 +10404,7 @@ G_MODULE_EXPORT void on_screenshot_row_clicked(GtkWidget *widget, gpointer user_
         }
     }
     if (nv) {
-        if (nv != global_widgets_nav_view && !adw_navigation_view_find_page(nv, "screenshot")) {
+        if (!adw_navigation_view_find_page(nv, "screenshot")) {
             GtkWidget *sp = get_screenshot_page();
             if (sp) {
                 adw_navigation_view_add(nv, ADW_NAVIGATION_PAGE(sp));
@@ -14065,13 +13449,6 @@ static void on_main_listbox_row_activated(GtkListBox *box, GtkListBoxRow *row, g
     if (!split_view || !row || !G_IS_OBJECT(row) || !G_IS_OBJECT(split_view) || !ADW_IS_NAVIGATION_SPLIT_VIEW(split_view)) return;
     g_object_set_data(G_OBJECT(split_view), "mac_user_navigated", GINT_TO_POINTER(1));
 
-    gboolean is_widgets_row = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "is_widgets_row"));
-    if (!is_widgets_row) {
-        dw_set_edit_mode(FALSE);
-        if (global_widgets_nav_view) {
-            adw_navigation_view_pop_to_tag(global_widgets_nav_view, "widgets_main");
-        }
-    }
 
     if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(row), "is_account_row"))) {
         g_signal_stop_emission_by_name(box, "row-activated");
@@ -14088,7 +13465,6 @@ static void on_main_listbox_row_activated(GtkListBox *box, GtkListBoxRow *row, g
             gtk_list_box_select_row(box, row);
             update_window_active_panel_id(split_view, "widgets");
             schedule_update_panel_headerbar(split_view);
-            dw_attach_settings_close_handler(split_view);
         }
         return;
     }
@@ -14385,7 +13761,7 @@ static void update_panel_headerbar(AdwNavigationSplitView *split_view)
             g_signal_connect(nv, "notify::visible-page", G_CALLBACK(on_visible_page_changed_cb), split_view);
             g_object_set_data(G_OBJECT(nv), "mac_connected", GINT_TO_POINTER(1));
         }
-        if (nv != global_widgets_nav_view && !adw_navigation_view_find_page(nv, "screenshot")) {
+        if (!adw_navigation_view_find_page(nv, "screenshot")) {
             GtkWidget *sp = get_screenshot_page();
             if (sp) {
                 adw_navigation_view_add(nv, ADW_NAVIGATION_PAGE(sp));
@@ -14747,15 +14123,6 @@ static gboolean open_widgets_delayed_cb(gpointer user_data) {
         adw_navigation_split_view_set_show_content(split_view, TRUE);
         update_window_active_panel_id(split_view, "widgets");
         schedule_update_panel_headerbar(split_view);
-        GSettings *s = get_dw_settings();
-        if (s && g_settings_get_boolean(s, "open-widget-picker")) {
-            g_settings_set_boolean(s, "open-widget-picker", FALSE);
-            if (global_widgets_nav_view) {
-                adw_navigation_view_push_by_tag(global_widgets_nav_view, "widgets_picker");
-                dw_set_edit_mode(TRUE);
-                schedule_update_panel_headerbar(split_view);
-            }
-        }
     }
     return G_SOURCE_REMOVE;
 }
@@ -15150,7 +14517,6 @@ static gboolean mac_fix_settings_window(gpointer user_data)
             g_timeout_add(100, open_widgets_delayed_cb, split_view);
             g_timeout_add(300, open_widgets_delayed_cb, split_view);
             g_timeout_add(600, open_widgets_delayed_cb, split_view);
-            dw_attach_settings_close_handler(split_view);
         }
 
         if (g_getenv("MAC_SETTINGS_OPEN_STYLING")) {

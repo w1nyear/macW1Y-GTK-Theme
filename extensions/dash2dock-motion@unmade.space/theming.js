@@ -58,6 +58,7 @@ export class ThemeManager {
         this._customizedBackground = {red: 0, green: 0, blue: 0, alpha: 0};
         this._customizedBorder = {red: 0, green: 0, blue: 0, alpha: 0};
         this._transparency = new Transparency(dock);
+        this._iconsTheme = this._currentTheme();
 
         this._signalsHandler.add([
 
@@ -72,12 +73,12 @@ export class ThemeManager {
 
         this._signalsHandler.addWithLabel(Labels.THEME_CHANGED,
             St.ThemeContext.get_for_stage(global.stage), 'changed',
-            () => this.updateCustomTheme());
+            () => this._themeReloaded());
 
         const maybeUpdateCustomTheme = () => {
             if (this._actor.mapped) {
                 this._signalsHandler.unblockWithLabel(Labels.THEME_CHANGED);
-                this.updateCustomTheme();
+                this._themeReloaded();
             } else {
                 this._signalsHandler.blockWithLabel(Labels.THEME_CHANGED);
             }
@@ -242,14 +243,37 @@ export class ThemeManager {
         }
     }
 
-    updateCustomTheme() {
+    // Every extension that loads its own stylesheet counts as a theme change: at login
+    // that rebuilt all dock icons three times over. Only a different shell theme, an
+    // edited one, or another scale is a reason to rebuild them.
+    _currentTheme() {
+        const context = St.ThemeContext.get_for_stage(global.stage);
+        const theme = context.get_theme();
+        const file = theme.application_stylesheet ?? theme.default_stylesheet;
+        let time = 0;
+        try {
+            time = file.query_info('time::modified', 0, null)
+                .get_attribute_uint64('time::modified');
+        } catch { /* a resource has no time */ }
+        return [context.scale_factor, St.Settings.get().color_scheme, file?.get_uri(), time].join('|');
+    }
+
+    _themeReloaded() {
+        const now = this._currentTheme();
+        const same = now === this._iconsTheme;
+        this._iconsTheme = now;
+        this.updateCustomTheme(!same);
+    }
+
+    updateCustomTheme(rebuild = true) {
         if (this._destroyed)
             throw new Error(`Impossible to update a destroyed ${this.constructor.name}`);
         this._updateCustomStyleClasses();
         this._updateDashOpacity();
         this._updateDashColor();
         this._adjustTheme();
-        this.emit('updated');
+        if (rebuild)
+            this.emit('updated');
     }
 
 

@@ -1,3 +1,4 @@
+import { clockLook } from './src/main/clockFont.js';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GdkPixbuf from 'gi://GdkPixbuf';
@@ -193,7 +194,11 @@ export class CrossSessionManager {
             'changed::lockscreen-wallpaper-path', save,
             'changed::date-style', save,
             'changed::clock-format', save,
-            'changed::clock-weight', save,
+            'changed::clock-font', save,
+            'changed::clock-weight-level', save,
+            'changed::show-large-clock', save,
+            'changed::show-password-hints', save,
+            'changed::login-window-list', save,
             'changed::clock-tint', save,
             'changed::status-corner', save,
             'changed::password-indicators', save,
@@ -639,7 +644,11 @@ export class CrossSessionManager {
             shading_type: this._bgSettings.get_enum('color-shading-type'),
             is_color: isColor,
             clockFormat: this._getClockFormat(),
-            clockWeight: this._settings ? this._settings.get_string('clock-weight') : 'bold',
+            clockLook: clockLook(this._settings),
+            loginWindowList: this._settings?.settings_schema.has_key('login-window-list')
+                ? this._settings.get_boolean('login-window-list') : true,
+            passwordHints: this._settings?.settings_schema.has_key('show-password-hints')
+                ? this._settings.get_boolean('show-password-hints') : true,
             clockTint: this._settings ? this._settings.get_boolean('clock-tint') : false,
             statusCorner: this._settings ? this._settings.get_boolean('status-corner') : true,
             passwordIndicators: this._settings ? this._settings.get_boolean('password-indicators') : true,

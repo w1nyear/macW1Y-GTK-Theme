@@ -754,6 +754,32 @@ static void tahoe_message_edit(GtkWidget *b, gpointer s) {
     tahoe_sheet(b, T_("Сообщение", "Message"), page, 420);
 }
 
+static void tahoe_bool_popup_load(GSettings *s, const char *key, gpointer row) {
+    guint i = g_settings_get_boolean(s, key) ? 0 : 1;
+    if (adw_combo_row_get_selected(ADW_COMBO_ROW(row)) != i) adw_combo_row_set_selected(ADW_COMBO_ROW(row), i);
+}
+static void tahoe_bool_popup_changed(GObject *o, GParamSpec *ps G_GNUC_UNUSED, gpointer s) {
+    const char *key = g_object_get_data(o, "key");
+    gboolean on = adw_combo_row_get_selected(ADW_COMBO_ROW(o)) == 0;
+    if (g_settings_get_boolean(s, key) != on) g_settings_set_boolean(s, key, on);
+}
+static void tahoe_bool_popup(AdwPreferencesGroup *g, const char *title, GSettings *s, const char *key, const char *yes, const char *no) {
+    GtkWidget *row = adw_combo_row_new();
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), title);
+    const char *names[] = { yes, no, NULL };
+    GtkStringList *l = gtk_string_list_new(names);
+    adw_combo_row_set_model(ADW_COMBO_ROW(row), G_LIST_MODEL(l));
+    g_object_unref(l);
+    tahoe_list_look(ADW_COMBO_ROW(row), NULL);
+    g_object_set_data(G_OBJECT(row), "key", (gpointer)key);
+    tahoe_bool_popup_load(s, key, row);
+    g_signal_connect(row, "notify::selected", G_CALLBACK(tahoe_bool_popup_changed), s);
+    char *sig = g_strconcat("changed::", key, NULL);
+    g_signal_connect_object(s, sig, G_CALLBACK(tahoe_bool_popup_load), row, 0);
+    g_free(sig);
+    adw_preferences_group_add(g, row);
+}
+
 static GtkWidget *tahoe_build_lockscreen(void) {
     AdwPreferencesPage *page = ADW_PREFERENCES_PAGE(adw_preferences_page_new());
     GSettings *ses = tahoe_settings("org.gnome.desktop.session"), *ss = tahoe_settings("org.gnome.desktop.screensaver"), *lk = tahoe_settings(TAHOE_LOCK);
@@ -780,6 +806,7 @@ static GtkWidget *tahoe_build_lockscreen(void) {
 
     if (lk) {
         g = tahoe_group(page, NULL);
+        if (tahoe_has(lk, "show-password-hints")) tahoe_switch(g, T_("Показывать подсказки для паролей", "Show password hints"), lk, "show-password-hints");
         row = adw_action_row_new();
         adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), T_("Показывать сообщение на заблокированном экране", "Show message when locked"));
         GtkWidget *sw = gtk_switch_new(), *b = tahoe_button(T_("Задать…", "Set…"));
@@ -791,8 +818,9 @@ static GtkWidget *tahoe_build_lockscreen(void) {
         adw_action_row_add_suffix(ADW_ACTION_ROW(row), b);
         adw_preferences_group_add(g, row);
         g = tahoe_group(page, T_("При смене пользователя", "When Switching User"));
+        if (tahoe_has(lk, "login-window-list")) tahoe_bool_popup(g, T_("Окно входа показывает", "Login window shows"), lk, "login-window-list",
+            T_("Список пользователей", "List of users"), T_("Имя и пароль", "Name and password"));
         tahoe_switch(g, T_("Показывать кнопки «Режим сна», «Перезагрузить» и «Выключить»", "Show the Sleep, Restart, and Shut Down buttons"), lk, "cupertino-system-actions");
-        tahoe_switch(g, T_("Показывать раскладку и Caps Lock в поле пароля", "Show input source and Caps Lock in the password field"), lk, "password-indicators");
     }
     GtkWidget *bar = tahoe_button_bar(page), *b = tahoe_button(T_("Универсальный доступ…", "Accessibility Options…"));
     g_signal_connect(b, "clicked", G_CALLBACK(tahoe_go_cb), "universal-access");
@@ -895,6 +923,7 @@ static void tahoe_picture_load(GtkWidget *pic, const char *path, int w, int h) {
     static GThreadPool *pool;
     if (!pool) pool = g_thread_pool_new(tahoe_thumb_thread, NULL, 1, FALSE, NULL);
     g_thread_pool_push(pool, task, NULL);
+    if (pic == tahoe_wall_now_pic) g_thread_pool_move_to_front(pool, task);
 }
 static GtkWidget *tahoe_picture(const char *path, int w, int h) {
     GtkWidget *pic = tahoe_drawing(w, h, tahoe_draw_thumb, NULL);
@@ -1113,30 +1142,236 @@ static void tahoe_photo_add(GtkWidget *b, gpointer d G_GNUC_UNUSED) {
     g_object_unref(dlg);
 }
 
-static void tahoe_lock_clock(GtkWidget *b, gpointer lk) {
-    AdwPreferencesPage *page = ADW_PREFERENCES_PAGE(adw_preferences_page_new());
-    AdwPreferencesGroup *g = tahoe_group(page, NULL);
-    static const char *const w[] = { "light", "regular", "semibold", "bold", NULL };
-    const char *wn[] = { T_("Тонкий", "Light"), T_("Обычный", "Regular"), T_("Полужирный", "Semibold"), T_("Жирный", "Bold"), NULL };
-    tahoe_combo(g, T_("Толщина", "Weight"), lk, "clock-weight", w, wn);
-    static const char *const f[] = { "short", "full", NULL };
-    const char *fn[] = { T_("Краткая", "Short"), T_("Полная", "Full"), NULL };
-    tahoe_combo(g, T_("Дата", "Date"), lk, "date-style", f, fn);
-    tahoe_switch(g, T_("Окрашивать в цвет обоев", "Tint with the wallpaper"), lk, "clock-tint");
-    tahoe_sheet(b, T_("Вид часов", "Clock Appearance"), page, 400);
+/* The six clock fonts of macOS, the same as in the lock screen's clockFont.js. */
+typedef struct { const char *id, *families[4]; int heaviest; gboolean variable, stencil, rail; } TahoeClockFont;
+static const TahoeClockFont TAHOE_CLOCKS[] = {
+    { "display", { "Default Display" }, 0, FALSE, FALSE, FALSE },
+    { "rounded", { "Default Rounded" }, 0, FALSE, FALSE, FALSE },
+    { "stencil", { "Default Display" }, 0, FALSE, TRUE, FALSE },
+    { "serif", { "New York", "Noto Serif" }, 0, TRUE, FALSE, FALSE },
+    { "slab", { "Rockwell", "Roboto Slab", "URW Bookman", "Noto Serif" }, 600, FALSE, FALSE, FALSE },
+    { "rail", { "Default Display" }, 0, FALSE, FALSE, TRUE },
+};
+static const char *tahoe_clock_family(const TahoeClockFont *f) {
+    static GHashTable *have = NULL;
+    if (!have) {
+        PangoFontFamily **all = NULL;
+        int n = 0;
+        have = g_hash_table_new(g_str_hash, g_str_equal);
+        pango_font_map_list_families(pango_cairo_font_map_get_default(), &all, &n);
+        for (int i = 0; i < n; i++) g_hash_table_add(have, g_strdup(pango_font_family_get_name(all[i])));
+        g_free(all);
+    }
+    for (guint i = 0; i < G_N_ELEMENTS(f->families) && f->families[i]; i++)
+        if (g_hash_table_contains(have, f->families[i])) return f->families[i];
+    return f->families[0];
 }
+static const TahoeClockFont *tahoe_clock_font(GSettings *lk) {
+    char *id = g_settings_get_string(lk, "clock-font");
+    const TahoeClockFont *f = &TAHOE_CLOCKS[0];
+    for (guint i = 0; i < G_N_ELEMENTS(TAHOE_CLOCKS); i++) if (!strcmp(TAHOE_CLOCKS[i].id, id)) f = &TAHOE_CLOCKS[i];
+    g_free(id);
+    return f;
+}
+/* Draws the figures with their middle at cx and their feet at base. */
+static void tahoe_clock_draw(cairo_t *cr, const TahoeClockFont *f, int weight, const char *text, double size, double cx, double base, const GdkRGBA *c) {
+    PangoLayout *l = pango_cairo_create_layout(cr);
+    PangoFontDescription *d = pango_font_description_new();
+    pango_font_description_set_family(d, tahoe_clock_family(f));
+    pango_font_description_set_weight(d, weight / 100 * 100);
+    pango_font_description_set_absolute_size(d, size * PANGO_SCALE);
+    if (f->variable) {
+        char *v = g_strdup_printf("wght=%d", weight);
+        pango_font_description_set_variations(d, v);
+        g_free(v);
+    }
+    pango_layout_set_font_description(l, d);
+    pango_layout_set_text(l, text, -1);
+    int w;
+    pango_layout_get_pixel_size(l, &w, NULL);
+    double x = cx - w / 2.0, y = base - pango_layout_get_baseline(l) / (double)PANGO_SCALE, cap = size * 0.716;
+    cairo_push_group(cr);
+    gdk_cairo_set_source_rgba(cr, c);
+    cairo_move_to(cr, x, y);
+    pango_cairo_layout_path(cr, l);
+    if (f->rail) {
+        cairo_clip_preserve(cr);
+        cairo_set_line_width(cr, size * 0.05);
+        cairo_stroke(cr);
+    } else {
+        if (f->heaviest && f->heaviest < weight) {
+            cairo_set_line_width(cr, (weight - f->heaviest) * size * 0.00012);
+            cairo_stroke_preserve(cr);
+        }
+        cairo_fill(cr);
+    }
+    if (f->stencil) {
+        cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+        cairo_set_line_width(cr, size * 0.045);
+        for (int i = 0; text[i]; i++) {
+            PangoRectangle r;
+            pango_layout_index_to_pos(l, i, &r);
+            double gx = x + r.x / (double)PANGO_SCALE, gw = r.width / (double)PANGO_SCALE, t = base - cap;
+            if (text[i] == '1') { cairo_move_to(cr, gx + gw * .30, t + cap * .36); cairo_line_to(cr, gx + gw * .62, t - cap * .06); }
+            if (text[i] == '2') { cairo_move_to(cr, gx + gw * .36, t + cap * 1.02); cairo_line_to(cr, gx + gw * .72, t + cap * .62); }
+            cairo_stroke(cr);
+        }
+    }
+    cairo_pop_group_to_source(cr);
+    cairo_paint(cr);
+    pango_font_description_free(d);
+    g_object_unref(l);
+}
+
+static void tahoe_clock_choice_draw(GtkDrawingArea *a, cairo_t *cr, int w, int h, gpointer font) {
+    GSettings *lk = tahoe_settings(TAHOE_LOCK);
+    GdkRGBA c;
+    gtk_widget_get_color(GTK_WIDGET(a), &c);
+    c.alpha *= 0.78;
+    tahoe_clock_draw(cr, font, g_settings_get_int(lk, "clock-weight-level"), "12", 31, w / 2.0, h / 2.0 + 11, &c);
+}
+static void tahoe_clock_choices_sync(GSettings *lk, const char *key G_GNUC_UNUSED, gpointer box) {
+    const TahoeClockFont *now = tahoe_clock_font(lk);
+    int i = 0;
+    for (GtkWidget *b = gtk_widget_get_first_child(box); b; b = gtk_widget_get_next_sibling(b), i++) {
+        if (&TAHOE_CLOCKS[i] == now) gtk_widget_add_css_class(b, "chosen"); else gtk_widget_remove_css_class(b, "chosen");
+        gtk_widget_queue_draw(gtk_button_get_child(GTK_BUTTON(b)));
+    }
+}
+static void tahoe_clock_choose(GtkWidget *b, gpointer font) {
+    (void)b;
+    g_settings_set_string(tahoe_settings(TAHOE_LOCK), "clock-font", ((const TahoeClockFont *)font)->id);
+}
+static void tahoe_clock_weight(GtkRange *r, gpointer lk) {
+    int v = (int)round(gtk_range_get_value(r) / 100) * 100;
+    if (g_settings_get_int(lk, "clock-weight-level") != v) g_settings_set_int(lk, "clock-weight-level", v);
+}
+
+static gboolean tahoe_pop_drop(gpointer pop) {
+    gtk_widget_unparent(pop);
+    return G_SOURCE_REMOVE;
+}
+static void tahoe_pop_closed(GtkPopover *pop, gpointer tip) {
+    gtk_widget_set_opacity(tip, 0);
+    g_timeout_add(300, tahoe_pop_drop, pop);
+}
+/* The popover's arrow. The shell puts glass under the whole popover, so the arrow cannot be a part of it. */
+static void tahoe_tip_draw(GtkDrawingArea *a, cairo_t *cr, int w, int h, gpointer d G_GNUC_UNUSED) {
+    GdkRGBA c;
+    gtk_widget_get_color(GTK_WIDGET(a), &c);
+    double m = w / 2.0;
+    cairo_move_to(cr, 0, h);
+    cairo_curve_to(cr, m * .35, h, m * .7, 1, m, 1);
+    cairo_curve_to(cr, m * 1.3, 1, w - m * .35, h, w, h);
+    gdk_cairo_set_source_rgba(cr, &c);
+    cairo_fill_preserve(cr);
+    GdkRGBA edge = { .5, .5, .5, .45 };
+    gdk_cairo_set_source_rgba(cr, &edge);
+    cairo_set_line_width(cr, 1);
+    cairo_stroke(cr);
+}
+
+static void tahoe_popup_arrows(GtkWidget *w);
+static void tahoe_lock_clock(GtkWidget *b, gpointer lk) {
+    GtkWidget *pop = gtk_popover_new();
+    gtk_widget_add_css_class(pop, "tahoe-clock-pop");
+    gtk_popover_set_position(GTK_POPOVER(pop), GTK_POS_BOTTOM);
+    gtk_popover_set_offset(GTK_POPOVER(pop), 0, 10);
+    GtkWidget *list = gtk_list_box_new();
+    gtk_list_box_set_selection_mode(GTK_LIST_BOX(list), GTK_SELECTION_NONE);
+    gtk_widget_add_css_class(list, "boxed-list");
+    gtk_widget_add_css_class(list, "tahoe-clock-card");
+    gtk_widget_set_size_request(list, 363, -1);
+
+    AdwPreferencesGroup *tmp = ADW_PREFERENCES_GROUP(adw_preferences_group_new());
+    g_object_ref_sink(tmp);
+    static const char *const show[] = { "lock", "never", NULL };
+    const char *shown[] = { T_("На экране блокировки", "On Lock Screen"), T_("Никогда", "Never"), NULL };
+    GtkWidget *row = tahoe_combo(tmp, T_("Показывать большие часы", "Show large clock"), lk, "show-large-clock", show, shown);
+    g_object_ref(row);
+    adw_preferences_group_remove(tmp, row);
+    gtk_list_box_append(GTK_LIST_BOX(list), row);
+    g_object_unref(row);
+    g_object_unref(tmp);
+
+    row = gtk_list_box_row_new();
+    gtk_list_box_row_set_activatable(GTK_LIST_BOX_ROW(row), FALSE);
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_box_set_homogeneous(GTK_BOX(box), TRUE);
+    gtk_widget_add_css_class(box, "tahoe-clock-fonts");
+    const char *names[] = { T_("Стандартный", "Standard"), T_("Скруглённый", "Rounded"), T_("Трафарет", "Stencil"),
+        T_("С засечками", "Serif"), T_("Брусковый", "Slab"), T_("Контурный", "Rails") };
+    for (guint i = 0; i < G_N_ELEMENTS(TAHOE_CLOCKS); i++) {
+        GtkWidget *c = gtk_button_new();
+        gtk_widget_add_css_class(c, "tahoe-clock-font");
+        gtk_widget_set_halign(c, GTK_ALIGN_CENTER);
+        gtk_button_set_child(GTK_BUTTON(c), tahoe_drawing(36, 36, tahoe_clock_choice_draw, (gpointer)&TAHOE_CLOCKS[i]));
+        gtk_accessible_update_property(GTK_ACCESSIBLE(c), GTK_ACCESSIBLE_PROPERTY_LABEL, names[i], -1);
+        g_signal_connect(c, "clicked", G_CALLBACK(tahoe_clock_choose), (gpointer)&TAHOE_CLOCKS[i]);
+        gtk_box_append(GTK_BOX(box), c);
+    }
+    gtk_list_box_row_set_child(GTK_LIST_BOX_ROW(row), box);
+    gtk_list_box_append(GTK_LIST_BOX(list), row);
+    g_signal_connect_object(lk, "changed::clock-font", G_CALLBACK(tahoe_clock_choices_sync), box, 0);
+    g_signal_connect_object(lk, "changed::clock-weight-level", G_CALLBACK(tahoe_clock_choices_sync), box, 0);
+    tahoe_clock_choices_sync(lk, NULL, box);
+
+    row = adw_action_row_new();
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), T_("Толщина", "Weight"));
+    GtkWidget *scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 100, 900, 100);
+    gtk_scale_set_draw_value(GTK_SCALE(scale), FALSE);
+    gtk_widget_set_size_request(scale, 190, -1);
+    gtk_widget_set_valign(scale, GTK_ALIGN_CENTER);
+    gtk_range_set_value(GTK_RANGE(scale), g_settings_get_int(lk, "clock-weight-level"));
+    g_signal_connect(scale, "value-changed", G_CALLBACK(tahoe_clock_weight), lk);
+    adw_action_row_add_suffix(ADW_ACTION_ROW(row), scale);
+    gtk_list_box_append(GTK_LIST_BOX(list), row);
+
+    gtk_popover_set_child(GTK_POPOVER(pop), list);
+    gtk_widget_set_parent(pop, b);
+    g_signal_connect(pop, "closed", G_CALLBACK(tahoe_pop_closed), gtk_widget_get_next_sibling(b));
+    gtk_widget_set_opacity(gtk_widget_get_next_sibling(b), 1);
+    tahoe_popup_arrows(list);
+    gtk_popover_popup(GTK_POPOVER(pop));
+}
+
+/* The small lock screen over the picture of the wallpaper. */
+static void tahoe_wall_now_draw(GtkDrawingArea *a, cairo_t *cr, int w, int h, gpointer d) {
+    cairo_save(cr);
+    tahoe_draw_thumb(a, cr, w, h, d);
+    cairo_restore(cr);
+    GSettings *lk = tahoe_settings(TAHOE_LOCK);
+    if (!tahoe_has(lk, "clock-font")) return;
+    GdkRGBA white = { 1, 1, 1, 0.72 };
+    char *show = g_settings_get_string(lk, "show-large-clock");
+    if (strcmp(show, "never")) tahoe_clock_draw(cr, tahoe_clock_font(lk), g_settings_get_int(lk, "clock-weight-level"), "9:07", 26, w / 2.0, 33, &white);
+    g_free(show);
+    gdk_cairo_set_source_rgba(cr, &white);
+    const double bars[][4] = { { 32, 5, 2, 1 }, { 16, 83, 3, 1.5 }, { 32, 88, 2, 1 } };
+    for (guint i = 0; i < G_N_ELEMENTS(bars); i++) cairo_rectangle(cr, (w - bars[i][0]) / 2, bars[i][1], bars[i][0], bars[i][2]);
+    cairo_fill(cr);
+    cairo_arc(cr, w / 2.0, 78, 4, 0, 2 * G_PI);
+    cairo_fill(cr);
+}
+static void tahoe_wall_now_again(GSettings *s G_GNUC_UNUSED, const char *k G_GNUC_UNUSED, gpointer pic) { gtk_widget_queue_draw(pic); }
 
 static GtkWidget *tahoe_build_wallpaper(void) {
     GSettings *s = tahoe_settings(TAHOE_BG), *lk = tahoe_settings(TAHOE_LOCK);
+    if (!tahoe_has(lk, "clock-font")) lk = NULL;
     AdwPreferencesPage *page = ADW_PREFERENCES_PAGE(adw_preferences_page_new());
     gtk_widget_add_css_class(GTK_WIDGET(page), "tahoe-wall-page");
     AdwPreferencesGroup *g = tahoe_group(page, NULL);
     GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10), *col = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     tahoe_wall_now_pic = tahoe_picture(NULL, 154, 96);
+    gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(tahoe_wall_now_pic), tahoe_wall_now_draw, NULL, NULL);
+    if (lk) {
+        const char *const sig[] = { "changed::clock-font", "changed::clock-weight-level", "changed::show-large-clock" };
+        for (guint i = 0; i < G_N_ELEMENTS(sig); i++) g_signal_connect_object(lk, sig[i], G_CALLBACK(tahoe_wall_now_again), tahoe_wall_now_pic, 0);
+    }
     gtk_widget_set_valign(tahoe_wall_now_pic, GTK_ALIGN_START);
     gtk_box_append(GTK_BOX(top), tahoe_wall_now_pic);
     gtk_widget_set_hexpand(col, TRUE);
-    GtkWidget *list = gtk_list_box_new(), *row = adw_action_row_new();
+    GtkWidget *list = gtk_list_box_new(), *row = adw_combo_row_new();
     gtk_list_box_set_selection_mode(GTK_LIST_BOX(list), GTK_SELECTION_NONE);
     gtk_widget_add_css_class(list, "boxed-list");
     tahoe_wall_now_name = gtk_label_new("");
@@ -1144,9 +1379,6 @@ static GtkWidget *tahoe_build_wallpaper(void) {
     gtk_label_set_ellipsize(GTK_LABEL(tahoe_wall_now_name), PANGO_ELLIPSIZE_END);
     gtk_widget_set_hexpand(tahoe_wall_now_name, TRUE);
     adw_action_row_add_prefix(ADW_ACTION_ROW(row), tahoe_wall_now_name);
-    gtk_list_box_append(GTK_LIST_BOX(list), row);
-    row = adw_combo_row_new();
-    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), T_("Размещение", "Placement"));
     gtk_list_box_append(GTK_LIST_BOX(list), row);
     static const char *const fit[] = { "zoom", "scaled", "stretched", "centered", "wallpaper", "spanned", NULL };
     const char *fitn[] = { T_("Заполнить экран", "Fill Screen"), T_("По размеру экрана", "Fit to Screen"), T_("Растянуть", "Stretch to Fill Screen"),
@@ -1161,12 +1393,24 @@ static GtkWidget *tahoe_build_wallpaper(void) {
     tahoe_combo_from_settings(s, "picture-options", row);
     g_signal_connect(row, "notify::selected", G_CALLBACK(tahoe_combo_changed), NULL);
     g_signal_connect_object(s, "changed::picture-options", G_CALLBACK(tahoe_combo_from_settings), row, 0);
+    row = adw_switch_row_new();
+    adw_preferences_row_set_title(ADW_PREFERENCES_ROW(row), T_("Показывать на всех пространствах", "Show on all Spaces"));
+    /* GNOME has one wallpaper for all of them */
+    adw_switch_row_set_active(ADW_SWITCH_ROW(row), TRUE);
+    gtk_widget_set_sensitive(row, FALSE);
+    gtk_list_box_append(GTK_LIST_BOX(list), row);
     gtk_box_append(GTK_BOX(col), list);
     if (lk) {
         GtkWidget *b = tahoe_button(T_("Вид часов…", "Clock Appearance…"));
-        gtk_widget_set_halign(b, GTK_ALIGN_END);
+        GtkWidget *tipped = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0), *tip = tahoe_drawing(26, 11, tahoe_tip_draw, NULL);
+        gtk_widget_set_halign(tipped, GTK_ALIGN_END);
+        gtk_widget_set_halign(tip, GTK_ALIGN_CENTER);
+        gtk_widget_add_css_class(tip, "tahoe-clock-tip");
+        gtk_widget_set_opacity(tip, 0);
         g_signal_connect(b, "clicked", G_CALLBACK(tahoe_lock_clock), lk);
-        gtk_box_append(GTK_BOX(col), b);
+        gtk_box_append(GTK_BOX(tipped), b);
+        gtk_box_append(GTK_BOX(tipped), tip);
+        gtk_box_append(GTK_BOX(col), tipped);
     }
     gtk_box_append(GTK_BOX(top), col);
     adw_preferences_group_add(g, top);

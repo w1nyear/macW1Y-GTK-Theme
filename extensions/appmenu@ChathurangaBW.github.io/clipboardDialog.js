@@ -180,8 +180,31 @@ class ClipboardStore {
         }
     }
 
+    // The program that copied a picture encodes it anew for everyone who asks, and a big
+    // one takes it a second each time: on copying and once more on every paste. With
+    // nothing but the picture in the clipboard, keep the finished PNG and serve it from
+    // here. Anything richer (files, text, the program's own data) stays with its owner.
+    _keepImage(cb, mimes, mime, bytes) {
+        if (mime !== 'image/png') return;
+        const plain = m => m.startsWith('image/') || m === 'application/x-qt-image' ||
+            /^(TARGETS|TIMESTAMP|MULTIPLE|SAVE_TARGETS)$/.test(m);
+        if (!mimes.every(plain)) return;
+        // it is in memory already: a screenshot, or the copy made here
+        if (global.display.get_selection().get_mimetypes(Meta.SelectionType.SELECTION_CLIPBOARD).length === 1) return;
+        this._ownChange = true;
+        try {
+            cb.set_content(St.ClipboardType.CLIPBOARD, mime, bytes);
+        } finally {
+            this._ownChange = false;
+        }
+    }
+
     _handleClipboardChange() {
-        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
+        if (this._ownChange) return;
+        this._changeSerial = (this._changeSerial ?? 0) + 1;
+        if (this._captureId) GLib.source_remove(this._captureId);
+        this._captureId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
+            this._captureId = 0;
             this._captureCurrent();
             return GLib.SOURCE_REMOVE;
         });
@@ -198,8 +221,11 @@ class ClipboardStore {
 
             if (mimes.some(m => m.startsWith('image/'))) {
                 const imgMime = mimes.find(m => m === 'image/png') || mimes.find(m => m.startsWith('image/'));
+                const serial = this._changeSerial;
                 cb.get_content(St.ClipboardType.CLIPBOARD, imgMime, (_cb, bytes) => {
                     if (!bytes || bytes.get_size() === 0) return;
+                    if (serial === this._changeSerial)
+                        this._keepImage(cb, mimes, imgMime, bytes);
                     const size = bytes.get_size();
                     const hash = `img_${size}_${GLib.get_monotonic_time()}`;
                     if (this._lastCaptureHash === hash) return;
@@ -208,8 +234,11 @@ class ClipboardStore {
                     const id = `item_${Date.now()}`;
                     const imgPath = GLib.build_filenamev([IMAGES_DIR, `${id}.png`]);
                     try {
+                        // writing megabytes at once held up the whole screen
                         const file = Gio.File.new_for_path(imgPath);
-                        file.replace_contents(bytes.get_data(), null, false, Gio.FileCreateFlags.NONE, null);
+                        file.replace_contents_bytes_async(bytes, null, false, Gio.FileCreateFlags.NONE, null, (f, res) => {
+                            try { f.replace_contents_finish(res); } catch (_) {}
+                        });
 
                         const item = {
                             id,

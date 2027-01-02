@@ -523,6 +523,8 @@ export class UIManager {
         this.effect.setBlurRadius(blurRadius);
         if (this._keyPrefix === 'panel-menu') {
             this.effect.setShadowIntensityMultiplier(1.0 / 3.0);
+        }
+        if (this._keyPrefix === 'panel-menu' || this._keyPrefix === 'menu' || this._keyPrefix === 'desktop-menu') {
             this.effect.setCornerSmoothingEnabled?.(false);
         }
         this.liquidBox.add_effect(this.effect);
@@ -868,6 +870,10 @@ export class UIManager {
 
         if (isUnpositioned && this.menu) {
             const bp = this.menu._boxPointer;
+            // The shell shows a menu before telling it which item it hangs from. Until then
+            // the glass would stand in the middle of the screen, away from the text.
+            if (bp && !bp._sourceActor && this.menu.sourceActor?.mapped)
+                bp.setPosition(this.menu.sourceActor, this.menu._arrowAlignment ?? 0);
             if (bp && bp._sourceActor && bp._sourceActor.mapped && typeof bp._reposition === 'function') {
                 try {
                     const box = new Clutter.ActorBox();

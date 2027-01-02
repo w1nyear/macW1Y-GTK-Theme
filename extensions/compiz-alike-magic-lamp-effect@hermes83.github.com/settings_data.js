@@ -26,28 +26,11 @@
 
 export class SettingsData {
     constructor(settings) {
-        this.EFFECT = {
-            key: 'effect',
-            get: function () { return settings.get_string(this.key); },
-            set: function (v) { settings.set_string(this.key, v); }
-        };
-
         this.DURATION = {
             key: 'duration',
             get: function () { return settings.get_double(this.key); },
-            set: function (v) { settings.set_double(this.key, v); }
-        };
-
-        this.X_TILES = {
-            key: 'x-tiles',
-            get: function () { return settings.get_double(this.key); },
-            set: function (v) { settings.set_double(this.key, v); }
-        };
-
-        this.Y_TILES = {
-            key: 'y-tiles',
-            get: function () { return settings.get_double(this.key); },
-            set: function (v) { settings.set_double(this.key, v); }
+            set: function (v) { settings.set_double(this.key, v); },
+            reset: function () { settings.reset(this.key); }
         };
     }
 }

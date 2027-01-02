@@ -104,7 +104,7 @@
         <choice value="short"/>
         <choice value="full"/>
       </choices>
-      <default>'full'</default>
+      <default>'short'</default>
       <summary>Date Style</summary>
       <description>Choose between shortened and full date names on the lockscreen.</description>
     </key>
@@ -117,6 +117,44 @@
       <default>'semibold'</default>
       <summary>Clock Weight</summary>
       <description>Font weight for lock screen clock.</description>
+    </key>
+    <key name="clock-font" type="s">
+      <choices>
+        <choice value="display"/>
+        <choice value="rounded"/>
+        <choice value="stencil"/>
+        <choice value="serif"/>
+        <choice value="slab"/>
+        <choice value="rail"/>
+      </choices>
+      <default>'display'</default>
+      <summary>Clock Font</summary>
+      <description>Font of the large clock.</description>
+    </key>
+    <key name="clock-weight-level" type="i">
+      <range min="100" max="900"/>
+      <default>700</default>
+      <summary>Clock Weight Level</summary>
+      <description>How light or heavy the large clock is.</description>
+    </key>
+    <key name="show-large-clock" type="s">
+      <choices>
+        <choice value="lock"/>
+        <choice value="never"/>
+      </choices>
+      <default>'lock'</default>
+      <summary>Show Large Clock</summary>
+      <description>Whether the lock screen shows the large clock.</description>
+    </key>
+    <key name="login-window-list" type="b">
+      <default>true</default>
+      <summary>Login Window Shows a List of Users</summary>
+      <description>Otherwise the login screen asks for the name.</description>
+    </key>
+    <key name="show-password-hints" type="b">
+      <default>true</default>
+      <summary>Show Password Hints</summary>
+      <description>Show the password hint when the question mark is clicked.</description>
     </key>
     <key name="clock-tint" type="b">
       <default>false</default>

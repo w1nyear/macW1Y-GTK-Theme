@@ -889,7 +889,7 @@ preferencesgroup > box > box.header button.flat label {
 }
 
 /* =========================================================================
- * 4. Toggle Switches (macW1Y Tahoe Oval Capsule Switches — Zero Outer Shadow)
+ * 4. Toggle Switches (macOS 27: a 36x16 track with a 21x13 knob)
  * ========================================================================= */
 switch,
 headerbar switch,
@@ -897,24 +897,24 @@ adwswitchrow switch,
 list.boxed-list row switch,
 preferencespage switch,
 preferencesgroup switch {
-  min-width: 48px;
-  min-height: 24px;
+  min-width: 36px;
+  min-height: 16px;
   padding: 0;
   margin-top: 0;
   margin-bottom: 0;
   border-radius: 9999px;
-  background-color: rgba(0, 0, 0, 0.14);
+  background-color: rgba(0, 0, 0, 0.10);
   background-image: none;
   border-style: none;
   box-shadow: none;
   outline-style: none;
-  transition: background-color 200ms ease-out, opacity 200ms ease-out;
+  transition: background-color 300ms ease-out, opacity 200ms ease-out;
 }
 
 switch:hover,
 adwswitchrow switch:hover,
 list.boxed-list row switch:hover {
-  background-color: rgba(0, 0, 0, 0.19);
+  background-color: rgba(0, 0, 0, 0.10);
 }
 
 switch:checked,
@@ -929,7 +929,7 @@ list.boxed-list row switch:checked {
 switch:checked:hover,
 adwswitchrow switch:checked:hover,
 list.boxed-list row switch:checked:hover {
-  background-color: color-mix(in srgb, @accent_bg_color 85%, white);
+  background-color: @accent_bg_color;
 }
 
 switch:disabled,
@@ -960,28 +960,35 @@ list.boxed-list row switch > slider,
 preferencespage switch > slider,
 preferencesgroup switch > slider,
 switch slider {
-  min-width: 18px;
-  min-height: 18px;
-  margin: 3px;
+  min-width: 21px;
+  min-height: 13px;
+  margin: 1.5px -4.5px 1.5px 1.5px;
   padding: 0;
   border-radius: 9999px;
   background-color: #ffffff;
   background-image: none;
   border-style: none;
-  box-shadow: none;
-  transition: margin 300ms cubic-bezier(0.16, 1, 0.3, 1),
-              min-width 300ms cubic-bezier(0.16, 1, 0.3, 1),
-              min-height 300ms cubic-bezier(0.16, 1, 0.3, 1),
-              background-color 200ms ease;
+  box-shadow: 0 1px 7px rgba(0, 0, 0, 0.10);
+  transition: margin 400ms cubic-bezier(0.3, 1.25, 0.5, 1), background-color 200ms ease;
+}
+
+switch > image {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  -gtk-icon-size: 0;
 }
 
 switch:checked > slider,
+switch:checked:focus > slider,
+headerbar switch:checked > slider,
 adwswitchrow switch:checked > slider,
 list.boxed-list row switch:checked > slider,
+preferencespage switch:checked > slider,
+preferencesgroup switch:checked > slider,
 switch:checked slider {
-  background-color: #ffffff;
-  background-image: none;
-  box-shadow: none;
+  margin: 1.5px 1.5px 1.5px -4.5px;
 }
 
 switch:disabled > slider,
@@ -990,24 +997,15 @@ adwswitchrow switch:disabled > slider,
 adwswitchrow switch:checked:disabled > slider {
   filter: none;
   opacity: 1.0;
-  background-color: #ffffff;
-  background-image: none;
-  box-shadow: none;
 }
 
-switch:not(:checked):active > slider,
-switch:not(:checked) > slider:active,
-adwswitchrow switch:not(:checked):active > slider,
-switch:checked:active > slider,
-switch:checked > slider:active,
-adwswitchrow switch:checked:active > slider {
-  min-width: 20px;
-  min-height: 18px;
-  margin: 3px 2px;
-  background-color: rgba(255, 255, 255, 0.32);
-  background-image: none;
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  box-shadow: none;
+/* pressed: clear glass over the track */
+switch:active > slider,
+switch > slider:active,
+adwswitchrow switch:active > slider,
+list.boxed-list row switch:active > slider {
+  background-color: rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55), 0 1px 7px rgba(0, 0, 0, 0.10);
 }
 
 /* Native Liquid Glass hooked switches draw their own track & thumb in mac_tahoe_switch.h */
@@ -1051,8 +1049,8 @@ preferencesgroup switch.mac-tahoe-switch,
 preferencesgroup switch.mac-tahoe-switch:hover,
 preferencesgroup switch.mac-tahoe-switch:checked,
 preferencesgroup switch.mac-tahoe-switch:checked:hover {
-  min-width: 48px;
-  min-height: 24px;
+  min-width: 36px;
+  min-height: 16px;
   padding: 0;
   margin: 0;
   background: transparent;

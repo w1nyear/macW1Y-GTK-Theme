@@ -139,6 +139,6 @@ fi
         /usr/local/bin/mac-generate-bookmarks.sh "$(id -un)" "$HOME" 2>/dev/null || true
     fi
     if [ -x /usr/local/bin/mac-sanitize-favorites.sh ]; then
-        /usr/local/bin/mac-sanitize-favorites.sh 2>/dev/null || true
+        /usr/local/bin/mac-sanitize-favorites.sh --login 2>/dev/null || true
     fi
 ) >/dev/null 2>&1 &

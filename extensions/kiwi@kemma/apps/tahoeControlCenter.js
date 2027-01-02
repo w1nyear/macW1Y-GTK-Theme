@@ -225,6 +225,10 @@ export async function ensureLgReady() {
 
 // Measured on Tahoe: a grid of 63 pt cells 12 pt apart, its edge 18 pt from the
 // screen's and 12 pt below the menu bar
+// On recordings of macOS 26 and 27 the panel stays where it is, at full size,
+// and only its opacity changes
+const OPEN_MS = 200;
+const CLOSE_MS = 250;
 const PANEL_W = 316;
 const PAD = 14;
 const COLGAP = 12;
@@ -403,6 +407,7 @@ let _enabled = false;
 let _settings = null;
 
 let _ = (m) => m;
+let _ourOpen = null;
 let _origOpen = null;
 let _origClose = null;
 let _origToggle = null;
@@ -1371,6 +1376,12 @@ export async function testOpenPowerModeSubmenu() {
     return false;
 }
 
+// For buttons outside of the Control Center, e.g. the one on the lock screen
+export function openNetworkMenu(sourceActor, nmClient) {
+    return _openWifiSubmenu(sourceActor, { nm: nmClient ?? null });
+}
+globalThis._macOpenNetworkMenu = openNetworkMenu;
+
 async function _openWifiSubmenu(sourceActor, state) {
     if (_activeSubmenu) {
         const wasOpen = _activeSubmenu._sourceActor === sourceActor;
@@ -1427,7 +1438,8 @@ async function _openWifiSubmenu(sourceActor, state) {
             },
             isControlCenter: false,
             onClose: () => _closeActiveSubmenu(),
-            onOpenSettings: (p) => {
+            // no way into the settings past the lock screen
+            onOpenSettings: Main.sessionMode.isLocked || Main.sessionMode.isGreeter ? null : (p) => {
                 try { GLib.spawn_command_line_async('gnome-control-center ' + p); } catch (_) {}
                 _closeActiveSubmenu();
                 _closePanel();
@@ -2718,9 +2730,9 @@ function _buildPanel() {
     panelBg.width = W;
     panelBg.set_pivot_point(0.5, 0.5);
     panelBg.translation_x = 0;
-    panelBg.translation_y = -6;
-    panelBg.scale_x = 1.04;
-    panelBg.scale_y = 1.04;
+    panelBg.translation_y = 0;
+    panelBg.scale_x = 1.0;
+    panelBg.scale_y = 1.0;
     panelBg.opacity = 0;
     overlay.add_child(panelBg);
 
@@ -2736,9 +2748,9 @@ function _buildPanel() {
     box.width = W;
     box.set_pivot_point(0.5, 0.5);
     box.translation_x = 0;
-    box.translation_y = -6;
-    box.scale_x = 1.04;
-    box.scale_y = 1.04;
+    box.translation_y = 0;
+    box.scale_x = 1.0;
+    box.scale_y = 1.0;
     box.opacity = 0;
     box.set_style('border: none !important; border-top: none !important; border-bottom: none !important; border-left: none !important; border-right: none !important;');
     overlay.add_child(box);
@@ -3712,15 +3724,15 @@ function _buildPanel() {
         _panel.allocId = allocId;
     } catch (_) {}
     box.set_pivot_point(0.5, 0.5);
-    box.scale_x = 1.04;
-    box.scale_y = 1.04;
+    box.scale_x = 1.0;
+    box.scale_y = 1.0;
     box.translation_x = 0;
-    box.translation_y = -6;
+    box.translation_y = 0;
     panelBg.set_pivot_point(0.5, 0.5);
-    panelBg.scale_x = 1.04;
-    panelBg.scale_y = 1.04;
+    panelBg.scale_x = 1.0;
+    panelBg.scale_y = 1.0;
     panelBg.translation_x = 0;
-    panelBg.translation_y = -6;
+    panelBg.translation_y = 0;
 
     _panelOpening = false;
     _closing = false;
@@ -3730,14 +3742,14 @@ function _buildPanel() {
 
     _panelOpening = true;
     box.translation_x = 0;
-    box.translation_y = -6;
-    box.scale_x = 1.04;
-    box.scale_y = 1.04;
+    box.translation_y = 0;
+    box.scale_x = 1.0;
+    box.scale_y = 1.0;
     box.opacity = 0;
     panelBg.translation_x = 0;
-    panelBg.translation_y = -6;
-    panelBg.scale_x = 1.04;
-    panelBg.scale_y = 1.04;
+    panelBg.translation_y = 0;
+    panelBg.scale_x = 1.0;
+    panelBg.scale_y = 1.0;
     panelBg.opacity = 0;
 
     if (_panel?.glass?.stacks) {
@@ -3748,9 +3760,9 @@ function _buildPanel() {
                 s.bgActor.remove_all_transitions();
                 s.bgActor.set_pivot_point(pivX, pivY);
                 s.bgActor.translation_x = 0;
-                s.bgActor.translation_y = -6;
-                s.bgActor.scale_x = 1.04;
-                s.bgActor.scale_y = 1.04;
+                s.bgActor.translation_y = 0;
+                s.bgActor.scale_x = 1.0;
+                s.bgActor.scale_y = 1.0;
                 s.bgActor.opacity = 0;
                 s.bgActor.ease({
                     translation_x: 0,
@@ -3758,8 +3770,8 @@ function _buildPanel() {
                     scale_x: 1.0,
                     scale_y: 1.0,
                     opacity: 255,
-                    duration: 240,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                    duration: OPEN_MS,
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 });
             } catch (_) {}
         }
@@ -3772,8 +3784,8 @@ function _buildPanel() {
         scale_x: 1.0,
         scale_y: 1.0,
         opacity: 255,
-        duration: 240,
-        mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+        duration: OPEN_MS,
+        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         onComplete: () => _finishCCPanelOpen(_panel),
     });
     panelBg.ease({
@@ -3782,8 +3794,8 @@ function _buildPanel() {
         scale_x: 1.0,
         scale_y: 1.0,
         opacity: 255,
-        duration: 240,
-        mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+        duration: OPEN_MS,
+        mode: Clutter.AnimationMode.EASE_OUT_QUAD,
     });
 }
 
@@ -5109,7 +5121,7 @@ function _startGlass(slideOffset = 0) {
         for (const s of stacks) {
             s.bgActor.set_pivot_point(pivX, pivY);
             s.bgActor.translation_x = 0;
-            s.bgActor.translation_y = -6;
+            s.bgActor.translation_y = 0;
             s.bgActor.opacity = 0;
             s.bgActor.show();
             s.bgActor.set_scale(1.0, 1.0);
@@ -5117,8 +5129,8 @@ function _startGlass(slideOffset = 0) {
                 _syncStack(s, monitor);
             } catch (_) {}
             s.bgActor.translation_x = 0;
-            s.bgActor.translation_y = -6;
-            s.bgActor.set_scale(1.04, 1.04);
+            s.bgActor.translation_y = 0;
+            s.bgActor.set_scale(1.0, 1.0);
             s.bgActor.opacity = 0;
         }
 
@@ -5752,15 +5764,15 @@ function _restorePanel(p) {
 
         p.box.set_pivot_point(0.5, 0.5);
         p.box.translation_x = 0;
-        p.box.translation_y = -6;
-        p.box.scale_x = 1.04;
-        p.box.scale_y = 1.04;
+        p.box.translation_y = 0;
+        p.box.scale_x = 1.0;
+        p.box.scale_y = 1.0;
         p.box.opacity = 0;
         p.panelBg.set_pivot_point(0.5, 0.5);
         p.panelBg.translation_x = 0;
-        p.panelBg.translation_y = -6;
-        p.panelBg.scale_x = 1.04;
-        p.panelBg.scale_y = 1.04;
+        p.panelBg.translation_y = 0;
+        p.panelBg.scale_x = 1.0;
+        p.panelBg.scale_y = 1.0;
         p.panelBg.opacity = 0;
 
         if (p.glass?.stacks) {
@@ -5770,9 +5782,9 @@ function _restorePanel(p) {
                     s.bgActor.remove_all_transitions();
                     s.bgActor.set_pivot_point(pivX, pivY);
                     s.bgActor.translation_x = 0;
-                    s.bgActor.translation_y = -6;
-                    s.bgActor.scale_x = 1.04;
-                    s.bgActor.scale_y = 1.04;
+                    s.bgActor.translation_y = 0;
+                    s.bgActor.scale_x = 1.0;
+                    s.bgActor.scale_y = 1.0;
                     s.bgActor.opacity = 0;
                 } catch (_) {}
             }
@@ -5795,8 +5807,8 @@ function _restorePanel(p) {
                             scale_x: 1.0,
                             scale_y: 1.0,
                             opacity: 255,
-                            duration: 240,
-                            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                            duration: OPEN_MS,
+                            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                         });
                     } catch (_) {}
                 }
@@ -5809,8 +5821,8 @@ function _restorePanel(p) {
                     scale_x: 1.0,
                     scale_y: 1.0,
                     opacity: 255,
-                    duration: 240,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                    duration: OPEN_MS,
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                     onComplete: () => _finishCCPanelOpen(p),
                 });
                 p.panelBg.ease({
@@ -5819,8 +5831,8 @@ function _restorePanel(p) {
                     scale_x: 1.0,
                     scale_y: 1.0,
                     opacity: 255,
-                    duration: 240,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                    duration: OPEN_MS,
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 });
             } catch (_) {}
             return GLib.SOURCE_REMOVE;
@@ -5832,7 +5844,7 @@ function _restorePanel(p) {
             startCCReveal();
         }
 
-        // after the opening, which takes 240 ms
+        // after the opening
         GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 420, () => {
             if (!_panel || _closing || _panel !== p)
                 return GLib.SOURCE_REMOVE;
@@ -5881,12 +5893,12 @@ function _closePanel(immediate = false) {
                 s.bgActor.set_pivot_point(pivX, pivY);
                 s.bgActor.ease({
                     translation_x: 0,
-                    translation_y: -6,
-                    scale_x: 1.04,
-                    scale_y: 1.04,
+                    translation_y: 0,
+                    scale_x: 1.0,
+                    scale_y: 1.0,
                     opacity: 0,
-                    duration: 200,
-                    mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+                    duration: CLOSE_MS,
+                    mode: Clutter.AnimationMode.EASE_OUT_QUAD,
                 });
             } catch (_) {}
         }
@@ -5905,21 +5917,21 @@ function _closePanel(immediate = false) {
 
         p.panelBg.ease({
             translation_x: 0,
-            translation_y: -6,
-            scale_x: 1.04,
-            scale_y: 1.04,
+            translation_y: 0,
+            scale_x: 1.0,
+            scale_y: 1.0,
             opacity: 0,
-            duration: 200,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            duration: CLOSE_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
         });
         p.box.ease({
             translation_x: 0,
-            translation_y: -6,
-            scale_x: 1.04,
-            scale_y: 1.04,
+            translation_y: 0,
+            scale_x: 1.0,
+            scale_y: 1.0,
             opacity: 0,
-            duration: 200,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
+            duration: CLOSE_MS,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD,
             onComplete: () => {
                 _hidePanel(p);
             },
@@ -6512,7 +6524,7 @@ export function enable(settings, gettextFunc) {
         _origOpen = menu.open;
         _origClose = menu.close;
         _origToggle = menu.toggle;
-        menu.open = () => {
+        menu.open = _ourOpen = () => {
             _openPanel();
             return true;
         };
@@ -6544,7 +6556,8 @@ export function disable() {
     }
     try {
         const menu = Main.panel?.statusArea?.quickSettings?.menu;
-        if (menu) {
+        // only what is ours: extensions are not always switched off in reverse order
+        if (menu && menu.open === _ourOpen) {
             if (_origOpen) {
                 menu.open = _origOpen;
                 _origOpen = null;

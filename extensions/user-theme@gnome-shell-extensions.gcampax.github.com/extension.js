@@ -53,6 +53,10 @@ export default class ThemeManager extends Extension {
         else
             log('loading default theme (Adwaita)');
         Main.setThemeStylesheet(stylesheet);
-        Main.loadTheme();
+        // macW1Y: at login eval-helper has put this very theme in place already
+        const loaded = globalThis._macThemeLoaded;
+        delete globalThis._macThemeLoaded;
+        if (!loaded || loaded !== stylesheet)
+            Main.loadTheme();
     }
 }

@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+"""Keeps GNOME's Activities overview off the screen while the user logs in.
+
+GNOME Shell plays its overview animation before any extension is loaded, so an
+extension cannot prevent it. This runs right before the packaged gnome-shell (see
+systemd/org.gnome.Shell-macw1y.conf), takes layout.js out of the installed
+shell, replaces the overview by the user's wallpaper and hands the result to the
+shell through G_RESOURCE_OVERLAYS. eval-helper@mactheme then reveals the desktop.
+
+Nothing of GNOME is modified. Whenever something is unexpected no overlay is
+given and the packaged shell starts as it is.
+"""
+import glob
+import os
+import re
+import sys
+import time
+
+CACHE = os.path.join(os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'macw1y', 'shell-startup')
+RUNTIME = os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}'
+ENV_FILE = os.path.join(RUNTIME, 'macw1y-shell.env')
+LAYOUT = os.path.join(CACHE, 'layout.js')
+STAMP = os.path.join(CACHE, 'stamp')
+# Exists from here until the desktop is revealed: left over, it means the last start failed
+LAUNCHING = os.path.join(CACHE, 'launching')
+RESOURCE = '/org/gnome/shell/ui/layout.js'
+
+COVER = '''
+        // macW1Y: the start is over, mac-shell-startup need not step back next time
+        const marker = Gio.File.new_for_path(GLib.build_filenamev([GLib.get_user_cache_dir(), 'macw1y', 'shell-startup', 'launching']));
+        const done = this.connect('startup-complete', () => {
+            this.disconnect(done);
+            marker.delete_async(GLib.PRIORITY_LOW, null, () => {});
+        });
+
+        // macW1Y: the wallpaper, one per monitor, instead of the overview
+        if (!Main.sessionMode.isGreeter && this._macWantsStartupCover()) {
+            this._macStartupCover = true;
+            const background = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
+            const dark = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'}).get_string('color-scheme') === 'prefer-dark';
+            const uri = (dark ? background.get_string('picture-uri-dark') : '') || background.get_string('picture-uri');
+            for (const m of this.monitors) {
+                this._coverPane.add_child(new St.Widget({
+                    name: 'macCoverMonitor', clip_to_allocation: true,
+                    style: `background-image: url("${uri}"); background-size: cover; background-position: center;`,
+                    x: m.x, y: m.y, width: m.width, height: m.height,
+                }));
+            }
+            this._coverPane.opacity = 255;
+            this.uiGroup.set_child_above_sibling(this._coverPane, null);
+        }
+'''
+
+METHODS = '''
+    _macWantsStartupCover() {
+        try {
+            return Main.sessionMode.hasOverview &&
+                !global.settings.get_boolean('disable-user-extensions') &&
+                global.settings.get_strv('enabled-extensions').includes('eval-helper@mactheme');
+        } catch {
+            return false;
+        }
+    }
+
+    // eval-helper@mactheme takes over as soon as it is enabled; without it the
+    // wallpaper simply fades into the desktop.
+    async _macStartupSession() {
+        const began = GLib.get_monotonic_time();
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+        // While an extension is being loaded its state is ERROR too, only without a text
+        const failed = () => Boolean(Main.extensionManager?.lookup('eval-helper@mactheme')?.error);
+        while (!this._macStartupManaged && !failed() && GLib.get_monotonic_time() - began < 10000000)
+            await sleep(50);
+        while (this._macStartupManaged && this._startingUp && GLib.get_monotonic_time() - began < 30000000)
+            await sleep(50);
+        if (this._startingUp && this._coverPane) {
+            this._showSecondaryBackgrounds();
+            global.window_group.remove_clip();
+            await this._coverPane.easeAsync({opacity: 0, duration: 400, mode: Clutter.AnimationMode.EASE_OUT_QUAD}).catch(() => {});
+        }
+    }
+
+'''
+
+SETTLED = '''
+        if (this._macStartupCover && !this._startingUp) {
+            this.keyboardBox.show();
+            this._queueUpdateRegions();
+            return;
+        }
+'''
+
+
+def patch(text):
+    """The packaged layout.js with the overview left out; ValueError when it is not the expected one."""
+    def once(source, old, new):
+        if source.count(old) != 1:
+            raise ValueError(f'layout.js has changed: {old.strip()[:60]!r}')
+        return source.replace(old, new)
+
+    for module in ('Clutter', 'Gio', 'GLib', 'St'):
+        if not re.search(rf'^import {module} from ', text, re.M):
+            raise ValueError(f'layout.js does not import {module}')
+    text = once(text, '        this.addChrome(this._coverPane);\n', '        this.addChrome(this._coverPane);\n' + COVER)
+    text = once(text, '            await Main.overview.runStartupAnimation();\n',
+                '            await (this._macStartupCover ? this._macStartupSession() : Main.overview.runStartupAnimation());\n')
+    text = once(text, '    _startupAnimationComplete() {\n', METHODS.lstrip('\n') + '    _startupAnimationComplete() {' + SETTLED)
+    # Programs started from the shell must not inherit the overlay
+    return text + "\nGLib.unsetenv('G_RESOURCE_OVERLAYS');\n"
+
+
+def packaged_layout(library):
+    """layout.js from the resources inside libshell, without needing the gresource tool."""
+    import gi
+    gi.require_version('Gio', '2.0')
+    from gi.repository import Gio, GLib
+    with open(library, 'rb') as file:
+        data = file.read()
+    at = data.find(b'GVariant')
+    while at >= 0:
+        try:
+            found = Gio.Resource.new_from_data(GLib.Bytes.new(data[at:])).lookup_data(RESOURCE, Gio.ResourceLookupFlags.NONE)
+            return found.get_data().decode('utf-8')
+        except GLib.Error:
+            at = data.find(b'GVariant', at + 8)
+    raise ValueError(f'no layout.js in {library}')
+
+
+def write(path, text):
+    with open(path + '.new', 'w', encoding='utf-8') as file:
+        file.write(text)
+    os.replace(path + '.new', path)
+
+
+def allowed():
+    if os.environ.get('MACW1Y_DISABLE_SHELL_OVERLAY') == '1' or os.path.exists('/etc/mactheme/disable-overlay'):
+        return False
+    with open('/proc/cmdline', encoding='utf-8') as file:
+        return not re.search(r'nomactheme|safemode', file.read())
+
+
+def main():
+    write(ENV_FILE, '')
+    if not allowed():
+        return 'switched off'
+    libraries = [p for d in ('/usr/lib64', '/usr/lib', '/usr/lib/*-linux-gnu') for p in glob.glob(d + '/gnome-shell/libshell-*.so')]
+    if not libraries:
+        return 'libshell not found'
+    os.makedirs(CACHE, exist_ok=True)
+    if os.path.exists(LAUNCHING):
+        os.remove(LAUNCHING)
+        return 'the last start did not finish, starting the packaged shell this time'
+    library = max(libraries, key=os.path.getmtime)
+    stamp = ' '.join(f'{os.path.realpath(p)}:{os.stat(p).st_mtime_ns}:{os.stat(p).st_size}' for p in (library, __file__))
+    try:
+        with open(STAMP, encoding='utf-8') as file:
+            current = file.read() == stamp and os.path.getsize(LAYOUT) > 0
+    except OSError:
+        current = False
+    if not current:
+        write(LAYOUT, patch(packaged_layout(library)))
+        write(STAMP, stamp)
+    write(LAUNCHING, str(int(time.time())))
+    write(ENV_FILE, f'G_RESOURCE_OVERLAYS="{RESOURCE}={LAYOUT}"\n')
+    return None
+
+
+if __name__ == '__main__':
+    try:
+        problem = main()
+    except Exception as error:  # the login goes on whatever happens here
+        problem = error
+    if problem:
+        print(f'mac-shell-startup: {problem}', file=sys.stderr)

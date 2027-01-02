@@ -6,6 +6,7 @@
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
+import { _computeSequoiaTileRect, fillDesktop } from './macWindowManagement.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 
@@ -34,7 +35,7 @@ const LAYOUTS = {
 
 const ARRANGEMENTS = {
     'left-right': ['left', 'right'],
-    'right-left': ['right', 'left'],
+    'left-quarters': ['left', 'top-right', 'bottom-right'],
     'quarters': ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
 };
 
@@ -125,15 +126,14 @@ function stashGeometry(win) {
     }
 }
 
-function frameFor(win, key) {
-    const wa = win.get_work_area_current_monitor();
-    const f = LAYOUTS[key];
+// Tiles keep a gap from the edges of the desktop and from each other, as in Split View
+const ZONES = {
+    'top-left': 'tl', 'top-right': 'tr', 'bottom-left': 'bl', 'bottom-right': 'br',
+};
 
-    const x1 = wa.x + Math.round(f.x * wa.width);
-    const x2 = wa.x + Math.round((f.x + f.w) * wa.width);
-    const y1 = wa.y + Math.round(f.y * wa.height);
-    const y2 = wa.y + Math.round((f.y + f.h) * wa.height);
-    return [x1, y1, x2 - x1, y2 - y1];
+function frameFor(win, key) {
+    const { x, y, w, h } = _computeSequoiaTileRect(ZONES[key] ?? key, win.get_work_area_current_monitor());
+    return [x, y, w, h];
 }
 
 function tileWindow(win, key, animate = true) {
@@ -210,11 +210,11 @@ function tilePartners(win) {
                          other.get_monitor() === win.get_monitor() && canTile(other));
 }
 
-function arrangeWindows(win, kind) {
-    if (!canTile(win))
-        return;
-
+export function arrangeWindows(win, kind) {
     const keys = ARRANGEMENTS[kind];
+    if (!keys || !canTile(win))
+        return false;
+
     const partners = tilePartners(win).slice(0, keys.length - 1);
 
     tileWindow(win, keys[0]);
@@ -223,6 +223,7 @@ function arrangeWindows(win, kind) {
         other.raise();
     });
     win.activate(global.get_current_time());
+    return true;
 }
 
 
@@ -332,21 +333,23 @@ export function createTileGrid(gettext, onActivated) {
                 const win = focusWindow();
                 if (win) {
                     stashGeometry(win);
-                    maximizeWindow(win);
+                    fillDesktop(win);
                 }
             }],
             [_('Left & Right'),
                 [LAYOUTS['left'], { ...LAYOUTS['right'], ghost: true }],
                 1, () => arrangeWindows(focusWindow(), 'left-right')],
-            [_('Right & Left'),
-                [LAYOUTS['right'], { ...LAYOUTS['left'], ghost: true }],
-                1, () => arrangeWindows(focusWindow(), 'right-left')],
+            [_('Left & Quarters'), [
+                LAYOUTS['left'],
+                { ...LAYOUTS['top-right'], ghost: true },
+                { ...LAYOUTS['bottom-right'], ghost: true },
+            ], 1, () => arrangeWindows(focusWindow(), 'left-quarters')],
             [_('Quarters'), [
                 LAYOUTS['top-left'],
                 { ...LAYOUTS['top-right'], ghost: true },
                 { ...LAYOUTS['bottom-left'], ghost: true },
                 { ...LAYOUTS['bottom-right'], ghost: true },
-            ], 3, () => arrangeWindows(focusWindow(), 'quarters')],
+            ], 1, () => arrangeWindows(focusWindow(), 'quarters')],
         ]],
     ];
 

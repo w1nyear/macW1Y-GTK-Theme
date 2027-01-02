@@ -30,18 +30,51 @@ import Graphene from 'gi://Graphene';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import { adjustAnimationTime } from 'resource:///org/gnome/shell/misc/animationUtils.js';
 
 import { SettingsData } from './settings_data.js';
 
+// Measured frame by frame on a recording of macOS 27. Restoring a window is the
+// same movement played backwards.
+const GENIE_MS = 460;
+const BEND_END = 178 / GENIE_MS;
+const SLIDE_START = 120 / GENIE_MS;
+const SCALE_MS = 200;
+const DOCK_PADDING = 0.25; // from the icon to the edge of the Dock, in icons
+
+const clamp = v => Math.max(0, Math.min(1, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const sine = t => (1 - Math.cos(Math.PI * t)) / 2;
+
 function dockIconRect(win) {
     const [ok, rect] = win.get_icon_geometry();
-    if (ok && rect.width > 0 && rect.height > 0)
-        return rect;
+    if (ok && rect.width > 0 && rect.height > 0) {
+        // The Dock reports the whole cell, as deep as the Dock itself
+        const {x, y, width, height} = rect;
+        const depth = Math.min(width, height);
+        return width < height
+            ? {x, y: y + (height - depth) / 2, width, height: depth, known: true}
+            : {x: x + (width - depth) / 2, y, width: depth, height, known: true};
+    }
 
     const monitor = Main.layoutManager.monitors[win.get_monitor()];
     const dash = Main.overview.dash;
     const item = dash?._box?.get_children().find(child =>
         child.child?._delegate?.app?.get_windows().includes(win));
+    // An application that is not kept in the Dock gets its icon only now, next
+    // to the Trash. The centred Dock grows both ways, so the icon is going to
+    // stand where the near edge of the Trash is.
+    const trash = item ? null : dash?._box?.get_children().find(child => child.child?._delegate?.app?.isTrash);
+    if (trash?.mapped) {
+        const [x, y] = trash.get_transformed_position();
+        const [width, height] = trash.get_transformed_size();
+        const size = Math.min(width, height);
+        if (size > 0) {
+            return width < height || dash._isHorizontal !== false
+                ? {x: x - size / 2, y: y + (height - size) / 2, width: size, height: size}
+                : {x: x + (width - size) / 2, y: y - size / 2, width: size, height: size};
+        }
+    }
     const anchor = item?.mapped ? item : dash;
     if (anchor?.mapped) {
         const [x, y] = anchor.get_transformed_position();
@@ -65,9 +98,6 @@ export default class CompizMagicLampEffectExtension extends Extension {
 
     animate(wm, actor, minimizing) {
         this.animations.get(actor)?.();
-        // off: the shell's own scale animation runs
-        if (!this.settings.get_boolean('genie'))
-            return;
         const pending = minimizing ? Main.wm._minimizing : Main.wm._unminimizing;
         if (!pending?.has(actor) || Main.overview.visible)
             return;
@@ -104,10 +134,12 @@ export default class CompizMagicLampEffectExtension extends Extension {
         actor.hide();
         const proxy = new Clutter.Actor({name: 'macw1y-lamp-snapshot',
             x: rect.x, y: rect.y, width: rect.width, height: rect.height, reactive: false});
-        const draw = makeLamp(proxy, content, rect, icon, this.settingsData);
+        const genie = this.settings.get_boolean('genie');
+        const frame = win.get_frame_rect();
+        const draw = (genie ? makeLamp : makeScale)(proxy, content, rect, frame, icon);
         draw(minimizing ? 0 : 1);
         const timeline = new Clutter.Timeline({actor: proxy,
-            duration: Math.max(1, Math.round(this.settingsData.DURATION.get()))});
+            duration: Math.max(1, adjustAnimationTime(genie ? this.settingsData.DURATION.get() : SCALE_MS))});
         const finish = () => {
             if (!this.animations.delete(actor)) return;
             timeline.stop();
@@ -135,7 +167,24 @@ export default class CompizMagicLampEffectExtension extends Extension {
     }
 }
 
-function makeLamp(proxy, content, rect, icon, settings) {
+// The window keeps its look and shrinks into the icon along a straight line
+function makeScale(proxy, content, rect, frame, icon) {
+    const picture = new Clutter.Actor({content, width: rect.width, height: rect.height});
+    proxy.add_child(picture);
+    const fit = Math.max(0.01, Math.min((icon.width || 32) / frame.width, (icon.height || 32) / frame.height));
+    const x = icon.x + (icon.width - frame.width * fit) / 2 - rect.x - (frame.x - rect.x) * fit;
+    const y = icon.y + (icon.height - frame.height * fit) / 2 - rect.y - (frame.y - rect.y) * fit;
+    return progress => {
+        const t = sine(progress);
+        picture.set_scale(lerp(1, fit, t), lerp(1, fit, t));
+        picture.set_position(x * t, y * t);
+    };
+}
+
+// First the window bends in place into a funnel that runs from its far edge to
+// the Dock, then it slides down that funnel without stretching. 'Along' is the
+// direction to the Dock, measured from the far edge, 'across' the other one.
+function makeLamp(proxy, content, rect, frame, icon) {
     const cx = icon.x + icon.width / 2;
     const cy = icon.y + icon.height / 2;
     const monitor = Main.layoutManager.monitors.find(m => cx >= m.x && cx < m.x + m.width &&
@@ -143,15 +192,25 @@ function makeLamp(proxy, content, rect, icon, settings) {
     const horizontalEdge = Math.min(Math.abs(cy - monitor.y), Math.abs(monitor.y + monitor.height - cy));
     const verticalEdge = Math.min(Math.abs(cx - monitor.x), Math.abs(monitor.x + monitor.width - cx));
     const vertical = horizontalEdge <= verticalEdge;
-    const length = vertical ? rect.height : rect.width;
-    const breadth = vertical ? rect.width : rect.height;
-    const end = vertical ? cy - rect.y : cx - rect.x;
-    const center = vertical ? cx - rect.x : cy - rect.y;
-    const tip = Math.min(breadth, Math.max(1, vertical ? icon.width : icon.height));
-    const towardsEnd = end >= length / 2;
-    const tiles = vertical ? settings.Y_TILES.get() : settings.X_TILES.get();
-    const count = Math.min(length, 96, Math.max(24, Math.round(tiles * 4)));
-    const wave = settings.EFFECT.get() === 'sine';
+    const pick = r => vertical
+        ? {at: r.y, length: r.height, side: r.x, breadth: r.width}
+        : {at: r.x, length: r.width, side: r.y, breadth: r.height};
+    const buffer = pick(rect), win = pick(frame), tile = pick(icon), screen = pick(monitor);
+    const {length, breadth} = buffer;
+    const towardsEnd = tile.at + tile.length / 2 >= screen.at + screen.length / 2;
+    const size = tile.length || 32;
+
+    // Margins for the shadow are part of the picture, the frame lands on the tile
+    const before = towardsEnd ? win.at - buffer.at : buffer.at + length - win.at - win.length;
+    const dock = towardsEnd
+        ? tile.at - size * DOCK_PADDING - buffer.at
+        : buffer.at + length - tile.at - tile.length - size * DOCK_PADDING;
+    const travel = Math.max(size, dock - before);
+    const tipScale = (tile.breadth || 32) / win.breadth;
+    const tipWidth = breadth * tipScale;
+    const tipSide = (tile.breadth ? tile.side : tile.side - 16) - buffer.side - (win.side - buffer.side) * tipScale;
+
+    const count = Math.min(Math.ceil(length), 120);
     const strips = [];
     for (let i = 0; i < count; i++) {
         const start = Math.round(i * length / count);
@@ -163,31 +222,37 @@ function makeLamp(proxy, content, rect, icon, settings) {
         proxy.add_child(strip);
         strips.push({strip, start, span, matrix: new Graphene.Matrix()});
     }
+    // What has gone past the Dock must not show on a monitor behind it
+    if (vertical) {
+        const top = towardsEnd ? Math.min(0, monitor.y - rect.y) : monitor.y - rect.y;
+        const bottom = towardsEnd ? monitor.y + monitor.height - rect.y : Math.max(rect.height, monitor.y + monitor.height - rect.y);
+        proxy.set_clip(-monitor.width * 2, top, monitor.width * 5, bottom - top);
+    } else {
+        const left = towardsEnd ? Math.min(0, monitor.x - rect.x) : monitor.x - rect.x;
+        const right = towardsEnd ? monitor.x + monitor.width - rect.x : Math.max(rect.width, monitor.x + monitor.width - rect.x);
+        proxy.set_clip(left, -monitor.height * 2, right - left, monitor.height * 5);
+    }
+
     return progress => {
-        const pull = Math.min(1, progress / 0.35);
-        const fold = Math.max(0, (progress - 0.35) / 0.65);
-        const first = towardsEnd ? fold * end : pull * end;
-        const last = length + (end - length) * (towardsEnd ? pull : fold);
-        const edge = fraction => {
-            const along = towardsEnd ? fraction : 1 - fraction;
-            const curve = along * along * (3 - 2 * along);
-            const bend = fold + (1 - fold) * pull * curve;
-            const width = breadth + (tip - breadth) * bend;
-            const wobble = wave ? Math.sin(along * 2 * Math.PI) * breadth * 0.07 * pull * (1 - fold) : 0;
-            return {width, across: (center - tip / 2) * bend + wobble};
+        const bend = clamp(progress / BEND_END);
+        const shift = travel * sine(clamp((progress - SLIDE_START) / (1 - SLIDE_START)));
+        const first = towardsEnd ? shift : -shift;
+        const edge = position => {
+            const along = clamp(((towardsEnd ? position : length - position) - before) / travel);
+            const t = bend * along * along * (3 - 2 * along);
+            return {width: lerp(breadth, tipWidth, t), across: tipSide * t};
         };
-        let near = edge(0);
+        let near = edge(first);
         for (const {strip, start, span, matrix} of strips) {
-            const far = edge((start + span) / length);
+            const far = edge(first + start + span);
             const ratio = near.width / far.width;
             const taper = (ratio - 1) / span;
             const shear = (far.across - near.across) * ratio / span;
-            const scale = Math.max(0.001, (last - first) / length) * ratio;
             const crossScale = near.width / breadth;
-            const axis = first + (last - first) * start / length;
             matrix.init_from_float(vertical
-                ? [crossScale,0,0,0, shear,scale,0,taper, 0,0,1,0, 0,0,0,1]
-                : [scale,shear,0,taper, 0,crossScale,0,0, 0,0,1,0, 0,0,0,1]);
+                ? [crossScale,0,0,0, shear,ratio,0,taper, 0,0,1,0, 0,0,0,1]
+                : [ratio,shear,0,taper, 0,crossScale,0,0, 0,0,1,0, 0,0,0,1]);
+            const axis = first + start;
             strip.set_position(vertical ? near.across : axis, vertical ? axis : near.across);
             strip.set_transform(matrix);
             near = far;

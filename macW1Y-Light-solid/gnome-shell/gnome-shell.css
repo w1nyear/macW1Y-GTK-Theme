@@ -5336,14 +5336,11 @@ StWidget.focused .app-grid-running-dot {
 
 /* Switches */
 .toggle-switch {
-  width: 40px;
-  height: 18px;
+  width: 36px;
+  height: 16px;
   border-radius: 9999px;
-  background: rgba(222, 222, 222, 0.1);
-}
-
-.toggle-switch:hover {
-  background: rgba(222, 222, 222, 0.2);
+  background: rgba(255, 255, 255, 0.16);
+  transition-duration: 300ms;
 }
 
 .toggle-switch StIcon {
@@ -5351,27 +5348,24 @@ StWidget.focused .app-grid-running-dot {
 }
 
 .toggle-switch .handle {
-  margin: 2px;
-  width: 22px;
-  height: 14px;
-  background: white;
+  margin: 1.5px;
+  width: 21px;
+  height: 13px;
+  background: #ffffff;
   border-radius: 9999px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 7px rgba(0, 0, 0, 0.10);
+  transition-duration: 200ms;
+}
+
+.toggle-switch:active .handle {
+  background: rgba(255, 255, 255, 0.35);
+  box-shadow: 0 1px 7px rgba(0, 0, 0, 0.16);
   transition-duration: 100ms;
 }
 
 .toggle-switch:checked {
   background: -st-accent-color;
   color: -st-accent-color;
-}
-
-.toggle-switch:checked:hover {
-  background: st-lighten(-st-accent-color, 10%);
-  color: -st-accent-color;
-}
-
-.toggle-switch:checked .handle {
-  background: white;
 }
 
 .window-picker {

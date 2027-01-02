@@ -30,9 +30,8 @@ export class Tray {
         this.owner.providerConversation.direct=()=>this.active();
         this.badge=box();
         this.panel.add_child(this.badge);
-        const shift=Main.panel.statusArea['mist-next-shift']?.container;
-        const position=Main.panel._rightBox.get_children().indexOf(shift)+1;
-        Main.panel.addToStatusArea('airpods-native-sound',this.panel,position,'right');
+        // Do not add duplicate AirPods sound menu icon to the macW1Y menubar.
+        this.panel.hide();
         const menu=this.panel.menu;
         menu.box.add_style_class_name('airpods-sound-tray');
         const row=new PopupMenu.PopupBaseMenuItem({reactive:false,can_focus:false});

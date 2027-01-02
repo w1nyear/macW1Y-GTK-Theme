@@ -1,1573 +1,417 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// macW1Y Widget Gallery — 1:1 macOS-style Liquid Glass widget picker & edit mode
-
+// "Edit Widgets": the gallery at the foot of the screen.
 import Clutter from 'gi://Clutter';
-import Gio from 'gi://Gio';
+import cairo from 'cairo';
 import GLib from 'gi://GLib';
-import Meta from 'gi://Meta';
-import Pango from 'gi://Pango';
 import St from 'gi://St';
-
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {V, H, Z, T, Cv, Btn, Ic, Spring, Line, rrect, scale} from './lib/ui.js';
+import {palette, rgb} from './lib/theme.js';
+import {tr} from './lib/i18n.js';
+import {apps} from './lib/registry.js';
+import {View} from './lib/view.js';
+import {Glass} from './lib/glass.js';
+import {points, monitorAt} from './lib/store.js';
 
-import { WIDGET_CELL_SIZES, WIDGET_GAP, WIDGET_MODULES, WIDGET_SIZE_SHAPES } from './controller/shared.js';
-import { LAYOUT_KEY, writeLayout } from './layoutDoc.js';
-import { createHoldWatch, BUTTON1_MASK } from './lib/pager.js';
+const W = 1026, H_ = 551, SIDE = 240, FOOT = 62;
+const SHOWN = () => tr('Drag a widget to place it on the desktop…', 'Перетяните виджет на рабочий стол…', 'Перетягніть віджет на робочий стіл…');
 
-const ACCENT_COLOR_MAP = {
-    blue:   '#007aff',
-    teal:   '#30b0c7',
-    green:  '#34c759',
-    yellow: '#ffcc00',
-    orange: '#ff6a00',
-    red:    '#ff3b30',
-    pink:   '#ff2d55',
-    purple: '#af52de',
-    slate:  '#8e8e93',
-    brown:  '#a27447',
-};
-
-function getSystemAccentColor() {
-    try {
-        const settings = new Gio.Settings({ schema_id: 'org.gnome.desktop.interface' });
-        const name = settings.get_string('accent-color');
-        return ACCENT_COLOR_MAP[name] || ACCENT_COLOR_MAP.blue;
-    } catch (_) {
-        return ACCENT_COLOR_MAP.blue;
-    }
-}
-
-function isUkrainianLocale() {
-    try {
-        const loc = (GLib.getenv('LC_ALL') || GLib.getenv('LC_MESSAGES') || GLib.getenv('LANG') || '').toLowerCase();
-        return loc.startsWith('uk');
-    } catch (_) {
-        return true;
-    }
-}
-
-function isRussianLocale() {
-    try {
-        const loc = (GLib.getenv('LC_ALL') || GLib.getenv('LC_MESSAGES') || GLib.getenv('LANG') || '').toLowerCase();
-        return loc.startsWith('ru');
-    } catch (_) {
-        return false;
-    }
-}
-
-function tr(uk, en, ru = en) {
-    if (isRussianLocale()) return ru;
-    return isUkrainianLocale() ? uk : en;
-}
-
-const SIZE_LABELS_UK = {
-    small: 'Малий',
-    medium: 'Середній',
-    wide: 'Широкий',
-    large: 'Великий',
-    tall: 'Високий',
-};
-
-const SIZE_LABELS_RU = {
-    small: 'Малый',
-    medium: 'Средний',
-    wide: 'Широкий',
-    large: 'Большой',
-    tall: 'Высокий',
-};
-
-function safeSizeLabel(sizeKey) {
-    if (isRussianLocale() && SIZE_LABELS_RU[sizeKey])
-        return SIZE_LABELS_RU[sizeKey];
-    if (isUkrainianLocale() && SIZE_LABELS_UK[sizeKey])
-        return SIZE_LABELS_UK[sizeKey];
-    const s = String(sizeKey || 'small');
-    return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
-const WIDGET_LABELS_UK = {
-    clock: 'Годинник',
-    digitalclock: 'Цифровий годинник',
-    binaryclock: 'Бінарний годинник',
-    calendar: 'Календар',
-    weather: 'Погода',
-    photos: 'Фотографії',
-    notes: 'Нотатки',
-    todo: 'Нагадування',
-    timer: 'Таймер',
-    stopwatch: 'Секундомір',
-    pomodoro: 'Pomodoro',
-    battery: 'Акумулятори',
-    system: 'Система',
-    screentime: 'Екранний час',
-    github: 'GitHub',
-    music: 'Музика',
-    quicktoggles: 'Швидкі перемикачі',
-    folder: 'Папка',
-    lava: 'Лава',
-    applauncher: 'Швидкий запуск',
-};
-
-const WIDGET_LABELS_RU = {
-    clock: 'Часы',
-    digitalclock: 'Цифровые часы',
-    binaryclock: 'Бинарные часы',
-    calendar: 'Календарь',
-    weather: 'Погода',
-    photos: 'Фотографии',
-    notes: 'Заметки',
-    todo: 'Напоминания',
-    timer: 'Таймер',
-    stopwatch: 'Секундомер',
-    pomodoro: 'Pomodoro',
-    battery: 'Аккумуляторы',
-    system: 'Система',
-    screentime: 'Экранное время',
-    github: 'GitHub',
-    music: 'Музыка',
-    quicktoggles: 'Быстрые переключатели',
-    folder: 'Папка',
-    lava: 'Лава',
-    applauncher: 'Быстрый запуск',
-};
-
-const WIDGET_ICONS = {
-    clock: 'preferences-system-time-symbolic',
-    digitalclock: 'preferences-system-time-symbolic',
-    binaryclock: 'preferences-system-time-symbolic',
-    calendar: 'x-office-calendar-symbolic',
-    weather: 'weather-few-clouds-symbolic',
-    photos: 'image-x-generic-symbolic',
-    notes: 'accessories-text-editor-symbolic',
-    todo: 'view-list-symbolic',
-    timer: 'alarm-symbolic',
-    stopwatch: 'preferences-system-time-symbolic',
-    pomodoro: 'alarm-symbolic',
-    battery: 'battery-full-symbolic',
-    system: 'utilities-system-monitor-symbolic',
-    screentime: 'preferences-desktop-display-symbolic',
-    github: 'system-software-install-symbolic',
-    music: 'audio-x-generic-symbolic',
-    quicktoggles: 'preferences-system-symbolic',
-    folder: 'folder-symbolic',
-    lava: 'weather-clear-symbolic',
-    applauncher: 'view-app-grid-symbolic',
-};
-
-function resolveExtPath(uuid) {
-    const userPath = GLib.build_filenamev([GLib.get_user_data_dir(), 'gnome-shell', 'extensions', uuid]);
-    if (GLib.file_test(userPath, GLib.FileTest.IS_DIR))
-        return userPath;
-    const sysPath = `/usr/share/gnome-shell/extensions/${uuid}`;
-    if (GLib.file_test(sysPath, GLib.FileTest.IS_DIR))
-        return sysPath;
-    return userPath;
-}
-
-let _stylesLoaded = false;
-function ensureWidgetStylesLoaded() {
-    if (_stylesLoaded)
-        return;
-    _stylesLoaded = true;
-    try {
-        const extPath = resolveExtPath('desktop-widgets@r3nhick');
-        const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
-        if (!theme)
-            return;
-        // The extension normally has these loaded already; loading them again
-        // restyles the whole shell once per file.
-        const loaded = new Set(theme.get_custom_stylesheets().map(f => f.get_path()));
-        const merged = GLib.build_filenamev([GLib.get_user_cache_dir(), 'desktop-widgets-merged.css']);
-        const loadCss = (rel) => {
-            const p = GLib.build_filenamev([extPath, rel]);
-            if (loaded.has(p) || (rel !== 'stylesheet.css' && loaded.has(merged)))
-                return;
-            if (GLib.file_test(p, GLib.FileTest.EXISTS)) {
-                try { theme.load_stylesheet(Gio.File.new_for_path(p)); } catch (_) {}
-            }
-        };
-        loadCss('stylesheet.css');
-        for (const mod of WIDGET_MODULES) {
-            if (mod.stylesheet)
-                loadCss(mod.stylesheet);
-        }
-    } catch (e) {
-        console.warn(`[mac-widget-gallery] stylesheet load warning: ${e}`);
-    }
-}
-
-let _lgLoaded = false;
-let _lgLoading = null;
-let LiquidEffect = null;
-let UnpickableActor = Clutter.Actor;
-let UILayerSampler = null;
-let WindowCloneManager = null;
-let setClipIfChanged = () => {};
-let syncGlassCaptureClip = () => {};
-let ensureGlassAllocated = () => {};
-let queueGlassRedraw = () => {};
-let addGlassWakeListener = null;
-let removeGlassWakeListener = null;
-let isActorNearGlass = null;
-let glassRefreshDue = null;
-let glassRefreshDone = null;
-let glassNeedsStructureSync = null;
-let glassForceRefresh = null;
-let glassMarkDirty = null;
-
-async function ensureLiquidGlassLoaded() {
-    if (_lgLoaded && LiquidEffect)
-        return true;
-    if (_lgLoading)
-        return _lgLoading;
-    _lgLoading = (async () => {
-        try {
-            const extPath = resolveExtPath('liquid-glass@thinkingcoding1231.gmail.com');
-            const baseUri = GLib.filename_to_uri(GLib.build_filenamev([extPath, 'dist']), null);
-            const [effMod, utilMod] = await Promise.all([
-                import(`${baseUri}/liquidEffect.js`),
-                import(`${baseUri}/utils.js`),
-            ]);
-            LiquidEffect = effMod.LiquidEffect || null;
-            if (utilMod.UnpickableActor) UnpickableActor = utilMod.UnpickableActor;
-            if (utilMod.UILayerSampler) UILayerSampler = utilMod.UILayerSampler;
-            if (utilMod.WindowCloneManager) WindowCloneManager = utilMod.WindowCloneManager;
-            if (utilMod.setClipIfChanged) setClipIfChanged = utilMod.setClipIfChanged;
-            if (utilMod.syncGlassCaptureClip) syncGlassCaptureClip = utilMod.syncGlassCaptureClip;
-            if (utilMod.ensureGlassAllocated) ensureGlassAllocated = utilMod.ensureGlassAllocated;
-            if (utilMod.queueGlassRedraw) queueGlassRedraw = utilMod.queueGlassRedraw;
-            if (utilMod.addGlassWakeListener) addGlassWakeListener = utilMod.addGlassWakeListener;
-            if (utilMod.removeGlassWakeListener) removeGlassWakeListener = utilMod.removeGlassWakeListener;
-            if (utilMod.isActorNearGlass) isActorNearGlass = utilMod.isActorNearGlass;
-            if (utilMod.glassRefreshDue) glassRefreshDue = utilMod.glassRefreshDue;
-            if (utilMod.glassRefreshDone) glassRefreshDone = utilMod.glassRefreshDone;
-            if (utilMod.glassNeedsStructureSync) glassNeedsStructureSync = utilMod.glassNeedsStructureSync;
-            if (utilMod.glassForceRefresh) glassForceRefresh = utilMod.glassForceRefresh;
-            if (utilMod.glassMarkDirty) glassMarkDirty = utilMod.glassMarkDirty;
-            _lgLoaded = Boolean(LiquidEffect);
-        } catch (e) {
-            console.warn(`[mac-widget-gallery] LiquidGlass load warning: ${e}`);
-            _lgLoaded = false;
-        }
-        return _lgLoaded;
-    })();
-    return _lgLoading;
-}
-
-function getLgSettings() {
-    try {
-        const ext = Main.extensionManager?.lookup?.('liquid-glass@thinkingcoding1231.gmail.com');
-        if (ext?.stateObj?._settings)
-            return ext.stateObj._settings;
-        return new Gio.Settings({ schema_id: 'org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com' });
-    } catch (_) {
-        return null;
-    }
-}
-
-let _cachedGlassParams = null;
-let _cachedGlassParamsAt = 0;
-let _cachedLiquidFps = 60;
-let _cachedLiquidFpsAt = 0;
-
-function getLiquidFps() {
-    const now = GLib.get_monotonic_time();
-    if (now - _cachedLiquidFpsAt < 500000)
-        return _cachedLiquidFps;
-    _cachedLiquidFpsAt = now;
-    try {
-        const fpsPath = GLib.build_filenamev([GLib.get_user_config_dir(), 'macW1Y', 'glass-fps']);
-        const f = Gio.File.new_for_path(fpsPath);
-        if (f.query_exists(null)) {
-            const [ok, bytes] = f.load_contents(null);
-            if (ok) {
-                const v = parseInt(new TextDecoder().decode(bytes).trim(), 10);
-                if (Number.isFinite(v) && v >= 10 && v <= 240) {
-                    _cachedLiquidFps = v;
-                    return _cachedLiquidFps;
-                }
-            }
-        }
-        const confPath = GLib.build_filenamev([GLib.get_user_config_dir(), 'mac-styling', 'styling.json']);
-        const sf = Gio.File.new_for_path(confPath);
-        if (sf.query_exists(null)) {
-            const [ok, bytes] = sf.load_contents(null);
-            if (ok) {
-                const d = JSON.parse(new TextDecoder().decode(bytes));
-                if (typeof d?.liquid_fps === 'number' && d.liquid_fps >= 10 && d.liquid_fps <= 240) {
-                    _cachedLiquidFps = Math.round(d.liquid_fps);
-                    return _cachedLiquidFps;
-                }
-            }
-        }
-    } catch (_) {}
-    return _cachedLiquidFps;
-}
-
-function getContextMenuGlassParams(forceRefresh = false) {
-    const now = GLib.get_monotonic_time();
-    if (!forceRefresh && _cachedGlassParams && (now - _cachedGlassParamsAt < 500000))
-        return _cachedGlassParams;
-    const s = getLgSettings();
-    let stJson = null;
-    try {
-        const confPath = GLib.build_filenamev([GLib.get_user_config_dir(), 'mac-styling', 'styling.json']);
-        const f = Gio.File.new_for_path(confPath);
-        if (f.query_exists(null)) {
-            const [ok, bytes] = f.load_contents(null);
-            if (ok) stJson = JSON.parse(new TextDecoder().decode(bytes));
-        }
-    } catch (_) {}
-
-    const tintColorStr = s?.get_string('menu-tint-color') ?? s?.get_string('desktop-menu-tint-color') ?? (stJson?.menu_tint_mode === 'light' ? '#ffffff' : '#000000');
-    const tintStrength = s?.get_double('menu-tint-strength') ?? s?.get_double('desktop-menu-tint-strength') ?? (stJson?.menu_tint_strength ?? (typeof stJson?.menu_tint === 'number' ? stJson.menu_tint / 100.0 : 0.15));
-    const blurRadius = s?.get_int('menu-blur-radius') ?? s?.get_int('desktop-menu-blur-radius') ?? (stJson?.menu_blur ?? 9);
-    const brightness = s?.get_double('menu-brightness') ?? s?.get_double('desktop-menu-brightness') ?? 0.93;
-    const contrast = s?.get_double('menu-contrast') ?? s?.get_double('desktop-menu-contrast') ?? 1.02;
-    const saturation = s?.get_double('menu-saturation') ?? s?.get_double('desktop-menu-saturation') ?? 1.15;
-    const cornerRadius = 26.0;
-    const shadowIntensity = s?.get_double('shadow-intensity') ?? (typeof stJson?.menu_shadow_strength === 'number' ? stJson.menu_shadow_strength / 100.0 : 0.30);
-    const shadowRadius = s?.get_double('shadow-radius') ?? (stJson?.menu_shadow_blur ?? 51.0);
-
-    let hex = String(tintColorStr || '#000000').replace('#', '');
-    if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
-    const r = (parseInt(hex.substring(0, 2), 16) || 0) / 255;
-    const g = (parseInt(hex.substring(2, 4), 16) || 0) / 255;
-    const b = (parseInt(hex.substring(4, 6), 16) || 0) / 255;
-
-    _cachedGlassParamsAt = now;
-    _cachedGlassParams = {
-        tintColor: [r, g, b],
-        tintStrength,
-        blurRadius,
-        brightness,
-        contrast,
-        saturation,
-        cornerRadius,
-        shadowIntensity,
-        shadowRadius,
-    };
-    return _cachedGlassParams;
-}
-
-export function getWidgetSettings() {
-    try {
-        const dw = Main.extensionManager?.lookup?.('desktop-widgets@r3nhick');
-        if (dw?.stateObj?._controller?._layoutSettings)
-            return dw.stateObj._controller._layoutSettings;
-        const schemaDir = GLib.build_filenamev([resolveExtPath('desktop-widgets@r3nhick'), 'schemas']);
-        const src = Gio.SettingsSchemaSource.new_from_directory(schemaDir, Gio.SettingsSchemaSource.get_default(), false);
-        const schema = src?.lookup('org.gnome.shell.extensions.desktop-widgets-r3nhick', true);
-        if (schema)
-            return new Gio.Settings({ settings_schema: schema });
-        return new Gio.Settings({ schema_id: 'org.gnome.shell.extensions.desktop-widgets-r3nhick' });
-    } catch (_) {
-        return null;
-    }
-}
-
-function addWidgetToSettingsFallback(type, sizeKey, stageX, stageY) {
-    try {
-        const settings = getWidgetSettings();
-        if (!settings)
-            return;
-        let widgets = [];
-        try {
-            const raw = settings.get_string(LAYOUT_KEY);
-            const parsed = JSON.parse(raw || '{}');
-            if (Array.isArray(parsed.widgets))
-                widgets = parsed.widgets;
-        } catch (_) {}
-        const x = Number.isFinite(stageX) ? Math.round(stageX) : 80;
-        const y = Number.isFinite(stageY) ? Math.round(stageY) : 96;
-        widgets.push({
-            id: `${type}-${Date.now()}`,
-            type,
-            size: sizeKey || 'small',
-            x,
-            y,
-            free: true,
-            pinned: true,
-            data: {},
-        });
-        writeLayout(settings, widgets);
-    } catch (e) {
-        console.warn(`[mac-widget-gallery] fallback addWidget failed: ${e}`);
-    }
+// the picture of a widget that is not on the desktop yet
+function preview(ctrl, kind, size, k) {
+    const [w, h] = points(size), s = scale();
+    const v = new View({id: 'preview', kind: kind.id, size, config: {}}, ctrl, {preview: true});
+    v.actor.set_scale(k, k);
+    const b = new St.Button({can_focus: false, track_hover: true, style: `width:${Math.round(w * k)}px;height:${Math.round(h * k)}px;padding:0;`, x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
+    const inner = new St.Widget({layout_manager: new Clutter.FixedLayout()});
+    b.set_child(inner);
+    b.x_expand = false;
+    inner.add_child(new St.Widget({style: `width:${Math.round(w * k)}px;height:${Math.round(h * k)}px;border-radius:${Math.round(28 * k)}px;box-shadow:0 1px 5px rgba(0,0,0,.28);background-color:rgba(0,0,0,.05);`}));
+    inner.add_child(v.actor);
+    const plus = Z({style: 'width:24px;height:24px;border-radius:12px;background-color:#34c759;box-shadow:0 1px 4px rgba(0,0,0,.35);'},
+        Cv(24, 24, cr => { cr.setSourceRGB(1, 1, 1); rrect(cr, 6, 11, 12, 2, 1); cr.fill(); rrect(cr, 11, 6, 2, 12, 1); cr.fill(); }));
+    plus.set_position(-7 * s, -7 * s);
+    plus.opacity = 0;
+    inner.add_child(plus);
+    b.connect('notify::hover', () => plus.ease({opacity: b.hover ? 255 : 0, duration: 120}));
+    b._k = k; b._kind = kind; b._size = size;
+    return b;
 }
 
 export class WidgetGallery {
-    constructor(controller) {
-        this._controller = controller;
-        this._isOpen = false;
-        this._selectedCategory = 'all';
-        this._searchQuery = '';
-        this._cached = null;
-        this._dragState = null;
-        this._winDragState = null;
-        this._stageCaptureId = 0;
-        this._tickId = 0;
-        this._geom = null;
-    }
+    constructor(ctrl) { this.ctrl = ctrl; this.isOpen = false; }
 
-    get isOpen() {
-        return this._isOpen;
-    }
-
-    _widgetDisplayName(mod) {
-        if (isRussianLocale() && WIDGET_LABELS_RU[mod.type])
-            return WIDGET_LABELS_RU[mod.type];
-        if (isUkrainianLocale() && WIDGET_LABELS_UK[mod.type])
-            return WIDGET_LABELS_UK[mod.type];
-        return mod.label || mod.type;
-    }
-
-    async prewarm() {
-        try {
-            ensureWidgetStylesLoaded();
-            await ensureLiquidGlassLoaded();
-            if (!this._cached)
-                this._buildCachedUI();
-        } catch (e) {
-            console.warn(`[mac-widget-gallery] prewarm warning: ${e}`);
-        }
-    }
-
-    async open() {
-        if (this._isOpen)
-            return;
-
-        ensureWidgetStylesLoaded();
-        await ensureLiquidGlassLoaded();
-        if (!this._cached)
-            this._buildCachedUI();
-
-        this._isOpen = true;
-        this._controller?.setGalleryEditMode?.(true);
-
-        const ui = this._cached;
-        const monitor = Main.layoutManager.primaryMonitor || Main.layoutManager.monitors[0];
-        const workArea = Main.layoutManager.getWorkAreaForMonitor(monitor.index);
-
-        const galW = Math.min(960, Math.max(720, workArea.width - 120));
-        const galH = Math.min(520, Math.max(390, Math.round(workArea.height * 0.54)));
-        const galX = Math.round(workArea.x + (workArea.width - galW) / 2);
-        const galY = Math.round(workArea.y + workArea.height - galH - 76);
-        this._geom = { monitor, workArea, x: galX, y: galY, w: galW, h: galH };
-
-        ui.root.set_position(galX, galY);
-        ui.root.set_size(galW, galH);
-        ui.backdrop.set_position(0, 0);
-        ui.backdrop.set_size(global.stage.width, global.stage.height);
-
-        const accent = getSystemAccentColor();
-        ui.doneBtn.style = `background-color: ${accent} !important; color: #ffffff !important; border-radius: 999px !important; padding: 5px 20px !important; font-size: 13px !important; font-weight: 700 !important; border: none !important; box-shadow: 0 2px 10px rgba(0,0,0,0.28) !important;`;
-
-        this._populateSidebar();
-        this._populateGrid();
-
-        ui.backdrop.opacity = 255;
-        ui.backdrop.show();
-        ui.root.show();
-        ui.root.remove_all_transitions();
-        ui.root.set_pivot_point(0.5, 0.5);
-        ui.root.set_scale(1.08, 1.08);
-        ui.root.opacity = 0;
-
-        this._syncGlass(monitor, galX, galY, galW, galH, true);
-        if (ui.glassBg) {
-            ui.glassBg.remove_all_transitions();
-            ui.glassBg.opacity = 0;
-            ui.glassBg.show();
-        }
-
-        // Start ease on idle frame after grid layout settles so open animation is never eaten
-        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-            if (!this._isOpen)
-                return GLib.SOURCE_REMOVE;
-            ui.glassBg?.ease({
-                opacity: 255,
-                duration: 220,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
-            ui.root.ease({
-                opacity: 255,
-                scale_x: 1.0,
-                scale_y: 1.0,
-                duration: 220,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            });
-            return GLib.SOURCE_REMOVE;
-        });
-
-        this._startGlassTick();
-        this._attachStageCloseHandler();
-    }
-
-    close() {
-        if (!this._isOpen)
-            return;
-
-        this._isOpen = false;
-        this._stopGlassTick();
-        this._cancelGalleryDrag();
-        this._cancelWindowDrag();
-        this._detachStageCloseHandler();
-        this._controller?.setGalleryEditMode?.(false);
-
-        const ui = this._cached;
-        if (!ui)
-            return;
-
-        if (ui.glassBg) {
-            ui.glassBg.remove_all_transitions();
-            ui.glassBg.ease({
-                opacity: 0,
-                duration: 180,
-                mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-                onComplete: () => {
-                    if (!this._isOpen)
-                        ui.glassBg?.hide();
-                },
-            });
-        }
-
-        ui.root.remove_all_transitions();
-        ui.root.set_pivot_point(0.5, 0.5);
-        ui.root.ease({
-            opacity: 0,
-            scale_x: 1.08,
-            scale_y: 1.08,
-            duration: 180,
-            mode: Clutter.AnimationMode.EASE_OUT_CUBIC,
-            onComplete: () => {
-                if (!this._isOpen) {
-                    ui.root.hide();
-                    ui.backdrop.hide();
-                    try { ui.gridBox?.destroy_all_children?.(); } catch (_) {}
-                }
-            },
-        });
-    }
-
-    getDragBounds() {
-        if (!this._isOpen || !this._geom)
-            return null;
-        return {
-            x: this._geom.x,
-            y: this._geom.y,
-            w: this._geom.w,
-            h: this._geom.h,
-        };
-    }
-
-    beginExternalDrag() {
-        if (!this._isOpen || !this._geom)
-            return false;
-        this._extDragOrigin = { x: this._geom.x, y: this._geom.y };
-        return true;
-    }
-
-    moveExternalDrag(dx, dy) {
-        if (!this._isOpen || !this._geom || !this._cached?.root)
-            return;
-        const wa = this._geom.workArea;
-        const nx = Math.max(wa.x, Math.min(wa.x + wa.width - this._geom.w, Math.round(this._geom.x + dx)));
-        const ny = Math.max(wa.y, Math.min(wa.y + wa.height - this._geom.h, Math.round(this._geom.y + dy)));
-        if (nx === this._geom.x && ny === this._geom.y)
-            return;
-        this._geom.x = nx;
-        this._geom.y = ny;
-        this._cached.root.set_position(nx, ny);
-        this._scheduleDragGlassSync();
-    }
-
-    endExternalDrag() {
-        this._extDragOrigin = null;
-        if (this._isOpen && this._geom)
-            this._syncGlass(this._geom.monitor, this._geom.x, this._geom.y, this._geom.w, this._geom.h, false);
-    }
-
-    _scheduleDragGlassSync() {
-        if (!this._isOpen || !this._geom)
-            return;
-        const now = GLib.get_monotonic_time();
-        const minIntervalUs = Math.max(4000, Math.round(1000000 / Math.max(10, getLiquidFps())));
-        if (now - (this._lastGlassSyncUs || 0) >= minIntervalUs) {
-            this._lastGlassSyncUs = now;
-            this._syncGlass(this._geom.monitor, this._geom.x, this._geom.y, this._geom.w, this._geom.h, false);
-            return;
-        }
-        if (this._dragGlassTimerId)
-            return;
-        const remMs = Math.max(1, Math.ceil((minIntervalUs - (now - (this._lastGlassSyncUs || 0))) / 1000));
-        this._dragGlassTimerId = GLib.timeout_add(GLib.PRIORITY_HIGH_IDLE, remMs, () => {
-            this._dragGlassTimerId = 0;
-            if (!this._isOpen || !this._geom)
-                return GLib.SOURCE_REMOVE;
-            this._lastGlassSyncUs = GLib.get_monotonic_time();
-            this._syncGlass(this._geom.monitor, this._geom.x, this._geom.y, this._geom.w, this._geom.h, false);
-            return GLib.SOURCE_REMOVE;
-        });
-    }
-
-    toggle() {
-        if (this._isOpen)
-            this.close();
-        else
-            this.open();
-    }
-
-    _startGlassTick() {
-        this._stopGlassTick();
-        const flushGlass = (needStruct = false) => {
-            if (!this._isOpen || !this._geom)
-                return;
-            const st = this._cached?.glassStack;
-            if (!st)
-                return;
-            const now = GLib.get_monotonic_time();
-            const minIntervalUs = Math.max(4000, Math.round(1000000 / Math.max(10, getLiquidFps())));
-            if (now - (this._lastGlassSyncUs || 0) < minIntervalUs) {
-                if (!this._glassDebounceId) {
-                    const remMs = Math.max(1, Math.ceil((minIntervalUs - (now - (this._lastGlassSyncUs || 0))) / 1000));
-                    this._glassDebounceId = GLib.timeout_add(GLib.PRIORITY_HIGH_IDLE, remMs, () => {
-                        this._glassDebounceId = 0;
-                        flushGlass(needStruct);
-                        return GLib.SOURCE_REMOVE;
-                    });
-                }
-                return;
-            }
-            this._lastGlassSyncUs = now;
-            try {
-                if (needStruct || glassNeedsStructureSync?.(st.bgActor)) {
-                    st.wcm?.sync?.();
-                    st.uiSampler?.refresh?.();
-                }
-                st.effect?.markBackdropDirty?.();
-                queueGlassRedraw(st.liquidBox, st.bgActor);
-                glassRefreshDone?.(st.bgActor);
-            } catch (_) {}
-        };
-
-        const scheduleFrame = (needStruct = false) => {
-            if (!this._isOpen || !this._geom)
-                return;
-            if (needStruct)
-                this._pendingStructSync = true;
-            if (this._glassLaterId)
-                return;
-            try {
-                this._glassLaterId = global.compositor.get_laters().add(Meta.LaterType.BEFORE_REDRAW, () => {
-                    this._glassLaterId = 0;
-                    const ns = Boolean(this._pendingStructSync);
-                    this._pendingStructSync = false;
-                    flushGlass(ns);
-                    return GLib.SOURCE_REMOVE;
-                });
-            } catch (_) {
-                flushGlass(needStruct);
-            }
-        };
-
-        this._glassWatchIds = [];
-        try {
-            const onStruct = () => {
-                const st = this._cached?.glassStack;
-                if (st) glassForceRefresh?.(st.bgActor, 200);
-                scheduleFrame(true);
-            };
-            this._glassWatchIds.push([global.display, global.display.connect('restacked', onStruct)]);
-            this._glassWatchIds.push([global.display, global.display.connect('window-created', onStruct)]);
-            this._glassWatchIds.push([global.display, global.display.connect('grab-op-end', onStruct)]);
-            this._glassWatchIds.push([global.window_group, global.window_group.connect('child-added', onStruct)]);
-            this._glassWatchIds.push([global.window_group, global.window_group.connect('child-removed', onStruct)]);
-            this._glassWatchIds.push([Main.layoutManager._backgroundGroup, Main.layoutManager._backgroundGroup.connect('child-added', onStruct)]);
-        } catch (_) {}
-
-        if (addGlassWakeListener) {
-            this._glassWakeUnsub = (damagedActor, reason) => {
-                if (!this._isOpen || !this._geom)
-                    return;
-                const st = this._cached?.glassStack;
-                if (!st)
-                    return;
-                const isStructReason = reason === 'restacked' || reason === 'background' ||
-                    reason === 'window-moved' || reason === 'size-change' ||
-                    reason === 'destroy' || reason === 'layout';
-                if (isStructReason || !damagedActor || isActorNearGlass?.(damagedActor, st.bgActor)) {
-                    if (glassMarkDirty)
-                        glassMarkDirty(st.bgActor);
-                    scheduleFrame(isStructReason);
-                }
-            };
-            try { addGlassWakeListener(this._glassWakeUnsub); } catch (_) {}
-        }
-    }
-
-    _stopGlassTick() {
-        if (this._tickId) {
-            try { GLib.source_remove(this._tickId); } catch (_) {}
-            this._tickId = 0;
-        }
-        if (this._glassLaterId) {
-            try { global.compositor.get_laters().remove(this._glassLaterId); } catch (_) {}
-            this._glassLaterId = 0;
-        }
-        if (this._dragGlassTimerId) {
-            try { GLib.source_remove(this._dragGlassTimerId); } catch (_) {}
-            this._dragGlassTimerId = 0;
-        }
-        if (this._glassDebounceId) {
-            try { GLib.source_remove(this._glassDebounceId); } catch (_) {}
-            this._glassDebounceId = 0;
-        }
-        if (this._glassWakeUnsub) {
-            try { removeGlassWakeListener?.(this._glassWakeUnsub); } catch (_) {}
-            this._glassWakeUnsub = null;
-        }
-        if (this._glassWatchIds) {
-            for (const [obj, id] of this._glassWatchIds) {
-                try { obj.disconnect(id); } catch (_) {}
-            }
-            this._glassWatchIds = null;
-        }
-    }
-
-    _buildCachedUI() {
-        const backdrop = new St.Widget({
-            name: 'mac-widget-gallery-backdrop',
-            reactive: false,
-            visible: false,
-            opacity: 255,
-        });
-        Main.layoutManager.uiGroup.add_child(backdrop);
-
-        let glassStack = null;
-        if (LiquidEffect && UILayerSampler && WindowCloneManager) {
-            try {
-                const monitor = Main.layoutManager.primaryMonitor || Main.layoutManager.monitors[0];
-                const bgActor = new Clutter.Actor({
-                    name: 'mac-widget-gallery-glass-bg',
-                    reactive: false,
-                    visible: false,
-                });
-                const liquidBox = new UnpickableActor();
-                liquidBox.set_size(monitor.width, monitor.height);
-                bgActor.add_child(liquidBox);
-
-                const mirror = new Clutter.Clone({ source: Main.layoutManager._backgroundGroup });
-                mirror.set_size(global.stage.width, global.stage.height);
-                mirror.set_position(-monitor.x, -monitor.y);
-                liquidBox.add_child(mirror);
-
-                const cloneContainer = new UnpickableActor();
-                liquidBox.add_child(cloneContainer);
-
-                const pGlass = getContextMenuGlassParams();
-                const effect = new LiquidEffect({
-                    extensionPath: resolveExtPath('liquid-glass@thinkingcoding1231.gmail.com'),
-                    settings: getLgSettings(),
-                    owner: 'mac-widget-gallery',
-                });
-                effect.setPadding?.(24);
-                effect.setCornerRadius?.(pGlass.cornerRadius);
-                effect.setIsDock?.(false);
-                effect.setMultiRegionMode?.(true);
-                effect.setBlurRadius?.(pGlass.blurRadius);
-                effect.setTintColor?.(...pGlass.tintColor);
-                effect.setTintStrength?.(pGlass.tintStrength);
-                effect.setBrightness?.(pGlass.brightness);
-                effect.setContrast?.(pGlass.contrast);
-                effect.setSaturation?.(pGlass.saturation);
-                effect.setSurfaceLightEnabled?.(true);
-                liquidBox.add_effect(effect);
-
-                const wcm = new WindowCloneManager(liquidBox, cloneContainer, 'mac-widget-gallery');
-                const uiSampler = new UILayerSampler(
-                    bgActor,
-                    liquidBox,
-                    [global.windowGroup, global.window_group, backdrop],
-                    cloneContainer,
-                    'mac-widget-gallery',
-                    Main.panel ? [Main.panel] : []
-                );
-                backdrop.add_child(bgActor);
-                glassStack = { bgActor, liquidBox, mirror, cloneContainer, effect, wcm, uiSampler };
-            } catch (e) {
-                console.warn(`[mac-widget-gallery] glass stack init failed: ${e}`);
-            }
-        }
-
-        const root = new St.BoxLayout({
-            name: 'mac-widget-gallery-window',
-            orientation: Clutter.Orientation.VERTICAL,
-            reactive: true,
-            visible: false,
-            style: glassStack
-                ? 'border-radius: 26px; background: none !important; background-color: transparent !important; border: none !important; box-shadow: none !important;'
-                : 'border-radius: 26px; background-color: rgba(28, 28, 34, 0.88); border: 1px solid rgba(255, 255, 255, 0.24); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.52);',
-        });
-        backdrop.add_child(root);
-
-        const split = new St.BoxLayout({
-            orientation: Clutter.Orientation.HORIZONTAL,
-            x_expand: true,
-            y_expand: true,
-        });
-        root.add_child(split);
-
-        // Fixed-width Left Sidebar (224px)
-        const sidebar = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
-            width: 224,
-            x_expand: false,
-            y_expand: true,
-            reactive: true,
-            style: `
-                width: 224px;
-                min-width: 224px;
-                max-width: 224px;
-                padding: 14px 12px 10px 14px;
-                border-right: 1px solid rgba(255, 255, 255, 0.14);
-                background-color: rgba(0, 0, 0, 0.12);
-                border-radius: 26px 0 0 0;
-            `,
-        });
-        split.add_child(sidebar);
-
-        // Compact ~half-height round search pill
-        const searchWrap = new St.BoxLayout({
-            orientation: Clutter.Orientation.HORIZONTAL,
-            height: 26,
-            style: `
-                height: 26px;
-                min-height: 26px;
-                max-height: 26px;
-                background-color: rgba(255, 255, 255, 0.14);
-                border: 1px solid rgba(255, 255, 255, 0.20);
-                border-radius: 999px;
-                padding: 2px 10px;
-                margin-bottom: 10px;
-            `,
-        });
-        const searchIcon = new St.Icon({
-            icon_name: 'edit-find-symbolic',
-            icon_size: 13,
-            style: 'color: rgba(255, 255, 255, 0.78); margin-right: 7px;',
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        const searchEntry = new St.Entry({
-            hint_text: tr('Пошук віджетів', 'Search Widgets', 'Поиск виджетов'),
-            can_focus: true,
-            x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
-            style: 'background: transparent; border: none; box-shadow: none; color: #ffffff; font-size: 12px; padding: 0; min-height: 0;',
-        });
-        searchEntry.clutter_text.connect('text-changed', () => {
-            this._searchQuery = (searchEntry.get_text() || '').trim().toLowerCase();
-            this._populateSidebar();
-            this._populateGrid();
-        });
-        searchWrap.add_child(searchIcon);
-        searchWrap.add_child(searchEntry);
-        sidebar.add_child(searchWrap);
-
-        const catScroll = new St.ScrollView({
-            x_expand: true,
-            y_expand: true,
-            style: '-st-vfade-offset: 0px;',
-        });
-        try {
-            catScroll.hscrollbar_policy = St.PolicyType.NEVER;
-            catScroll.vscrollbar_policy = St.PolicyType.AUTOMATIC;
-            const vs = catScroll.get_vscroll_bar?.();
-            if (vs) { vs.opacity = 0; vs.width = 0; }
-        } catch (_) {}
-        const catList = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
-            x_expand: true,
-            style: 'spacing: 3px;',
-        });
-        catScroll.add_child(catList);
-        sidebar.add_child(catScroll);
-
-        const rightWrap = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
-            x_expand: true,
-            y_expand: true,
-            reactive: true,
-            style: 'padding: 14px 18px 10px 18px;',
-        });
-        split.add_child(rightWrap);
-
-        const rightScroll = new St.ScrollView({
-            x_expand: true,
-            y_expand: true,
-            style: '-st-vfade-offset: 0px;',
-        });
-        try {
-            rightScroll.hscrollbar_policy = St.PolicyType.NEVER;
-            rightScroll.vscrollbar_policy = St.PolicyType.AUTOMATIC;
-            const vs = rightScroll.get_vscroll_bar?.();
-            if (vs) { vs.opacity = 0; vs.width = 0; }
-        } catch (_) {}
-        const gridBox = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
-            x_expand: true,
-            style: 'spacing: 16px;',
-        });
-        rightScroll.add_child(gridBox);
-        rightWrap.add_child(rightScroll);
-
-        const bottomBar = new St.BoxLayout({
-            orientation: Clutter.Orientation.HORIZONTAL,
-            x_expand: true,
-            reactive: true,
-            style: `
-                padding: 10px 20px 12px 20px;
-                border-top: 1px solid rgba(255, 255, 255, 0.14);
-                background-color: rgba(0, 0, 0, 0.14);
-                border-radius: 0 0 26px 26px;
-            `,
-        });
-        const bottomHint = new St.Label({
-            text: tr('Перемістіть віджет і закріпіть на робочому столі…', 'Drag a widget to place it on the desktop…', 'Перетащите виджет и закрепите на рабочем столе…'),
-            x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
-            style: 'color: rgba(255, 255, 255, 0.90); font-size: 13px; font-weight: 500;',
-        });
-        const doneBtn = new St.Button({
-            label: tr('Готово', 'Done', 'Готово'),
-            reactive: true,
-            can_focus: true,
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        doneBtn.connect('button-press-event', (_a, ev) => {
-            if (ev.get_button() === 1) {
+    open(target = 'desktop') {
+        if (this.isOpen || !this.ctrl) return;
+        this.isOpen = true; this.target = target;
+        this._searchTimer = 0;
+        this._renderTimer = 0;
+        this._renderToken = 0;
+        this._lastSideKey = '';
+        this._iconCache = new Map();
+        const c = this.ctrl, k = scale(), st = c.get({preview: true});
+        const dark = c._iface.get_string('color-scheme') === 'prefer-dark', p = this.pal = palette({look: 'full', dark, accent: st.accent});
+        const m = this.monitor = monitorAt(...global.get_pointer());
+        const w = Math.min(W, Math.floor(m.width / k) - 32), h = Math.min(H_, Math.floor(m.height / k) - 200);
+        this.main = w - SIDE;
+        this.root = new St.Widget({reactive: true, x: 0, y: 0, width: global.stage.width, height: global.stage.height, layout_manager: new Clutter.FixedLayout()});
+        Main.layoutManager.uiGroup.add_child(this.root);
+        this.modal = Main.pushModal(this.root);
+        this.root.connect('button-press-event', (_a, ev) => this._outside(ev));
+        this.root.connect('captured-event', (_a, ev) => {
+            if (ev.type() === Clutter.EventType.KEY_PRESS && ev.get_key_symbol() === Clutter.KEY_Escape) {
                 this.close();
                 return Clutter.EVENT_STOP;
             }
             return Clutter.EVENT_PROPAGATE;
         });
-        doneBtn.connect('clicked', () => this.close());
-        bottomBar.add_child(bottomHint);
-        bottomBar.add_child(doneBtn);
-        root.add_child(bottomBar);
 
-        // Make gallery window movable by dragging empty areas (never intercept Done, search, or sidebar buttons)
-        const isInteractiveChild = (src) => {
-            if (!src) return false;
-            return src === doneBtn || doneBtn.contains(src)
-                || src === searchWrap || searchWrap.contains(src)
-                || src === catList || catList.contains(src);
-        };
-        const attachWinDrag = (actor) => {
-            actor.connect('button-press-event', (_a, ev) => {
-                if (ev.get_button() !== 1 || this._dragState)
-                    return Clutter.EVENT_PROPAGATE;
-                const src = ev.get_source();
-                if (isInteractiveChild(src))
-                    return Clutter.EVENT_PROPAGATE;
-                this._startWindowDrag(ev);
-                return Clutter.EVENT_STOP;
-            });
-        };
-        attachWinDrag(bottomBar);
-        attachWinDrag(sidebar);
-        attachWinDrag(rightWrap);
-
-        this._cached = {
-            backdrop,
-            glassBg: glassStack?.bgActor || null,
-            glassStack,
-            root,
-            searchEntry,
-            catList,
-            gridBox,
-            doneBtn,
-        };
-    }
-
-    _startWindowDrag(event) {
-        this._cancelWindowDrag();
-        if (!this._geom)
-            return;
-        const [startX, startY] = event.get_coords();
-        const origX = this._geom.x;
-        const origY = this._geom.y;
-        const ui = this._cached;
-        const hold = createHoldWatch(BUTTON1_MASK);
-        let grab = null;
-        try { grab = global.stage.grab(global.stage); } catch (_) {}
-
-        const id = global.stage.connect('captured-event', (_stage, ev) => {
-            const t = ev.type();
-            if (t === Clutter.EventType.MOTION || t === Clutter.EventType.MOTION_NOTIFY) {
-                if (!hold.held(ev)) {
-                    this._cancelWindowDrag();
-                    return Clutter.EVENT_STOP;
-                }
-                const [mx, my] = ev.get_coords();
-                const wa = this._geom.workArea;
-                const nx = Math.max(wa.x, Math.min(wa.x + wa.width - this._geom.w, Math.round(origX + (mx - startX))));
-                const ny = Math.max(wa.y, Math.min(wa.y + wa.height - this._geom.h, Math.round(origY + (my - startY))));
-                this._geom.x = nx;
-                this._geom.y = ny;
-                ui.root.set_position(nx, ny);
-                this._scheduleDragGlassSync();
-                return Clutter.EVENT_STOP;
-            }
-            if (t === Clutter.EventType.BUTTON_RELEASE) {
-                this._cancelWindowDrag();
-                if (this._isOpen && this._geom)
-                    this._syncGlass(this._geom.monitor, this._geom.x, this._geom.y, this._geom.w, this._geom.h, false);
-                return Clutter.EVENT_STOP;
-            }
-            return Clutter.EVENT_PROPAGATE;
-        });
-        this._winDragState = { id, grab };
-    }
-
-    _cancelWindowDrag() {
-        if (!this._winDragState)
-            return;
-        try { global.stage.disconnect(this._winDragState.id); } catch (_) {}
-        try { this._winDragState.grab?.dismiss?.(); } catch (_) {}
-        this._winDragState = null;
-    }
-
-    _syncGlass(monitor, x, y, w, h, rebuildClones = false) {
-        const st = this._cached?.glassStack;
-        if (!st || !monitor)
-            return;
-        try {
-            st.bgActor.set_position(monitor.x, monitor.y);
-            st.bgActor.set_size(monitor.width, monitor.height);
-            st.liquidBox.set_position(0, 0);
-            st.liquidBox.set_size(monitor.width, monitor.height);
-            if (st.mirror) {
-                st.mirror.set_position(-monitor.x, -monitor.y);
-                st.mirror.set_size(global.stage.width, global.stage.height);
-            }
-            st.effect?.setResolution?.(monitor.width, monitor.height);
-            ensureGlassAllocated?.(st.bgActor);
-            st.wcm?.setOffset?.(-monitor.x, -monitor.y);
-            if (rebuildClones || !st._clonesBuilt) {
-                st._clonesBuilt = true;
-                st.wcm?.rebuildClones?.();
-            }
-            st.wcm?.sync?.();
-
-            const pGlass = getContextMenuGlassParams();
-            const pad = 26;
-            const rx = (x - monitor.x) - pad;
-            const ry = (y - monitor.y) - pad;
-            const rw = w + pad * 2;
-            const rh = h + pad * 2;
-            setClipIfChanged(st.bgActor, rx - 40, ry - 40, rw + 80, rh + 80);
-
-            st.effect.setSurfaceLightEnabled?.(true);
-            st.effect.setCornerRadius?.(pGlass.cornerRadius);
-            st.effect.setBlurRadius?.(pGlass.blurRadius);
-            st.effect.setTintColor?.(...pGlass.tintColor);
-            st.effect.setTintStrength?.(pGlass.tintStrength);
-            st.effect.setBrightness?.(pGlass.brightness);
-            st.effect.setContrast?.(pGlass.contrast);
-            st.effect.setSaturation?.(pGlass.saturation);
-            st.effect.setShadowIntensity?.(pGlass.shadowIntensity);
+        // Smoothly fade desktop windows out without blocking frame 1 with heavy preview creation.
+        this.hidden = global.get_window_actors().filter(a => a.visible && !a.is_finalized?.() && a.meta_window && !a.meta_window.minimized && a.meta_window.showing_on_its_workspace() && !a.meta_window.is_override_redirect() && a.meta_window.get_window_type() !== 1 && !(a.meta_window.get_title() ?? '').startsWith('@!'));
+        for (const a of this.hidden) {
             try {
-                st.effect._setFloat?.('shadow_intensity', pGlass.shadowIntensity);
-                st.effect._setFloat?.('shadow_radius', pGlass.shadowRadius);
-                st.effect.setShadowMaxRadius?.(Math.max(30.0, pGlass.shadowRadius));
+                a.remove_transition('opacity');
+                a.ease({opacity: 0, duration: 280, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
             } catch (_) {}
-            st.effect.setGlassRegions?.([{
-                x: rx,
-                y: ry,
-                w: rw,
-                h: rh,
-                tintR: pGlass.tintColor[0],
-                tintG: pGlass.tintColor[1],
-                tintB: pGlass.tintColor[2],
-                baseStrength: 0.0,
-            }]);
-            syncGlassCaptureClip({
-                cloneContainer: st.cloneContainer,
-                effect: st.effect,
-                originX: monitor.x,
-                originY: monitor.y,
-                uiSampler: st.uiSampler,
-                windowCloneManager: st.wcm,
-            });
-            st.uiSampler?.refresh?.();
-            st.effect.markBackdropDirty?.();
-            queueGlassRedraw(st.liquidBox, st.bgActor);
-        } catch (e) {
-            console.warn(`[mac-widget-gallery] _syncGlass warning: ${e}`);
         }
-    }
 
-    _populateSidebar() {
-        const catList = this._cached?.catList;
-        if (!catList)
-            return;
-        catList.destroy_all_children();
-
-        const makeRow = (id, label, iconName) => {
-            const active = this._selectedCategory === id;
-            const btn = new St.Button({
-                reactive: true,
-                can_focus: true,
-                x_expand: true,
-                style: `
-                    border-radius: 10px;
-                    padding: 6px 10px;
-                    background-color: ${active ? 'rgba(255, 255, 255, 0.22)' : 'transparent'};
-                `,
-            });
-            const row = new St.BoxLayout({
-                orientation: Clutter.Orientation.HORIZONTAL,
-                x_expand: true,
-                style: 'spacing: 10px;',
-            });
-            const ico = new St.Icon({
-                icon_name: iconName || 'application-x-executable-symbolic',
-                icon_size: 16,
-                style: 'color: rgba(255, 255, 255, 0.92);',
-                y_align: Clutter.ActorAlign.CENTER,
-            });
-            const lbl = new St.Label({
-                text: label,
-                x_expand: true,
-                y_align: Clutter.ActorAlign.CENTER,
-                style: `color: #ffffff; font-size: 13px; font-weight: ${active ? '700' : '500'};`,
-            });
-            try { lbl.clutter_text.ellipsize = Pango.EllipsizeMode.END; } catch (_) {}
-            row.add_child(ico);
-            row.add_child(lbl);
-            btn.set_child(row);
-            const activateCat = () => {
-                this._selectedCategory = id;
-                this._populateSidebar();
-                this._populateGrid();
-            };
-            btn.connect('button-press-event', (_a, ev) => {
-                if (ev.get_button() === 1) {
-                    activateCat();
+        const box = this.panel = new St.Widget({reactive: true, clip_to_allocation: false, layout_manager: new Clutter.FixedLayout(), width: w * k, height: h * k});
+        this._panelW = w * k; this._panelH = h * k;
+        this._drag = null;
+        box.connect('captured-event', (_a, ev) => {
+            if (ev.type() === Clutter.EventType.BUTTON_PRESS && ev.get_button() === 1) {
+                if (!this._isInteractive(ev.get_source(), box)) {
+                    this._startMove(ev);
                     return Clutter.EVENT_STOP;
                 }
-                return Clutter.EVENT_PROPAGATE;
-            });
-            btn.connect('clicked', activateCat);
-            return btn;
-        };
-
-        if (!this._searchQuery)
-            catList.add_child(makeRow('all', tr('Усі віджети', 'All Widgets', 'Все виджеты'), 'view-grid-symbolic'));
-
-        for (const mod of WIDGET_MODULES) {
-            const label = this._widgetDisplayName(mod);
-            if (this._searchQuery && !label.toLowerCase().includes(this._searchQuery) && !mod.type.toLowerCase().includes(this._searchQuery))
-                continue;
-            catList.add_child(makeRow(mod.type, label, WIDGET_ICONS[mod.type]));
-        }
-    }
-
-    _packCardsIntoRows(gridBox, cards) {
-        const maxW = Math.max(420, (this._geom?.w || 940) - 224 - 44);
-        const gap = 14;
-        const rows = []; // [{ actor, usedW }]
-
-        for (const card of cards) {
-            const cw = card.width || 120;
-            let placed = false;
-            // Bin-pack: fit smaller widgets into any earlier row that still has space
-            for (const r of rows) {
-                const needed = r.usedW > 0 ? r.usedW + gap + cw : cw;
-                if (needed <= maxW) {
-                    r.actor.add_child(card);
-                    r.usedW = needed;
-                    placed = true;
-                    break;
-                }
             }
-            if (!placed) {
-                const rowActor = new St.BoxLayout({
-                    orientation: Clutter.Orientation.HORIZONTAL,
-                    style: `spacing: ${gap}px;`,
-                });
-                rowActor.add_child(card);
-                rows.push({ actor: rowActor, usedW: cw });
-                gridBox.add_child(rowActor);
-            }
-        }
-    }
-
-    _populateGrid() {
-        const gridBox = this._cached?.gridBox;
-        if (!gridBox)
-            return;
-        gridBox.destroy_all_children();
-
-        const modules = this._selectedCategory === 'all'
-            ? WIDGET_MODULES.filter(m => {
-                if (!this._searchQuery) return true;
-                const label = this._widgetDisplayName(m);
-                return label.toLowerCase().includes(this._searchQuery) || m.type.toLowerCase().includes(this._searchQuery);
-            })
-            : WIDGET_MODULES.filter(m => m.type === this._selectedCategory);
-
-        if (this._selectedCategory === 'all' && !this._searchQuery) {
-            const hdr = new St.Label({
-                text: tr('Пропозиції', 'Suggestions', 'Предложения'),
-                style: 'color: rgba(255, 255, 255, 0.92); font-size: 14px; font-weight: 700; margin-bottom: 4px;',
-            });
-            gridBox.add_child(hdr);
-
-            const cards = modules.map(mod => {
-                const sz = mod.defaultSize || (mod.supportedSizes?.[0] ?? 'small');
-                return this._makePreviewCard(mod, sz);
-            });
-            this._packCardsIntoRows(gridBox, cards);
-        } else {
-            for (const mod of modules) {
-                const secTitle = new St.Label({
-                    text: this._widgetDisplayName(mod),
-                    style: 'color: rgba(255, 255, 255, 0.92); font-size: 14px; font-weight: 700; margin-bottom: 4px;',
-                });
-                gridBox.add_child(secTitle);
-
-                const sizes = mod.supportedSizes?.length ? mod.supportedSizes : [mod.defaultSize || 'small'];
-                const cards = sizes.map(sz => this._makePreviewCard(mod, sz));
-                this._packCardsIntoRows(gridBox, cards);
-            }
-        }
-    }
-
-    _realWidgetDimensions(type, sizeKey) {
-        try {
-            if (this._controller?._sizeFor)
-                return this._controller._sizeFor({ type, size: sizeKey });
-        } catch (_) {}
-        const cell = WIDGET_CELL_SIZES?.small ?? 150;
-        const gap = WIDGET_GAP ?? 20;
-        const shape = WIDGET_SIZE_SHAPES?.[sizeKey] || [1, 1];
-        return [
-            shape[0] * cell + Math.max(0, shape[0] - 1) * gap,
-            shape[1] * cell + Math.max(0, shape[1] - 1) * gap,
-        ];
-    }
-
-    _renderRealWidgetPreview(mod, sizeKey) {
-        const [realW, realH] = this._realWidgetDimensions(mod.type, sizeKey);
-        const scale = 0.72;
-        const scaledW = Math.round(realW * scale);
-        const scaledH = Math.round(realH * scale);
-
-        const ctrl = this._controller;
-        const settings = ctrl?._layoutSettings || getWidgetSettings();
-        const accent = getSystemAccentColor();
-        const theme = ctrl?._contentTheme?.() || {
-            isDark: true,
-            text: '#ffffff',
-            muted: 'rgba(255, 255, 255, 0.68)',
-            accent,
-            background: 'rgba(28, 28, 34, 0.86)',
-            border: 'rgba(255, 255, 255, 0.16)',
-            isGlass: false,
-            radius: 22,
-        };
-
-        let modStyle = '';
-        try {
-            if (typeof mod.style === 'function')
-                modStyle = mod.style(theme) || '';
-        } catch (_) {}
-
-        const wrapper = new St.Widget({
-            width: realW,
-            height: realH,
-            reactive: false,
-            clip_to_allocation: true,
-            style: `border-radius: ${theme.radius ?? 22}px; background-color: rgba(24, 24, 30, 0.82); border: 1px solid rgba(255, 255, 255, 0.16);`,
-        });
-
-        const actor = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
-            style_class: `widget widget-${mod.type} widget-${mod.type}-${sizeKey}`,
-            width: realW,
-            height: realH,
-            reactive: false,
-            clip_to_allocation: true,
-            style: `${modStyle}; color: ${theme.text || '#ffffff'};`,
-        });
-        const body = new St.BoxLayout({
-            orientation: Clutter.Orientation.VERTICAL,
-            style_class: 'widget-body',
-            x_expand: true,
-            y_expand: true,
-            clip_to_allocation: true,
-        });
-        actor.add_child(body);
-        wrapper.add_child(actor);
-
-        let rendered = false;
-        try {
-            const stubWidget = {
-                id: `preview-${mod.type}-${sizeKey}`,
-                type: mod.type,
-                size: sizeKey,
-                data: {},
-            };
-            if (typeof mod.render === 'function') {
-                mod.render({
-                    body,
-                    widget: stubWidget,
-                    theme,
-                    weather: ctrl?._weather || null,
-                    weatherLocation: ctrl?._weatherLocation || null,
-                    createLabel: (text, styleClass, style = null) => {
-                        const p = { text: text || '', style_class: styleClass || '', x_expand: true, x_align: Clutter.ActorAlign.START };
-                        if (style) p.style = style;
-                        return new St.Label(p);
-                    },
-                    sizeForWidget: (w) => this._realWidgetDimensions(w?.type || mod.type, w?.size || sizeKey),
-                    settings,
-                    events: ctrl?._eventsClient || null,
-                    paneRoot: wrapper,
-                    onPhotoChange: () => {},
-                    suppressAppClick: () => {},
-                });
-                rendered = body.get_n_children() > 0;
-            }
-        } catch (e) {
-            console.warn(`[mac-widget-gallery] preview render ${mod.type} warning: ${e}`);
-            rendered = false;
-        }
-
-        if (!rendered) {
-            body.destroy_all_children();
-            actor.set_style('padding: 12px; color: #ffffff;');
-            const iconBox = new St.BoxLayout({
-                width: 40,
-                height: 40,
-                style: 'border-radius: 11px; background-color: rgba(255, 255, 255, 0.14); margin-bottom: 10px;',
-                x_align: Clutter.ActorAlign.START,
-            });
-            iconBox.add_child(new St.Icon({
-                icon_name: WIDGET_ICONS[mod.type] || 'application-x-executable-symbolic',
-                icon_size: 22,
-                x_expand: true,
-                y_expand: true,
-                x_align: Clutter.ActorAlign.CENTER,
-                y_align: Clutter.ActorAlign.CENTER,
-                style: 'color: #ffffff;',
-            }));
-            body.add_child(iconBox);
-            body.add_child(new St.Label({
-                text: this._widgetDisplayName(mod),
-                style: 'color: #ffffff; font-size: 13px; font-weight: 700;',
-            }));
-            body.add_child(new St.Label({
-                text: safeSizeLabel(sizeKey),
-                style: 'color: rgba(255, 255, 255, 0.58); font-size: 11px;',
-            }));
-        }
-
-        wrapper.set_pivot_point(0.0, 0.0);
-        wrapper.set_scale(scale, scale);
-
-        const scaledWrap = new Clutter.Actor({
-            width: scaledW,
-            height: scaledH,
-            clip_to_allocation: true,
-            reactive: false,
-        });
-        scaledWrap.add_child(wrapper);
-        return { actor: scaledWrap, w: scaledW, h: scaledH };
-    }
-
-    _placeWidget(type, sizeKey, dropX, dropY) {
-        if (this._controller?.addWidgetAt) {
-            this._controller.addWidgetAt(type, sizeKey, dropX, dropY);
-        } else {
-            addWidgetToSettingsFallback(type, sizeKey, dropX, dropY);
-        }
-    }
-
-    _makePreviewCard(mod, sizeKey) {
-        const preview = this._renderRealWidgetPreview(mod, sizeKey);
-
-        // Exact-sized holder so '+' sits directly on the top-left corner of the widget
-        const holder = new Clutter.Actor({
-            layout_manager: new Clutter.BinLayout(),
-            width: preview.w + 10,
-            height: preview.h + 10,
-            reactive: true,
-            y_align: Clutter.ActorAlign.START,
-        });
-
-        const previewSlot = new St.Bin({
-            x: 8,
-            y: 8,
-            width: preview.w,
-            height: preview.h,
-            reactive: true,
-            style: 'border-radius: 18px; background-color: rgba(24, 24, 30, 0.72); border: 1px solid rgba(255, 255, 255, 0.16);',
-        });
-        previewSlot.set_child(preview.actor);
-        holder.add_child(previewSlot);
-
-        const plusBtn = new St.Button({
-            width: 24,
-            height: 24,
-            x: 0,
-            y: 0,
-            reactive: true,
-            opacity: 0,
-            style: `
-                background-color: #34c759;
-                border-radius: 999px;
-                border: 1.5px solid rgba(255, 255, 255, 0.45);
-                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-            `,
-            child: new St.Icon({
-                icon_name: 'list-add-symbolic',
-                icon_size: 14,
-                style: 'color: #ffffff;',
-            }),
-        });
-        holder.add_child(plusBtn);
-
-        holder.connect('enter-event', () => {
-            plusBtn.ease({ opacity: 255, duration: 120, mode: Clutter.AnimationMode.EASE_OUT_QUAD });
             return Clutter.EVENT_PROPAGATE;
         });
-        holder.connect('leave-event', () => {
-            plusBtn.ease({ opacity: 0, duration: 120, mode: Clutter.AnimationMode.EASE_OUT_QUAD });
-            return Clutter.EVENT_PROPAGATE;
-        });
+        const dockClear = 96 * k;
+        const x = m.x + Math.round((m.width - w * k) / 2);
+        const y = Math.max(m.y + 40 * k, Math.round(m.y + m.height - h * k - dockClear));
+        this.glass = new Glass({radius: 16, blur: 42, tint: dark ? '#1c1c1f' : '#f4f2f5', strength: dark ? 0.62 : 0.5, behind: true});
+        box.add_child(this.glass);
+        this.glass.place(x, y, w * k, h * k);
 
-        plusBtn.connect('clicked', () => {
-            this._placeWidget(mod.type, sizeKey, null, null);
+        this.search = new St.Entry({hint_text: tr('Search Widgets', 'Поиск виджетов', 'Пошук віджетів'), can_focus: true, primary_icon: Ic('edit-find-symbolic', 14, {c: p.sec}),
+            style: `width:${SIDE - 52}px;height:20px;padding:4px 8px;border-radius:15px;font-size:13px;color:${p.text};caret-color:${p.accent};background-color:${p.fill};border:1px solid ${p.sep};`});
+        this.search.hint_actor?.set_style(`color:${p.sec};`);
+        this.search.clutter_text.connect('text-changed', () => {
+            if (this._searchTimer) {
+                GLib.source_remove(this._searchTimer);
+                this._searchTimer = 0;
+            }
+            this._searchTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 160, () => {
+                this._searchTimer = 0;
+                if (this.isOpen) this._show(this.search.get_text().trim() ? 'search' : 'all');
+                return GLib.SOURCE_REMOVE;
+            });
         });
+        this.side = V({style: 'padding:0 14px 10px;', gap: 0});
+        const sideScroll = this._scroll(this.side, SIDE, h - FOOT - 58);
+        this.body = V({style: 'padding:20px 20px 20px;', gap: 0});
+        this.bodyScroll = this._scroll(this.body, this.main, h - FOOT);
+        const put = (a, px, py) => { a.set_position(px * k, py * k); box.add_child(a); };
+        put(this.search, 17, 18);
+        put(sideScroll, 0, 58);
+        put(new St.Widget({style: `width:1px;height:${h - FOOT}px;background-color:${p.sep};`}), SIDE - 1, 0);
+        put(this.bodyScroll, SIDE, 0);
+        put(new St.Widget({style: `width:${w}px;height:1px;background-color:${p.sep};`}), 0, h - FOOT);
+        const closeBtn = Btn({
+            style: `width:26px;height:26px;border-radius:13px;background-color:${p.fill2};border:1px solid ${p.sep};padding:0;`,
+            x: 'center', y: 'center',
+        }, Ic('window-close-symbolic', 14, {c: p.text}), () => this.close());
+        put(closeBtn, w - 38, 12);
+        const done = Btn({style: `padding:6px 26px;border-radius:15px;background-color:${p.accent};`}, T(tr('Done', 'Готово', 'Готово'), {size: 13, w: 600, c: '#fff'}), () => this.close());
+        put(H({style: `width:${w - 40}px;height:${FOOT}px;padding:0 20px;`}, T(target === 'nc' ? tr('Click a widget to add it to Notification Center…', 'Нажмите виджет, чтобы добавить его в Центр уведомлений…', 'Клацніть віджет, щоб додати його до Центру сповіщень…') : SHOWN(), {size: 13, w: 600, c: p.text, y: 'center'}), Spring(false), V({y: 'center'}, done)), 0, h - FOOT);
+        box.set_position(x, m.y + m.height);
+        box.opacity = 0;
+        this.home = y;
+        this.root.add_child(box);
+        box.ease({y, opacity: 255, duration: 360, mode: Clutter.AnimationMode.EASE_OUT_EXPO});
+        c.galleryChanged(true);
+        // Defer preview building by one tick so the window fade and panel slide start smoothly immediately.
+        this._renderTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 20, () => {
+            this._renderTimer = 0;
+            if (this.isOpen) this._show('all');
+            return GLib.SOURCE_REMOVE;
+        });
+        this.search.grab_key_focus();
+    }
 
-        previewSlot.connect('button-press-event', (_actor, event) => {
-            if (event.get_button() !== 1)
-                return Clutter.EVENT_PROPAGATE;
-            this._startGalleryDrag(mod, sizeKey, event);
+    _isInteractive(actor, stopAt) {
+        let cur = actor;
+        while (cur && cur !== stopAt) {
+            if (cur instanceof St.Button || cur instanceof St.Entry || cur instanceof St.ScrollBar)
+                return true;
+            cur = cur.get_parent?.();
+        }
+        return false;
+    }
+
+    _startMove(ev) {
+        if (!this.panel || !this.monitor) return;
+        this._stopMove();
+        const [px, py] = ev.get_coords();
+        const [ox, oy] = [this.panel.x, this.panel.y];
+        const m = this.monitor, pw = this._panelW, ph = this._panelH, k = scale();
+        const minX = m.x, maxX = Math.max(minX, m.x + m.width - pw);
+        const minY = m.y + Math.round(32 * k), maxY = Math.max(minY, m.y + m.height - ph);
+        let moved = false;
+        const motionId = global.stage.connect('motion-event', (_s, mev) => {
+            if (!this.panel || !this.glass) return Clutter.EVENT_PROPAGATE;
+            const [mx, my] = mev.get_coords();
+            if (!moved && Math.hypot(mx - px, my - py) < 4 * k)
+                return Clutter.EVENT_STOP;
+            moved = true;
+            const nx = Math.round(Math.max(minX, Math.min(maxX, ox + (mx - px))));
+            const ny = Math.round(Math.max(minY, Math.min(maxY, oy + (my - py))));
+            this.panel.set_position(nx, ny);
+            this.glass.place(nx, ny, pw, ph);
+            this.home = ny;
             return Clutter.EVENT_STOP;
         });
-
-        return holder;
+        const releaseId = global.stage.connect('button-release-event', () => {
+            this._stopMove();
+            return moved ? Clutter.EVENT_STOP : Clutter.EVENT_PROPAGATE;
+        });
+        this._drag = {motionId, releaseId};
     }
 
-    _startGalleryDrag(mod, sizeKey, event) {
-        this._cancelGalleryDrag();
-        const [startX, startY] = event.get_coords();
-        const preview = this._renderRealWidgetPreview(mod, sizeKey);
-
-        const ghost = new St.Bin({
-            width: preview.w,
-            height: preview.h,
-            x: Math.round(startX - preview.w / 2),
-            y: Math.round(startY - preview.h / 2),
-            child: preview.actor,
-        });
-        Main.layoutManager.uiGroup.add_child(ghost);
-
-        const ui = this._cached;
-        const hold = createHoldWatch(BUTTON1_MASK);
-        let grab = null;
-        try { grab = global.stage.grab(global.stage); } catch (_) {}
-
-        let moved = false;
-        let galleryHidden = false;
-
-        const hideGalleryForDrag = () => {
-            if (galleryHidden)
-                return;
-            galleryHidden = true;
-            ui?.root?.ease({ opacity: 0, duration: 150, mode: Clutter.AnimationMode.EASE_OUT_CUBIC });
-            ui?.glassBg?.ease({ opacity: 0, duration: 150, mode: Clutter.AnimationMode.EASE_OUT_CUBIC });
-        };
-
-        const restoreGalleryAfterDrag = () => {
-            if (!galleryHidden || !this._isOpen)
-                return;
-            galleryHidden = false;
-            ui?.root?.ease({ opacity: 255, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_CUBIC });
-            ui?.glassBg?.ease({ opacity: 255, duration: 180, mode: Clutter.AnimationMode.EASE_OUT_CUBIC });
-        };
-
-        const finishDrop = (rx, ry) => {
-            this._cancelGalleryDrag();
-            restoreGalleryAfterDrag();
-            if (moved) {
-                this._placeWidget(mod.type, sizeKey, rx - preview.w / 2, ry - preview.h / 2);
-            } else {
-                this._placeWidget(mod.type, sizeKey, null, null);
-            }
-        };
-
-        const dragId = global.stage.connect('captured-event', (_stage, ev) => {
-            const t = ev.type();
-            if (t === Clutter.EventType.MOTION || t === Clutter.EventType.MOTION_NOTIFY) {
-                const [mx, my] = ev.get_coords();
-                if (!hold.held(ev)) {
-                    finishDrop(mx, my);
-                    return Clutter.EVENT_STOP;
-                }
-                if (!moved && Math.hypot(mx - startX, my - startY) > 6) {
-                    moved = true;
-                    hideGalleryForDrag();
-                }
-                ghost.set_position(Math.round(mx - preview.w / 2), Math.round(my - preview.h / 2));
-                return Clutter.EVENT_STOP;
-            }
-            if (t === Clutter.EventType.BUTTON_RELEASE) {
-                const [rx, ry] = ev.get_coords();
-                finishDrop(rx, ry);
-                return Clutter.EVENT_STOP;
-            }
-            if (t === Clutter.EventType.KEY_PRESS && ev.get_key_symbol() === Clutter.KEY_Escape) {
-                this._cancelGalleryDrag();
-                restoreGalleryAfterDrag();
-                return Clutter.EVENT_STOP;
-            }
-            return Clutter.EVENT_PROPAGATE;
-        });
-
-        this._dragState = { ghost, dragId, grab };
+    _stopMove() {
+        if (!this._drag) return;
+        try { global.stage.disconnect(this._drag.motionId); } catch (_) {}
+        try { global.stage.disconnect(this._drag.releaseId); } catch (_) {}
+        this._drag = null;
     }
 
-    _cancelGalleryDrag() {
-        if (!this._dragState)
+    _scroll(child, w, h) {
+        const s = new St.ScrollView({hscrollbar_policy: St.PolicyType.NEVER, vscrollbar_policy: St.PolicyType.AUTOMATIC, overlay_scrollbars: true, style: `width:${w}px;height:${h}px;`, clip_to_allocation: true});
+        if ('child' in s) s.child = child; else s.add_child(child);
+        return s;
+    }
+
+    _sideRow(id, name, icon) {
+        const p = this.pal, on = this.page === id, base = 'padding:5px 8px;border-radius:9px;';
+        const b = Btn({style: base + (on ? `background-color:${p.fill2};` : '')}, H({gap: 7}, icon, T(name, {size: 13, w: 500, c: p.text, y: 'center'})), () => { this.search.set_text(''); this._show(id); });
+        b.x_expand = true;
+        b.set_x_align(Clutter.ActorAlign.FILL);
+        b.child.x_align = Clutter.ActorAlign.START;
+        b.child.x_expand = true;
+        return b;
+    }
+
+    _cancelRender() {
+        this._renderToken = (this._renderToken || 0) + 1;
+        if (this._renderTimer) {
+            GLib.source_remove(this._renderTimer);
+            this._renderTimer = 0;
+        }
+    }
+
+    _appIcon(a) {
+        if (!this._iconCache) this._iconCache = new Map();
+        if (this._iconCache.has(a.id)) {
+            const ic = this._iconCache.get(a.id);
+            ic.get_parent?.()?.remove_child(ic);
+            return ic;
+        }
+        const ic = a.icon(26);
+        this._iconCache.set(a.id, ic);
+        return ic;
+    }
+
+    _show(page) {
+        this._cancelRender();
+        const token = this._renderToken;
+        this.page = page;
+        const p = this.pal, q = this.search.get_text().trim().toLowerCase();
+        const match = a => !q || a.name().toLowerCase().includes(q) || a.kinds.some(x => x.name().toLowerCase().includes(q));
+        const matched = apps.filter(match);
+        const sideKey = `${page}|${matched.map(a => a.id).join(',')}`;
+        if (this._lastSideKey !== sideKey) {
+            this._lastSideKey = sideKey;
+            if (this._iconCache) {
+                for (const ic of this._iconCache.values()) {
+                    try { ic.get_parent?.()?.remove_child(ic); } catch (_) {}
+                }
+            }
+            this.side.destroy_all_children();
+            const all = Cv(26, 26, cr => {
+                cr.setSourceRGBA(...rgb(this.pal.dark ? '#ffffff' : '#000000'), 0.6); cr.setLineWidth(1.3);
+                rrect(cr, 3, 6, 8, 14, 2); cr.stroke(); rrect(cr, 14, 6, 9, 5.5, 1.6); cr.stroke(); rrect(cr, 14, 14.5, 9, 5.5, 1.6); cr.stroke();
+            });
+            this.side.add_child(this._sideRow('all', tr('All Widgets', 'Все виджеты', 'Усі віджети'), all));
+            for (const a of matched) this.side.add_child(this._sideRow(a.id, a.name(), this._appIcon(a)));
+        }
+        this.body.destroy_all_children();
+        const adj = this.bodyScroll.vadjustment ?? this.bodyScroll.get_vscroll_bar?.().adjustment;
+        if (adj) adj.value = 0;
+        if (page === 'all') {
+            this._all();
             return;
-        try { global.stage.disconnect(this._dragState.dragId); } catch (_) {}
-        try { this._dragState.grab?.dismiss?.(); } catch (_) {}
-        try { this._dragState.ghost?.destroy(); } catch (_) {}
-        this._dragState = null;
-    }
-
-    _attachStageCloseHandler() {
-        this._detachStageCloseHandler();
-        // Close only via the "Готово" button (do not close on outside clicks)
-    }
-
-    _detachStageCloseHandler() {
-        if (this._stageCaptureId) {
-            try { global.stage.disconnect(this._stageCaptureId); } catch (_) {}
-            this._stageCaptureId = 0;
+        }
+        const queue = page === 'search' ? matched : apps.filter(x => x.id === page);
+        if (!queue.length) {
+            this.body.add_child(T(tr('No Results', 'Ничего не найдено', 'Нічого не знайдено'), {size: 17, w: 600, c: p.sec, x: 'center', style: 'margin-top:180px;'}));
+            return;
+        }
+        const isSearch = page === 'search';
+        // Render first app immediately, then yield to the main loop between apps so typing never freezes.
+        this._app(queue[0], isSearch);
+        let idx = 1;
+        if (idx < queue.length) {
+            const step = () => {
+                if (!this.isOpen || token !== this._renderToken) {
+                    this._renderTimer = 0;
+                    return GLib.SOURCE_REMOVE;
+                }
+                this._app(queue[idx++], isSearch);
+                if (idx >= queue.length) {
+                    this._renderTimer = 0;
+                    return GLib.SOURCE_REMOVE;
+                }
+                return GLib.SOURCE_CONTINUE;
+            };
+            this._renderTimer = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, step);
         }
     }
 
-    destroy() {
-        this.close();
-        if (this._cached) {
-            try { this._cached.backdrop?.destroy(); } catch (_) {}
-            this._cached = null;
-        }
+    _wire(b) { // a click adds, a move takes the widget along
+        let at = null;
+        b.connect('button-press-event', (_b, ev) => { if (ev.get_button() === 1) at = ev.get_coords(); return Clutter.EVENT_PROPAGATE; });
+        b.connect('motion-event', (_b, ev) => {
+            if (!at || this.target === 'nc') return Clutter.EVENT_PROPAGATE;
+            const [x, y] = ev.get_coords();
+            if (Math.hypot(x - at[0], y - at[1]) < 6 * scale()) return Clutter.EVENT_PROPAGATE;
+            at = null;
+            b.fake_release?.();
+            this._take(b, x, y);
+            return Clutter.EVENT_STOP;
+        });
+        b.connect('button-release-event', () => { at = null; return Clutter.EVENT_PROPAGATE; });
+        b.connect('clicked', () => this._add(b));
+        return b;
     }
+    _add(b) {
+        const nc = this.target === 'nc';
+        this.ctrl.add(b._kind.id, nc && b._size.startsWith('xl') ? 'large' : b._size, {nc, monitor: this.monitor});
+    }
+    _take(b, x, y) {
+        const c = this.ctrl, [bx, by] = b.get_transformed_position(), f = 1 / b._k;
+        const w = {id: GLib.uuid_string_random().slice(0, 8), kind: b._kind.id, size: b._size, config: {}};
+        [w.w, w.h] = points(w.size).map(n => n * scale());
+        w.x = Math.round(x - (x - bx) * f); w.y = Math.round(y - (y - by) * f);
+        const v = c._addView(w);
+        v.showRemove(false);
+        // over the gallery while it is carried, on the desktop's layer once it lies
+        c._layer.remove_child(v.actor);
+        Main.layoutManager.uiGroup.add_child(v.actor);
+        v.actor.reactive = false;
+        this.panel.ease({y: this.home + this.panel.height * 0.72, duration: 260, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+        c.drag(v, x, y, {fresh: true, onDrop: (_x, _y, cancel) => {
+            if (this.isOpen) this.panel.ease({y: this.home, duration: 300, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+            if (cancel) { c.views.delete(w.id); v.destroy(); return false; }
+            Main.layoutManager.uiGroup.remove_child(v.actor);
+            c._layer.add_child(v.actor);
+            v.actor.reactive = true;
+            c.data.widgets.push(w);
+            if (this.isOpen) v.showRemove(true);
+            return true;
+        }});
+    }
+
+    _all() {
+        const p = this.pal, w = this.main - 40;
+        const pic = Cv(255, 139, (cr, a, h) => { // a small desktop with the gallery on it
+            const g = new cairo.LinearGradient(0, 0, 0, h);
+            g.addColorStopRGBA(0, 0.42, 0.66, 0.82, 1); g.addColorStopRGBA(0.55, 0.36, 0.5, 0.75, 1); g.addColorStopRGBA(1, 0.55, 0.3, 0.55, 1);
+            rrect(cr, 0, 0, a, h + 8, 4); cr.setSource(g); cr.fill();
+            const box = (x, y, bw, bh, o) => { rrect(cr, x, y, bw, bh, 4); cr.setSourceRGBA(0.85, 0.93, 1, o); cr.fill(); };
+            box(0, 0, a, 12, 0.25); box(9, 17, 30, 30, 0.6); box(42, 17, 30, 30, 0.6); box(9, 51, 63, 29, 0.6);
+            box(40, 72, 176, 70, 0.35); for (let i = 0; i < 2; i++) { box(89 + 20 * i, 80, 18, 18, 0.55); box(172 + 20 * i, 80, 18, 18, 0.55); box(172 + 20 * i, 101, 18, 18, 0.55); }
+            box(130, 80, 39, 39, 0.55); box(89, 101, 38, 18, 0.55); for (let i = 0; i < 6; i++) box(46, 80 + 10 * i, 30, 5, 0.3);
+        });
+        this.body.add_child(H({style: `width:${w}px;height:172px;border-radius:10px;background-color:${p.fill};`},
+            V({y: 'center', gap: 3, style: 'margin-left:32px;width:370px;', growX: true}, T(tr('Widgets on Desktop', 'Виджеты на рабочем столе', 'Віджети на робочому столі'), {size: 15, w: 700, c: p.text}),
+                T(tr('Place widgets directly on the desktop by dragging them from the widget gallery. Every widget has its own sizes and settings.',
+                    'Перетягивайте виджеты из галереи прямо на рабочий стол. У каждого виджета свои размеры и настройки.',
+                    'Перетягуйте віджети з галереї просто на робочий стіл. Кожен віджет має свої розміри й параметри.'), {size: 13, c: p.text, lines: 4})),
+            Z({y: 'end', style: 'margin-right:32px;'}, pic)));
+        this.body.add_child(T(tr('Suggestions', 'Рекомендации', 'Пропозиції'), {size: 13, w: 600, c: p.sec, style: 'margin:14px 0 14px 8px;'}));
+        const find = id => { for (const a of apps) { const x = a.kinds.find(n => n.id === id); if (x) return x; } return null; };
+        const k = 0.69, mk = (id, size) => { const x = find(id); return x ? this._wire(preview(this.ctrl, x, size, k)) : null; };
+        const col = (...r) => V({gap: 11}, ...r), row = (...r) => H({gap: 11}, ...r);
+        this.body.add_child(H({gap: 11, style: 'margin-left:8px;'},
+            col(row(mk('clock-city', 'small'), mk('calendar-month', 'small')), mk('weather-forecast', 'medium')),
+            mk('photos-featured', 'large'),
+            col(mk('batteries', 'small'), mk('reminders-list', 'small')), col(mk('stocks-symbol', 'small'), mk('notes-note', 'small'))));
+    }
+
+    _app(a, title) {
+        const p = this.pal;
+        if (title) this.body.add_child(H({gap: 8, style: 'margin:4px 0 8px 4px;'}, a.icon(22), T(a.name(), {size: 15, w: 700, c: p.text, y: 'center'})));
+        for (const kind of a.kinds) {
+            const sizes = kind.sizes.filter(s => this.target !== 'nc' || !s.startsWith('xl')), cols = 3, cw = Math.floor((this.main - 40) / cols);
+            for (let i = 0; i < sizes.length; i += cols) {
+                this.body.add_child(H({style: 'margin-bottom:26px;'}, sizes.slice(i, i + cols).map(size => {
+                    const k = size.startsWith('xl') ? 0.27 : 0.5;
+                    const [, ph] = points(size);
+                    return V({style: `width:${cw}px;`, y: 'end'}, Z({style: `height:${Math.round(Math.max(ph * k, 90))}px;`, growX: true}, this._wire(preview(this.ctrl, kind, size, k))),
+                        T(kind.name(), {size: 13, w: 700, c: p.text, x: 'center', style: 'margin-top:14px;'}),
+                        T(kind.desc(), {size: 12, c: p.sec, x: 'center', align: 'center', lines: 2, style: `max-width:${cw - 24}px;margin-top:2px;`}));
+                })));
+            }
+        }
+        this.body.add_child(Line('transparent'));
+    }
+
+    _outside(ev) { // the widgets on the desktop, under the gallery's hold of the mouse
+        const [x, y] = ev.get_coords(), hit = this.ctrl.at(x, y);
+        if (!hit) { if (ev.get_button() === 1) this.close(); return Clutter.EVENT_STOP; }
+        if (hit.remove) this.ctrl.remove(hit.view.w.id);
+        else if (ev.get_button() === 1) this.ctrl.drag(hit.view, x, y);
+        else if (ev.get_button() === 3) { this.close(); this.ctrl._menu(hit.view, x, y); }
+        return Clutter.EVENT_STOP;
+    }
+
+    close(now = false) {
+        if (!this.isOpen) return;
+        this.isOpen = false;
+        this._stopMove();
+        if (this._searchTimer) {
+            GLib.source_remove(this._searchTimer);
+            this._searchTimer = 0;
+        }
+        this._cancelRender();
+        const modal = this.modal;
+        this.modal = null;
+        if (modal) { try { Main.popModal(modal); } catch (_) {} }
+        for (const a of this.hidden) {
+            try {
+                a.remove_transition('opacity');
+                now ? a.opacity = 255 : a.ease({opacity: 255, duration: 260, mode: Clutter.AnimationMode.EASE_OUT_CUBIC});
+            } catch (_) {}
+        }
+        this.hidden = [];
+        if (this._iconCache) {
+            for (const ic of this._iconCache.values()) {
+                try { if (!ic.get_parent?.()) ic.destroy(); } catch (_) {}
+            }
+            this._iconCache.clear();
+            this._iconCache = null;
+        }
+        const root = this.root, panel = this.panel;
+        this.root = this.panel = this.glass = null;
+        let destroyed = false;
+        const finish = () => {
+            if (destroyed) return;
+            destroyed = true;
+            try { root?.destroy(); } catch (_) {}
+        };
+        if (now || !panel) finish();
+        else panel.ease({y: panel.y + panel.height + 120, opacity: 0, duration: 240, mode: Clutter.AnimationMode.EASE_IN_CUBIC, onComplete: finish, onStopped: finish});
+        this.ctrl?.galleryChanged(false);
+    }
+    destroy() { this.close(true); this.ctrl = null; }
 }

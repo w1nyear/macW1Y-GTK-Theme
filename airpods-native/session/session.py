@@ -473,15 +473,19 @@ class Session:
 
     def choose_pods(self):
         self.case.idle_since = self.case.pending = None
-        connected,_ = self.pair()
+        connected, resolved = self.pair()
         if connected is None:
             return 'unavailable'
         if self.blocked() or self.interrupted:
             return 'busy'
+        if connected and not resolved and self.half_linked():
+            self.drop_half_link()
+            connected = False
         if not connected:
             # A deliberate click can bootstrap the paired device before LE enrollment.
             # Automatic takeover still requires a fresh, verified advertisement.
-            if self.last_advert and self.last_advert[1][1] not in AVAILABLE:
+            if (self.last_advert and self.last_advert[1][1] in CALL
+                    and not self.call_denied(time.monotonic(), self.last_advert[1][1])):
                 return 'busy'
             self.scan(False)
             self.scan_after = 0
@@ -494,6 +498,39 @@ class Session:
                 return self.set_output(sinks[0]['name'])
             time.sleep(.2)
         return 'route'
+
+    def half_linked(self):
+        """Connected without services: BlueZ stays so after a failed handover, and then
+        the control session and the output wait for ever. Never cut live sound."""
+        if self.blocked() or self.ring or self.interrupted or self.pair() != (True, False):
+            return False
+        sink = self.airpods_sink()
+        return not sink or not any(r.get('sink') == sink.get('index') and r.get('corked') is False
+                                   for r in nodes('sink-inputs'))
+
+    def drop_half_link(self):
+        print('AirPods are linked without services, linking them again', flush=True)
+        self.relinked_half = time.monotonic()
+        self.half_since = None
+        self.last_advert = None
+        self.call(self.device, DEVICE, 'Disconnect', 12000)
+        time.sleep(1)
+
+    half_since = None
+    relinked_half = -600
+
+    def heal_half_link(self, now, connected, resolved):
+        if not connected or resolved:
+            self.half_since = None
+            return False
+        self.half_since = self.half_since or now
+        if now-self.half_since < 30 or now-self.relinked_half < 600 or not self.half_linked():
+            return False
+        self.drop_half_link()
+        self.scan(False)
+        self.scan_after = 0
+        self.call(self.device, DEVICE, 'Connect', 12000)
+        return True
 
     def call(self, path, iface, method, timeout=2000):
         return self.system.call_sync(BLUE, path, iface, method, None, None,
@@ -1024,28 +1061,41 @@ class Session:
             self.ring = None
         if self.interrupted and (not info[0] or state not in (4,6,7,9)):
             self.interrupted = None
-        if state in CALL:
+        in_call = state in CALL and not self.call_denied(now, state)
+        if in_call:
             self.reset_intent()
             if not self.phone_busy:
                 print('AirPods call detected, handoff locked', flush=True)
             self.phone_busy = True
             self.playing = None
             self.idle = Idle()
-        if state not in AVAILABLE:
+        if in_call or self.peer_calling(now):
             self.clear_since = None
         elif self.phone_busy:
+            # Only a call may keep the lock. The pods also send codes we cannot name
+            # (8 for hours after a call); those just need a longer quiet stretch.
             if self.clear_since is None or not previous or now-previous[0]>4:
                 self.clear_since = now
-            elif now-self.clear_since >= 2:
+            elif now-self.clear_since >= (2 if state in AVAILABLE else 10):
                 self.phone_busy = False
                 self.clear_since = None
                 print('AirPods call ended, handoff unlocked', flush=True)
 
+    def call_denied(self, now, state):
+        """The adverts say 6 or 9 during plain playback from this computer too. While
+        the control link is alive its audio source report decides. A ring always counts."""
+        return (state != 7 and bool(self.routing.source) and self.routing.source[1] != 1
+                and self.link_quiet(now) <= 45)
+
+    def peer_calling(self, now):
+        """The pods themselves report a call on the other host, and the report is fresh."""
+        return bool(self.routing.peer and self.routing.source == (self.routing.peer, 1)
+                    and self.link_quiet(now) <= 45)
+
     def expire_call_lock(self, now):
         """Adverts are rare: do not wait for one to say a (possibly false) call ended."""
         if (self.phone_busy and (not self.last_advert or now-self.last_advert[0] > 10)
-                and not (self.routing.peer and self.routing.source == (self.routing.peer, 1)
-                         and self.link_quiet(now) <= 45)):
+                and not self.peer_calling(now)):
             self.phone_busy = False
             self.clear_since = None
             print('AirPods call lock expired', flush=True)
@@ -1564,7 +1614,7 @@ class Session:
             self.held = hold
 
     held = False
-    relinked = None
+    relinked = linked_at = None
 
     def link_quiet(self, now):
         """Seconds since the AirPods last reported their hosts or audio source."""
@@ -1574,11 +1624,13 @@ class Session:
         """Reports come every 15 s. When they stop, wear, battery and routing are
         blind, so open the control session again; Bluetooth audio stays connected."""
         # A dead link never reports the end of a call, so that flag only holds it back for a while.
+        # Without a single report yet, count from the moment the pods were linked.
+        quiet = self.link_quiet(now) if self.routing.host_time else now-(self.linked_at or now)
         held = self.blocked()
-        if held and self.link_quiet(now) >= 300:
+        if held and quiet >= 300:
             # Only a call on this computer may still hold a link this long silent.
             held = getattr(self, 'voice', False) or local_call()
-        if (not self.routing.host_time or self.link_quiet(now) < 75 or held
+        if (quiet < 75 or held
                 or (self.relinked is not None and now-self.relinked < 600)):
             return False
         self.relinked = now
@@ -1624,6 +1676,7 @@ class Session:
             self.last_tick = stamp
             self.expire_call_lock(now)
             connected, resolved = self.pair()
+            self.linked_at = (self.linked_at or now) if connected and resolved else None
             self.publish_alone(now, connected)
             if connected is None or self.interrupted or self.ring is not None:
                 self.reset_intent()
@@ -1651,6 +1704,10 @@ class Session:
                 self.reset_intent()
                 self.idle = Idle()
                 self.previous = self.paused = self.playing = None
+                if resolved:
+                    self.revive_link(now)  # a dead link cannot report that the call is over
+                return True
+            if self.heal_half_link(now, connected, resolved):
                 return True
             if connected:
                 self.keep_connected(now, connected)
@@ -1675,6 +1732,7 @@ class Session:
                 self.reset_intent()
                 self.paused = self.previous = None
                 self.idle = Idle()
+                self.revive_link(now)  # the observer does not reopen a session it has stopped
                 return True
             if self.revive_link(now):
                 return True

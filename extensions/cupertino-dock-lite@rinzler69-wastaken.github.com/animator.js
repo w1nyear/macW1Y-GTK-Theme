@@ -8,13 +8,14 @@ import Clutter from 'gi://Clutter';
 
 const Point = Graphene.Point;
 
-const ANIM_INTERVAL = 15;
-const ANIM_INTERVAL_PAD = 15;
 const ANIM_ICON_QUALITY = 2.0;
 const ANIM_REENABLE_DELAY = 300;
-const ANIM_ICON_RAISE = 0.75;
-const ANIM_JUMP_HEIGHT = 0.35;
-const ANIM_JUMP_SPEED = 0.7;
+// A hop on a recording of macOS: thrown up and falling back, one parabola of
+// 720 ms, 0.38 of the icon high
+const HOP_MS = 720;
+const HOP_HEIGHT = 0.38;
+const ATTENTION_PAUSE_MS = 1000;
+const INTRO_MS = 714;
 const ANIM_INTRO_HEIGHT = 0.4;
 const ANIM_INTRO_SCALE_DURATION = 0.525;
 const ANIM_INTRO_FADE_DURATION = 0.725;
@@ -22,8 +23,7 @@ const ANIM_INTRO_FADE_DURATION = 0.725;
 export class Animator {
   constructor() {
     this._iconsContainer = null;
-    this._intervalId = null;
-    this.animationInterval = ANIM_INTERVAL;
+    this._timeline = null;
     this._separator = null;
     this._draggableHooks = [];
   }
@@ -219,7 +219,8 @@ export class Animator {
     return this._iconsContainer.get_children().find(icon => icon._appwell?.app === app) ?? null;
   }
 
-  _animate() {
+  /** @param {number} ms time since the previous frame */
+  _animate(ms = 0) {
     if (!this._iconsContainer || !this.dashContainer) {
       this._endAnimation();
       return;
@@ -406,7 +407,7 @@ export class Animator {
       }
 
       if (icon._clickJump > 0) {
-        icon._clickJump -= 0.0275 * ANIM_JUMP_SPEED;
+        icon._clickJump -= ms / HOP_MS;
         if (icon._clickJump <= 0) {
           const pendingHide = !!this.extension?._pendingHide;
           const jumpAppId = icon._appwell?.app?.get_id?.() || '';
@@ -438,7 +439,7 @@ export class Animator {
       }
 
       if (icon._introJump > 0) {
-        icon._introJump -= 0.03 * ANIM_JUMP_SPEED;
+        icon._introJump -= ms / INTRO_MS;
         if (icon._introJump <= 0) {
           icon._introJump = 0;
         }
@@ -453,7 +454,7 @@ export class Animator {
       }
 
       if (urgentBounceEnabled && icon._attentionJump > 0) {
-        icon._attentionJump -= 0.0275 * ANIM_JUMP_SPEED;
+        icon._attentionJump -= ms / HOP_MS;
         if (icon._attentionJump <= 0) {
           icon._attentionJump = 0;
           if (!isHidden) {
@@ -462,7 +463,7 @@ export class Animator {
               icon._appwell._dashAnimatorUrgentFirstRunRemaining--;
             }
             if (icon._appwell?.urgent && icon._appwell._dashAnimatorUrgentBounceActive !== false) {
-              icon._attentionCooldown = Math.round(1000 / this.animationInterval);
+              icon._attentionCooldown = ATTENTION_PAUSE_MS;
             }
           }
 
@@ -482,7 +483,7 @@ export class Animator {
 
 
         if (icon._attentionCooldown > 0) {
-          icon._attentionCooldown--;
+          icon._attentionCooldown -= ms;
           didAnimate = true;
         } else {
           icon._attentionJump = 1.0;
@@ -525,7 +526,7 @@ export class Animator {
       let opacity = 255;
 
       if (icon._clickJump > 0) {
-        let off = Math.sin(icon._clickJump * Math.PI) * iconSize * ANIM_ICON_RAISE * scaleFactor * 1.65 * ANIM_JUMP_HEIGHT;
+        let off = 4 * icon._clickJump * (1 - icon._clickJump) * iconSize * HOP_HEIGHT * scaleFactor;
         if (dock_position === 'bottom') jY = -off; else if (dock_position === 'top') jY = off; else if (dock_position === 'left') jX = off; else if (dock_position === 'right') jX = -off;
       } else if (icon._introJump > 0) {
         let t = icon._introJump;
@@ -546,7 +547,7 @@ export class Animator {
         }
         if (dock_position === 'bottom') jY = -off; else if (dock_position === 'top') jY = off; else if (dock_position === 'left') jX = off; else if (dock_position === 'right') jX = -off;
       } else if (urgentBounceEnabled && icon._attentionJump > 0) {
-        let off = Math.sin(icon._attentionJump * Math.PI) * iconSize * ANIM_ICON_RAISE * scaleFactor * 1.65 * ANIM_JUMP_HEIGHT;
+        let off = 4 * icon._attentionJump * (1 - icon._attentionJump) * iconSize * HOP_HEIGHT * scaleFactor;
         if (dock_position === 'bottom') jY = -off; else if (dock_position === 'top') jY = off; else if (dock_position === 'left') jX = off; else if (dock_position === 'right') jX = -off;
       }
 
@@ -652,14 +653,19 @@ export class Animator {
   _get_position(obj) { return obj ? obj.get_transformed_position() : [0, 0]; }
 
   _beginAnimation() {
-    if (this._intervalId === null) {
-      this.animationInterval = ANIM_INTERVAL + (this.extension.animation_fps || 0) * ANIM_INTERVAL_PAD;
-      this._intervalId = setInterval(this._animate.bind(this), this.animationInterval);
-    }
+    if (this._timeline) return;
+    // Runs with the frames of the monitor: a timer of its own missed some of them
+    this._timeline = new Clutter.Timeline({ actor: global.stage, duration: 1000, repeat_count: -1 });
+    this._timeline.connect('new-frame', timeline => {
+      const ms = Math.min(50, timeline.get_delta()) / St.Settings.get().slow_down_factor;
+      this._animate(ms);
+    });
+    this._timeline.start();
   }
 
   _endAnimation() {
-    if (this._intervalId) { clearInterval(this._intervalId); this._intervalId = null; }
+    this._timeline?.stop();
+    this._timeline = null;
     this._relayout = 0;
     this._restoreCloneHandoffs();
 
