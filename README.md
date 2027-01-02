@@ -84,6 +84,7 @@ Run `./install.sh` and select **Uninstall** in the installer menu.
 
 ## Thanksgiving
 
+- **redm00use** — за співрозробку через Claude Opus/Fable.
 - **Gemini 4 Hydrogen**, **Gemini Helium**, **ChatGPT 5.6 Luna** — for agent-developing the project.
 - **Teemo** — for sending macOS screenshots.
 
@@ -91,7 +92,7 @@ Run `./install.sh` and select **Uninstall** in the installer menu.
 
 ## Integrated Projects & License
 
-- **Widgets:** the widgets of macOS 27, written for macW1Y (GPLv3). They replace the desktop widgets by [r3nhick](https://github.com/r3nhick/desktop-widgets) and keep the name of that extension.
+- **Widgets:** Built-in macOS 27-style desktop and Notification Center widgets written for macW1Y (GPLv3).
 - **AirPods:** Optional menu from [AirPods Native](https://github.com/Redm00use/airpods-native) (AGPLv3), GNOME 51; enabled when its services are installed.
 - **Author:** Vitaliy ([w1nyear](https://github.com/w1nyear))
 - **License:** GNU General Public License v3.0 (GPLv3).
